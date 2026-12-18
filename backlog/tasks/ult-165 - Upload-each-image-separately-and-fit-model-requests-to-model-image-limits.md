@@ -1,10 +1,10 @@
 ---
 id: ULT-165
 title: Upload each image separately and fit model requests to model image limits
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T21:59:17Z'
+updated_date: '2026-12-18T22:05:28Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -27,26 +27,26 @@ The task is for the refinement to find an alternative way to carry more images o
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The composer accepts up to 20 images and refuses the 21st with `Attach up to 20 images.`. Check: one fast test over the composer attach flow with 21 images: 20 attach and the error is `Attach up to 20 images.`.
-- [ ] #2 On Send, the composer uploads each image in its own request and the submit carries references, not image bytes. Check: one fast composer test with three images: the test sees three upload requests, one submit request, and a submit body with three references and no image data.
-- [ ] #3 The web route resolves upload references and stores the image blocks. Check: one fast test over the web routes uploads five 2 MiB images one at a time (about 13.4 MiB in base64, over the old 12 MiB submit body limit), submits their five references, and finds five Pi image blocks in order in the stored entry.
-- [ ] #4 An unsupported image type or malformed base64 is refused with the existing validation error, and an image over 2 MiB decoded is refused with `Image exceeds 2 MiB`; no message is stored. Check: one fast test over the upload and submit path with each bad input.
-- [ ] #5 A staged reference works for a retry after a failed submit, is removed after a successful submit, and is refused once expired. Check: one fast test over the upload and submit path: a failed submit keeps the reference for a retry, a successful submit consumes it, and an expired reference fails with an error and stores no message.
-- [ ] #6 An image-only message and a text-plus-image message still store the same Pi blocks in order and keep them after the server reopens. Check: one fast test over the upload and submit path with both message shapes and a reopened harness.
-- [ ] #7 `/skill:` expansion and images queued as steer or follow-up keep their Pi image blocks. Check: the existing fast tests for skill expansion with an image and for queued steer and follow-up, updated to the upload-then-submit path, pass.
-- [ ] #8 A failed upload or a failed submit keeps the draft's text and images and shows the error. Check: one fast composer test for each failure: the text, images and error remain in the draft.
-- [ ] #9 The channel host accepts 20 images and refuses 21 with `At most 20 images`. Check: one fast test over the channel host submit: 20 images are accepted with image blocks and 21 are rejected with `At most 20 images`.
-- [ ] #10 Image forwarding, `ask_user` and branch first messages allow an entry with 20 images and refuse 21 with `images: entry <id> has 21 images; at most 20 go along`. Check: fast tests over message forwarding, `ask_user` images and branch start: 20 images succeed and 21 are refused with that text.
-- [ ] #11 Telegram takes up to 20 photos from one message and skips later photos. Check: one fast test of Telegram's photo selection with 21 image attachments returns 20 images and skips the rest.
-- [ ] #12 A request over the model's `maxPerRequest` replaces the oldest image blocks with `[Earlier image omitted]` in that request copy until the count fits, keeps the newest images, and leaves the stored entry with every image. Check: one fast test over the budget policy with a count limit: the request has the exact oldest images replaced and the newest kept, and the history entry keeps all images.
-- [ ] #13 A request over the model's `maxRequestBytes` replaces the oldest image blocks until the serialized `messages` fit the limit, keeps the newest images, and leaves the stored entry with every image. When the text alone already exceeds the limit, every image is replaced and the provider call continues unchanged. Check: one fast test over the budget policy with a byte limit: the serialized messages fit the limit and the newest images remain; a text-only over-limit request has every image replaced.
-- [ ] #14 The cut moves in batches: when a request first exceeds the model's image count by one image, more than one oldest image is replaced, and adding one newer image does not replace another older image. Check: one fast test over the policy with a count limit: the first over-limit request replaces more than one oldest image, and one new image leaves that replaced set unchanged.
-- [ ] #15 Images in tool results count toward the budget. Check: one fast test over the policy with an old tool-result image and a newer user image: the old tool-result image becomes `[Earlier image omitted]` and the newer user image stays.
-- [ ] #16 The core budget policy runs on a real generation request. Check: one fast harness test with the policy installed, a model that has `inputLimits` and a history with images: the captured provider request contains `[Earlier image omitted]` for the oldest images and fits the limit, and the stored entry keeps every image.
-- [ ] #17 A submit whose own images exceed the model's `inputLimits` is refused before storage with an error naming the model's limit, and no model request runs. Check: fast tests over submit for each of `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` separately: the submit fails with the limit error, no entry is written, and the faux model receives no request.
-- [ ] #18 A model without `inputLimits` keeps every image unchanged in its request. Check: one fast test over the policy with a model that has no `inputLimits`: the messages come back unchanged.
-- [ ] #19 The documents state the changed contract and policy. Check: read `docs/extensions/channel-host.md`, `extensions/telegram/README.md` and `docs/architecture/core-and-extensions.md`: the first says up to 20 images, the second says up to 20 images, and the third states that message entries keep the Pi image blocks and a core generation policy fits request copies to the selected model's `inputLimits`, with the reason.
-- [ ] #20 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The composer accepts up to 20 images and refuses the 21st with `Attach up to 20 images.`. Check: one fast test over the composer attach flow with 21 images: 20 attach and the error is `Attach up to 20 images.`.
+- [x] #2 On Send, the composer uploads each image in its own request and the submit carries references, not image bytes. Check: one fast composer test with three images: the test sees three upload requests, one submit request, and a submit body with three references and no image data.
+- [x] #3 The web route resolves upload references and stores the image blocks. Check: one fast test over the web routes uploads five 2 MiB images one at a time (about 13.4 MiB in base64, over the old 12 MiB submit body limit), submits their five references, and finds five Pi image blocks in order in the stored entry.
+- [x] #4 An unsupported image type or malformed base64 is refused with the existing validation error, and an image over 2 MiB decoded is refused with `Image exceeds 2 MiB`; no message is stored. Check: one fast test over the upload and submit path with each bad input.
+- [x] #5 A staged reference works for a retry after a failed submit, is removed after a successful submit, and is refused once expired. Check: one fast test over the upload and submit path: a failed submit keeps the reference for a retry, a successful submit consumes it, and an expired reference fails with an error and stores no message.
+- [x] #6 An image-only message and a text-plus-image message still store the same Pi blocks in order and keep them after the server reopens. Check: one fast test over the upload and submit path with both message shapes and a reopened harness.
+- [x] #7 `/skill:` expansion and images queued as steer or follow-up keep their Pi image blocks. Check: the existing fast tests for skill expansion with an image and for queued steer and follow-up, updated to the upload-then-submit path, pass.
+- [x] #8 A failed upload or a failed submit keeps the draft's text and images and shows the error. Check: one fast composer test for each failure: the text, images and error remain in the draft.
+- [x] #9 The channel host accepts 20 images and refuses 21 with `At most 20 images`. Check: one fast test over the channel host submit: 20 images are accepted with image blocks and 21 are rejected with `At most 20 images`.
+- [x] #10 Image forwarding, `ask_user` and branch first messages allow an entry with 20 images and refuse 21 with `images: entry <id> has 21 images; at most 20 go along`. Check: fast tests over message forwarding, `ask_user` images and branch start: 20 images succeed and 21 are refused with that text.
+- [x] #11 Telegram takes up to 20 photos from one message and skips later photos. Check: one fast test of Telegram's photo selection with 21 image attachments returns 20 images and skips the rest.
+- [x] #12 A request over the model's `maxPerRequest` replaces the oldest image blocks with `[Earlier image omitted]` in that request copy until the count fits, keeps the newest images, and leaves the stored entry with every image. Check: one fast test over the budget policy with a count limit: the request has the exact oldest images replaced and the newest kept, and the history entry keeps all images.
+- [x] #13 A request over the model's `maxRequestBytes` replaces the oldest image blocks until the serialized `messages` fit the limit, keeps the newest images, and leaves the stored entry with every image. When the text alone already exceeds the limit, every image is replaced and the provider call continues unchanged. Check: one fast test over the budget policy with a byte limit: the serialized messages fit the limit and the newest images remain; a text-only over-limit request has every image replaced.
+- [x] #14 The cut moves in batches: when a request first exceeds the model's image count by one image, more than one oldest image is replaced, and adding one newer image does not replace another older image. Check: one fast test over the policy with a count limit: the first over-limit request replaces more than one oldest image, and one new image leaves that replaced set unchanged.
+- [x] #15 Images in tool results count toward the budget. Check: one fast test over the policy with an old tool-result image and a newer user image: the old tool-result image becomes `[Earlier image omitted]` and the newer user image stays.
+- [x] #16 The core budget policy runs on a real generation request. Check: one fast harness test with the policy installed, a model that has `inputLimits` and a history with images: the captured provider request contains `[Earlier image omitted]` for the oldest images and fits the limit, and the stored entry keeps every image.
+- [x] #17 A submit whose own images exceed the model's `inputLimits` is refused before storage with an error naming the model's limit, and no model request runs. Check: fast tests over submit for each of `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` separately: the submit fails with the limit error, no entry is written, and the faux model receives no request.
+- [x] #18 A model without `inputLimits` keeps every image unchanged in its request. Check: one fast test over the policy with a model that has no `inputLimits`: the messages come back unchanged.
+- [x] #19 The documents state the changed contract and policy. Check: read `docs/extensions/channel-host.md`, `extensions/telegram/README.md` and `docs/architecture/core-and-extensions.md`: the first says up to 20 images, the second says up to 20 images, and the third states that message entries keep the Pi image blocks and a core generation policy fits request copies to the selected model's `inputLimits`, with the reason.
+- [x] #20 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -466,3 +466,11 @@ Landing audit #312402 checked 637c3ca: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as f9b9e8e6af08ee398d45ecdd5572d8bac55923a4 on ulti-agent-main (#24069), 10 commits.
+
+ULT-165 lets a message carry up to 20 images, uploaded one per request and submitted as staged references, and adds a core GenerationTask policy that fits request copies to the model's inputLimits. Since the last audit the branch only added `image-budget` to the expected installed list in test/agent-core.test.ts, fixing the lander failure; the commit records 5 passing tests for that file. All criteria remain met and the review follow-up is APPROVED for the submitted tip. This audit checked evidence and scope only; the lander runs the full checks after the submit.
+<!-- SECTION:FINAL_SUMMARY:END -->
