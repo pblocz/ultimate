@@ -4,7 +4,7 @@ title: Add settings for call trace retention rows and days
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:00:29Z'
+updated_date: '2026-12-18T00:10:59Z'
 labels:
   - settings
   - trace
@@ -118,4 +118,41 @@ Refinement review (shown with the approved draft):
 - Finding: a project trusted after start waits for the next restart. Fixed: Approach and criterion 7 state the start-time read.
 - Finding: criteria 4 and 5 fixed the reader's internal return shape. Fixed: criteria state the limits that apply.
 No documentation gap, no post-landing check, and no open user decision.
+
+Implementation, commits 6f3d3c248bac659a21e3f688f32e5f9547602018 and 8b9d920e3bbfdd4b269452e4ed98e4ad458d52be.
+
+Changes:
+- server/trace.ts: exports TraceRetention and traceRetentionDefaults (200,000 rows, 7 days); parseTraceRetention accepts an object with optional positive safe integer rows and days and no other field; readTraceRetention uses readLayeredSetting; callTrace keeps the default argument using the same defaults.
+- server/harness.ts: prepareHarness reads traceRetention through readTraceRetention before it creates callTrace, builds the host members (userHome, gated projectSettings with silent report so extension discovery owns malformed-settings notices, notice through options.report at warning level, resource map), and passes the resolved limits to callTrace.
+- docs/settings.md: documents traceRetention fields, defaults, layers, whole-object precedence, validation and next-start read.
+- docs/extensions/introspection.md: names traceRetention and states the default limits.
+- test/trace.test.ts: adds the retention tests and helpers.
+
+Acceptance evidence (test file test/trace.test.ts, passing run after commit 6f3d3c248: `pnpm test --run test/trace.test.ts` passed all 24 tests; after commit 8b9d920e3 passed all 26 tests):
+1. Met: `applies traceRetention days and rows from the user settings to the harness trace` writes user settings { days: 2 }, opens the harness trace, records a 3-day-old row and a recent row, reopens and asserts ['recent']; then user { rows: 2 }, four recent rows, reopen asserts ['three', 'four']. Failed on base f5be27079 at the reopened-trace assertion because the old row stayed.
+2. Met: `reads traceRetention when the harness is prepared, so a later change waits for the next start` writes { rows: 2 }, prepares the harness, rewrites the file to { rows: 100 }, records four recent rows and reopens; asserts ['three', 'four']. Failed on base with ['one', 'two', 'three', 'four'].
+3. Met: `applies a valid traceRetention in the trusted project settings over the user settings` uses user { rows: 5 } and trusted project { rows: 2 }; four rows reopen as ['three', 'four']. Failed on base with all four rows.
+4. Met: `keeps the default traceRetention value for a missing setting or field` checks the setting read: no value -> { rows: 200_000, days: 7 }; { traceRetention: {} } -> defaults; { rows: 2 } -> { rows: 2, days: 7 }; { days: 2 } -> { rows: 200_000, days: 2 }. Added after the base failing run; base does not export readTraceRetention.
+5. Met: `rejects an invalid traceRetention in the project layer with one notice and applies the user value` through prepareHarness with report: project { rows: 0 } and user { rows: 3 } report one warning notice naming traceRetention and project settings, and four rows keep ['two', 'three', 'four']; `rejects an invalid traceRetention in the user layer with one notice and keeps the default limits` reports one warning notice naming traceRetention and user settings for 'many' and keeps the 7-day default; `applies the traceRetention defaults without failing when no report callback is set` covers the no-callback path. `rejects a traceRetention that is not an object of positive safe integer rows and days fields` checks 11 invalid shapes (null, array, string, number, zero, negative, fraction, string field, 2**53, one unknown field, two unknown fields) with exact notice messages. The project-layer and user-layer tests failed on base (no notice reported); the reader tests were added later and need only the post-change run.
+6. Met: `keeps the default 7-day limit when callTrace gets no retention argument` calls callTrace(file) with no retention, records an 8-day-old row and a recent row, reopens and asserts ['recent']. Passed on base f5be27079 via `pnpm test --run test/trace.test.ts -t "default 7-day"` (1 test) and in the full passing runs.
+7. Met: read docs/settings.md (traceRetention paragraph and JSON example: fields rows and days, defaults 200,000 and 7 days, user/trusted project layers, whole-object replacement and omitted fields, validation with one notice, next-start read) and docs/extensions/introspection.md (names traceRetention and the default 7 days / 200,000 rows, links settings).
+8. Met: see Review section below; the latest review approves the submitted tip 8b9d920e3bbfdd4b269452e4ed98e4ad458d52be.
+
+Checks:
+- `pnpm test --run test/trace.test.ts` passed 26 tests after commit 8b9d920e3.
+- `pnpm exec vp lint server/trace.ts server/harness.ts test/trace.test.ts` passed (0 warnings, 0 errors).
+- `pnpm exec vp check --no-fmt server/trace.ts server/harness.ts test/trace.test.ts` passed (no lint, type or format issues reported by check).
+- Mutation on final changed ranges `server/harness.ts:18-19,server/harness.ts:156-169,server/harness.ts:172-172,server/trace.ts:19-21,server/trace.ts:128-177,server/trace.ts:179-179` with `--testFiles test/trace.test.ts`: 76 of 77 mutants killed (trace.ts 65/65, harness.ts 11/12). One equivalent survivor at server/harness.ts:166:11, `if (!settingsResources.has(key))` replaced with `if (true)`; readLayeredSetting calls host.resource once per harness preparation, so the cache is never read twice. Applied the exact mutant by hand and ran `pnpm test --run test/trace.test.ts`: 26 passed.
+
+Drift: none. The project settings report callback is omitted in prepareHarness so extension discovery reports a malformed settings file once instead of twice; this is a review fix, not a scope change.
+
+Review, #292245, range f5be270792f9f95728c7814fb5416cdd91c3f093..6f3d3c248bac659a21e3f688f32e5f9547602018: NEEDS CHANGES
+- [P2] Failing run did not match the tests and did not show the expected assertions, commit message: fixed in 8b9d920e3bbfdd4b269452e4ed98e4ad458d52be (per-test failing assertions recorded; the two readTraceRetention tests noted as added after the failing run and not runnable on base)
+- [P3] One test held four behaviors, test/trace.test.ts:687: fixed in 8b9d920e3bbfdd4b269452e4ed98e4ad458d52be (split into project-layer, user-layer and no-callback tests)
+- [P3] Malformed project settings notice may repeat, server/harness.ts:158: fixed in 8b9d920e3bbfdd4b269452e4ed98e4ad458d52be (projectSettings report omitted; extension discovery reports a malformed settings file)
+Decisions: none
+
+Review follow-up, #292245, range 6f3d3c248bac659a21e3f688f32e5f9547602018..8b9d920e3bbfdd4b269452e4ed98e4ad458d52be: APPROVED
+- Earlier P2 fixed; P3 split test fixed; P3 duplicate notice fixed. No new findings. Whole covered range f5be270792f9f95728c7814fb5416cdd91c3f093..8b9d920e3bbfdd4b269452e4ed98e4ad458d52be.
+Decisions: none
 <!-- SECTION:NOTES:END -->
