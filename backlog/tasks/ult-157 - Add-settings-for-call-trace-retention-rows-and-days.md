@@ -1,10 +1,10 @@
 ---
 id: ULT-157
 title: Add settings for call trace retention rows and days
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:00:09Z'
+updated_date: '2026-12-18T00:00:29Z'
 labels:
   - settings
   - trace
