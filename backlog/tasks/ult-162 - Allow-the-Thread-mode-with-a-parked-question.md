@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T14:40:39Z'
+updated_date: '2026-12-18T14:42:11Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -307,6 +307,18 @@ Final verification at f64ec3fb0:
 - pnpm exec vp check --no-fmt extensions/threads/ -> pass.
 - Mutation over d648b8635..f64ec3fb0 changed ranges with extensions/threads/test/logic.test.ts and extensions/threads/test/threads.test.ts -> 58 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored.
 Acceptance criterion 5 is met: the last Review section covers the submitted tip f64ec3fb0 and each P0 to P2 finding is fixed.
+
+Review follow-up, #305933, range f64ec3fb0..d319f95d9: APPROVED
+- d319f95d9 applies vp fmt only; both earlier findings remain fixed; the whole range d648b8635..d319f95d9 is approved.
+Decisions: none
+
+Final checks at d319f95d9:
+- pnpm test --run extensions/threads/ -> 30 passed.
+- pnpm exec vp fmt -> finished on 1163 files (formatted extensions/threads/server.ts and extensions/threads/test/threads.test.ts).
+- pnpm exec vp lint extensions/threads/ -> 0 warnings and 0 errors.
+- pnpm exec vp check --no-fmt extensions/threads/ -> pass.
+- Mutation re-run over the d648b8635..d319f95d9 changed line ranges at d319f95d9 with extensions/threads/test/logic.test.ts and extensions/threads/test/threads.test.ts -> 58 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored.
+Acceptance criterion 5 is met: the last Review follow-up covers the submitted tip d319f95d9 and each P0 to P2 finding is fixed.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
