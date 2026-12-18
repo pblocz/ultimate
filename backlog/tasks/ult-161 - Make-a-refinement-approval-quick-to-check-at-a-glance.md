@@ -4,6 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
+updated_date: '2026-12-18T10:15:02Z'
 labels:
   - ledger
   - skills
@@ -40,3 +41,11 @@ Source conversation: #296055.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #296970
+
+User decision: Keep the full draft and refinement review in the Backlog task notes before approval. Show only the short summary in the approval card. The user chose task notes instead of keeping the full draft and review in the refinement conversation (question 2897).
+<!-- SECTION:NOTES:END -->
