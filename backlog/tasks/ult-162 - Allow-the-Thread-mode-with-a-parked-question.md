@@ -1,10 +1,10 @@
 ---
 id: ULT-162
 title: Allow the Thread mode with a parked question
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T13:28:01Z'
+updated_date: '2026-12-18T14:16:38Z'
 labels: []
 milestone: m-6
 dependencies: []
