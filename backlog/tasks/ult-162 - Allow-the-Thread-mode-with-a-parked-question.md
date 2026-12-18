@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T14:39:43Z'
+updated_date: '2026-12-18T14:40:39Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -308,3 +308,21 @@ Final verification at f64ec3fb0:
 - Mutation over d648b8635..f64ec3fb0 changed ranges with extensions/threads/test/logic.test.ts and extensions/threads/test/threads.test.ts -> 58 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored.
 Acceptance criterion 5 is met: the last Review section covers the submitted tip f64ec3fb0 and each P0 to P2 finding is fixed.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T14:40:39Z
+
+---
+
+Landing audit #306405 checked f64ec3f: passed.
+- Criterion 1: met. The fast test `forks at the newest complete message before a parked question when there is no finished answer` in extensions/threads/test/threads.test.ts parks a real ask_user card after a complete tool-calling message. It asserts the fork origin is the closing tool result, the draft is the thread's first input, the source entry ids are unchanged, and the parked call is last. Commit 457108582 records that it failed before the change with 'This conversation has no finished turn to fork yet' and passes after it.
+- Criterion 2: met. The fast test `keeps forking at the newest finished answer when a complete message and a parked card follow it` in extensions/threads/test/threads.test.ts asserts the fork origin is the finished answer. Commit 457108582 records that it passed before and after the change.
+- Criterion 3: met. The existing fast test `refuses a start with nothing to fork at, and an entry that is not a message` in extensions/threads/test/threads.test.ts asserts the /no finished turn/ refusal for a source with no message entry. Commit 457108582 records that it passed before and after the change.
+- Criterion 4: met. Read at f64ec3fb0: extensions/threads/README.md Action, composer-mode and Tests sections, the StartAction comment in extensions/threads/refs.ts and the useThreadMode comment in extensions/threads/web.tsx each state the fallback (newest finished answer, or newest complete message entry when there is none; while a card is parked, the message before the card, and the card stays open).
+- Criterion 5: met. Review #305933 covers d648b8635..457108582 and its follow-up covers 457108582..f64ec3fb0, so the reviewed ranges end at the submitted tip f64ec3fb0. Both P2 findings are 'fixed in f64ec3fb0' (in the target..tip range), and the follow-up approves the whole range.
+
+---
+<!-- COMMENTS:END -->
