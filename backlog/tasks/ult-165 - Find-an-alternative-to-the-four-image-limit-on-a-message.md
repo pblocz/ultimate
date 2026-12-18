@@ -4,7 +4,7 @@ title: Find an alternative to the four-image limit on a message
 status: To refine
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T16:25:46Z'
+updated_date: '2026-12-18T16:36:55Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -50,4 +50,9 @@ Refinement in progress, #306028
 
 - The investigation requested by the user is recorded as backlog doc-4: `backlog/docs/investigations/doc-4 - Images-on-a-message-the-four-image-limit-and-alternatives.md` (commit `aee0bf413` in `/repo/src`). It holds the current code facts, upstream latest, Pi `inputLimits`, provider documentation, Hermes, Nanobot, the other agents, the options and the Opus 5.5 subagent review and results.
 - User direction (18 Dec 2026, #306028): do Option D first as the minimal change, and create an epic for Option D. The exact scope of the minimal change and which task is the epic are not settled yet.
+
+Refinement in progress, #306028
+
+- User clarification (18 Dec 2026, #306028): the epic is for Option A, the long-term fix. Created ULT-166, type `epic`, "Store message images as files and load them at request time", with the Option A outcome and links to ULT-165 and doc-4. ULT-165 remains the task for the minimal change, Option D (staged image upload plus request-time `inputLimits` budget).
+- Still open for ULT-165 before the draft: the per-message image guard (no count cap with a byte total, a count cap such as 20, or no guard beyond the model budget), and the history-over-budget rule (replace the oldest images with text or stop the turn).
 <!-- SECTION:NOTES:END -->
