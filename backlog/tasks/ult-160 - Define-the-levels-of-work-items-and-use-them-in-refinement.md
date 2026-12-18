@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T11:54:04Z'
+updated_date: '2026-12-18T11:56:37Z'
 labels:
   - ledger
   - skills
@@ -57,4 +57,6 @@ Refinement in progress, #296700. User decisions (card 2907):
 3. The main signal is the count of owner folders (extensions and top-level folders) that the work touches. The rule warns not to use that count alone: two parts with very different concerns are separate tasks too. [user]
 4. Ask the split question only when a signal shows, at the point where it shows. The old question came on every refinement and was not specific, so it was useless (ULT-83). [user]
 These replace the proposal in the previous note that a split check runs once, at the start, and that the same session always refines the first child.
+
+Refinement in progress, #296700. User decision (card 2910): the close of an epic is out of this task. It becomes a follow-up task (automatic close with the last child, or a close by hand with a written rule, to be decided there). Rejected for this task: an automatic close in the Backlog extension, and a ledger skill rule to close by hand. [user]
 <!-- SECTION:NOTES:END -->
