@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T13:08:39Z'
+updated_date: '2026-12-18T13:08:44Z'
 labels:
   - ledger
   - skills
@@ -829,4 +829,6 @@ Independent `refinement-review` agent on Draft 3:
 - Review criterion: none. Markdown only, as ULT-83 and ULT-146.
 - Final criteria check: every criterion is provable before submission; the only post-landing item is the `/workspace/AGENTS.md` edit, shown in the plan as a post-landing step. Decision 2 is in criteria 9 and 12; decisions 3 and 5 in criteria 7 and 18; decisions 4 and 8 in criteria 3, 5 and 6; decisions 9 and 13 in criteria 3, 4, 14 and 15; decision 10 in criteria 11 and 13; decisions 6, 7, 11 and 12 are non-goals or the post-landing step.
 - Documentation check: the skill, the ledger skill and the README hold the levels, the signals and the epic flow (criteria 1 to 13 and 16); `AGENTS.md` and `docs/workflow.md` hold this project's module detail (criteria 14 and 15); `/workspace/AGENTS.md` gets its line in the post-landing step.
+
+Follow-up task created: ULT-164 "Close an epic when its last child closes" (To refine, milestone m-0 "Backlog extension", the milestone of this task). Implementation continues in this branch (#296700) after "Approve and implement here".
 <!-- SECTION:NOTES:END -->
