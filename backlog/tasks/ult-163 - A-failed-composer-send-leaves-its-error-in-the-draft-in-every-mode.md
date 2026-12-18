@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:28:25Z'
+updated_date: '2026-12-18T13:29:40Z'
 labels:
   - ui
 milestone: m-6
@@ -298,4 +298,15 @@ Criterion 3: `test/web/composer.test.ts`, regression test "clears the draft and 
 Criterion 4: observed in `web/src/sdk/types.ts` lines 353 to 356: "On failure the draft, the mode and the error stay. Choosing another mode clears the error, so a stale error cannot hide the new mode's state." Observed in `docs/extensions/renderers.md` in the Composer renderers paragraph: "A failed mode send keeps its draft, its mode and its error; choosing another mode clears the error, so a stale error cannot hide the new mode's state."
 Checks: `pnpm test --run test/web/composer.test.ts test/web/composer-modes.test.ts test/web/composer-send.test.ts` (17 passed); `pnpm exec vp check web/src/app/composer.tsx web/src/sdk/types.ts` (no warnings, lint errors or type errors); `pnpm exec vp lint test/web/composer.test.ts` (0 errors). Mutation: `pnpm test:mutation --mutate web/src/app/composer.tsx:247-256,web/src/app/composer.tsx:388-388,web/src/app/composer.tsx:619-619 --testFiles test/web/composer.test.ts` (8 mutants, 8 killed, 0 survived, 0 timeout, 0 no coverage, 100%).
 Criterion 5: pending review.
+
+Criterion 5: met. Tip 2064fee49 adds a documentation-only commit that rewraps the renderers.md sentence after the review; the reviewed behavior and test evidence are unchanged from 12bba2a5e, and the reviewer approved the full range c771882b7..2064fee49.
+
+Review, #304593, range c771882b7..12bba2a5e: APPROVED
+- [P3] Long paragraph line, docs/extensions/renderers.md:183: fixed in 2064fee49
+- [P3] Review section missing from task notes: recorded in this note
+Decisions: none
+
+Review follow-up, #304593, range 12bba2a5e..2064fee49: APPROVED
+- No open findings. The P3 line length is fixed. Reviews now cover c771882b7..2064fee49.
+Decisions: none
 <!-- SECTION:NOTES:END -->
