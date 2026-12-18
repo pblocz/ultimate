@@ -4,7 +4,7 @@ title: Add settings for call trace retention rows and days
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:13:47Z'
+updated_date: '2026-12-18T00:35:39Z'
 labels:
   - settings
   - trace
@@ -160,6 +160,12 @@ Landing check follow-up: `pnpm check` failed on formatting in server/trace.ts af
 
 Review follow-up, #292245, range 8b9d920e3bbfdd4b269452e4ed98e4ad458d52be..e2e5e90d82f334a572df4e00e0438111e711bbe0: APPROVED
 - Formatting only; earlier P2 and P3 fixes stay fixed. No new findings. Whole covered range f5be270792f9f95728c7814fb5416cdd91c3f093..e2e5e90d82f334a572df4e00e0438111e711bbe0.
+Decisions: none
+
+Landing test failure on e2e5e90d8: extensions/cloud/test/cloud-backup.test.ts received `.ultimate` in the home after prepareHarness. Cause: the gated projectSettings call runs the trust store lock, which creates ~/.ultimate. Fixed in 5acc07928 by returning {} when projectRoot/.ultimate/settings.json does not exist, and added a fast test in test/trace.test.ts that prepareHarness creates no user settings folder with no settings file (failing run with guard removed: expected false, received true at test/trace.test.ts:820). Verification: trace tests 27 passed; cloud-backup 18 passed; the four files that failed in the landing check (cloud-backup, lineage-server, no-web, self-compaction) together with --maxWorkers 2 --hookTimeout 15000 passed 26 tests. Mutation on final ranges server/harness.ts:18-19,server/harness.ts:156-173,server/harness.ts:176-176,server/trace.ts:19-21,server/trace.ts:128-180,server/trace.ts:182-182 killed 80 of 81 mutants (trace.ts 65/65, harness.ts 15/16); one equivalent survivor at server/harness.ts:170:11, applied by hand and 27 tests passed. Format, lint and check passed.
+
+Review follow-up, #292245, range e2e5e90d82f334a572df4e00e0438111e711bbe0..5acc07928760d383975e78eb3035a5a1fc39d581: APPROVED
+- The guard fix and its test are approved; earlier P2 and both P3 findings stay fixed; no new findings. Whole covered range f5be270792f9f95728c7814fb5416cdd91c3f093..5acc07928760d383975e78eb3035a5a1fc39d581.
 Decisions: none
 <!-- SECTION:NOTES:END -->
 
