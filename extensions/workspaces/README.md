@@ -162,6 +162,8 @@ The extension owns the lander UI and the worktree state of branch rows. Its web 
   `ext.workspaces.landingSeen`. `ext.coding-workflow.landingSeen` is not migrated.
 - `AgentName`, `ProjectLabel`, `subagents.child-badge`, `subagents.child-result` and `subagents.child-isolated` (the
   isolated-checkout icon of a child row).
+- `ultimate.inputSummary`: the lander report's input strip line: label `lander`, the outcome tone in fill, edge, icon
+  and label (green check landed, amber triangle push failed, red cross not landed), and the landing headline.
 
 The server facet fills `lineage.branch-work` with `submitting` and `queued` (the lander queue conversation ids), so
 `lineage` answers `working` and `queued` for the watchdog. The lander reads the starter from `Started.by` in `messages`,

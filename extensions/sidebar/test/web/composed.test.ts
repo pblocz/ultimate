@@ -184,6 +184,7 @@ vi.mock('@/sdk', async () => {
     events: { emit: () => {}, on: () => () => {} },
     FileUpload: point('ultimate.fileUpload'),
     Header: ({ children }: { children?: ReactNode }) => h('header', null, children),
+    InputSummary: point('ultimate.inputSummary'),
     insertIntoComposer: () => {},
     LandingMark: point('ultimate.landingMark'),
     MessageReference: point('ultimate.messageReference'),

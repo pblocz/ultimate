@@ -219,9 +219,10 @@ Server side, imported in one direction (`log`, `images`, `addresses`, `questions
 - `delivery.ts`: the `board.delivery` task, its `deliver`, `open`, and `reply` phases.
 - `addresses.ts`: resolving `to`, sender names, and a subagent's parent.
 - `images.ts`, `questions.ts`, `log.ts`: forwarded images, questions and the `board.open` line, the bounded log.
-- `plain.ts`: the question and reply text forms, pure: a text on one line without its marks, a message's first question
-  in one line, and a card's answer reply read per question by its number. The browser reads them through `ui.tsx`;
-  server code reads the one-line form through `MessagesApi.oneLine`.
+- `plain.ts`: the question and reply forms, pure: a message's first question in one line and a card's answer reply
+  read per question by its number. The one-line text without Markdown marks, `plainText`, is the core helper in
+  `lib/plain.ts`. The browser reads the question and reply forms through `ui.tsx`; server code reads the one-line form
+  through `MessagesApi.oneLine`.
 
 `lineage` owns `branch.ts` and emits the branch question events; `coding-workflow` owns `route.ts`. `supercoordinator`
 owns the passive `board.notice` task, the @ultimate row and `messages.workflow`. All of them use `messages.workflow`, `messages.posted` or `MessagesApi`; generic
@@ -239,7 +240,11 @@ A row elsewhere shows the conversation state with `conversations/ui.tsx`'s `Stat
   branch-start card. Old `lineage.note` (plain, lander, finished and main) and `lineage.finished` entries keep their cards here, and old `note` tool calls show the generic tool card.
 - **Points:** `questions` provides the open card on `messages.answers` and the answered card on `messages.answered`;
   messages renders either in place of its own text. A message that asked no question gets messages' own plain reply:
-  the settled heading and the words the user sent. It is also the fallback when no extension provides the card.
+  the settled heading and the words the user sent. It is also the fallback when no extension provides the card. The
+  transcript's input strip reads `messages` through the core `InputSummary` point (`ultimate.inputSummary`): `You` in
+  the neutral row for a message from the user through the inbox or an ended answer card, and the sender address, the
+  message card accent in fill, edge and label, the 14 px mail icon and the plain words for a message or reply from
+  another conversation.
 - **Compact mode** (@ultimate's conversation): tool calls and thinking fold into “worked · N steps” rows, while
   messages, branch starts, workspace outcomes and answers stay. Its messages to you are bubbles in its
   accent with the answer card beneath; one sent from codemode is a bubble too, under a quiet “sent with codemode” line.

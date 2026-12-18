@@ -6,6 +6,7 @@ import {
   cn,
   column,
   defineWebExtension,
+  InputSummary,
   LandingMark,
   ProjectLabel,
   provide,
@@ -23,8 +24,7 @@ import { headline, LanderLogEntry, LanderReport, toneOf, WorkspaceCall } from '.
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { AgentName } from '@ultimate/ext/messages/ui.tsx'
 import { ChildBadge, ChildIsolated, ChildResult } from '@ultimate/ext/subagents/ui.tsx'
-import { InputSummary } from '@ultimate/ext/last-user/ui.tsx'
-import type { InputLine } from '@ultimate/ext/last-user/ui.tsx'
+import type { InputLine } from '@/sdk'
 import type { WorkspaceIndex } from './types.ts'
 import { IsolateBadge, IsolatedIcon, Landed } from './child.tsx'
 import { ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
@@ -207,10 +207,12 @@ function landerInput(entry: EntryRecord): InputLine | undefined {
   return {
     label: 'lander',
     text: headline(outcome, outcome.target),
-    fill,
-    edge,
-    tone,
-    icon: <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', tone)} />,
+    tint: {
+      fill,
+      edge,
+      tone,
+      icon: <Icon aria-hidden="true" className={cn('size-3.5 shrink-0', tone)} />,
+    },
   }
 }
 
