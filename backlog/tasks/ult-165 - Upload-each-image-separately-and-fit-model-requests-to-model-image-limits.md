@@ -1,0 +1,330 @@
+---
+id: ULT-165
+title: Upload each image separately and fit model requests to model image limits
+status: In progress
+assignee: []
+created_date: '2026-12-18T14:35:54Z'
+updated_date: '2026-12-18T17:23:49Z'
+labels: []
+dependencies: []
+ordinal: 199000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words: "there seems to be a limit on four attachments or at least four images on a message. Is there a reason for that?" ... "Okay, let's create a task to find an alternative way because this is really not good."
+
+Facts (18 December 2026):
+- `shared/protocol.ts` sets `maxImages = 4` and `maxImageBytes = 2 MiB`. The limit applies to inline images on one message: the composer submit (`web/src/components/image-paste.tsx` and `server/conversation-host.ts`), messages between conversations (`extensions/messages/images.ts`) and Telegram image messages (`extensions/telegram/server.ts`).
+- The composer shrinks images over 2 MiB or 2000 px before attaching them (`web/src/components/image-resize.ts`). Once four are attached, more are refused with `Attach up to 4 images.`.
+- Uploaded files through `extensions/attachments` are a separate path: the file is uploaded to the host and its path is sent in the text. No count limit, 8 MB per file.
+- The limit comes from commit `98c67b531` (12 October 2026, pasted screenshots). Images travel base64 inside the submit request, and the web route caps the submit body at 12 MiB. Four 2 MiB images are about 10.7 MiB in base64 and fit; a fifth would exceed the body limit; the same 12 MiB limit covers extension actions such as voice recordings.
+- The limit is not a setting. `docs/extensions/channel-host.md` states the channel contract with four images.
+
+The task is for the refinement to find an alternative way to carry more images or attachments on a message without the hard four-image cap.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The composer accepts up to 20 images and refuses the 21st with `Attach up to 20 images.`. Check: one fast test over the composer attach flow with 21 images: 20 attach and the error is `Attach up to 20 images.`.
+- [ ] #2 On Send, the composer uploads each image in its own request and the submit carries references, not image bytes. Check: one fast composer test with three images: the test sees three upload requests, one submit request, and a submit body with three references and no image data.
+- [ ] #3 The web route resolves upload references and stores the image blocks. Check: one fast test over the web routes uploads five 2 MiB images one at a time (about 13.4 MiB in base64, over the old 12 MiB submit body limit), submits their five references, and finds five Pi image blocks in order in the stored entry.
+- [ ] #4 An unsupported image type or malformed base64 is refused with the existing validation error, and an image over 2 MiB decoded is refused with `Image exceeds 2 MiB`; no message is stored. Check: one fast test over the upload and submit path with each bad input.
+- [ ] #5 A staged reference works for a retry after a failed submit, is removed after a successful submit, and is refused once expired. Check: one fast test over the upload and submit path: a failed submit keeps the reference for a retry, a successful submit consumes it, and an expired reference fails with an error and stores no message.
+- [ ] #6 An image-only message and a text-plus-image message still store the same Pi blocks in order and keep them after the server reopens. Check: one fast test over the upload and submit path with both message shapes and a reopened harness.
+- [ ] #7 `/skill:` expansion and images queued as steer or follow-up keep their Pi image blocks. Check: the existing fast tests for skill expansion with an image and for queued steer and follow-up, updated to the upload-then-submit path, pass.
+- [ ] #8 A failed upload or a failed submit keeps the draft's text and images and shows the error. Check: one fast composer test for each failure: the text, images and error remain in the draft.
+- [ ] #9 The channel host accepts 20 images and refuses 21 with `At most 20 images`. Check: one fast test over the channel host submit: 20 images are accepted with image blocks and 21 are rejected with `At most 20 images`.
+- [ ] #10 Image forwarding, `ask_user` and branch first messages allow an entry with 20 images and refuse 21 with `images: entry <id> has 21 images; at most 20 go along`. Check: fast tests over message forwarding, `ask_user` images and branch start: 20 images succeed and 21 are refused with that text.
+- [ ] #11 Telegram takes up to 20 photos from one message and skips later photos. Check: one fast test of Telegram's photo selection with 21 image attachments returns 20 images and skips the rest.
+- [ ] #12 A request over the model's `maxPerRequest` replaces the oldest image blocks with `[Earlier image omitted]` in that request copy until the count fits, keeps the newest images, and leaves the stored entry with every image. Check: one fast test over the budget policy with a count limit: the request has the exact oldest images replaced and the newest kept, and the history entry keeps all images.
+- [ ] #13 A request over the model's `maxRequestBytes` replaces the oldest image blocks until the serialized `messages` fit the limit, keeps the newest images, and leaves the stored entry with every image. When the text alone already exceeds the limit, every image is replaced and the provider call continues unchanged. Check: one fast test over the budget policy with a byte limit: the serialized messages fit the limit and the newest images remain; a text-only over-limit request has every image replaced.
+- [ ] #14 The cut moves in batches: when a request first exceeds the model's image count by one image, more than one oldest image is replaced, and adding one newer image does not replace another older image. Check: one fast test over the policy with a count limit: the first over-limit request replaces more than one oldest image, and one new image leaves that replaced set unchanged.
+- [ ] #15 Images in tool results count toward the budget. Check: one fast test over the policy with an old tool-result image and a newer user image: the old tool-result image becomes `[Earlier image omitted]` and the newer user image stays.
+- [ ] #16 The core budget policy runs on a real generation request. Check: one fast harness test with the policy installed, a model that has `inputLimits` and a history with images: the captured provider request contains `[Earlier image omitted]` for the oldest images and fits the limit, and the stored entry keeps every image.
+- [ ] #17 A submit whose own images exceed the model's `inputLimits` is refused before storage with an error naming the model's limit, and no model request runs. Check: fast tests over submit for each of `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` separately: the submit fails with the limit error, no entry is written, and the faux model receives no request.
+- [ ] #18 A model without `inputLimits` keeps every image unchanged in its request. Check: one fast test over the policy with a model that has no `inputLimits`: the messages come back unchanged.
+- [ ] #19 The documents state the changed contract and policy. Check: read `docs/extensions/channel-host.md`, `extensions/telegram/README.md` and `docs/architecture/core-and-extensions.md`: the first says up to 20 images, the second says up to 20 images, and the third states that message entries keep the Pi image blocks and a core generation policy fits request copies to the selected model's `inputLimits`, with the reason.
+- [ ] #20 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+## Problem
+
+A message can carry at most four images. All images ride inside the JSON body of one web submit request. `extensions/web/routes.ts` caps that body at 12 MiB, and four 2 MiB images already take about 10.7 MiB in base64. The composer refuses the fifth image with `Attach up to 4 images.`. The channel host, image forwarding, `ask_user`, branch first messages and Telegram use the same `maxImages = 4`.
+
+Pi's model data carries per-model image limits (`maxPerMessage`, `maxPerRequest`, `maxRequestBytes` in `inputLimits.images` and `inputLimits.maxRequestBytes`), but Ultimate reads none of them. A long history can therefore send more images or bytes than the selected model accepts.
+
+**Why:** User: "there seems to be a limit on four attachments or at least four images on a message. Is there a reason for that?" and "Okay, let's create a task to find an alternative way because this is really not good." Success: a message carries up to 20 images, image bytes no longer share the submit body limit, and each conversation generation request stays within the selected model's image limits.
+
+## Outcome
+
+A message carries up to 20 images, each uploaded in its own request, and every conversation generation request replaces old images with text in that request only to stay within the model's image limits.
+
+## Approach
+
+- **Upload transport:** the composer uploads each attached image in its own request when Send runs. The call is a core web-channel command in `extensions/web/routes.ts`, beside `/api/conversations/:id/submit`, exposed through the SDK like `api.submit`. Each upload returns a short-lived random reference. The submit request carries text and references only. The web route resolves the references into the existing `InputImage` list for `conversation-host`. `conversation-host` validates each image as today (supported MIME, canonical base64, 2 MiB decoded) and stores the same Pi `image` blocks in the entry. Channel adapters keep sending base64 images in process through the channel host contract.
+- **Staged references:** an upload reference works only through the admitted web channel, lives 10 minutes, and is removed after a successful submit or on expiry. A failed submit keeps its references for retry. A server open clears old staged uploads.
+- **Cap:** `maxImages = 20` in `shared/protocol.ts`. The composer refuses the 21st image with `Attach up to 20 images.`. The channel host refuses more than 20 with `At most 20 images`. Forwarding, `ask_user`, branch first messages and Telegram use 20.
+- **Request budget:** a core generation policy, in `server/`, receives each `GenerationTask` request copy before the provider call. It reads the run's model from `AgentDoc` on the first request of the run and keeps that model in task memo for later requests of the same run. With the model's `inputLimits`, it replaces the oldest image blocks in the request copy with a text block `[Earlier image omitted]` until the request fits `maxPerRequest` and the serialized `messages` fit `maxRequestBytes`, keeping the newest images. The cut moves in batches of at least two images so one new image does not rewrite the cached prefix. Images in user messages and tool results count. Stored entries and the transcript keep every image. The provider remains the final check of the full request; if removing every image still leaves the request over a limit, the provider error shows as today. The policy covers `GenerationTask` requests only, not compaction or other model calls.
+- **Fail fast:** a submit whose own images exceed the conversation model's `inputLimits` is refused before the message is stored: count against `maxPerMessage` and `maxPerRequest`, and serialized image bytes against `maxRequestBytes`. The error names the model's limit and no model call runs. The check uses the model selected at submit and runs in `conversation-host`, so web and channel submissions share it.
+- **Docs:** `docs/extensions/channel-host.md` and `extensions/telegram/README.md` state the cap of 20 images. `docs/architecture/core-and-extensions.md` states the core image-budget policy and its reason.
+
+## Scope
+
+**Size:** one branch.
+
+**Non-goals:**
+- Do not move images from message entries to a file store, add a replay window, or serve stored images from disk. ULT-166 owns that long-term design.
+- Do not change how drafts persist images across a reload; `maxStoredImageChars` and inline draft storage stay.
+- Do not change the 2 MiB per-image limit, the 2000 px browser resize, the supported image types, or the 12 MiB action body limit.
+- Do not add a per-message byte total; the app-side guard is 20 images.
+- Do not merge Telegram albums into one message.
+- Do not apply the image budget to compaction, summary or other model calls outside `GenerationTask`.
+
+**Files:**
+- `shared/protocol.ts`: `maxImages` and the web submit image reference type.
+- `web/`: composer upload-before-submit, the SDK upload command, upload failure handling, submit references.
+- `server/`: submit validation with the model limit and the core request-budget policy.
+- `extensions/web/`: image upload route, submit resolution, route body limits, staged upload cleanup.
+- `extensions/messages/`: forwarding image limit and its README if it names a number.
+- `extensions/telegram/`: photo limit, photo selection helper and README.
+- `docs/extensions/channel-host.md`: channel image contract.
+- `docs/architecture/core-and-extensions.md`: the image-budget policy and its reason.
+
+## Decisions
+
+1. Direction: staged image upload plus a request-time `inputLimits` budget (Option D). ULT-166 is the epic for Option A, the long-term fix. [user]
+2. App-side per-message guard: 20 images. [user]
+3. History over the model's image budget: replace the oldest history images with text in that request only, moving the cut in batches; a new message whose own images exceed the budget stops with an error before the provider call. [user]
+4. Upload transport: a core web-channel command beside `submit`, reached through the SDK, not an extension action. [user]
+
+## Choices I made
+
+- Upload each image when Send runs, not when it is attached. Drafts keep their current inline storage and reload behavior.
+- Keep the same Pi image blocks in entries, so transcript previews, forwarding, question cards, branch first messages and Telegram stay as today.
+- Replace each omitted image block with a text block reading `[Earlier image omitted]`.
+- Keep the budget policy in the core so every conversation gets it; the implementation chooses how the hook is installed.
+- Treat `maxRequestBytes` against the serialized `messages` the hook receives, and let the provider be the final check of the full request.
+- A staged upload reference lives 10 minutes, is consumed by a successful submit, stays for retry after a failed submit, and is cleared on expiry or server open.
+- Capture the run's model from `AgentDoc` on its first request in task memo, so a model change during an active run applies on the next run.
+- Do the fail-fast check at submit in `conversation-host` against the model selected then; the request hook never throws to stop a request.
+- State the core image-budget policy and its reason in `docs/architecture/core-and-extensions.md`.
+- The work spans `shared/`, `web/`, `server/` and three extensions (more than three modules). It stays one task because the user chose Option D as one minimal-change task and put only the long-term Option A work in the ULT-166 epic.
+<!-- SECTION:PLAN:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #306028
+
+Research for ULT-165, requested by the user: upstream latest, other agents and gateways, and a review by an Opus 5.5 subagent of the options.
+
+- Upstream `HazAT/ultimate` `main` (18 Dec 2026) still sets `maxImages = 4` in `shared/protocol.ts` and `server/api.ts`, with the 12 MB media body limit. No open PR or issue changes it. Its attachments extension uploads files up to 8 MB, and a `GenerationTask.beforeRequest` hook reads audio files from the attachments folder into native audio parts for models that accept audio; the message keeps only the path.
+- Pi 1.9.0 has no per-message image count. `pi-ai` model data carries `inputLimits.images` (`maxPerMessage`, `maxPerRequest`, `maxRequestBytes`): Anthropic 100/600 images and 32 MiB request, Google 3600 and 20 MiB, OpenAI 1500 and 512 MiB, Bedrock `maxPerMessage` 20. `pi-durable` `tools/image-processor.js` reads only `inputLimits.images.resize`, and Ultimate reads no `inputLimits`.
+- Peers: Hermes Agent stores images by SHA-256 under `native-inputs/<sha256>/` with text rows naming the path, builds data-URL parts at request time, replays a few recent images (default 3) in batches for prompt-cache stability, retires old tool-result screenshots at provider limits (20 images if any image is over 2000 px, else 100; 24 MB image budget), and shrinks images after a provider 413. Nanobot streams uploads to `/api/attachments` (default 4 per message, 6 MiB per file, 24 MiB total), stores data URLs at `data/session-images/<sha256>` with `image_attachment` references, and reloads them at request time. Codex stores images content-addressed in SQLite; Open WebUI stores file links and converts them at request time; Cline and Roo Code allow 20 images per message; Goose allows 10; OpenCode uses `uri` attachments (`file://` or `data:`) with image normalization and no count cap.
+- Opus 5.5 subagent review (`anthropic/claude-opus-5-5`, 18 Dec 2026): Option B removes the cap and is safe for previews and forwarding, but the four-image cap was also an accidental guard against provider limits. Option A is the right long-term design but an epic (storage, previews, forwarding, question cards, Telegram, retention, replay). Option C rejected: it keeps a cap, does not fix the draft storage limit (`maxStoredImageChars = 2_000_000` in `web/src/app/draft-images.ts`, about 1.5 MiB of images), and adds no provider guard. Proposed Option D: staged upload through an attachments-style upload action (one image per request, submit names uploads; server stores the same Pi image blocks, so existing previews, forwarding, question cards and Telegram stay), plus a `GenerationTask.beforeRequest` hook that fits images to the model's `inputLimits` (drop oldest images to a text placeholder in batches, fail fast when the new message alone exceeds the budget), and replace the fixed `maxImages` with a sanity cap or a byte total in the channel contract, forwarding and Telegram. Telegram albums are not merged today: each photo is a separate message, so the count cap barely affects Telegram.
+- Open user decisions for Option D: the new per-message guard (no count cap, a sanity cap such as 20, or a byte total); the history-over-budget rule (drop oldest images with a placeholder or stop the turn with an error); whether D is one task or an epic (staged upload first, request budget second); whether Telegram album merging joins the work.
+
+Refinement in progress, #306028
+
+- The investigation requested by the user is recorded as backlog doc-4: `backlog/docs/investigations/doc-4 - Images-on-a-message-the-four-image-limit-and-alternatives.md` (commit `aee0bf413` in `/repo/src`). It holds the current code facts, upstream latest, Pi `inputLimits`, provider documentation, Hermes, Nanobot, the other agents, the options and the Opus 5.5 subagent review and results.
+- User direction (18 Dec 2026, #306028): do Option D first as the minimal change, and create an epic for Option D. The exact scope of the minimal change and which task is the epic are not settled yet.
+
+Refinement in progress, #306028
+
+- User clarification (18 Dec 2026, #306028): the epic is for Option A, the long-term fix. Created ULT-166, type `epic`, "Store message images as files and load them at request time", with the Option A outcome and links to ULT-165 and doc-4. ULT-165 remains the task for the minimal change, Option D (staged image upload plus request-time `inputLimits` budget).
+- Still open for ULT-165 before the draft: the per-message image guard (no count cap with a byte total, a count cap such as 20, or no guard beyond the model budget), and the history-over-budget rule (replace the oldest images with text or stop the turn).
+
+Refinement in progress, #306028
+
+- Decision (user, 18 Dec 2026, #306028): the app-side per-message image guard becomes a sanity cap of 20 images. It replaces `maxImages = 4` in the composer, the channel host contract, forwarding and Telegram. Each image stays at 2 MiB. The request-time `inputLimits` budget still drops older history images and fails fast when a new message exceeds the model's limit.
+
+Refinement in progress, #306028
+
+- Decision (user, 18 Dec 2026, #306028): when a model request would exceed the model's `inputLimits` because of images in earlier turns, the `beforeRequest` hook replaces the oldest history images with a short text placeholder in that request only, moving the cut in batches so the prompt-cache prefix stays stable. Stored entries and the transcript keep every image. A new message whose own images exceed the model's budget stops with an error before the provider call.
+
+Refinement in progress, #306028
+
+Independent refinement review of Draft 1 (`/home/node/refine/ULT-165/draft-1.md`) by the `refinement-review` subagent (model `openai-codex/gpt-6.1-terra`) returned 8 minor findings, 1 excess-detail finding and 7 questions.
+
+Settled findings for Draft 2:
+- The check for the separate uploads moves to the composer, and the route check keeps resolution and stored order (criterion 2 split).
+- The failed-send check covers both upload and submit failures and asserts text, images and error (criterion 6).
+- Forwarding, `ask_user` and branch first messages each get a check on the shared limit (criterion 8).
+- Count and byte limits are tested separately, naming which oldest images disappear and which newest remain (criterion 9); each of `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` gets its own fail-fast check with no stored input and no model request (criterion 12).
+- One fast harness test runs a real generation request with the core budget policy installed (new criterion).
+- Telegram photo selection gets a fast check for the cap of 20 (new criterion).
+- `maxRequestBytes` is measured on the serialized `messages` the hook receives; the provider remains the final check of the full request. If removing every image still leaves the request over a limit, the provider error shows as today.
+- A staged upload reference lives 10 minutes, is removed on a successful submit or expiry, and stays for retry after a failed submit.
+- The budget hook takes the run's model from `AgentDoc` on the run's first request and keeps it in task memo for later requests of that run; a model change applies to the next run. The fail-fast check at submit uses the model selected then.
+- The policy covers conversation generation requests (`GenerationTask`), not compaction or other model calls. The hook never throws to stop a request; the submit check is the fail-fast boundary.
+- Excess detail removed: no required hook-installation analogy or internal placement in the task. Add `docs/architecture/core-and-extensions.md` to Files with a criterion for the core image-budget policy and its reason.
+- Open design question to the user: the upload transport is a core web-channel `/api/*` command beside `submit`, or an extension action in a core-tier extension (the Action pattern in `docs/architecture/patterns.md`).
+
+Refinement in progress, #306028
+
+## Draft 2 (unapproved), #306028
+
+# ULT-165 — Upload each image separately and fit model requests to model image limits
+
+## Problem
+
+A message can carry at most four images. All images ride inside the JSON body of one web submit request. `extensions/web/routes.ts` caps that body at 12 MiB, and four 2 MiB images already take about 10.7 MiB in base64. The composer refuses the fifth image with `Attach up to 4 images.`. The channel host, image forwarding, `ask_user`, branch first messages and Telegram use the same `maxImages = 4`.
+
+Pi's model data carries per-model image limits (`maxPerMessage`, `maxPerRequest`, `maxRequestBytes` in `inputLimits.images` and `inputLimits.maxRequestBytes`), but Ultimate reads none of them. A long history can therefore send more images or bytes than the selected model accepts.
+
+**Why:** User: "there seems to be a limit on four attachments or at least four images on a message. Is there a reason for that?" and "Okay, let's create a task to find an alternative way because this is really not good." Success: a message carries up to 20 images, image bytes no longer share the submit body limit, and each conversation generation request stays within the selected model's image limits.
+
+## Outcome
+
+A message carries up to 20 images, each uploaded in its own request, and every conversation generation request replaces old images with text in that request only to stay within the model's image limits.
+
+## Approach
+
+- **Upload transport:** the composer uploads each attached image in its own request when Send runs. The call is a core web-channel command in `extensions/web/routes.ts`, beside `/api/conversations/:id/submit`, exposed through the SDK like `api.submit`. Each upload returns a short-lived random reference. The submit request carries text and references only. The web route resolves the references into the existing `InputImage` list for `conversation-host`. `conversation-host` validates each image as today (supported MIME, canonical base64, 2 MiB decoded) and stores the same Pi `image` blocks in the entry. Channel adapters keep sending base64 images in process through the channel host contract.
+- **Staged references:** an upload reference works only through the admitted web channel, lives 10 minutes, and is removed after a successful submit or on expiry. A failed submit keeps its references for retry. A server open clears old staged uploads.
+- **Cap:** `maxImages = 20` in `shared/protocol.ts`. The composer refuses the 21st image with `Attach up to 20 images.`. The channel host refuses more than 20 with `At most 20 images`. Forwarding, `ask_user`, branch first messages and Telegram use 20.
+- **Request budget:** a core generation policy, in `server/`, receives each `GenerationTask` request copy before the provider call. It reads the run's model from `AgentDoc` on the first request of the run and keeps that model in task memo for later requests of the same run. With the model's `inputLimits`, it replaces the oldest image blocks in the request copy with a text block `[Earlier image omitted]` until the request fits `maxPerRequest` and the serialized `messages` fit `maxRequestBytes`, keeping the newest images. The cut moves in batches of at least two images so one new image does not rewrite the cached prefix. Images in user messages and tool results count. Stored entries and the transcript keep every image. The provider remains the final check of the full request; if removing every image still leaves the request over a limit, the provider error shows as today. The policy covers `GenerationTask` requests only, not compaction or other model calls.
+- **Fail fast:** a submit whose own images exceed the conversation model's `inputLimits` is refused before the message is stored: count against `maxPerMessage` and `maxPerRequest`, and serialized image bytes against `maxRequestBytes`. The error names the model's limit and no model call runs. The check uses the model selected at submit and runs in `conversation-host`, so web and channel submissions share it.
+- **Docs:** `docs/extensions/channel-host.md` and `extensions/telegram/README.md` state the cap of 20 images. `docs/architecture/core-and-extensions.md` states the core image-budget policy and its reason.
+
+## Scope
+
+**Size:** one branch.
+
+**Non-goals:**
+- Do not move images from message entries to a file store, add a replay window, or serve stored images from disk. ULT-166 owns that long-term design.
+- Do not change how drafts persist images across a reload; `maxStoredImageChars` and inline draft storage stay.
+- Do not change the 2 MiB per-image limit, the 2000 px browser resize, the supported image types, or the 12 MiB action body limit.
+- Do not add a per-message byte total; the app-side guard is 20 images.
+- Do not merge Telegram albums into one message.
+- Do not apply the image budget to compaction, summary or other model calls outside `GenerationTask`.
+
+**Files:**
+- `shared/protocol.ts`: `maxImages` and the web submit image reference type.
+- `web/`: composer upload-before-submit, the SDK upload command, upload failure handling, submit references.
+- `server/`: submit validation with the model limit and the core request-budget policy.
+- `extensions/web/`: image upload route, submit resolution, route body limits, staged upload cleanup.
+- `extensions/messages/`: forwarding image limit and its README if it names a number.
+- `extensions/telegram/`: photo limit, photo selection helper and README.
+- `docs/extensions/channel-host.md`: channel image contract.
+- `docs/architecture/core-and-extensions.md`: the image-budget policy and its reason.
+
+## Decisions
+
+1. Direction: staged image upload plus a request-time `inputLimits` budget (Option D). ULT-166 is the epic for Option A, the long-term fix. [user]
+2. App-side per-message guard: 20 images. [user]
+3. History over the model's image budget: replace the oldest history images with text in that request only, moving the cut in batches; a new message whose own images exceed the budget stops with an error before the provider call. [user]
+4. Upload transport: a core web-channel command beside `submit`, reached through the SDK, not an extension action. [user]
+
+## Choices I made
+
+- Upload each image when Send runs, not when it is attached. Drafts keep their current inline storage and reload behavior.
+- Keep the same Pi image blocks in entries, so transcript previews, forwarding, question cards, branch first messages and Telegram stay as today.
+- Replace each omitted image block with a text block reading `[Earlier image omitted]`.
+- Keep the budget policy in the core so every conversation gets it; the implementation chooses how the hook is installed.
+- Treat `maxRequestBytes` against the serialized `messages` the hook receives, and let the provider be the final check of the full request.
+- A staged upload reference lives 10 minutes, is consumed by a successful submit, stays for retry after a failed submit, and is cleared on expiry or server open.
+- Capture the run's model from `AgentDoc` on its first request in task memo, so a model change during an active run applies on the next run.
+- Do the fail-fast check at submit in `conversation-host` against the model selected then; the request hook never throws to stop a request.
+- State the core image-budget policy and its reason in `docs/architecture/core-and-extensions.md`.
+
+## Acceptance criteria
+
+1. The composer accepts up to 20 images and refuses the 21st with `Attach up to 20 images.`. Check: one fast test over the composer attach flow with 21 images: 20 attach and the error is `Attach up to 20 images.`.
+2. On Send, the composer uploads each image in its own request and the submit carries references, not image bytes. Check: one fast composer test with three images: the test sees three upload requests, one submit request, and a submit body with three references and no image data.
+3. The web route resolves upload references and stores the image blocks. Check: one fast test over the web routes uploads five 2 MiB images one at a time (about 13.4 MiB in base64, over the old 12 MiB submit body limit), submits their five references, and finds five Pi image blocks in order in the stored entry.
+4. An unsupported image type or malformed base64 is refused with the existing validation error, and an image over 2 MiB decoded is refused with `Image exceeds 2 MiB`; no message is stored. Check: one fast test over the upload and submit path with each bad input.
+5. A staged reference works for a retry after a failed submit, is removed after a successful submit, and is refused once expired. Check: one fast test over the upload and submit path: a failed submit keeps the reference for a retry, a successful submit consumes it, and an expired reference fails with an error and stores no message.
+6. An image-only message and a text-plus-image message still store the same Pi blocks in order and keep them after the server reopens. Check: one fast test over the upload and submit path with both message shapes and a reopened harness.
+7. `/skill:` expansion and images queued as steer or follow-up keep their Pi image blocks. Check: the existing fast tests for skill expansion with an image and for queued steer and follow-up, updated to the upload-then-submit path, pass.
+8. A failed upload or a failed submit keeps the draft's text and images and shows the error. Check: one fast composer test for each failure: the text, images and error remain in the draft.
+9. The channel host accepts 20 images and refuses 21 with `At most 20 images`. Check: one fast test over the channel host submit: 20 images are accepted with image blocks and 21 are rejected with `At most 20 images`.
+10. Image forwarding, `ask_user` and branch first messages allow an entry with 20 images and refuse 21 with `images: entry <id> has 21 images; at most 20 go along`. Check: fast tests over message forwarding, `ask_user` images and branch start: 20 images succeed and 21 are refused with that text.
+11. Telegram takes up to 20 photos from one message and skips later photos. Check: one fast test of Telegram's photo selection with 21 image attachments returns 20 images and skips the rest.
+12. A request over the model's `maxPerRequest` replaces the oldest image blocks with `[Earlier image omitted]` in that request copy until the count fits, keeps the newest images, and leaves the stored entry with every image. Check: one fast test over the budget policy with a count limit: the request has the exact oldest images replaced and the newest kept, and the history entry keeps all images.
+13. A request over the model's `maxRequestBytes` replaces the oldest image blocks until the serialized `messages` fit the limit, keeps the newest images, and leaves the stored entry with every image. When the text alone already exceeds the limit, every image is replaced and the provider call continues unchanged. Check: one fast test over the budget policy with a byte limit: the serialized messages fit the limit and the newest images remain; a text-only over-limit request has every image replaced.
+14. The cut moves in batches: when a request first exceeds the model's image count by one image, more than one oldest image is replaced, and adding one newer image does not replace another older image. Check: one fast test over the policy with a count limit: the first over-limit request replaces more than one oldest image, and one new image leaves that replaced set unchanged.
+15. Images in tool results count toward the budget. Check: one fast test over the policy with an old tool-result image and a newer user image: the old tool-result image becomes `[Earlier image omitted]` and the newer user image stays.
+16. The core budget policy runs on a real generation request. Check: one fast harness test with the policy installed, a model that has `inputLimits` and a history with images: the captured provider request contains `[Earlier image omitted]` for the oldest images and fits the limit, and the stored entry keeps every image.
+17. A submit whose own images exceed the model's `inputLimits` is refused before storage with an error naming the model's limit, and no model request runs. Check: fast tests over submit for each of `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` separately: the submit fails with the limit error, no entry is written, and the faux model receives no request.
+18. A model without `inputLimits` keeps every image unchanged in its request. Check: one fast test over the policy with a model that has no `inputLimits`: the messages come back unchanged.
+19. The documents state the changed contract and policy. Check: read `docs/extensions/channel-host.md`, `extensions/telegram/README.md` and `docs/architecture/core-and-extensions.md`: the first says up to 20 images, the second says up to 20 images, and the third states that message entries keep the Pi image blocks and a core generation policy fits request copies to the selected model's `inputLimits`, with the reason.
+20. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+## Refinement review
+
+Independent review of Draft 1 by the `refinement-review` subagent (model `openai-codex/gpt-6.1-terra`), and how each finding moved into Draft 2.
+
+### Evidence gaps
+1. Criterion 2 could not prove the composer sends separate uploads or references. Fixed: Draft 2 splits it. Criterion 2 is a fast composer test that sees three upload requests, one submit request and a submit body with references and no image data; criterion 3 keeps the route test for resolving references and stored order.
+2. Criterion 6 covered an upload failure only. Fixed: criterion 8 tests a failed upload and a failed submit, and asserts the draft's text, images and error remain.
+3. Criterion 8 could not prove `ask_user` and branch first messages. Fixed: criterion 10 tests message forwarding, `ask_user` images and branch start separately for 20 accepted and 21 refused.
+4. Criterion 9 did not separate count and byte limits or name which images change. Fixed: criteria 12 and 13 test count and bytes separately, name the oldest images replaced and the newest kept.
+5. Criterion 12 did not prove each limit or that nothing is stored. Fixed: criterion 17 tests `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` separately and asserts no entry is written and no faux model request runs.
+6. Criteria 9 to 13 could pass without the installed hook. Fixed: criterion 16 adds a fast harness test over a real generation request with the core policy installed.
+7. Telegram had no check. Fixed: criterion 11 adds a fast test of Telegram's photo selection with 21 attachments producing 20 images.
+8. Criterion 1 needs an attach-flow fixture, not static rendering. Fixed: criterion 1 names the composer attach flow; the check drives the attach path rather than static markup.
+Verified: every check in Draft 2 is a pre-submission fast test or an observation of documents; none is a post-landing check.
+
+### Documentation
+1. Patterns conflict: a browser-fetched upload route against the Action rule in `docs/architecture/patterns.md`. User decision (message 3016): use a core web-channel command beside `/api/conversations/:id/submit`, exposed through the SDK like `api.submit`. No change to `patterns.md`: `docs/extensions/sdk.md` and `extensions/web/README.md` describe these core `/api/*` commands; the Action rule stays for extension server code. Draft 2 Decision 4 and Approach state the choice; criteria 2 and 3 check it.
+2. `docs/architecture/core-and-extensions.md` missing the policy and reason. Fixed: Draft 2 Files names the page and criterion 19 checks it states that entries keep Pi image blocks and a core generation policy fits request copies to the model's inputLimits, with the reason.
+3. The channel contract and Telegram README: fixed in Draft 2 Files and criterion 19.
+
+### Gaps
+1. `maxRequestBytes` is a provider-request limit but the hook sees `messages`. Fixed: Draft 2 Approach and Choices measure the serialized `messages` the hook receives and name the provider as the final check of the full request; criterion 13 checks the message budget.
+2. History or text alone exceeds a limit. Fixed: Draft 2 Approach and criterion 13 replace every removable image and leave remaining over-limit provider errors as today.
+3. Upload ownership and lifetime. Fixed: Draft 2 Approach and Choices limit a reference to the admitted web channel for 10 minutes, consume it on successful submit, keep it for retry after a failed submit, and clear it on expiry or server open; criterion 5 tests it.
+4. Model governing a queued or mid-run input. Fixed: Draft 2 Choices and Approach read the run's model from `AgentDoc` on the run's first request and keep it in task memo for that run; a model change applies on the next run. Criterion 16 covers the installed policy on a real generation request; the mid-run model change is an edge settled by this choice.
+5. "Every model request" overstated coverage. Fixed: Draft 2 Outcome, Approach and Non-goals limit the policy to `GenerationTask` conversation requests, not compaction or other model calls.
+6. A thrown hook error cannot stop the request because Pi catches hook errors. Fixed: Draft 2 Approach and Choices state that the hook never throws to stop a request and the submit check is the fail-fast boundary; criterion 17 checks the refusal with no model request.
+
+### Excess detail
+Remove the hook-installation analogy and internal placement. Fixed: Draft 2 Approach states the policy behavior and core ownership only; Choices leaves the hook installation to the implementer.
+
+No user decision remains open before approval.
+
+Refinement in progress, #306028
+
+Draft 2 addition, same draft `Draft 2 (unapproved), #306028`: under Choices I made, add: "The work spans `shared/`, `web/`, `server/` and three extensions (more than three modules). It stays one task because the user chose Option D as one minimal-change task and put only the long-term Option A work in the ULT-166 epic."
+
+Approved by the user on 18 December 2026 in #306028. Draft label: `Draft 2 (unapproved), #306028`.
+
+Rejected:
+- Rejected: Option A (file store and request-time load) for this task: the right long-term design, but an epic. It is ULT-166.
+- Rejected: Option B (staged upload only): it removes the provider guard the four-image cap accidentally provided; Option D adds the request-budget policy.
+- Rejected: Option C (raise limits only): it keeps a cap, adds no provider guard, and leaves `maxStoredImageChars`.
+- Rejected: an extension action for the browser upload: the user chose a core web-channel command beside `submit` (message 3016).
+
+Refinement review outcome (independent `refinement-review` subagent, model `openai-codex/gpt-6.1-terra`, on Draft 1; full report in the Draft 2 note):
+- Composer separate uploads were only in a route check: fixed; criterion 2 is a fast composer test and criterion 3 keeps the route check.
+- Upload failure check lacked submit failure and draft retention: fixed; criterion 8 covers both failures and asserts text, images and error remain.
+- `ask_user` and branch paths lacked checks: fixed; criterion 10 covers forwarding, `ask_user` and branch start.
+- Count and byte budgets were not separated: fixed; criteria 12 and 13 test each limit and name the images replaced and kept.
+- Fail-fast check did not prove each limit or absence of storage: fixed; criterion 17 tests `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` separately with no entry and no model request.
+- Policy wiring was unproven: fixed; criterion 16 adds a real generation harness test with the policy installed.
+- Telegram had no check: fixed; criterion 11 tests its photo selection with 21 attachments.
+- Criterion 1 needed an attach-flow fixture: fixed; criterion 1 uses the composer attach flow, not static markup.
+- Patterns conflict (browser route vs Action rule): user chose a core web-channel command beside `/api/conversations/:id/submit` through the SDK (message 3016); Decision 4, Approach and criteria 2 and 3 record it. No `patterns.md` change: `docs/extensions/sdk.md` and `extensions/web/README.md` describe the core `/api/*` commands; the Action rule stays for extension server code.
+- `docs/architecture/core-and-extensions.md` missing the policy: fixed; Files includes it and criterion 19 checks it.
+- `maxRequestBytes` measured on messages while the provider limit covers the full payload: fixed; Approach and Choices narrow the measurement to serialized `messages` and name the provider as the final check in criterion 13.
+- History or text alone over a limit: fixed; Approach and criterion 13 replace every image and leave remaining provider errors as today.
+- Upload reference lifetime and ownership: fixed; Approach, Choices and criterion 5 set 10 minutes, admitted web channel use, consume on success, retry after failure, and clear on expiry or open.
+- Model governing a run: fixed; Approach and Choices capture the run's model from `AgentDoc` in task memo on the first request; criterion 16 covers the installed policy, and a mid-run model change is an edge settled by the choice.
+- "Every model request" overstated: fixed; Outcome, Approach and Non-goals limit the policy to `GenerationTask` conversation requests.
+- Hook errors cannot stop a request because Pi catches them: fixed; Approach and Choices make the submit check the fail-fast boundary and state the hook never throws to stop a request; criterion 17 tests no model call.
+- Excess hook-installation detail: removed; Approach states the behavior and core ownership, and Choices leaves installation to the implementer.
+<!-- SECTION:NOTES:END -->
