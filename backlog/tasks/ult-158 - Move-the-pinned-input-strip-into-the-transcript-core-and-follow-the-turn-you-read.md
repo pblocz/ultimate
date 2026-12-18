@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T02:13:56Z'
+updated_date: '2026-12-18T02:15:04Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -284,6 +284,35 @@ Landing audit #297763 checked b44574e: blocked.
 - Criterion 19: met. The notes record the measured preview values: at the bottom the strip shows Seventh turn; at the older reply it shows Fourth turn; at the top it is absent. For the three clicks they record row top 158.25 against pinned bottom 158 (diff 0.25), row top 120 against 120 (diff 0), and row top 158.5 against 158 (diff 0.5), each with the strip keeping that input. The named screenshots exist in backlog/assets/ULT-158/, and ULT-158-dark-desktop-click-middle.png shows the Fourth turn row directly below the strip.
 - Criterion 20: met. The Review sections of #297425 in the task notes cover bb27c7705..36c3b1dd6 and the follow-up 36c3b1dd6..b44574e9, so the reviewed ranges end at the tip. No P0 to P2 finding exists. Each P3 finding has a result, and the fixed-in commit b44574e is in the range from the target to the tip.
 - tsconfig.web.json: extra file. The areas of the Files list do not cover it. The change adds lib/plain.ts to the include list of the web type-check, and the task notes state no scope change for it.
+
+---
+
+author: landing-audit
+created: 2026-12-18T02:15:04Z
+
+---
+
+Landing audit #297763 checked 377dce9: passed.
+- Criterion 1: met. Audit #297763 checked commit b44574e. I compared git diff b44574e...377dce9f on test/web/input-strip.test.ts and web/src/app/input-strip.tsx: the commit only rewraps lines and changes no assertion for the row positions at 40, 100, 90 and line+0.5 or line+1.
+- Criterion 2: met. Audit #297763 checked commit b44574e. The commit since it only reformats test/web/input-strip.test.ts; the test that places the rows below the line and asserts no strip is unchanged.
+- Criterion 3: met. Audit #297763 checked commit b44574e. The commit since it only reformats test/web/input-strip.test.ts; the test that removes the newest row and sets its height to 0 is unchanged.
+- Criterion 4: met. Audit #297763 checked commit b44574e. I compared the diff on test/web/input-strip.test.ts and web/src/app/input-strip.tsx: the click event payload, the aria-label and the shown input are unchanged. The event object is only rewrapped.
+- Criterion 5: met. Audit #297763 checked commit b44574e. The commit since it only reformats test/web/input-strip.test.ts; the title and text assertions for the long Markdown input are unchanged.
+- Criterion 6: met. Audit #297763 checked commit b44574e. The commit since it only reformats test/web/input-strip.test.ts; the assertions for You, the words, the skill form, 1 image, 2 files and the neutral row are unchanged.
+- Criterion 7: met. Audit #297763 checked commit b44574e. I compared git diff b44574e...377dce9f on extensions/messages/test/web/input-strip.test.ts: the change is line wrapping only; You, the plain words and data-tint="none" are still asserted.
+- Criterion 8: met. Audit #297763 checked commit b44574e. The commit since it only reformats extensions/messages/test/web/input-strip.test.ts and extensions/messages/web.tsx did not change; the assertions for the three senders, the accents, the mail icon and the words are unchanged.
+- Criterion 9: met. Audit #297763 checked commit b44574e. The commit since it only reformats the provision lookup in extensions/subagents/test/web/input-strip.test.ts; the assertions for the sender, brand tint, bot icon and body are unchanged.
+- Criterion 10: met. Audit #297763 checked commit b44574e. The commit since it only reformats the provision lookup in extensions/workspaces/test/web/input-strip.test.ts; the assertions for the label, the three tones and their icons are unchanged.
+- Criterion 11: met. Audit #297763 checked commit b44574e. The commit since it only reformats the provision lookup in extensions/automations/test/web/input-strip.test.ts; the assertions for the name, fired, the text, the success classes and the dot are unchanged.
+- Criterion 12: met. Audit #297763 checked commit b44574e. The commit since it only reformats test/web/input-strip.test.ts; the system row test for watchdog.quiet and the lander report is unchanged.
+- Criterion 13: met. Audit #297763 checked commit b44574e. The commit since it only reformats test/web/input-strip.test.ts; the combined test of the four installed providers and the no data-extension-error assertion are unchanged.
+- Criterion 14: met. Audit #297763 checked commit b44574e. The commit since it only reformats test/plain.test.ts and keeps all nine tests. I ran the grep again at this tip: it prints nothing on extensions/messages/ui.tsx and extensions/messages/plain.ts (exit 1).
+- Criterion 15: met. Audit #297763 checked commit b44574e. No file that this criterion rests on changed. I ran the checks again at this tip: extensions/last-user/ does not exist and grep -rn "last-user" over extensions web lib shared docs test prints no match.
+- Criterion 16: met. Audit #297763 checked commit b44574e. No documentation file changed since it, so the matches and the absences recorded there still hold.
+- Criterion 17: met. Audit #297763 checked commit b44574e. No preview screenshot and no task note that this criterion rests on changed since it.
+- Criterion 18: met. Audit #297763 checked commit b44574e. The notes and screenshots are unchanged, and the commit since it only reformats the ordering test in test/web/input-strip.test.ts.
+- Criterion 19: met. Audit #297763 checked commit b44574e. The measured preview values and screenshots are unchanged, and the commit since it only reformats web/src/app/reveal.ts and test/web/reveal.test.ts with no change to the 0.5 px landing.
+- Criterion 20: met. The task notes hold a new Review follow-up of #297425 with the range b44574e..377dce9f6, which covers the new tip, so the reviewed ranges end at 377dce9f6. It reports APPROVED with no P0 to P2 finding; the P3 findings are fixed, closed by the notes or accepted.
 
 ---
 <!-- COMMENTS:END -->
