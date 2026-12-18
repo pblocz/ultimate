@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:30:22Z'
+updated_date: '2026-12-18T13:30:54Z'
 labels:
   - ui
 milestone: m-6
@@ -308,6 +308,12 @@ Decisions: none
 
 Review follow-up, #304593, range 12bba2a5e..2064fee49: APPROVED
 - No open findings. The P3 line length is fixed. Reviews now cover c771882b7..2064fee49.
+Decisions: none
+
+Landing check fix: the first submit of 2064fee49 failed `pnpm check` on formatting in `test/web/composer.test.ts`. Ran `pnpm exec vp check --fix test/web/composer.test.ts` (no warnings, lint errors or type errors), reran `pnpm test --run test/web/composer.test.ts` (10 passed), and committed 8c5e35d10, which reflows one object literal only. Tip is now 8c5e35d10.
+
+Review follow-up, #304593, range 2064fee49..8c5e35d10: APPROVED
+- No open findings. The commit reflows one test object literal only. Reviews now cover c771882b7..8c5e35d10.
 Decisions: none
 <!-- SECTION:NOTES:END -->
 
