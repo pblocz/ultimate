@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T13:16:26Z'
+updated_date: '2026-12-18T13:18:23Z'
 labels:
   - ledger
   - skills
@@ -876,3 +876,35 @@ Drift: `AGENTS.md` also states "A parent that groups work has type `epic`", beca
 Checks: `pnpm exec vp fmt --check` on the changed files passed. Mutation: not run, no source file changed.
 Review: not run, the branch changes no source file.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T13:18:23Z
+
+---
+
+Landing audit #303454 checked 2438625: passed.
+- Criterion 1: met. Commit 243862566 adds the Levels section to extensions/backlog/skills/refine-task/SKILL.md: a milestone is a theme with no order; an epic is one outcome over more than one branch, with no branch of its own and its order from the children's dependencies; a task is one outcome that one implementation branch builds and lands.
+- Criterion 2: met. The same section says the epic uses the type that the project instructions name for a parent that groups work, such as `epic`, and that each other type (such as `bug` or `docs`) gives the kind of a task, not its level.
+- Criterion 3: met. The Signals section defines a module as a part of the code with its own owner and boundary, gives the examples a package, a service and an extension folder, says the project instructions can define a module and set another count, and gives the reason: more to review and more ways for the checks to fail.
+- Criterion 4: met. The added lines under extensions/backlog/skills/ hold no "owner folder", no Ultimate module definition and no audit numbers. Each status or type name in them, such as `In progress`, `To refine` and `To implement`, appears beside its role or as an example.
+- Criterion 5: met. The Signals section names parts with clearly different concerns as a second signal, tells the agent to judge the cut as well as the count, and gives the example that a mechanical change across many modules, such as a rename, stays one task.
+- Criterion 6: met. The A valid cut section defines a valid cut (each child can land and work alone, or the parts have clearly different concerns), says that without one the agent refines one task and states why under Choices I made, and defines a spike as a task whose outcome is the answer.
+- Criterion 7: met. The When to check section names the check after Step 1, in Step 3 when the scope grows and in Step 6, with the split as its own question with the proposed children. The only split ask needs a valid cut. A cut in a child's refinement makes sibling children under the same epic.
+- Criterion 8: met. extensions/backlog/skills/refine-task/assets/epic-plan.md holds Problem, Outcome, Children (title, one-line outcome, order), Non-goals and Decisions, and states that an epic has no acceptance criteria.
+- Criterion 9: met. references/epics.md section 2 saves the epic plan in the notes with a draft label first, then the summary with the children, their parent, their order and that the approval covers them, the owner module of each child, and that the epic has no code and no test. The card lists the four options with their effects.
+- Criterion 10: met. references/epics.md section 3 creates each child with `parent` set to the epic, in the default status, with the part of the user's words that it covers and its one-line outcome. It sets the approved order as dependencies.
+- Criterion 11: met. references/epics.md section 3 writes the children first and the epic last (grouping type, plan, work-in-progress status, notes with the rejected cuts), reads the task after each write, and states that the epic keeps its milestone, dependencies and dependents.
+- Criterion 12: met. references/epics.md section 4 continues this conversation with Step 1 for the first child on refine here. Request refinement starts the branch as Approve and request implementation does, with the ledger checkout as `path`, and asks the starter when the `branch` tool is not offered or fails.
+- Criterion 13: met. extensions/backlog/skills/ledger/SKILL.md step 3 adds the An epic bullet: no branch of its own, the work-in-progress status (`In progress`) instead of the status that starts an implementation branch and why, and children refined and implemented one at a time.
+- Criterion 14: met. AGENTS.md adds the Size check in refinement bullet: a module is an extension and the files in it; each core code folder (`server/`, `web/`, `lib/`, `shared/`, `agents/`, `bin/`, `lint/`) is one module; documentation and tests do not count; the signal starts at three modules. It holds no investigation pointer and no data.
+- Criterion 15: met. docs/workflow.md adds the row "Check the size: split work that spans three or more modules." paired with "What a module is in your project, the count when it is not three, and the type of a parent that groups work."
+- Criterion 16: met. extensions/backlog/README.md describes the three levels, the module signal with the valid cut, and the four epic options. It keeps the eight steps of SKILL.md, lists epic-plan.md and the epic plan reference, and the statuses section says the levels and epics text names each status by its role.
+- Criterion 17: met. The `description` in SKILL.md names the split into an epic and holds 904 characters with its header. SKILL.md has 208 lines, and the Reference Files table has rows for references/epics.md and assets/epic-plan.md that say when to read them.
+- Criterion 18: met. The notes record the trial setup before the first run, scripted answers, question counts and PASS or FAIL for both runs. Case 1 (#302407 changed, #302430 base) wrote no size or split card. Case 2 (#302453 changed, #303103 base on the clean copy) wrote no split card and states under Choices I made why. Case 3 (#303126 changed) wrote 1 split card of 3 and ended at the epic card with the four options; the base run #303149 wrote no split card and no epic card.
+- Criterion 19 (not in the task): met. git diff --name-only shows only Markdown files, and the task notes hold "Review: not run, the branch changes no source file."
+
+---
+<!-- COMMENTS:END -->
