@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T01:42:28Z'
+updated_date: '2026-12-18T10:16:43Z'
 labels:
   - ledger
   - skills
@@ -42,4 +42,6 @@ Source conversation: #295807.
 
 <!-- SECTION:NOTES:BEGIN -->
 Checked the documentation of the parent repository on 2026-12-18 for a definition of the levels of work items. `/repo/docs/` (agent core, installation limits, mutation testing, nightly mutation, prompt context, reply clarity, skills and extensions), `/repo/src/docs/` (including `workflow.md` and the architecture pages) and `/repo/plans/` hold no definition of epic, feature or task, and no rule for the choice of type or for a split. The only rule is in `/workspace/AGENTS.md`: "A parent that groups work has type `epic`." The `triage-task` skill reads the children of an epic and the `branch-work` skill mentions an epic, but neither defines the levels.
+
+Refinement in progress, #296700. User direction (card 2896): the levels and the flow go together. The task must say how the levels are used in refinement, based on evidence of what works and what does not, from the project's own investigation notes on the refinement process and from outside sources. The user's idea: a refinement starts as a planning step. If the refinement finds the work too big, the task stays high level, the refinement creates the child tasks, and a later refinement refines each child. The levels question (epic > task, three levels, or levels plus kind definitions) is open until the investigation reports.
 <!-- SECTION:NOTES:END -->
