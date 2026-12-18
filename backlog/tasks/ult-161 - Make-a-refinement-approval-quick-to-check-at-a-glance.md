@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T10:17:52Z'
+updated_date: '2026-12-18T10:17:59Z'
 labels:
   - ledger
   - skills
@@ -68,4 +68,10 @@ Refinement in progress, #296970
 Refinement review #298243, old drafts in task Notes: Fixed. Label every snapshot unapproved. The approval note identifies the approved snapshot. Only the approved plan and criteria fields and actual approved changes in task notes apply to implementation. A draft is not an approval, a scope change, or a waiver. The README and ledger instructions will explain this. This preserves the existing landing-audit rule that an exception must be an actual user decision or an approved scope change. No audit change.
 
 Refinement review #298243, visuals in draft Notes: Fixed without a scope change. `references/visuals.md` already permits an image link in a draft and keeps task attachments until after approval. Keep previously shown images in the conversation before approval, with a reference from the draft note. Include inline diagrams where applicable. Do not attach an image before approval or add an attachment flow.
+
+Refinement in progress, #296970
+
+Refinement review #298243, remaining findings: Fixed. Put ownership and dependency details in Approach, without a new template field. Put the review findings under existing Gaps, refer to the project's design documents, and raise design conflicts to the user. Name the draft label and task in the card and record that label on approval. Reuse the existing failed-write procedure and withhold the card until the draft is available. Keep the no-user path, for which there is no card. Remove the required trial runs and fixture. State the length target only in the card rule. Inspection covers the changes before submission.
+
+Relationship check: ULT-160 “Define the levels of work items and use them in refinement” also touches the refinement skill. It does not require this change first, and this change does not require it. Keep the Backlog extension milestone. No parent, dependencies, dependents, follow-up tasks, or milestone change.
 <!-- SECTION:NOTES:END -->
