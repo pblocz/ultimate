@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T10:15:02Z'
+updated_date: '2026-12-18T10:16:14Z'
 labels:
   - ledger
   - skills
@@ -48,4 +48,12 @@ Source conversation: #296055.
 Refinement in progress, #296970
 
 User decision: Keep the full draft and refinement review in the Backlog task notes before approval. Show only the short summary in the approval card. The user chose task notes instead of keeping the full draft and review in the refinement conversation (question 2897).
+
+Refinement in progress, #296970
+
+Draft clarification: The new draft note does not add a second place for approved scope. Only approval writes the plan and acceptance criteria fields. A new ask after a Change answer identifies a new draft note so readers can tell which version applies.
+
+Documentation proposal: Update `extensions/backlog/README.md` in implementation. Document why the short card points to the full draft and review in Notes, and explain the refinement reviewer's check of module ownership and new dependencies. The README describes the shipped workflow, so this cannot land before the workflow change.
+
+Draft fix (visuals): Keep inline diagrams in the draft note. If a visual was already shown in the conversation, point to it from the note. Keep the existing approval-time rule for attaching approved images to the task.
 <!-- SECTION:NOTES:END -->
