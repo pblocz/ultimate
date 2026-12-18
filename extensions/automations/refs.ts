@@ -45,6 +45,8 @@ export const RunAction = actionRef<Id, Run>('automations', 'run')
 export const DeleteAction = actionRef<Id, Id>('automations', 'delete')
 /** The fires kept for an automation, oldest first. */
 export const RunsAction = actionRef<Id, Run[]>('automations', 'runs')
+/** `{ id, run }` → the tail of the run's `output.log`; empty text while the log is missing. */
+export const OutputAction = actionRef<{ id: string; run: string }, string>('automations', 'output')
 
 /** A new automation was recorded. `caller` is the actual conversation, before attribution. */
 export const Created = defineEvent<{ id: string; caller?: number }>('automations.created')

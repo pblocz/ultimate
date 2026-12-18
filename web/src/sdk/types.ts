@@ -26,6 +26,7 @@ export type SlotName =
   | 'transcript.end'
   | 'overlay'
   | 'shell.rail'
+  | 'views.menu'
 
 /**
  * A slot component, optionally with an `id` (used by a slot with a layout map), an `order` (default 0; ties keep
@@ -341,6 +342,11 @@ export interface ComposerMode {
   files?: boolean
   /** The mode runs its own model: the conversation's missing model does not stop Send. */
   ownModel?: boolean
+  /**
+   * The mode starts something from an empty draft: Send stays enabled and calls `send('')`, and shows `icon` with
+   * `label` as its accessible label and title. A missing conversation model blocks only a draft with text.
+   */
+  emptySend?: { label: string; icon?: ComponentType<{ className?: string }> }
   /** Why Send is off in this mode. */
   blocked?: string
   send: (text: string) => Promise<unknown>

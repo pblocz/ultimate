@@ -52,7 +52,18 @@ it('reads instance.model project over user, defaults to Sol and turns off with n
   const user = (value: unknown) =>
     writeFile(join(userHome, '.ultimate/settings.json'), JSON.stringify(value))
   let project = {}
-  const host = { userHome, projectRoot: userHome, projectSettings: async () => project }
+  const notices: string[] = []
+  const resources = new Map<string, unknown>()
+  const host = {
+    userHome,
+    projectRoot: userHome,
+    projectSettings: async () => project,
+    notice: (message: string) => void notices.push(message),
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+  }
 
   expect(await previewModelSetting(host)).toBe(DEFAULT_PREVIEW_MODEL)
   await user({ instance: { model: 'openai-codex/gpt-6-luna' } })
@@ -60,7 +71,20 @@ it('reads instance.model project over user, defaults to Sol and turns off with n
   project = { instance: { model: null } }
   expect(await previewModelSetting(host)).toBeUndefined()
   project = { instance: { model: 'opus' } }
-  await expect(previewModelSetting(host)).rejects.toThrow('Invalid instance.model')
+  await expect(previewModelSetting(host)).rejects.toThrow(
+    'Invalid instance.model "opus": expected "provider/id" or null',
+  )
+  // A rejected project value does not fall back to the user value, and it reports no notice.
+  expect(notices).toEqual([])
+  for (const invalid of [' a/b', 'a/b ', ['a/b'], 42]) {
+    project = { instance: { model: invalid } }
+    await expect(previewModelSetting(host)).rejects.toThrow('Invalid instance.model')
+  }
+  for (const value of [null, 'x', [], {}]) {
+    project = { instance: value }
+    expect(await previewModelSetting(host)).toBe('openai-codex/gpt-6-luna')
+  }
+  expect(notices).toEqual([])
 
   const options = { home: '/h', project: '/p', userHome: '/u', ownerPid: 1 }
   expect(previewEnv({ ULTIMATE_MODEL: 'a/b' }, options)).not.toHaveProperty('ULTIMATE_MODEL')

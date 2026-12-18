@@ -1,5 +1,6 @@
 `bash` has an optional instrumentation point, `coding-tools.bash` (`BashInstrumentation` in `api.ts`). A provider
-prepares each call's execution and finishes it when the call ends, also after an error or a timeout. The tool takes the
+prepares each call's execution, and its prepare step may be asynchronous. The provider finishes the call when it ends,
+also after an error or a timeout. The tool takes the
 provider when the call starts, so a reload or disable during the call does not change it. A provider failure is logged
 and does not replace the Bash result. `project-git` provides it: commit trailers, the durable event
 `coding-tools.committed` (`refs.ts`) for each commit made through `bash`, and the refusal of interruptible Git
@@ -26,6 +27,20 @@ tail truncation keeps it) as an ordinary result, so the run goes on and the stee
 instead of after the wait. Follow-ups never interrupt. A marked command that changes things (an `install` or `migrate` word, or what the
 instrumentation provider names, such as `git push|commit|merge`) is refused with a hint to split it, so a steer can
 never cut it mid-way.
+
+A bash call whose command holds a `sleep` of 25 s or more fails before it runs (`long-sleep.ts`), with `Refused: this
+command waits with sleep <N>, …` and the right way to wait: `process wait` for a command the agent starts (that sentence
+is left out for an agent without the `process` tool, such as a reviewer), and a poll in one interruptible call with a
+short sleep and a timeout, `until <check>; do sleep 2; done`, for a condition. The check reads the command as words,
+not as text: a `sleep` counts only as a command, at the start or after `;`, `&`, `|`, `(`, a newline or a keyword such
+as `do` or `then`. A `sleep` in quotes, a heredoc, a comment or an argument (`rg "sleep 30"`, `git commit -m "wait with
+sleep 60"`) does not. Durations with a unit count in seconds (`4m` is 240 s), several arguments add up, and `sleep
+infinity` counts as long. The refusal also applies with `interruptible: true` and a `timeout`, since a poll needs no long
+sleep. The tool refuses instead of only advising because guidance alone did not stop agents from blocking a call for
+minutes with `sleep 240; tail log`, also when the work had ended or failed at once. It does not look for other waits
+(`timeout N`, `read -t`, a sleep inside a script that bash runs), for a sleep behind a wrapper or a path (`nohup sleep 60`,
+`/bin/sleep 60`), or for several short sleeps in a row, and it has no flag to allow a long sleep: a fixed wait
+runs as `process run` with `sleep`, then `process wait`.
 
 Any running bash call can be cancelled from its card (the × next to its timer): the user-only action
 `cancel {callId}` (`refs.ts`) records the call in the conversation's durable `coding-tools.cancelled` document, which

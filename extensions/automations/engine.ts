@@ -12,6 +12,7 @@ import { defineEvent, EVENT_FEED } from '@ultimate/shared/events.ts'
 import type { EventRecord } from '@ultimate/shared/events.ts'
 import { Automations, settleRun, usable } from './ledger.ts'
 import { Created, Fired } from './refs.ts'
+import { tailOutput } from './runner.ts'
 import {
   actionOf,
   conditionOf,
@@ -560,6 +561,28 @@ export function engine(host: ExtensionHost) {
     return item(kinds, record)
   }
 
-  return { kinds, Scheduler, fire, open, apply, prepare, change, operate, status, armAll, stopRuns }
+  /** The tail of one kept run's `output.log`: only a record and run the ledger holds reach a file. */
+  async function tail(id: string, runId: string): Promise<string> {
+    const record = (await snapshot())!.automations[id]
+    if (!usable(record)) throw new Error(`Unknown automation: ${id}`)
+    const run = record.runs.find((kept) => kept.id === runId)
+    if (!run) throw new Error(`Unknown run: ${runId}`)
+    return tailOutput(host, record.id, run.id)
+  }
+
+  return {
+    kinds,
+    Scheduler,
+    fire,
+    open,
+    apply,
+    prepare,
+    change,
+    operate,
+    status,
+    tail,
+    armAll,
+    stopRuns,
+  }
 }
 export type { Automation, CreateArgs }

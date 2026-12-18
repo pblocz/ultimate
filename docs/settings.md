@@ -88,7 +88,7 @@ reminder follows the project decision alone, so an undecided project shows it wh
 Model families (⌘K Model families…, which
 opens the Settings page at **Agents & model families**; `extensions/models/README.md`) are kept per project in `~/.ultimate/model-families.json`, with the most recently saved
 ones as the start for projects without their own; a user's `.ultimate/settings.json` `modelFamilies` supplies defaults
-below the recent and project layers. The project's `.ultimate/settings.json` `modelFamilies` is the team's default: it applies over that start, and a person's own families for the project apply over it. `summaryModel` (`"provider/id[:thinking]"`; project over user; without it the
+below the recent and project layers. The project's `.ultimate/settings.json` `modelFamilies` is the team's default: it applies over that start, and a person's own families for the project apply over it. `summaryModel` (`"provider/id[:thinking]"`; project over user; a value that does not parse is ignored in its layer with one notice; without a valid value, the
 summaries family's model, by default the tiny family's `openai-codex/gpt-6-luna:low`)
 pins the model for automatic titles, summaries, reply summaries and feature labels. Set it in either file or with
 the "Summary model…" command, and it applies to the next request. `instance.model`
@@ -103,6 +103,14 @@ agent in a preview (`instance start`) runs on; see `extensions/instance/README.m
 ```
 
 Use the name of an existing resident definition, a conversation ID such as `12`, or `"#12"`. This setting does not select a model or change a conversation's persona. Without the setting, `supercoordinator` supplies its standing coordinator when enabled. An invalid setting reports a notice without falling back to another recipient. An automation that already has its recipients keeps them when the default changes.
+
+`commitTrailers` (`true` or `false`; on unless `false`) removes the `Ultimate-Conversation` trailer from the commits Ultimate adds: commits made through the `bash` tool and the lander's merge commits. Set it in `~/.ultimate/settings.json` or in a trusted project's `.ultimate/settings.json`; the trusted project value overrides the user value. A value that is not a boolean is ignored in its layer, with one notice. The commit events, the Git state chip and the Git panel stay on. The settings files are read on each `bash` call and each landing, so a change needs no restart.
+
+```json
+{
+  "commitTrailers": false
+}
+```
 
 Compaction thresholds come from Pi's settings (`~/.pi/agent/settings.json`, then `<project>/.pi/settings.json`,
 key `compaction`: `enabled`, `reserveTokens`, `keepRecentTokens`) over Pi Durable's defaults (reserve 16k, keep 20k,
@@ -170,6 +178,16 @@ A project's `.ultimate/` applies only once it is chosen: its `extensions/`, the 
 `host.projectSettings()`; the `extensions` extension reads the file only to show what choosing the project would bring. The
 `extensions` extension asks once and its Extensions section changes the choice live. Resources you add to a
 project's `.ultimate/` stay unloaded until that project is local; tests seed the decision in their temporary home.
+
+## Settings layers
+
+Most settings that both the user and a project can set use the layered read in `lib/settings.ts` (`readLayeredSetting`). This is the default way to implement a setting that the user sets and a project overrides. The helper reads the trusted project's `.ultimate/settings.json` first, then `~/.ultimate/settings.json`. A valid project value applies over a valid user value. A value that the key's own parse function rejects counts as unset in its layer: the helper reports one notice for that layer and value while the server runs, then reads the next layer. When neither layer has a valid value, the key uses its default. Each extension keeps its own parse function. A key that needs another behavior can use another pattern, and the helper has two options: `stopAtRejected` stops at the layer that sets the key, so the user value does not apply (`defaultDestination` uses it, so an invalid value never routes work to another recipient), and `quiet` reports no notice when the caller reports the error instead (`instance.model` throws its own error).
+
+Other settings patterns in use today:
+
+- Merge the layers by a rule: `extensions.enable` and `extensions.disable` with `packages`, `mcpServers`, and `modelFamilies` combine the layers with their own rules.
+- Read one layer only: user only: `onboarding`, `watchdog`, `cloud`, `telegram.allow`; project only: `app`, `backlog`, `isolates`, `lander`, `folders`, `trackedRepos`.
+- Keep the setting in another file: Pi's `compaction` settings in `~/.pi/agent/settings.json` and `<project>/.pi/settings.json`, and `~/.ultimate/model-families.json` for `modelFamilies`.
 
 ## Project identity
 

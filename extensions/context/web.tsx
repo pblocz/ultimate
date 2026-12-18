@@ -15,7 +15,7 @@ import type { EntryRecord } from '@/sdk'
 import { ChevronRightIcon, DatabaseZapIcon } from 'lucide-react'
 import { cacheBusts } from '@ultimate/lib/context-usage.ts'
 import type { CacheBust } from '@ultimate/lib/context-usage.ts'
-import { breakdownAt, diffAt, opensContext, ownStart, removesAll, systemOf } from './breakdown.ts'
+import { breakdownAt, diffAt, opensContext, ownStart, systemOf } from './breakdown.ts'
 import type { Diff } from './breakdown.ts'
 import { DiffBody, Header, signed } from './parts.tsx'
 import { PinnedPrompt } from './pinned.tsx'
@@ -85,8 +85,7 @@ function Marker({ id, diff, children }: { id: number; diff: Diff; children: Reac
 
 /**
  * A `pi.system` entry. A context's first one shows nothing: the header above its first input breaks it down. A later
- * one is a quiet marker of what changed, opening to its diff; a remove-all entry right before a reordered re-add
- * belongs to that re-add's marker and shows nothing.
+ * one is a quiet marker of what changed, opening to its diff.
  */
 function SystemEntry({ entry, core }: { entry: EntryRecord; core: ReactNode }) {
   const entries = useTranscript()
@@ -95,7 +94,6 @@ function SystemEntry({ entry, core }: { entry: EntryRecord; core: ReactNode }) {
   const diff = useMemo(() => (index < 0 ? undefined : diffAt(entries, index)), [entries, index])
   if (!systemOf(entry) || !diff) return core
   if (opensContext(entries, index, Math.max(0, ownStart(entries, id)))) return null
-  if (removesAll(entry) && systemOf(entries[index + 1])) return null
   const changes = [
     diff.sections.length > 0 && plural(diff.sections.length, 'section'),
     diff.tools.length > 0 && plural(diff.tools.length, 'tool'),

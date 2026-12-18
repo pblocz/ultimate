@@ -1,6 +1,7 @@
 import { createElement } from 'react'
 import type { ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import type { ConversationId } from '@earendil-works/pi-durable'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { AutomationListItem, KindsSummary } from '../../types.ts'
 
@@ -22,6 +23,15 @@ const shell = vi.hoisted(() => ({
   trackDraft: false,
   draft: undefined as unknown,
   handlers: new Map<string, Simulate>(),
+  expanded: [] as string[],
+  /** Optional live output read answers, and every `useAction` call the panel makes. */
+  liveOutput: undefined as string | undefined,
+  reads: [] as { name: string; args: unknown; enabled?: boolean; every?: number }[],
+  /** Keep component state between renders and record the summary click, to drive fold and unfold. */
+  persistState: false,
+  hookIndex: 0,
+  states: new Map<number, unknown>(),
+  summaryClick: undefined as ((event: { preventDefault: () => void }) => void) | undefined,
 }))
 vi.mock('react', async (original) => {
   const react = await original<typeof import('react')>()
@@ -29,6 +39,22 @@ vi.mock('react', async (original) => {
     ...react,
     // Static rendering reads stores but does not subscribe. Replay only the dialog's reducer.
     useSyncExternalStore: (_subscribe: unknown, get: () => unknown) => get(),
+    useState: <S>(initial: S | (() => S)) => {
+      if (!shell.persistState) return react.useState(initial)
+      const index = shell.hookIndex++
+      if (!shell.states.has(index))
+        shell.states.set(index, typeof initial === 'function' ? (initial as () => S)() : initial)
+      return [
+        shell.states.get(index) as S,
+        (next: S | ((previous: S) => S)) =>
+          shell.states.set(
+            index,
+            typeof next === 'function'
+              ? (next as (previous: S) => S)(shell.states.get(index) as S)
+              : next,
+          ),
+      ]
+    },
     useReducer: <S>(reduce: (state: S, patch: Partial<S>) => S, initial: S) => {
       if (!shell.trackDraft) return react.useReducer(reduce, initial)
       shell.draft ??= initial
@@ -40,7 +66,11 @@ vi.mock('react/jsx-dev-runtime', async (original) => {
   const runtime = await original<typeof import('react/jsx-dev-runtime')>()
   const jsxDEV: typeof runtime.jsxDEV = (...args) => {
     const [type, value] = args
-    const props = value as InteractiveProps
+    const props = value as InteractiveProps & {
+      onClick?: (event: { preventDefault: () => void }) => void
+    }
+    if (type === 'summary' && props.children === 'Output' && props.onClick)
+      shell.summaryClick = props.onClick
     if (shell.trackDraft) {
       const field = props.name ?? props['aria-label']
       if (typeof props.children === 'string' && props.onClick)
@@ -59,16 +89,29 @@ vi.mock('@/sdk', () => ({
   errorMessage: (error: unknown) => String(error),
   formatDuration: (ms: number) => `${Math.round(ms / 1000)}s`,
   formatTime: (date: Date) => date.toISOString(),
-  useAction: (ref: { name: string }, args: unknown, options?: { enabled?: boolean }) => ({
-    data:
-      ref.name === 'kinds'
-        ? shell.kinds
-        : options?.enabled !== false
-          ? shell.describe(args)
-          : undefined,
-  }),
+  useAction: (
+    ref: { name: string },
+    args: unknown,
+    options?: { enabled?: boolean; every?: number },
+  ) => {
+    if (ref.name === 'output') {
+      shell.reads.push({ name: ref.name, args, enabled: options?.enabled, every: options?.every })
+      return { data: shell.liveOutput }
+    }
+    return {
+      data:
+        ref.name === 'kinds'
+          ? shell.kinds
+          : options?.enabled !== false
+            ? shell.describe(args)
+            : undefined,
+    }
+  },
   useConversations: () => [],
-  useExtensionUiState: <T>(_key: string, initial: T) => [initial, () => {}],
+  useExtensionUiState: <T>(key: string, initial: T) => [
+    key === 'expanded' ? (shell.expanded as T) : initial,
+    () => {},
+  ],
   useNow: () => 1_000_000,
   useStore: (select: (state: { ui: object }) => unknown) => select({ ui: {} }),
   useTasks: () => undefined,
@@ -168,7 +211,10 @@ const unknown = {
   words: { trigger: schedule.words.trigger, action: 'not-registered' },
 }
 
-const render = () => renderToStaticMarkup(createElement(AutomationsPanel))
+const render = () => {
+  shell.hookIndex = 0
+  return renderToStaticMarkup(createElement(AutomationsPanel))
+}
 const form = (automation?: AutomationListItem) =>
   renderToStaticMarkup(
     createElement(AutomationForm, {
@@ -187,6 +233,13 @@ beforeEach(() => {
   shell.trackDraft = false
   shell.draft = undefined
   shell.handlers.clear()
+  shell.expanded = []
+  shell.liveOutput = undefined
+  shell.reads = []
+  shell.persistState = false
+  shell.hookIndex = 0
+  shell.states.clear()
+  shell.summaryClick = undefined
 })
 
 it('lists rows worst first with provider words and run state', () => {
@@ -296,6 +349,137 @@ it('creates an automation with the event filter as a key and value', async () =>
       trigger: { kind: 'event', name: 'workspaces.landed', where: { target: 'main' } },
     }),
   )
+})
+
+const scripted: AutomationListItem = {
+  ...schedule,
+  id: 'A3',
+  name: 'Nightly mutation run',
+  trigger: { kind: 'schedule', cron: '0 4 * * *', tz: 'UTC' },
+  words: { trigger: 'at 04:00 (UTC)', action: 'runs a command' },
+  runs: [{ id: 'R3', firedAt: 990_000, outcome: 'running' }],
+}
+const liveRun: AutomationListItem = {
+  ...scripted,
+  runs: [{ id: 'R3', firedAt: 990_000, outcome: 'running' }],
+}
+const endedRun: AutomationListItem = {
+  ...scripted,
+  runs: [
+    {
+      id: 'R3',
+      firedAt: 990_000,
+      finishedAt: 1_000_000,
+      outcome: 'done',
+      exitCode: 0,
+      output: 'PASS test/runner.test.ts',
+    },
+  ],
+}
+
+it('shows the live tail of a running script run and hides an empty Output block', () => {
+  shell.list = [liveRun]
+  shell.expanded = [liveRun.id]
+  shell.persistState = true
+  shell.liveOutput = ''
+  const empty = render()
+  expect(empty).not.toContain('Output</summary>')
+  shell.liveOutput = 'PASS test/runner.test.ts\nStryker is still running'
+  const html = render()
+  expect(html).toMatch(
+    /<details[^>]*\bopen\b[^>]*>\s*<summary[^>]*>Output<\/summary>[\s\S]*Stryker is still running[\s\S]*<\/details>/,
+  )
+  // The live block marks the end with a pulsing caret.
+  expect(html).toMatch(/<pre[^>]*>[\s\S]*animate-pulse-dot[\s\S]*<\/pre>/)
+})
+
+it('reads the live tail each second while open and running, and stops while folded or ended', () => {
+  shell.list = [liveRun]
+  shell.expanded = [liveRun.id]
+  shell.persistState = true
+  shell.liveOutput = 'PASS test/runner.test.ts'
+  render()
+  expect(shell.reads.at(-1)).toEqual({
+    name: 'output',
+    args: { id: liveRun.id, run: 'R3' },
+    enabled: true,
+    every: 1000,
+  })
+  // Fold: the read stops and the block closes, and the click prevents the native toggle.
+  const prevent = vi.fn<() => void>()
+  shell.summaryClick?.({ preventDefault: prevent })
+  expect(prevent).toHaveBeenCalled()
+  shell.reads = []
+  const folded = render()
+  expect(shell.reads.at(-1)?.enabled).toBe(false)
+  expect(folded).not.toMatch(/<details[^>]*\bopen\b/)
+  // Unfold: the read starts again.
+  shell.summaryClick?.({ preventDefault: () => {} })
+  shell.reads = []
+  const open = render()
+  expect(shell.reads.at(-1)?.enabled).toBe(true)
+  expect(open).toMatch(/<details[^>]*\bopen\b/)
+  // The run ends while the user kept it open: the read stops but the block stays open.
+  shell.list = [endedRun]
+  shell.liveOutput = undefined
+  shell.reads = []
+  const kept = render()
+  expect(shell.reads.at(-1)?.enabled).toBe(false)
+  expect(kept).toMatch(/<details[^>]*\bopen\b[^>]*>[\s\S]*Output<\/summary>/)
+  expect(kept).not.toMatch(/<pre[^>]*>[\s\S]*animate-pulse-dot/)
+  // A fresh render of the ended run folds its finished Output.
+  shell.states.clear()
+  shell.reads = []
+  const ended = render()
+  expect(shell.reads.at(-1)?.enabled).toBe(false)
+  expect(ended).toMatch(/<details(?![^>]*\bopen\b)[^>]*>[\s\S]*Output<\/summary>/)
+  expect(ended).not.toMatch(/<pre[^>]*>[\s\S]*animate-pulse-dot/)
+})
+
+it('keeps a finished script run output inside a closed Output block', () => {
+  shell.list = [endedRun]
+  shell.expanded = [endedRun.id]
+  const html = render()
+  expect(html).toMatch(
+    /<details(?![^>]*\bopen\b)[^>]*>\s*<summary[^>]*>Output<\/summary>[\s\S]*PASS test\/runner\.test\.ts[\s\S]*<\/details>/,
+  )
+})
+
+it('renders ANSI colour codes as colours in live and finished script output', () => {
+  const coloured = '\u001b[32mgreen\u001b[39m'
+  shell.list = [liveRun]
+  shell.expanded = [liveRun.id]
+  shell.liveOutput = coloured
+  const live = render()
+  expect(live).toContain('green')
+  expect(live).not.toContain('\u001b')
+  shell.list = [
+    {
+      ...endedRun,
+      runs: [{ ...endedRun.runs[0], output: coloured }],
+    },
+  ]
+  const finished = render()
+  expect(finished).toContain('green')
+  expect(finished).not.toContain('\u001b')
+})
+
+it('shows no Output block and enables no live read for a running conversation run', () => {
+  const conversation: AutomationListItem = {
+    ...schedule,
+    id: 'A4',
+    action: { kind: 'conversation', prompt: 'Check the queue' },
+    words: { trigger: schedule.words.trigger, action: 'starts a conversation' },
+    runs: [{ id: 'R4', firedAt: 990_000, outcome: 'running', conversationId: 7 as ConversationId }],
+  }
+  shell.list = [conversation]
+  shell.expanded = [conversation.id]
+  shell.persistState = true
+  shell.liveOutput = 'must not be shown'
+  const html = render()
+  expect(html).not.toContain('Output</summary>')
+  expect(html).not.toContain('must not be shown')
+  expect(shell.reads.filter((read) => read.enabled)).toEqual([])
 })
 
 it('colours the chip by the worst state and hides it when nothing is active', () => {

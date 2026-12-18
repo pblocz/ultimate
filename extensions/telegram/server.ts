@@ -1,7 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Chat } from 'chat'
-import type { Logger } from 'chat'
 import { UltimateTelegramAdapter } from './adapter.ts'
 import type { TelegramMessage } from '@chat-adapter/telegram'
 import { defineExtension } from '@earendil-works/pi-durable'
@@ -17,6 +16,7 @@ import { imageMimeTypes, maxImageBytes, maxImages } from '@ultimate/shared/proto
 import { address, telegramChannel } from './channel.ts'
 import { commandMetadata, commands, runCommand } from './commands.ts'
 import { ledger, sdkState } from './state.ts'
+import { telegramLogger } from './logger.ts'
 export const reloadOnSettings = true
 export const secrets = [{ name: 'TELEGRAM_BOT_TOKEN', description: 'Token for the Telegram bot' }]
 
@@ -69,19 +69,7 @@ export default function telegram(host: ExtensionHost) {
     }
     try {
       // The SDK may include message bodies or a request URL in its metadata. Log event names only.
-      const logger: Logger = {
-        debug() {},
-        info() {},
-        warn() {
-          host.notice('Telegram: the SDK reported a polling or transport warning.')
-        },
-        error() {
-          host.notice('Telegram: the SDK could not process an update.')
-        },
-        child() {
-          return this
-        },
-      }
+      const logger = telegramLogger(host)
       const adapter = new UltimateTelegramAdapter({
         botToken: token,
         mode: 'polling',
@@ -95,6 +83,7 @@ export default function telegram(host: ExtensionHost) {
           dropPendingUpdates: false,
         },
         logger,
+        onPollingSuccess: logger.pollingSucceeded,
       })
       const state = ledger(host.harness(), bot)
       const stopping = new AbortController()

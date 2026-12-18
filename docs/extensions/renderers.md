@@ -177,12 +177,14 @@ as fallback. These renderers can use `useTranscript()` for the shown conversatio
 `workspaces` uses this to replace the composer of a lander's conversation, which is its landing log, with one line
 saying what it is.
 To let the user send elsewhere, provide the SDK's `ComposerModes` point: return a `ComposerMode` (`id`, `label`,
-`placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `blocked`) for the
-composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles it with a
-bare Tab in the editor; while a mode is chosen, Enter and the send button call its `send(text)` with the same draft,
-error and sending states, and a success clears the draft and returns to Normal. A chosen mode no provider offers any
-more blocks Send until the user chooses again; it never falls back to Normal. Inline images never go along; uploaded
-files go as their paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (`lineage.branch`
+`placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `emptySend`, `blocked`)
+for the composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles
+it with a bare Tab in the editor; while a mode is chosen, Enter and the send button call its `send(text)` with the same
+draft, error and sending states, and a success clears the draft and returns to Normal. With `emptySend: { label, icon }`
+the mode also sends an empty draft: Send stays enabled, calls `send('')`, and shows `icon` with `label` as its
+accessible label and title; a missing conversation model blocks only a draft with text. A chosen mode no provider
+offers any more blocks Send until the user chooses again; it never falls back to Normal. Inline images never go along;
+uploaded files go as their paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (`lineage.branch`
 uses this). A renderer can still wrap `core` in
 `<ComposerRedirect to={{ placeholder, send }}>` to redirect unconditionally; the mode switch hides while it does. Only
 the shown conversation's composer takes typing shortcuts (Escape, Shift+Tab); a scoped one does not.

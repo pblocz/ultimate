@@ -74,7 +74,9 @@ export { Fold, useFold } from '../app/fold.tsx'
 /** A message's footer as the transcript shows it: details such as usage, time, copy and a reference link. */
 export { MessageActions } from '../app/message-actions.tsx'
 /** A turn of the user's as the transcript shows a typed one; `text` gives the words a delivered message carries. */
-export { UserText, UserView } from '../app/user-turn.tsx'
+export { skillInput, textOf, UserText, UserView } from '../app/user-turn.tsx'
+/** Splits attachment reference lines out of a user message's text. */
+export { splitAttachments } from '../app/attachments.ts'
 export { useTranscriptScroll } from '../app/transcript.tsx'
 /** Renders with the values other extensions provide for your point, or through them (`Rendered`); see `definePoint`. */
 export { AllProvided, Provided, Rendered } from '../app/boundary.tsx'

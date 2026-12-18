@@ -3,6 +3,7 @@ import {
   ArrowDownIcon,
   ArrowLeftIcon,
   CheckIcon,
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleAlertIcon,
@@ -15,7 +16,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { ReactNode } from 'react'
+import type { PointerEvent as ReactPointerEvent, ReactNode } from 'react'
 import { MessageResponse } from '@/components/ai/message'
 import { Button } from '@/components/ui/button'
 import {
@@ -24,6 +25,7 @@ import {
   Conversation,
   defineWebExtension,
   Dock,
+  errorMessage,
   Header,
   provide,
   StatusLine,
@@ -42,6 +44,7 @@ import {
   ArchiveTaskAction,
   AuditReportsDoc,
   BoardAction,
+  EditTaskAction,
   RemoveMilestoneAction,
   TaskAction,
 } from './refs.ts'
@@ -214,14 +217,47 @@ function MilestoneRow({
   )
 }
 
+/** A quiet chip that opens a list: the detail view's Status and Milestone choices. */
+function ChipChoice({
+  label,
+  value,
+  onChange,
+  disabled,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  disabled?: boolean
+  children: ReactNode
+}) {
+  return (
+    <span className="relative inline-flex min-w-0 items-center">
+      <select
+        aria-label={label}
+        className="min-w-0 cursor-pointer appearance-none rounded bg-muted py-0.5 pr-5 pl-1.5 outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60"
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        value={value}
+      >
+        {children}
+      </select>
+      <ChevronDownIcon className="pointer-events-none absolute right-1 size-3 text-muted-foreground" />
+    </span>
+  )
+}
+
 function TaskMeta({
   task,
   relations,
   milestone,
+  children,
 }: {
   task: TaskSummary
   relations?: TaskRelations
   milestone?: MilestoneRef
+  /** The detail view's Milestone choice, in place of the read-only milestone text of a card. */
+  children?: ReactNode
 }) {
   const ac = `${task.acceptanceCriteriaCompleted}/${task.acceptanceCriteriaCount}`
   return (
@@ -232,7 +268,8 @@ function TaskMeta({
         <span className="sr-only"> acceptance criteria complete</span>
       </span>
       <TaskMarks relations={relations} />
-      {milestone && (
+      {children}
+      {!children && milestone && (
         <span
           className="inline-flex min-w-0 items-start gap-1"
           title={milestone.missing ? `Milestone ${milestone.label} is not in the ledger` : undefined}
@@ -380,29 +417,78 @@ function useBoardView(statuses: string[]) {
 
 type BoardViewState = ReturnType<typeof useBoardView>
 
+/** Where a status column sits on the page, in viewport pixels: the drag finds the column under the pointer from these. */
+type ColumnBounds = { status: string; left: number; top: number; right: number; bottom: number }
+
+/** How far the pointer moves before a press on a card becomes a drag, so a plain click still opens the task. */
+const DRAG_THRESHOLD = 4
+
+/** The bounds of each status column the layout shows: a column the phone layout hides has none. */
+function columnBounds(
+  statuses: string[],
+  elements: Map<string, HTMLElement | null>,
+): ColumnBounds[] {
+  return statuses.flatMap((status) => {
+    const rect = elements.get(status)?.getBoundingClientRect()
+    if (!rect || rect.width === 0 || rect.height === 0) return []
+    return [{ status, left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom }]
+  })
+}
+
+/** The status of the column under the pointer, when it is another column than the card's own. */
+function dropTargetAt(bounds: ColumnBounds[], from: string, x: number, y: number) {
+  const box = bounds.find(
+    (item) => x >= item.left && x <= item.right && y >= item.top && y <= item.bottom,
+  )
+  if (!box || box.status === from) return null
+  return box.status
+}
+
+/** A card that is being dragged follows the pointer with a small tilt and a shadow. */
+type DragView = {
+  task: BoardTask
+  milestones: Milestone[]
+  x: number
+  y: number
+  /** The status column under the pointer that would take the drop, or null over its own column or none. */
+  over: string | null
+}
+
 function Card({
   task,
   milestone,
   open,
   onStart,
+  onPointerDown,
+  faded,
   restoreFocus,
 }: {
   task: BoardTask
   milestone?: MilestoneRef
   open: () => void
   onStart?: (task: TaskSummary) => void
+  onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void
+  /** The card that is being dragged stays in its column, faded. */
+  faded?: boolean
   restoreFocus: (button: HTMLButtonElement | null) => void
 }) {
   return (
-    <div className="group/card relative rounded-md border border-border/70 bg-card transition-colors hover:border-brand/50 hover:bg-accent/50 focus-within:border-brand/50">
+    <div
+      className={cn(
+        'group/card relative rounded-md border border-border/70 bg-card transition-colors hover:border-brand/50 hover:bg-accent/50 focus-within:border-brand/50',
+        faded && 'opacity-40',
+      )}
+      data-card={task.id}
+    >
       <button
         className={cn(
-          'block w-full cursor-pointer rounded-md px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'block w-full cursor-pointer rounded-md px-2.5 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring @min-[42rem]:touch-none',
           // The branch control of the ID row takes the space its lines would reach.
           onStart && 'pr-9',
         )}
         data-open-task={task.id}
         onClick={open}
+        onPointerDown={onPointerDown}
         ref={restoreFocus}
         type="button"
       >
@@ -442,6 +528,26 @@ function Card({
           <GitBranchPlusIcon className="size-3.5" />
         </button>
       )}
+    </div>
+  )
+}
+
+/** The card the pointer carries while it drags: a small tilt and a shadow, in the column's width. */
+function DragGhost({ drag }: { drag: DragView }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none fixed z-50 w-56 max-w-[80vw] rotate-2 rounded-md shadow-xl"
+      data-drag-card={drag.task.id}
+      inert
+      style={{ left: drag.x + 10, top: drag.y + 10 }}
+    >
+      <Card
+        milestone={milestoneOf(drag.task.milestone, drag.milestones)}
+        open={() => {}}
+        restoreFocus={() => {}}
+        task={drag.task}
+      />
     </div>
   )
 }
@@ -556,6 +662,10 @@ function Column({
   workflow,
   open,
   onStart,
+  onPointerDown,
+  draggingId,
+  dropTarget,
+  registerColumn,
   onToggleFold,
   onExpand,
   restoreFocus,
@@ -569,6 +679,12 @@ function Column({
   workflow: Workflow
   open: (id: string) => void
   onStart: (task: TaskSummary) => void
+  onPointerDown: (task: BoardTask, event: ReactPointerEvent<HTMLButtonElement>) => void
+  /** The card the pointer drags, which stays faded in its own column. */
+  draggingId: string | undefined
+  /** The pointer drags a card over this column, which would move it here. */
+  dropTarget: boolean
+  registerColumn: (element: HTMLElement | null) => void
   onToggleFold: () => void
   onExpand: () => void
   restoreFocus: (id: string, button: HTMLButtonElement | null) => void
@@ -578,7 +694,8 @@ function Column({
   return (
     <section
       className={cn(
-        'flex-col rounded-lg border border-border/70 bg-card/40',
+        'flex-col rounded-lg border bg-card/40 transition-colors',
+        dropTarget ? 'border-brand' : 'border-border/70',
         chosen ? 'flex' : 'hidden @min-[42rem]:flex',
         folded
           ? '@min-[42rem]:w-[34px] @min-[42rem]:flex-none'
@@ -587,6 +704,7 @@ function Column({
       )}
       data-count={cards.length}
       data-status={status}
+      ref={registerColumn}
     >
       {folded && (
         <button
@@ -626,6 +744,11 @@ function Column({
           </button>
         </span>
       </h2>
+      {dropTarget && !folded && (
+        <p className="border-b border-border/70 px-3 py-2 font-mono text-[11px] text-brand">
+          Drop to move to {status}
+        </p>
+      )}
       {cards.length === 0 ? (
         <p
           className={cn(
@@ -641,8 +764,10 @@ function Column({
             {shown.map((task) => (
               <li className="min-w-0" key={task.id}>
                 <Card
+                  faded={draggingId === task.id}
                   milestone={milestoneOf(task.milestone, milestones)}
                   open={() => open(task.id)}
+                  onPointerDown={(event) => onPointerDown(task, event)}
                   onStart={startable(task.status, workflow) ? onStart : undefined}
                   restoreFocus={(button) => restoreFocus(task.id, button)}
                   task={task}
@@ -684,6 +809,80 @@ function BoardView({
 }) {
   const { tasks, statuses, milestones } = board
   const matching = matchingTasks(tasks, milestones, view.text, view.milestone)
+  const columns = useRef(new Map<string, HTMLElement | null>())
+  // A drag that ends suppresses the click the browser sends next, so a dropped card never opens the task.
+  const suppressClick = useRef(false)
+  const [dragging, setDragging] = useState<DragView | null>(null)
+  const showTask = (id: string) => {
+    if (suppressClick.current) {
+      suppressClick.current = false
+      return
+    }
+    open(id)
+  }
+  const writeStatus = (task: BoardTask, status: string) => {
+    api
+      .action(EditTaskAction, { id: task.id, status })
+      .then(onWrote)
+      .catch((error: unknown) => {
+        store.notify({ level: 'error', message: errorMessage(error) })
+      })
+  }
+  /**
+   * A press on a card follows the pointer as a drag across the columns. A release over another column writes that
+   * column's status; a release on its own column or outside every column writes nothing.
+   */
+  const startDrag = (task: BoardTask, event: ReactPointerEvent<HTMLButtonElement>) => {
+    suppressClick.current = false
+    if (event.button !== 0) return
+    const bounds = columnBounds(statuses, columns.current)
+    // The phone tab layout shows one column at a time, so no second column can take a drop.
+    if (bounds.length < 2) return
+    const startX = event.clientX
+    const startY = event.clientY
+    const pointerId = event.pointerId
+    const session = { task, from: task.status, bounds, active: false }
+    const move = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== pointerId) return
+      const x = moveEvent.clientX
+      const y = moveEvent.clientY
+      if (!session.active) {
+        if (Math.hypot(x - startX, y - startY) < DRAG_THRESHOLD) return
+        session.active = true
+      }
+      moveEvent.preventDefault()
+      setDragging({
+        task,
+        milestones,
+        x,
+        y,
+        over: dropTargetAt(session.bounds, session.from, x, y),
+      })
+    }
+    const finish = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== pointerId) return
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', cancel)
+      if (!session.active) return
+      suppressClick.current = true
+      setDragging(null)
+      const target = dropTargetAt(session.bounds, session.from, upEvent.clientX, upEvent.clientY)
+      if (target) writeStatus(task, target)
+    }
+    const cancel = (cancelEvent: PointerEvent) => {
+      if (cancelEvent.pointerId !== pointerId) return
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', finish)
+      window.removeEventListener('pointercancel', cancel)
+      if (!session.active) return
+      suppressClick.current = true
+      setDragging(null)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', finish)
+    window.addEventListener('pointercancel', cancel)
+  }
   return (
     <>
       {tasks.length === 0 ? (
@@ -716,14 +915,18 @@ function BoardView({
               <Column
                 cards={matching.filter((task) => task.status === status)}
                 chosen={view.chosen === status}
+                draggingId={dragging?.task.id}
+                dropTarget={dragging?.over === status}
                 expanded={view.expanded.includes(status)}
                 folded={view.folded.includes(status)}
                 key={status}
                 milestones={milestones}
                 onExpand={() => view.expand(status)}
+                onPointerDown={startDrag}
                 onStart={onStart}
                 onToggleFold={() => view.toggleFold(status)}
-                open={open}
+                open={showTask}
+                registerColumn={(element) => columns.current.set(status, element)}
                 restoreFocus={restoreFocus}
                 status={status}
                 workflow={board.workflow}
@@ -732,6 +935,7 @@ function BoardView({
           </div>
         </>
       )}
+      {dragging && <DragGhost drag={dragging} />}
       <Milestones items={milestones} onAdd={onAddMilestone} onWrote={onWrote} />
     </>
   )
@@ -784,6 +988,7 @@ function DetailView({
   board,
   live,
   back,
+  onEdit,
   onStart,
   onArchive,
 }: {
@@ -791,6 +996,7 @@ function DetailView({
   board?: Board
   live: boolean
   back: () => void
+  onEdit: (result: WriteResult) => void
   onStart: (task: TaskSummary) => void
   onArchive: (result: WriteResult) => void
 }) {
@@ -801,11 +1007,25 @@ function DetailView({
   })
   const [archiving, setArchiving] = useState(false)
   const { pending, failure, run } = useWrite(onArchive)
+  const {
+    pending: statusPending,
+    failure: statusFailure,
+    run: runStatus,
+  } = useWrite(onEdit)
+  const {
+    pending: milestonePending,
+    failure: milestoneFailure,
+    run: runMilestone,
+  } = useWrite(onEdit)
   const result = query.data
   const task = result?.state === 'ready' ? result.data : undefined
   // The marks count both relations over the whole ledger, which only the board read has.
   const boardTask = board?.tasks.find((item) => item.id === id)
   const summary = task ?? boardTask
+  const milestones = board?.milestones ?? []
+  const recordedMilestone = summary?.milestone ?? ''
+  const missingMilestone =
+    recordedMilestone !== '' && !milestones.some((item) => item.id === recordedMilestone)
   return (
     <article className="mx-auto max-w-3xl pb-2">
       <Button className="-ml-2 mb-2" onClick={back} size="sm" variant="ghost">
@@ -815,7 +1035,21 @@ function DetailView({
         <div className="mb-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
           <span>{id}</span>
           {summary?.status && (
-            <span className="rounded bg-muted px-1.5 py-0.5">{summary.status}</span>
+            <ChipChoice
+              disabled={statusPending || milestonePending}
+              label="Status"
+              onChange={(next) => {
+                if (next === summary.status) return
+                runStatus(() => api.action(EditTaskAction, { id, status: next }))
+              }}
+              value={summary.status}
+            >
+              {(board?.statuses ?? [summary.status]).map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </ChipChoice>
           )}
           {summary?.type && <TypeChip value={summary.type} />}
           {summary?.priority && <Priority value={summary.priority} />}
@@ -857,11 +1091,36 @@ function DetailView({
           {summary?.title ?? id}
         </h1>
         {summary && (
-          <TaskMeta
-            task={summary}
-            relations={boardTask?.relations}
-            milestone={milestoneOf(summary.milestone, board?.milestones ?? [])}
-          />
+          <TaskMeta relations={boardTask?.relations} task={summary}>
+            <ChipChoice
+              disabled={statusPending || milestonePending}
+              label="Milestone"
+              onChange={(next) =>
+                runMilestone(() =>
+                  api.action(EditTaskAction, { id, milestone: next === '' ? null : next }),
+                )
+              }
+              value={recordedMilestone}
+            >
+              <option value="">None</option>
+              {missingMilestone && <option value={recordedMilestone}>{recordedMilestone}</option>}
+              {milestones.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {`${item.id} ${item.title}`}
+                </option>
+              ))}
+            </ChipChoice>
+          </TaskMeta>
+        )}
+        {statusFailure && (
+          <p className="mt-1 text-[12px] leading-snug text-error" role="alert">
+            {statusFailure}
+          </p>
+        )}
+        {milestoneFailure && (
+          <p className="mt-1 text-[12px] leading-snug text-error" role="alert">
+            {milestoneFailure}
+          </p>
         )}
         {archiving && (
           <div className="mt-3">
@@ -1021,6 +1280,7 @@ function Backlog() {
                   setSelected(null)
                   wrote(done)
                 }}
+                onEdit={wrote}
                 onStart={setStarting}
               />
             ) : (

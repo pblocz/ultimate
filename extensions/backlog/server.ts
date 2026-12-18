@@ -34,6 +34,7 @@ import {
   ArchiveTaskAction,
   BoardAction,
   CreateTaskAction,
+  EditTaskAction,
   LocationAction,
   RemoveMilestoneAction,
   TaskAction,
@@ -530,7 +531,7 @@ export const actions = {
     return { ledger: root, checkout, branch } satisfies LedgerLocation
   }),
 
-  // The four board actions use the CLI. The result carries the commit subject the surface reports.
+  // The board actions use the CLI. The result carries the commit subject the surface reports.
   [CreateTaskAction.name]: implementAction(CreateTaskAction, (args, ctx: Context) => {
     const input = fields(args)
     const title = value(input.title, 'title')
@@ -560,6 +561,37 @@ export const actions = {
       // The task leaves the board into the archive with its ID, its links and its record kept.
       run: (backlog) => backlog('task', 'archive', id),
       subject: () => `Ledger: archive ${id}`,
+    })
+  }),
+
+  [EditTaskAction.name]: implementAction(EditTaskAction, (args, ctx: Context) => {
+    const input = fields(args)
+    const id = taskId(input.id)
+    const status = input.status === undefined ? undefined : value(input.status, 'status')
+    const milestone =
+      input.milestone === undefined
+        ? undefined
+        : input.milestone === null
+          ? null
+          : value(input.milestone, 'milestone')
+    if (status !== undefined) {
+      if (milestone !== undefined)
+        throw new Error('An edit takes a status or a milestone, not both')
+      return write(actionSource(ctx), {
+        run: (backlog) => backlog('task', 'edit', id, '-s', status),
+        subject: () => `Ledger: edit ${id} - status ${status}`,
+      })
+    }
+    if (milestone === undefined) throw new Error('An edit needs a status or a milestone')
+    return write(actionSource(ctx), {
+      run: (backlog) =>
+        backlog(
+          'task',
+          'edit',
+          id,
+          ...(milestone === null ? ['--clear-milestone'] : ['-m', milestone]),
+        ),
+      subject: () => `Ledger: edit ${id} - milestone`,
     })
   }),
 

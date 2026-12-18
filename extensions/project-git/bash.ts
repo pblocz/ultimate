@@ -6,6 +6,7 @@ import type { ToolExecutionApi } from '@earendil-works/pi-durable'
 import type { BashExecution } from '@earendil-works/pi-durable/tools'
 import { Committed } from '@ultimate/ext/coding-tools/api.ts'
 import type { BashInstrumentationService } from '@ultimate/ext/coding-tools/api.ts'
+import { commitTrailers } from '@ultimate/lib/commit-trailers.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { git } from './support/run.ts'
 
@@ -16,8 +17,12 @@ import { git } from './support/run.ts'
  */
 const where = `"$(git symbolic-ref -q --short HEAD)" "$(git rev-parse --show-toplevel)" "$(git rev-parse --path-format=absolute --git-common-dir)"`
 const logCommit = `printf 'commit\\t%s\\t%s\\t%s\\t%s\\n' "$(git rev-parse HEAD)" ${where} 2>/dev/null >> "$ULTIMATE_COMMIT_LOG" || true #`
-const hooks = (conversation: number) => ({
-  'prepare-commit-msg': `git interpret-trailers --in-place --if-exists doNothing --trailer "Ultimate-Conversation: ${conversation}" "$1" #`,
+const hooks = (conversation: number, trailers: boolean): Record<string, string> => ({
+  ...(trailers
+    ? {
+        'prepare-commit-msg': `git interpret-trailers --in-place --if-exists doNothing --trailer "Ultimate-Conversation: ${conversation}" "$1" #`,
+      }
+    : {}),
   'post-commit': logCommit,
   // `git am` and the apply backend of rebase make commits without post-commit.
   'post-applypatch': logCommit,
@@ -28,14 +33,18 @@ const hooks = (conversation: number) => ({
   'post-rewrite': `while read -r old new rest; do printf 'rewrite\\t%s\\t\\t\\t%s\\t%s\\n' "$new" "$(git rev-parse --path-format=absolute --git-common-dir)" "$old"; done 2>/dev/null >> "$ULTIMATE_COMMIT_LOG" || true #`,
 })
 
-/** Install the hooks for bash call `api` in `execution`; they log its commits to `log` when given. */
+/**
+ * Install the hooks for bash call `api` in `execution`; they log its commits to `log` when given, and add the
+ * `Ultimate-Conversation` trailer unless `trailers` is false.
+ */
 export function prepareBash(
   execution: BashExecution,
   api: Pick<ToolExecutionApi, 'conversationId'>,
+  trailers: boolean,
   log?: string,
 ) {
   let count = Number(process.env.GIT_CONFIG_COUNT ?? 0)
-  for (const [event, command] of Object.entries(hooks(api.conversationId))) {
+  for (const [event, command] of Object.entries(hooks(api.conversationId, trailers))) {
     execution.env[`GIT_CONFIG_KEY_${count}`] = `hook.ultimate-${event}.event`
     execution.env[`GIT_CONFIG_VALUE_${count++}`] = event
     execution.env[`GIT_CONFIG_KEY_${count}`] = `hook.ultimate-${event}.command`
@@ -124,14 +133,16 @@ async function madeCommits(path: string, conversation: number) {
   return events
 }
 
-export function trackBashCommits(host: Pick<ExtensionHost, 'emit'>): BashInstrumentationService {
+export function trackBashCommits(
+  host: Pick<ExtensionHost, 'emit' | 'userHome' | 'projectSettings' | 'notice' | 'resource'>,
+): BashInstrumentationService {
   return {
     unsafeCommand: gitChange,
     start(api) {
       // Task IDs can repeat in different projects or on retries. Each invocation has its own log.
       const log = join(tmpdir(), `ultimate-commits-${randomUUID()}.log`)
       return {
-        prepare: (execution) => prepareBash(execution, api, log),
+        prepare: async (execution) => prepareBash(execution, api, await commitTrailers(host), log),
         async finish(context) {
           const commits = await madeCommits(log, api.conversationId)
           if (!commits.length) return

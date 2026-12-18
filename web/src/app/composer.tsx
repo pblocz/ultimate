@@ -40,6 +40,7 @@ import { composerRenderers, inboxRenderer } from '../sdk/registry.ts'
 import { ComposerModes, FileUpload } from '../sdk/types.ts'
 import type { ComposerMode } from '../sdk/types.ts'
 import { composerModes, cyclesMode, nextMode } from './composer-modes.ts'
+import { composerSend } from './composer-send.ts'
 import { column } from './layout.ts'
 import { splitAttachments, withAttachments } from './attachments.ts'
 import { storeFiles, storedFiles, storeImages, storedImages } from './draft-images.ts'
@@ -495,18 +496,28 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
         ...current,
       ])
   }
-  const blocked = loading
-    ? undefined
-    : !legacy && modes.missing
-      ? `${modes.missing} is not available here: choose where to send`
-      : (mode?.blocked ?? (mode?.ownModel ? undefined : blockedBy(agent, models)))
   const empty = !text.trim() && images.length === 0 && files.length === 0
+  const modelBlocked = loading ? undefined : blockedBy(agent, models)
+  const missing = !legacy && modes.missing ? modes.missing : undefined
+  const sendState = composerSend({
+    mode,
+    target: !!target,
+    empty,
+    loading,
+    busy,
+    ...(modelBlocked ? { modelBlocked } : {}),
+    ...(missing ? { missing } : {}),
+    uploading,
+    sending,
+    reading,
+  })
+  const SendIcon = sendState.icon
 
   async function send(whenBusy?: 'steer' | 'followUp') {
     if (
       loading ||
-      empty ||
-      blocked ||
+      !sendState.canSend ||
+      sendState.blocked ||
       uploading ||
       draft.get().sending ||
       pending.current ||
@@ -674,11 +685,11 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
             <span
               className={cn(
                 'truncate font-mono text-[11px]',
-                error || blocked ? 'text-error' : 'text-muted-foreground/70',
+                error || sendState.blocked ? 'text-error' : 'text-muted-foreground/70',
               )}
             >
               {error ??
-                blocked ??
+                sendState.blocked ??
                 (busy && !target ? (
                   <span className="pointer-coarse:hidden">
                     <Kbd>↵</Kbd> steer · <Kbd>{alt} ↵</Kbd> follow-up · <Kbd>esc</Kbd> stop
@@ -723,23 +734,17 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
                 title="Stop (Esc)"
               />
             )}
-            {(!busy || !empty) && (
+            {sendState.shown && (
               <PromptInputSubmit
-                disabled={loading || empty || !!blocked || sending || reading || uploading}
-                aria-label={loading ? 'Loading conversation' : 'Send'}
-                title={
-                  loading
-                    ? 'Loading conversation'
-                    : uploading
-                      ? 'Uploading files…'
-                      : busy && !target
-                        ? 'Steer (Enter)'
-                        : 'Send (Enter)'
-                }
+                disabled={!sendState.enabled}
+                aria-label={sendState.label}
+                title={sendState.title}
                 className={loading ? 'bg-muted text-muted-foreground' : undefined}
               >
                 {loading ? (
                   <LoaderCircleIcon className="size-4 motion-safe:animate-spin" />
+                ) : SendIcon ? (
+                  <SendIcon className="size-4" />
                 ) : undefined}
               </PromptInputSubmit>
             )}

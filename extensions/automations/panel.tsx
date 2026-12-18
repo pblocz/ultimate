@@ -10,6 +10,7 @@ import {
   Trash2Icon,
 } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { AnsiOutput } from '@/components/ai/ansi-output'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -23,6 +24,7 @@ import {
   cn,
   errorMessage,
   formatDuration,
+  useAction,
   useConversations,
   useExtensionUiState,
   useNow,
@@ -54,7 +56,7 @@ import {
   wordsLine,
   worstFirst,
 } from './parts.tsx'
-import { DeleteAction, PauseAction, ResumeAction, RunAction } from './refs.ts'
+import { DeleteAction, OutputAction, PauseAction, ResumeAction, RunAction } from './refs.ts'
 import { RunLabel } from './types.ts'
 import type { Automation, AutomationListItem, Run } from './refs.ts'
 
@@ -114,7 +116,60 @@ function useShown() {
   return visible && (on === 'desktop' ? docked : overlaid)
 }
 
-function RunRow({ run, now }: { run: Run; now: number }) {
+/** A run's output block: live and open while a script run works, folded with its recorded output when it ends. */
+function RunOutput({
+  automationId,
+  run,
+  script,
+  working,
+}: {
+  automationId: string
+  run: Run
+  script: boolean
+  working: boolean
+}) {
+  const [toggled, setToggled] = useState<boolean>()
+  // A script run opens its output while it works; the end of the run folds it unless the user toggled it.
+  const open = toggled ?? (script && working)
+  const live = useAction(
+    OutputAction,
+    { id: automationId, run: run.id },
+    { enabled: script && working && open, every: 1000 },
+  )
+  const output = script && working ? live.data : run.output
+  if (!output) return null
+  return (
+    <details className="pl-4 text-[11px] text-muted-foreground" open={open}>
+      <summary
+        className="cursor-pointer py-0.5 hover:text-foreground"
+        onClick={(event) => {
+          event.preventDefault()
+          setToggled(!open)
+        }}
+      >
+        Output
+      </summary>
+      <pre className="max-h-48 overflow-auto rounded-md bg-terminal px-2 py-1.5 whitespace-pre-wrap wrap-break-word">
+        <AnsiOutput output={output} />
+        {script && working && (
+          <span className="ml-px inline-block h-3.5 w-1.5 animate-pulse-dot bg-brand align-middle" />
+        )}
+      </pre>
+    </details>
+  )
+}
+
+function RunRow({
+  automationId,
+  run,
+  now,
+  script,
+}: {
+  automationId: string
+  run: Run
+  now: number
+  script: boolean
+}) {
   const { conversationId, switchConversation } = useUltimate()
   const child = run.conversationId
   const working = run.outcome === 'running'
@@ -158,14 +213,7 @@ function RunRow({ run, now }: { run: Run; now: number }) {
           </Button>
         )}
       </div>
-      {run.output && (
-        <details className="pl-4 text-[11px] text-muted-foreground">
-          <summary className="cursor-pointer py-0.5 hover:text-foreground">Output</summary>
-          <pre className="max-h-48 overflow-auto rounded-md bg-terminal px-2 py-1.5 whitespace-pre-wrap wrap-break-word">
-            {run.output}
-          </pre>
-        </details>
-      )}
+      <RunOutput automationId={automationId} run={run} script={script} working={working} />
     </li>
   )
 }
@@ -173,7 +221,17 @@ function RunRow({ run, now }: { run: Run; now: number }) {
 const FIRST = 8
 
 /** Past runs, newest first; the server keeps the last 50. */
-function Runs({ runs, now }: { runs: Run[]; now: number }) {
+function Runs({
+  automationId,
+  runs,
+  now,
+  script,
+}: {
+  automationId: string
+  runs: Run[]
+  now: number
+  script: boolean
+}) {
   const [all, setAll] = useState(false)
   if (runs.length === 0)
     return <p className="pb-2 pl-8 text-[12px] text-muted-foreground/80">No runs yet.</p>
@@ -182,7 +240,7 @@ function Runs({ runs, now }: { runs: Run[]; now: number }) {
     <div className="pr-3 pb-2 pl-6">
       <ol aria-label="Runs">
         {(all ? newest : newest.slice(0, FIRST)).map((run) => (
-          <RunRow key={run.id} now={now} run={run} />
+          <RunRow automationId={automationId} key={run.id} now={now} run={run} script={script} />
         ))}
       </ol>
       {newest.length > FIRST && (
@@ -475,7 +533,14 @@ function AutomationRow({
         </div>
       )}
       <ErrorLine error={error} />
-      {expanded && <Runs now={now} runs={automation.runs} />}
+      {expanded && (
+        <Runs
+          automationId={automation.id}
+          now={now}
+          runs={automation.runs}
+          script={automation.action.kind === 'script'}
+        />
+      )}
     </li>
   )
 }

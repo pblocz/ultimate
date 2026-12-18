@@ -139,7 +139,7 @@ it('projects live output without private agent or stream fields', () => {
             { type: 'toolCall', id: 'x', name: 'shell', arguments: { secret: 'hidden' } },
           ],
         } as never,
-        retry: { at: 1, error: 'private error' },
+        retry: { from: 0, at: 1, error: 'private error' },
       },
     },
     34,

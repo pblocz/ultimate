@@ -1,0 +1,328 @@
+<!doctype html>
+<html class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ULT-141 mock · pinned last user message</title>
+    <link rel="stylesheet" href="app-local.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: oklch(0.14 0.003 270); }
+      body { color: var(--foreground); font-family: 'Inter Variable', Inter, system-ui, sans-serif; }
+      .sheet { padding: 26px 30px 36px; width: 1584px; }
+      .sheet > header { display:flex; align-items:baseline; gap:16px; margin-bottom:18px; }
+      .sheet h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+      .sheet .note { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted-foreground); }
+      .sheet h2 { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--muted-foreground); margin: 26px 0 12px; }
+      .grid { display: grid; grid-template-columns: 760px 760px; gap: 20px 24px; }
+      .panel { min-width: 0; }
+      .case-label { font-family: var(--font-mono); font-size: 11.5px; color: var(--brand); margin: 0 0 8px; display:flex; gap:8px; }
+      .case-label b { font-weight: 600; }
+      .case-label span { color: var(--muted-foreground); }
+      .frame { width: 760px; height: 440px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--background); box-shadow: 0 12px 30px -20px rgb(0 0 0 / 0.9); }
+      .log { position: relative; width: 760px; height: 440px; overflow: hidden; background: var(--background); }
+      .pinned { position: absolute; top: 0; left: 12px; width: 736px; padding: 0 24px; z-index: 10; pointer-events: none; }
+      .pin-wrap { pointer-events: auto; background: var(--background); padding: 8px 0 4px; }
+      .prompt-wrap { pointer-events: auto; background: var(--background); padding: 8px 0 4px; }
+      .prompt-wrap + .pin-wrap { padding-top: 0; }
+      .transcript { position: absolute; top: 16px; left: 12px; width: 736px; padding: 0 24px; display: flex; flex-direction: column; gap: 12px; }
+      .one-pin .transcript { top: 48px; }
+      .two-pin .transcript { top: 90px; }
+      .row { min-width: 0; }
+      .pin { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; text-align: left; cursor: pointer; border-radius: calc(var(--radius) - 2px); border: 1px solid color-mix(in oklab, var(--border) 80%, transparent); background: color-mix(in oklab, var(--secondary) 78%, transparent); box-shadow: 0 1px 2px rgb(0 0 0 / 0.18); color: var(--foreground); }
+      .pin:hover { background: var(--accent); }
+      .pin-label { flex: none; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.02em; color: color-mix(in oklab, var(--muted-foreground) 85%, transparent); }
+      .pin-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 1.4; color: color-mix(in oklab, var(--foreground) 92%, transparent); }
+      .pin-icon { flex: none; width: 14px; height: 14px; color: color-mix(in oklab, var(--muted-foreground) 75%, transparent); }
+      .scroll-btn { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); width: 28px; height: 28px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: var(--popover); color: var(--foreground); border: 1px solid var(--input); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+      .scroll-btn svg { width: 14px; height: 14px; }
+      .mini-stack { width: 760px; height: 440px; display: flex; flex-direction: column; gap: 14px; }
+      .mini { position: relative; flex: 1; min-height: 0; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--background); }
+      .mini .log { width: 100%; height: 100%; }
+      .mini .pinned { left: 12px; width: 736px; }
+      .mini .transcript { top: 14px; left: 12px; width: 736px; }
+      .mini-label { position: absolute; right: 10px; bottom: 8px; z-index: 12; font-family: var(--font-mono); font-size: 10px; color: var(--muted-foreground); background: var(--background); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--border); }
+      .phones { display: flex; gap: 30px; align-items: flex-start; }
+      .phone-wrap { width: 390px; }
+      .phone { width: 390px; height: 700px; border: 1px solid var(--border); border-radius: 26px; overflow: hidden; background: var(--background); box-shadow: 0 12px 30px -20px rgb(0 0 0 / 0.9); }
+      .phone .log { width: 390px; height: 700px; }
+      .phone .pinned { left: 0; width: 390px; padding: 0 12px; }
+      .phone .pin-wrap { padding: 10px 0 4px; }
+      .phone .pin { margin-inline: -12px; width: calc(100% + 24px); border-radius: 0; border-inline-width: 0; height: 34px; padding-inline: 12px; box-shadow: none; }
+      .phone .prompt-wrap { padding: 10px 0 4px; }
+      .phone .prompt-wrap + .pin-wrap { padding-top: 0; }
+      .phone .prompt-wrap [data-ui='turn-header'] { margin-inline: -12px; width: auto; max-width: none; border-radius: 0; border-inline-width: 0; }
+      .phone .transcript { top: 16px; left: 0; width: 390px; padding: 0 12px; }
+      .phone .one-pin .transcript { top: 56px; }
+      .phone .two-pin .transcript { top: 96px; }
+      .mini .transcript { top: 14px !important; }
+      .phone .scroll-btn { bottom: 14px; }
+      .mock-note { font-family: var(--font-mono); font-size: 10.5px; color: var(--muted-foreground); margin-top: 6px; }
+      .bubble-row { display:flex; flex-direction:column; gap:8px; }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <header>
+        <h1>ULT-141 mock · last user message pinned at the top</h1>
+        <div class="note">MOCK · dark theme · app CSS · desktop reading column 736 px</div>
+      </header>
+
+      <div class="grid">
+        <!-- Case 1 -->
+        <section class="panel">
+          <div class="case-label"><b>1</b> <span>Scrolled down · short message · branch conversation (no prompt card)</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="last-user-pin" aria-label="Jump to your last message">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">Keep the last user message at the top of the conversation.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>The strip stays at the top while its real row is above the view. It uses the same reading column as the transcript and covers the rows behind it on the page background.</p>
+                      <p>When the reader scrolls back to the message itself, the strip goes away. The real bubble is in view, so there is no duplicate.</p>
+                      <p>A click on the strip brings the message back to the top of the view and stops following the newest row. The reader can then read the message and the reply start from the beginning.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>The pinned prompt card of a top-level conversation sits above the user message strip. Both use the same top area and the same width.</p>
+                      <ul><li>Short messages take one line.</li><li>Long messages end with an ellipsis.</li><li>The strip is a button with a clear action.</li></ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Case 2 -->
+        <section class="panel">
+          <div class="case-label"><b>2</b> <span>Long message · one line with an ellipsis</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="last-user-pin" aria-label="Jump to your last message">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">I want the newest user message to stay at the top of the conversation while I read the reply. Other chats do this so I can keep track of what the agent is replying to when I scroll back, without scrolling up to find my own message every time.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>The full message is in the transcript above. The strip keeps the beginning on one line, which is enough to recognise the prompt; a click moves to the full text.</p>
+                      <p>For a very long message the text cuts at the edge of the strip. The right end has the jump arrow, so the cut does not touch it.</p>
+                      <p>The height of the strip stays the same for every message, so the reading area does not jump as the reader scrolls.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Case 3 -->
+        <section class="panel">
+          <div class="case-label"><b>3</b> <span>Top-level chat · stacked with the pinned prompt card</span></div>
+          <div class="frame">
+            <div class="log two-pin" role="log">
+              <div class="pinned">
+                <div class="prompt-wrap" data-ui="pinned-prompt">
+                  <div data-slot="collapsible" data-state="closed" class="group/context rounded-md border border-border/70 font-mono text-[11.5px] bg-card shadow-sm" data-context-header="start" data-ui="turn-header">
+                    <button aria-expanded="false" data-slot="collapsible-trigger" data-state="closed" type="button" class="flex h-8 w-full cursor-pointer items-center gap-2 px-2.5 text-left text-muted-foreground transition-colors hover:bg-accent/40">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right size-3 shrink-0 text-muted-foreground/70 transition-transform group-data-[state=open]/context:rotate-90" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                      <span aria-hidden="true" class="relative inline-flex shrink-0 items-center justify-center ring-1 ring-inset bg-muted text-muted-foreground ring-border size-4 rounded-[4px] text-[9.5px]" data-agent-mark="agent">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bot size-[60%]" aria-hidden="true"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>
+                      </span>
+                      <span class="shrink-0 text-foreground/90">agent</span>
+                      <span class="min-w-0 flex-1 truncate">· gpt-6-luna · medium</span>
+                      <span class="ml-auto flex min-w-0 items-center gap-2.5 pl-2">
+                        <span class="shrink-0 max-sm:hidden">21 sections · 18 tools · 16 skills</span>
+                        <span aria-hidden="true" class="flex h-1 overflow-hidden rounded-full bg-muted w-20 min-w-6 shrink-[100] max-sm:w-12" data-context-bar="true"><span class="bg-brand/70" style="width: 72%;"></span><span class="bg-brand/35" style="width: 28%;"></span></span>
+                        <span class="shrink-0 text-foreground/85 tabular-nums">26k</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="last-user-pin" aria-label="Jump to your last message">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">Show me some renders of the different cases.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>Both strips stay at the top of the view as the conversation scrolls. The prompt card is first, because it names the agent, its definition and its context. The user message strip sits directly below it.</p>
+                      <p>On a branch conversation the prompt card is absent, so only the user message strip is there.</p>
+                      <p>When the reader moves to the message itself, or scrolls above it to an older turn, the user message strip goes away with its row.</p>
+                      <p>The prompt card keeps its own hide rule: it waits while the start card is on screen, and shows when there is a prompt change to report.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Case 4 -->
+        <section class="panel">
+          <div class="case-label"><b>4</b> <span>No strip when the message is in view, or when the view is above it</span></div>
+          <div class="mini-stack">
+            <div class="mini">
+              <div class="log" role="log">
+                <div class="transcript" data-ui="transcript">
+                  <div class="row">
+                    <div class="group flex w-full flex-col is-user group/message" data-from="user">
+                      <div class="flex min-w-0 max-w-full flex-col gap-2 text-[14px] leading-relaxed group-[.is-user]:rounded-lg group-[.is-user]:border group-[.is-user]:border-border/70 group-[.is-user]:bg-secondary/60 group-[.is-user]:px-3.5 group-[.is-user]:py-2.5">
+                        <p class="break-words whitespace-pre-wrap" style="font-size: 15px; line-height: 1.6;">Keep the last user message at the top of the conversation.</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                      <div class="markdown min-w-0">
+                        <p>The real message is on screen, so there is no strip. Once it scrolls off the top, the strip takes its place.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span class="mini-label">message in view · no strip</span>
+              </div>
+            </div>
+            <div class="mini">
+              <div class="log" role="log">
+                <div class="transcript" data-ui="transcript">
+                  <div class="row">
+                    <div class="group flex w-full flex-col is-user group/message" data-from="user">
+                      <div class="flex min-w-0 max-w-full flex-col gap-2 text-[14px] leading-relaxed group-[.is-user]:rounded-lg group-[.is-user]:border group-[.is-user]:border-border/70 group-[.is-user]:bg-secondary/60 group-[.is-user]:px-3.5 group-[.is-user]:py-2.5">
+                        <p class="break-words whitespace-pre-wrap" style="font-size: 15px; line-height: 1.6;">An earlier request in the same conversation.</p>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="row">
+                    <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                      <div class="markdown min-w-0">
+                        <p>When the reader scrolls up above the last user message, the strip goes away with its row. It does not cover older turns with a message that is below the view.</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <span class="mini-label">view above the last message · no strip</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <h2>Phone width · 390 px</h2>
+      <div class="phones">
+        <div class="phone-wrap">
+          <div class="case-label"><b>5</b> <span>Phone · scrolled down</span></div>
+          <div class="phone">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="last-user-pin" aria-label="Jump to your last message">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">Keep the last user message at the top of the conversation.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>On a phone the strip runs from edge to edge, like the other pinned rows. The text keeps its padding from the screen edge.</p>
+                      <p>It stays one line and keeps the same height, so the reading area does not change as the reader scrolls.</p>
+                      <p>A tap on the strip brings the real message back into view.</p>
+                      <p>When the real message is on screen, the strip hides. When the reader scrolls above the last message, the strip hides too.</p>
+                      <p>The reply continues here so the phone view has enough rows to look like a conversation in progress.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="phone-wrap">
+          <div class="case-label"><b>6</b> <span>Phone · long message and pinned prompt card</span></div>
+          <div class="phone">
+            <div class="log two-pin" role="log">
+              <div class="pinned">
+                <div class="prompt-wrap" data-ui="pinned-prompt">
+                  <div data-slot="collapsible" data-state="closed" class="group/context rounded-md border border-border/70 font-mono text-[11.5px] bg-card shadow-sm" data-context-header="start" data-ui="turn-header">
+                    <button aria-expanded="false" data-slot="collapsible-trigger" data-state="closed" type="button" class="flex h-8 w-full cursor-pointer items-center gap-2 px-2.5 text-left text-muted-foreground transition-colors hover:bg-accent/40">
+                      <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-chevron-right size-3 shrink-0 text-muted-foreground/70 transition-transform group-data-[state=open]/context:rotate-90" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg>
+                      <span aria-hidden="true" class="relative inline-flex shrink-0 items-center justify-center ring-1 ring-inset bg-muted text-muted-foreground ring-border size-4 rounded-[4px] text-[9.5px]" data-agent-mark="agent">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bot size-[60%]" aria-hidden="true"><path d="M12 8V4H8"></path><rect width="16" height="12" x="4" y="8" rx="2"></rect><path d="M2 14h2"></path><path d="M20 14h2"></path><path d="M15 13v2"></path><path d="M9 13v2"></path></svg>
+                      </span>
+                      <span class="shrink-0 text-foreground/90">agent</span>
+                      <span class="min-w-0 flex-1 truncate">· gpt-6-luna</span>
+                      <span class="ml-auto flex min-w-0 items-center gap-2.5 pl-2">
+                        <span class="shrink-0 text-foreground/85 tabular-nums">26k</span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="last-user-pin" aria-label="Jump to your last message">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">I want the newest user message to stay at the top of the conversation while I read the reply. Other chats do this so I can keep track when I scroll back.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="group flex w-full flex-col is-assistant group/message gap-3" data-from="assistant">
+                    <div class="markdown min-w-0">
+                      <p>The long text cuts at the screen edge and keeps the jump arrow on the right.</p>
+                      <p>The prompt card stays above the user message strip on small screens too.</p>
+                      <p>On a phone the prompt card shows the title of the agent and its model, with the token count at the right.</p>
+                      <p>Both strips stay at the top while the reader scrolls the reply. The reading area under them changes as the conversation grows.</p>
+                      <p>A tap on the user message strip jumps back to the full message in the transcript.</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

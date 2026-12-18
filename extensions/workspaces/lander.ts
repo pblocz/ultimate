@@ -15,6 +15,7 @@ import {
 } from '@earendil-works/pi-durable'
 import type { ConversationDocToken, ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import { git } from 'ultimate-project-git-support/run'
+import { commitTrailers } from '@ultimate/lib/commit-trailers.ts'
 import { needsRestart as restartNeeded } from '@ultimate/lib/layers.ts'
 import { runGroup, sweepPidFiles } from '@ultimate/lib/process-group.ts'
 import { landingWeight } from 'ultimate-project-git-support/token-weight'
@@ -150,6 +151,7 @@ export const log = (
 type Host = Pick<
   ExtensionHost,
   | 'home'
+  | 'userHome'
   | 'ultimateRoot'
   | 'harness'
   | 'projectSettings'
@@ -383,12 +385,14 @@ export type LandInput = {
   integrated: string
   /** The submitted tip, named in the merge commit that joins the arrived commits. */
   tip: string
-  /** The submitter, whose trailer that merge commit carries. */
+  /** The submitter, named in the merge commit message and in its trailer. */
   conversationId: number
   /** The submodules this landing moves, if the submission changes any. */
   subs?: LandedSubmodule[]
   /** `lander.queue`: whether a target that moved during the checks starts the whole attempt again. */
   queue: boolean
+  /** Whether the merge of the arrived commits carries the `Ultimate-Conversation` trailer; on unless `false`. */
+  commitTrailers?: boolean
   /** Run `operation` holding the write turn of each path, in order. */
   hold: <T>(paths: string[], operation: () => Promise<T>) => Promise<T>
 }
@@ -412,6 +416,25 @@ export type LandStep =
   /** A commit that arrived conflicts with the submission in `paths`; the target is where it was. */
   | { result: 'conflict'; paths: string[] }
 
+/** The message of the merge that joins a submission to the target; the trailer names the submitter unless off. */
+export function landingMergeMessage(
+  tip: string,
+  conversationId: number,
+  target: string,
+  trailers: boolean,
+) {
+  return `Merge ${tip.slice(0, 7)} from #${conversationId} into ${target}${trailers ? `\n\nUltimate-Conversation: ${conversationId}` : ''}`
+}
+/** The message of the merge that joins the commits which arrived on the target during the checks. */
+export function arrivedMergeMessage(
+  target: string,
+  tip: string,
+  conversationId: number,
+  trailers: boolean,
+) {
+  return `Merge ${target} into ${tip.slice(0, 7)}${trailers ? `\n\nUltimate-Conversation: ${conversationId}` : ''}`
+}
+
 /**
  * The target moved while the checks ran. With the queue on, the attempt starts again on the new tip. With it off, the
  * arrived commits merge into the checked merge and land as they stand. Two cases keep the attempt even with the queue
@@ -419,7 +442,18 @@ export type LandStep =
  * an arrived commit that moves a submodule pointer.
  */
 async function movedTarget(input: LandInput, current: string): Promise<LandStep> {
-  const { source, target, path, base, integrated, tip, conversationId, queue, subs = [] } = input
+  const {
+    source,
+    target,
+    path,
+    base,
+    integrated,
+    tip,
+    conversationId,
+    queue,
+    subs = [],
+    commitTrailers: trailers = true,
+  } = input
   if (queue || subs.length) return { result: 'again' }
   // An earlier attempt fast-forwarded the merge of the arrived commits and stopped before recording it: the target is
   // where that attempt left it, so record the landing it would have. Anything else on top of the checked commit, or a
@@ -451,7 +485,7 @@ async function movedTarget(input: LandInput, current: string): Promise<LandStep>
       'merge',
       '--no-edit',
       '-m',
-      `Merge ${target} into ${tip.slice(0, 7)}\n\nUltimate-Conversation: ${conversationId}`,
+      arrivedMergeMessage(target, tip, conversationId, trailers),
       current,
     )
   } catch (error) {
@@ -1049,6 +1083,7 @@ export function createLander(
         }
         try {
           const settings = landerSettings(place.settings)
+          const trailers = await commitTrailers(host)
           // An earlier lander task fast-forwarded this submission and then ended (a reload or fault before its push):
           // nothing to merge or check again, push exactly what landed and report that landing.
           if (
@@ -1163,8 +1198,8 @@ export function createLander(
               if (
                 await merge(
                   entry.tip,
-                  // The trailer names the conversation a landing in first-parent history came from.
-                  `Merge ${entry.tip.slice(0, 7)} from #${entry.conversationId} into ${target}\n\nUltimate-Conversation: ${entry.conversationId}`,
+                  // The subject names the conversation a landing in first-parent history came from.
+                  landingMergeMessage(entry.tip, entry.conversationId, target, trailers),
                   `it conflicts with ${target} in`,
                   `Merge ${target} into your workspace, resolve, verify and submit again.`,
                 )
@@ -1360,6 +1395,7 @@ export function createLander(
             conversationId: entry.conversationId,
             ...(changed.length ? { subs: changed } : {}),
             queue: settings.queue,
+            commitTrailers: trailers,
             hold: holding,
           })
           if (landing.result === 'conflict')

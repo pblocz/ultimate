@@ -51,6 +51,10 @@ Plain text steers a busy conversation. An idle conversation starts a turn for pl
 
 `/restart` first replies `Restarting…`. After activation, it reports the generation, PID, and build, or an activation failure and rollback. It does not repeat the result after an extension reload. If delivery is uncertain, it records a diagnostic and does not resend the reply.
 
+## Polling warnings
+
+The Chat SDK logs a warning when one polling request fails or reaches its time limit. A recoverable warning goes to the host log only. If polling keeps failing for about a minute, the Inbox shows the notice `Telegram: polling is failing. Check the bot connection and the host logs.`. A successful poll ends the failure run, so a later single warning raises no notice. The extension does not write SDK metadata to the host log or the Inbox, because it can include a request URL with the bot token.
+
 ## Recovery limits
 
 The channel saves the chat binding and input receipts in Pi Durable. A repeated Telegram message does not move to a new conversation after `/clear`. A reply to older work still goes to the chat that sent it. Telegram receives replies to its own inputs, not automation or background results.

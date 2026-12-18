@@ -182,6 +182,13 @@ conversation and moves the `@name` address to it in one transaction. The old con
 the summary model replaces its `@name` title with one naming what it was about. The label records how a conversation
 started, not whether it is standing now: read the `Standing` document for that.
 
+The composer's New pill offers this clear wherever Clear conversation applies: on the current conversation of a
+standing agent and on an ordinary chat, never on a branch, a thread, conversation 1 or an old conversation of a
+standing agent. With text in the draft, Send clears the standing conversation, moves the `@name` address to the fresh
+conversation, sends that text as its first message, and opens it. On an ordinary chat, the fresh chat keeps the
+persona, model and thinking. With an empty draft, Send clears and opens the empty fresh conversation in Normal. On
+both, the old conversation keeps its history in the sidebar.
+
 ## Sidebar and points
 
 `subagents` contributes `subagents.standing` to `sidebar.header`: the standing agents group with each standing row, the

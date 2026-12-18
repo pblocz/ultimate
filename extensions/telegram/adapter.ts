@@ -1,10 +1,19 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { TelegramAdapter } from '@chat-adapter/telegram'
+import type { TelegramAdapterConfig } from '@chat-adapter/telegram'
 
 const requestTimeoutMs = 5_000
 
+type Config = TelegramAdapterConfig & { onPollingSuccess?: () => void }
+
 export class UltimateTelegramAdapter extends TelegramAdapter {
   private readonly outbound = new AsyncLocalStorage<AbortSignal>()
+  private readonly onPollingSuccess: (() => void) | undefined
+
+  constructor(config: Config) {
+    super(config)
+    this.onPollingSuccess = config.onPollingSuccess
+  }
 
   // SDK 4.45 starts typing on receipt. Ultimate instead uses Pi's active submission state.
   protected override startTypingForPrivateMessage() {}
@@ -13,7 +22,7 @@ export class UltimateTelegramAdapter extends TelegramAdapter {
     return this.outbound.run(AbortSignal.any([signal, AbortSignal.timeout(timeout)]), work)
   }
 
-  protected override telegramFetch<T>(
+  protected override async telegramFetch<T>(
     method: string,
     body?: Record<string, unknown> | FormData,
     request?: { signal?: AbortSignal; timeoutMs?: number },
@@ -24,7 +33,9 @@ export class UltimateTelegramAdapter extends TelegramAdapter {
         ? AbortSignal.any([outbound, request.signal])
         : (outbound ?? request?.signal)
     signal?.throwIfAborted()
-    return super.telegramFetch<T>(method, body, { ...request, signal })
+    const result = await super.telegramFetch<T>(method, body, { ...request, signal })
+    if (method === 'getUpdates') this.onPollingSuccess?.()
+    return result
   }
 
   protected override sleep(delay: number, signal?: AbortSignal) {

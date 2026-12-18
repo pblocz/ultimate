@@ -73,7 +73,7 @@ it('adds a pin as the newest one and removes it when the chat is already pinned'
   expect(pinToggle([4, 7], 4)).toEqual([7])
 })
 
-it('reads recentConversations from project settings over user settings and falls back on invalid values', async () => {
+it('reads recentConversations from project settings over user settings and ignores a rejected value in its layer', async () => {
   expect(configuredRecent({})).toBeUndefined()
   expect(configuredRecent({ sidebar: { recentConversations: 3 } })).toBe(3)
   expect(configuredRecent({ sidebar: { recent: 4 } })).toBe(4)
@@ -82,6 +82,7 @@ it('reads recentConversations from project settings over user settings and falls
   const home = mkdtempSync(join(tmpdir(), 'sidebar-settings-'))
   try {
     const notices: string[] = []
+    const resources = new Map<string, unknown>()
     let project: JsonObject = {}
     const host = {
       userHome: home,
@@ -89,25 +90,35 @@ it('reads recentConversations from project settings over user settings and falls
       notice: (message: string) => {
         notices.push(message)
       },
+      resource: <T>(key: string, create: () => T) => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
     }
 
     expect(await recentLimit(host)).toBe(DEFAULT_RECENT)
 
     mkdirSync(join(home, '.ultimate'), { recursive: true })
-    writeFileSync(
-      join(home, '.ultimate/settings.json'),
-      JSON.stringify({ sidebar: { recentConversations: 3 } }),
-    )
+    const userPath = join(home, '.ultimate/settings.json')
+    writeFileSync(userPath, JSON.stringify({ sidebar: { recentConversations: 3 } }))
     expect(await recentLimit(host)).toBe(3)
 
     // Project settings take precedence over user settings, including 0.
     project = { sidebar: { recentConversations: 0 } }
     expect(await recentLimit(host)).toBe(0)
 
-    // Invalid value emits a notice once and falls back to DEFAULT_RECENT.
+    // A rejected project value is ignored in its layer: the user value applies, with one notice.
     project = { sidebar: { recentConversations: -2 } }
+    expect(await recentLimit(host)).toBe(3)
+    expect(notices).toEqual([
+      'Invalid sidebar.recentConversations -2 in project settings: expected a non-negative integer; ignoring it',
+    ])
+
+    // A rejected user value with no valid project value leaves the default.
+    project = {}
+    writeFileSync(userPath, JSON.stringify({ sidebar: { recentConversations: -1 } }))
     expect(await recentLimit(host)).toBe(DEFAULT_RECENT)
-    expect(notices).toHaveLength(1)
+    expect(notices.at(-1)).toContain('in user settings')
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

@@ -36,6 +36,10 @@ title bar the host shows above every surface.
 | `transcript.end`        | After a transcript's last row, before the working line: a turn still forming, such as live speech            |
 | `overlay`               | Always mounted at the root, above every surface: dialogs, toasts, global effects                             |
 | `shell.rail`            | Full-height column at the window's left edge, beside the title bar and every surface; not in a frame         |
+| `views.menu`            | Inside the phone Views menu content, as a column beside the Views grid                                       |
+
+A `views.menu` item renders inside the menu content. It mounts only while the menu is open, and its column takes no
+width while the item renders nothing.
 
 ```tsx
 slots: { 'header.right': [Badge], sidebar: { component: Conversations, order: -1 } }

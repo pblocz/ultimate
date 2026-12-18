@@ -19,12 +19,17 @@ const model = (provider: string, id: string, cost = 1) => ({
 
 async function summaryHost(available: ReturnType<typeof model>[], project = {}) {
   const notices: string[] = []
+  const resources = new Map<string, unknown>()
   return {
     notices,
     host: {
       userHome: await temp('ultimate-setup-'),
       projectSettings: async () => project,
       notice: (message: string) => void notices.push(message),
+      resource: <T>(key: string, create: () => T) => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
       modelRuntime: { getAvailableSnapshot: () => available as never },
     },
   }
@@ -54,6 +59,68 @@ it('never falls back from a summary model the settings name', async () => {
     configured: 'openai-codex/gpt-6-luna',
     source: 'project',
     problem: 'unavailable',
+  })
+})
+
+it('warns about a rejected summaryModel in its layer and names the model that runs', async () => {
+  const base = await checkHost({ logins: ['openai-codex'] })
+  const resources = new Map<string, unknown>()
+  const real = {
+    userHome: base.userHome,
+    projectSettings: async () => ({ summaryModel: 'not a model' }),
+    notice: () => {},
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+    modelRuntime: {
+      getAvailableSnapshot: () => [model('openai-codex', 'gpt-6-luna')] as never,
+    },
+  }
+  const issues = await check({
+    ...base,
+    need: () => ({ summaryModelStatus: () => summaryModelStatus(real) }),
+  } as unknown as Parameters<typeof check>[0])
+  const row = issues.find((issue) => issue.area === 'Summary model')
+  expect(row).toMatchObject({ status: 'warn' })
+  expect(row?.summary).toContain('"not a model"')
+  expect(row?.summary).toContain('project settings')
+  expect(row?.impact).toBe(
+    'Using openai-codex/gpt-6-luna instead for titles, codemode step lines and question cards.',
+  )
+})
+
+it('uses the unavailable wording when a rejected summaryModel leaves no usable model', async () => {
+  const base = await checkHost({ logins: ['openai-codex'] })
+  await mkdir(join(base.userHome, '.ultimate'), { recursive: true })
+  await writeFile(
+    join(base.userHome, '.ultimate/settings.json'),
+    JSON.stringify({ summaryModel: 'openrouter/missing' }),
+  )
+  const resources = new Map<string, unknown>()
+  const real = {
+    userHome: base.userHome,
+    projectSettings: async () => ({ summaryModel: 'not a model' }),
+    notice: () => {},
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+    modelRuntime: {
+      getAvailableSnapshot: () => [model('openai-codex', 'gpt-6-luna')] as never,
+    },
+  }
+  const issues = await check({
+    ...base,
+    need: () => ({ summaryModelStatus: () => summaryModelStatus(real) }),
+  } as unknown as Parameters<typeof check>[0])
+  expect(issues.find((issue) => issue.area === 'Summary model')).toEqual({
+    area: 'Summary model',
+    status: 'warn',
+    summary: 'openrouter/missing: no login here',
+    impact:
+      'Titles, codemode step lines and question cards are off: every message wakes the agent.',
+    fix: { label: 'Choose', command: 'conversations.summary-model' },
   })
 })
 

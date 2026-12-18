@@ -1,10 +1,10 @@
 ---
 id: ULT-73
 title: Keep a web build failure as a durable record instead of a live toast
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-08T23:01:49Z'
-updated_date: '2026-12-09T20:04:40Z'
+updated_date: '2026-12-16T21:56:00Z'
 labels: []
 milestone: m-3
 dependencies: []
@@ -56,10 +56,10 @@ Refine this task before implementation.
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Notes
@@ -102,3 +102,9 @@ Questions for the user:
 
 Not checked: the runtime repro of a failed build, because a build runs the whole Vite bundle and needs more than two minutes; the two evidence lines of 2026-12-08, because the bundle folder and the event log of that time are gone.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed without its own branch: the fix came in two commits of other tasks' landings on ulti-agent-main. 705ce372d (2026-12-14, a review follow-up of ULT-95.5) raises the web build and listener notices through `host.notice` (`extensions/web/server.ts:74`), so the host records each failure as one durable `ultimate.notice` event. bafe9860d keeps the failure at the `error` level. The Inbox reacts to the event (`extensions/inbox/server.ts:48`), lists one item per distinct text until the user dismisses it, and keeps it across a reload or restart (`extensions/inbox/README.md`). The status line still shows a build failure with its error (`extensions/self/web.tsx:207`), and the bundle manifest keeps the folders that did not build. This answers the task's four open points: the record is a durable `ultimate.notice` event shown in the Inbox; a person reaches it there and on the status line; the record waits until dismissal, and a successful rebuild does not clear it; the failed facet shows on the status line. User decision (2026-12-16, via #264553): close ULT-73 as done, because the work landed; leave the task text as it is. Evidence basis: the commit messages of 705ce372d and bafe9860d record the checks (`pnpm test --run test/events.test.ts extensions/inbox/ server`: 118 passed; `vp check`, `vp lint`), not a fresh run in this conversation.
+<!-- SECTION:FINAL_SUMMARY:END -->

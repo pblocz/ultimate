@@ -23,9 +23,9 @@ it('recommends waiting on a process, and keeps the bash rule for its own command
   expect(text).toContain('process: a command that runs on after the call')
   expect(text).toContain('then wait on it in one call')
   expect(text).toContain('where a bash sleep and a status poll cost a round each')
-  // The bash line still covers a command bash runs to its end.
-  expect(text).toContain('use interruptible: true so a steering message ends it early')
-  expect(text).toContain('keep each sleep at 30 s or less per check')
+  // The bash line polls a condition with a short sleep and gives no sleep length.
+  expect(text).toContain('until <check>; do sleep 2; done, with interruptible: true and a timeout')
+  expect(text).not.toContain('keep each sleep at 30 s')
 })
 
 it('names no process line to an agent without the tool', async () => {

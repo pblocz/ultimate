@@ -2,8 +2,10 @@
 import { expect, it, vi } from 'vitest'
 
 vi.mock('@/sdk', () => ({
+  definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
   Fold: () => null,
+  provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
   useToolDuration: () => undefined,
   useUltimate: () => ({}),
 }))
@@ -35,6 +37,7 @@ it('contributes automations.section to sidebar.main and registers no removed sid
   expect(facet.slots?.['sidebar.main']).toEqual([
     { id: 'automations.section', component: expect.any(Function) },
   ])
+  expect((facet.provides ?? []).map((item) => item.point)).toContain('last-user.input-summary')
   const removed = [
     'sidebar.top',
     'sidebar.unlisted',

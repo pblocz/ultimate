@@ -12,7 +12,7 @@ export type BashInstrumentationService = {
   unsafeCommand(command: string): string | undefined
   /** Prepare and finish the same call even if the provider reloads. */
   start(api: ToolExecutionApi): {
-    prepare(execution: BashExecution): void
+    prepare(execution: BashExecution): void | Promise<void>
     finish(context: Context): Promise<void>
   }
 }
