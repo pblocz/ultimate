@@ -1,10 +1,10 @@
 ---
 id: ULT-161
 title: Make a refinement approval quick to check at a glance
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:12:49Z'
+updated_date: '2026-12-18T12:17:29Z'
 labels:
   - ledger
   - skills
@@ -36,15 +36,15 @@ Source conversation: #296055.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The branch saves the complete unapproved draft and refinement review before the summary or card. Check: inspect the skill and ledger instructions for the required draft note, including the plan, criteria, and visual references when applicable. If the note is absent after a failed write, the instructions withhold the summary and card.
-- [ ] #2 The conversation shows a fuller summary immediately above a short approval card. Check: inspect the approval step for a complete problem statement, a useful overview of the approach, important decisions, file areas, and scope limits. It directs the branch to keep detailed criteria and review findings in Notes.
-- [ ] #3 The summary makes changes to layer ownership and dependencies visible. Check: inspect the instructions for what stays with its owner, the current and proposed owner for any move, and the direction and reason for each new dependency. If there are no changes of those kinds, the summary says so.
-- [ ] #4 The summary distinguishes fast tests from end-to-end tests. Check: inspect the summary instructions for what the fast tests prove and for the purpose and justification of each end-to-end test, with the fast coverage that accompanies it. The summary states if no end-to-end test is planned.
-- [ ] #5 When a visual helps the user review the problem, approach, or scope, the summary presents it near the text it explains. Check: inspect the summary step for its reference to the existing visual guide, its rule for displaying or pointing to the useful visual, and its guidance for links to supporting material.
-- [ ] #6 The approval card stays short and identifies what the user can approve. Check: inspect the approval step for the task ID, intended result, exact draft label and Notes location, and the same four approval choices.
-- [ ] #7 Each card refers to the latest draft it asks the user to approve. Check: inspect the Change and approval instructions. They require a new version before a new ask and name the chosen version in the approval record. Draft notes do not change the task's approved plan, criteria, or status.
-- [ ] #8 The refinement reviewer checks for misplaced ownership and unjustified or prohibited dependencies. Check: inspect the agent instructions for both checks against the project's design documents, with design conflicts in the existing category for the user's decision.
-- [ ] #9 The README explains how to review and identify a draft. Check: inspect it for the order and location of the full draft, summary, and card, why Notes keeps the draft before approval, how the record distinguishes drafts from approved scope, how the summary uses helpful visuals, and what the refinement reviewer checks.
+- [x] #1 The branch saves the complete unapproved draft and refinement review before the summary or card. Check: inspect the skill and ledger instructions for the required draft note, including the plan, criteria, and visual references when applicable. If the note is absent after a failed write, the instructions withhold the summary and card.
+- [x] #2 The conversation shows a fuller summary immediately above a short approval card. Check: inspect the approval step for a complete problem statement, a useful overview of the approach, important decisions, file areas, and scope limits. It directs the branch to keep detailed criteria and review findings in Notes.
+- [x] #3 The summary makes changes to layer ownership and dependencies visible. Check: inspect the instructions for what stays with its owner, the current and proposed owner for any move, and the direction and reason for each new dependency. If there are no changes of those kinds, the summary says so.
+- [x] #4 The summary distinguishes fast tests from end-to-end tests. Check: inspect the summary instructions for what the fast tests prove and for the purpose and justification of each end-to-end test, with the fast coverage that accompanies it. The summary states if no end-to-end test is planned.
+- [x] #5 When a visual helps the user review the problem, approach, or scope, the summary presents it near the text it explains. Check: inspect the summary step for its reference to the existing visual guide, its rule for displaying or pointing to the useful visual, and its guidance for links to supporting material.
+- [x] #6 The approval card stays short and identifies what the user can approve. Check: inspect the approval step for the task ID, intended result, exact draft label and Notes location, and the same four approval choices.
+- [x] #7 Each card refers to the latest draft it asks the user to approve. Check: inspect the Change and approval instructions. They require a new version before a new ask and name the chosen version in the approval record. Draft notes do not change the task's approved plan, criteria, or status.
+- [x] #8 The refinement reviewer checks for misplaced ownership and unjustified or prohibited dependencies. Check: inspect the agent instructions for both checks against the project's design documents, with design conflicts in the existing category for the user's decision.
+- [x] #9 The README explains how to review and identify a draft. Check: inspect it for the order and location of the full draft, summary, and card, why Notes keeps the draft before approval, how the record distinguishes drafts from approved scope, how the summary uses helpful visuals, and what the refinement reviewer checks.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -383,3 +383,11 @@ Landing audit #299747 checked 185943a: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as ff1ce2e3efb5206be768e75d96e983367badef3c on ulti-agent-main (#24069), 2 commits.
+
+ULT-161 moves the full unapproved refinement draft and review into the task Notes and keeps the approval message short. Step 7 of `SKILL.md` now saves the draft note before it posts a summary with the problem, approach, ownership and dependency changes, tests, and visuals, and then the short approval card. `references/ledger-write.md`, `agents/refinement-review.md`, and `extensions/backlog/README.md` hold the matching draft label, review check, and documentation. Direct inspection of the four changed Markdown files meets all nine acceptance criteria, and the four files match the approved Files list. No application code or source file changed.
+<!-- SECTION:FINAL_SUMMARY:END -->
