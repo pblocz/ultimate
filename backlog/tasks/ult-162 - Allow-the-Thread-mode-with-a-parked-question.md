@@ -1,11 +1,12 @@
 ---
 id: ULT-162
 title: Allow the Thread mode with a parked question
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T13:24:27Z'
+updated_date: '2026-12-18T13:28:01Z'
 labels: []
+milestone: m-6
 dependencies: []
 ordinal: 196000
 ---
@@ -23,6 +24,15 @@ Findings (18 December 2026, on #296700):
 Scope (narrowed by the user, card 2973 in #301617): the Thread fork behavior only. `extensions/threads/` and its tests. ULT-163 ("A failed composer send leaves its error in the draft in every mode") owns the composer draft error and clearing the error across modes.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 While a question card is parked in a conversation whose run has no finished answer, a Thread mode send starts a thread forked at the newest complete message entry before the card, with the draft as the thread's first input, and the source transcript is unchanged. Check: one fast test over the extension harness in `extensions/threads/test/threads.test.ts` parks a real `ask_user` card after a complete assistant message that called a tool with its result; it sends a thread and asserts the thread's recorded fork origin is the tool result that closes the complete message, the draft is the thread's first input, the source's entry ids and count are unchanged, and the parked tool call is still the last entry. The test fails before the change with `no finished turn`.
+- [ ] #2 A conversation with a finished answer still forks at the newest finished answer, even when a complete message follows it before a parked card. Check: one fast regression test over the harness with a finished answer, a later complete message and a parked `ask_user` card asserts the fork origin is the finished answer; it passes before and after the change.
+- [ ] #3 A conversation with no complete message still refuses the Thread mode send with `This conversation has no finished turn to fork yet`. Check: the existing fast test over the harness with a source that has no message entry asserts the refusal; it passes before and after the change.
+- [ ] #4 The threads documentation and comments state the fallback. Without `at`, the action forks at the newest finished answer, or at the newest complete message entry when there is no finished answer; while a card is parked that entry is the message before the card, and the card stays open. Check: read the Action, composer-mode and Tests sections of `extensions/threads/README.md`, the `StartAction` comment in `extensions/threads/refs.ts` and the `useThreadMode` comment in `extensions/threads/web.tsx`; each states the rule.
+- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -30,6 +40,55 @@ Scope (narrowed by the user, card 2973 in #301617): the Thread fork behavior onl
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+While a question card is parked, the Thread mode of a conversation's composer refuses to start a thread when the conversation has no finished answer. With no message chosen, Thread mode calls the start action without `at`, and the action looks for the newest finished answer. A conversation whose run has not finished has none, so the send fails with `This conversation has no finished turn to fork yet`. Starting a thread from a message's thread icon works because it names the message (`at`).
+
+**Why:** the user tried to start a thread while a card was parked. Success: with a card parked and no finished answer, Thread mode starts a thread before the card, posts the draft as the thread's first input, and leaves the card in the source open and unchanged.
+
+### Outcome
+
+With a question card parked and no finished answer, Thread mode starts a thread at the newest complete message entry before the card, posts the draft as the thread's first input, and leaves the card in the source open and unchanged.
+
+### Approach
+
+Thread mode is provided by `extensions/threads/web.tsx` and calls `StartAction` without `at`. The action in `extensions/threads/server.ts` keeps using the newest finished answer when one exists. When the source has no finished answer, it forks at the newest complete message entry in the source and at the entry that closes it, with the existing `closingEntry` step for messages that called tools. A message entry is complete when it is a message of the source (the kinds `StartAction` already accepts) and every tool call it makes has a tool result after it. A message entry with a pending tool call, such as the parked question, is skipped and the search continues to the earlier message. While a card is parked, the newest complete message is the last message before the card. The thread inherits the history up to that message and its closing tool results, as it does for a message chosen with the thread icon. The source card and the source transcript are not changed. If the source has no complete message, the action keeps its current refusal.
+
+### Scope
+
+**Size:** small change, one module.
+
+**Non-goals:**
+- Do not change the composer's draft error, its mode selection after a failed send, or clearing its error: ULT-163 owns the composer error across all modes.
+- Do not change or close the parked question card in the source, and do not add a note to the source.
+- Do not make the thread icon on the parked question's own message start a thread: its tool call has no result yet.
+- Do not change how a send while a run is parked is delivered: a Normal send queues in `pi.inbox` as a steer and the run reads it after the card is answered.
+- Do not change how the composer sends on a touch keyboard: Enter inserts a new line and the send button sends.
+
+**Files:**
+- `extensions/threads/`: the fallback fork point in the start action, the updated README and code comments, and tests.
+
+**Related tasks:**
+- ULT-163 A failed composer send leaves its error in the draft in every mode: owns the composer draft error and clearing it across every mode, which the user's card 2973 in #301617 removed from this task. No order requirement.
+
+**Milestone:** m-6 Conversation improvements.
+
+### Decisions
+
+1. When the conversation has no finished answer and a card is parked, the Thread mode forks at the newest complete message entry before the parked card (a message entry whose tool calls all have results), and the thread carries the history up to it. [user] (card 2958; rejected: the last user input, because the thread would inherit none of the run's work.)
+2. The card in the source stays open and unchanged. [user]
+3. The draft becomes the thread's first input. [user]
+
+### Choices I made
+
+- The fallback applies to any conversation with no finished answer. While a card is parked, the newest complete message is the last message before the card.
+- A message entry counts as complete when every tool call it makes has a tool result after it; the fork origin is the entry that closes it, as for a message chosen with the thread icon.
+- A conversation with a finished answer keeps forking at the newest finished answer; the fallback applies only where there is no finished answer.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -203,4 +262,13 @@ Review was not independent for Draft 2: this is now a small change in one module
 The independent review of Draft 1 found and resolved the findings that still apply: the parked card is a real `ask_user` card in the fast test, the source-unchanged checks sit with the thread start in criterion 1, the README and the code comments are named in the documentation criterion, and the general rule applies to any conversation with no finished answer. The findings about the composer error tests, the draft error clearing, `web/src/app/composer.tsx`, `web/src/app/composer-modes.ts` and `docs/extensions/renderers.md` leave with the composer scope that ULT-163 owns (user's card 2973 in #301617).
 
 Documentation check: the fallback fork point goes in `extensions/threads/README.md` and the action and mode comments (criterion 4). `docs/architecture/conversations-and-branches.md` stays true: a thread keeps the history up to its fork point, has no worktree and no lifecycle of its own. No post-landing check; every check runs before submission.
+
+Approved by the user on 2026-12-18 in #301331. The approved plan is the task's plan and the 5 acceptance criteria are the criteria. The approved draft is Draft 2 (unapproved), #301331, narrowed to the Thread fork behavior by the user's card 2973 in #301617. Milestone m-6 Conversation improvements was approved on the card.
+
+Rejected: fork at the last user input before the parked card ("Start work on ledger task ULT-160."): the thread would inherit none of the run's work (user, card 2958).
+Rejected: start an empty aside thread with no inherited history: the thread would not carry the conversation context (user, card 2933).
+Rejected: start the thread and close the parked card in the source: the waiting run would get a dismissal and the question would be lost (user, card 2933).
+Rejected: keep the composer draft error clearing and the failed mode selection in ULT-162: ULT-163 owns the composer error across every mode (user, card 2973 in #301617).
+
+Refinement review: for Draft 2 the review was not independent because the change is one module (`extensions/threads/`) and the behavior is settled by the user's card 2958. The findings from Draft 1's independent review that still apply are resolved: the fast test parks a real `ask_user` card (criterion 1); the source-unchanged checks sit with the thread start (criterion 1); the README and the code comments are named in criterion 4; the general no-finished-answer rule is stated in the Approach and Choices. The composer findings left with the narrowed scope to ULT-163 (card 2973 in #301617). Documentation check: the fallback fork point goes in `extensions/threads/README.md` and the action and mode comments (criterion 4); `docs/architecture/conversations-and-branches.md` stays true.
 <!-- SECTION:NOTES:END -->
