@@ -18,6 +18,8 @@ If the draft write reports an error, follow the failed-write procedure for progr
 
 ## After approval: edit the current task
 
+For an approved epic, follow `references/epics.md` instead of this section.
+
 Write with the `backlog` tool, not with the CLI, so that the extension commits the ledger. One `edit` carries the whole result:
 
 - `plan`: the draft from the template, without the criteria.
