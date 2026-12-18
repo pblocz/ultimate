@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:11:56Z'
+updated_date: '2026-12-18T12:12:03Z'
 labels:
   - ledger
   - skills
@@ -358,4 +358,6 @@ Model comparison, additional evidence only: paired runs on the same default mode
 Regression selected by `pnpm test --run extensions/backlog/test/audit.test.ts -t 'the refinement review definition'`: 2 passed on base and revised trees; unchanged categories and Files rule. `git diff --check` passed. Markdown only; no end-to-end or mutation check. Review: not run, the branch changes no source file.
 
 Divergence from approved scope: None.
+
+Review: not run, the branch changes no source file.
 <!-- SECTION:NOTES:END -->
