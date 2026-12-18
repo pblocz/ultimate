@@ -1,7 +1,7 @@
 import { maxImageBytes } from '../../../shared/protocol.ts'
 
 /** Longest side an attached image keeps, as Pi's read tool sends images to models. */
-export const maxImageSide = 2000
+const maxImageSide = 2000
 
 export type FittedImage = { blob: Blob; note?: string }
 

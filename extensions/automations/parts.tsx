@@ -130,7 +130,7 @@ export function KindIcon({ clock: isClock, className }: { clock?: boolean; class
 }
 
 /** `12s`, `5m`, `3h 12m`, `2d 4h`: how long since `at`, in whole units. */
-export function since(at: number, now: number) {
+function since(at: number, now: number) {
   const seconds = Math.max(0, Math.floor((now - at) / 1000))
   if (seconds < 60) return `${seconds}s`
   const minutes = Math.floor(seconds / 60)

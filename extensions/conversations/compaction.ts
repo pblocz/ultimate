@@ -1,17 +1,15 @@
 /**
- * Compaction owned by `conversations`: the `compact` tool, the `lineage.woken` wake-up task after a manual compaction,
- * and the summary hook that keeps a branch's intent and ends @ultimate's summary with the project memory brief.
+ * Compaction owned by `conversations`: the `lineage.woken` wake-up task after a manual compaction and the summary hook
+ * that keeps a branch's intent and ends @ultimate's summary with the project memory brief.
  */
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@earendil-works/chord/context'
 import type { Message, Models, ModelThinkingLevel } from '@earendil-works/pi-ai'
 import { estimateTextTokens } from '@earendil-works/pi-ai/utils/estimate'
-import { obj, opt, str } from '@earendil-works/pi-schema'
 import {
   CompactionTask,
   defineDocFamily,
   defineTask,
-  defineTool,
   hook,
   ProviderDoc,
   ROOT_CONVERSATION_ID,
@@ -19,7 +17,6 @@ import {
 } from '@earendil-works/pi-durable'
 import type { CompactionResult, ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { admitCompaction } from '@ultimate/lib/compaction.ts'
 import { CompactionBrief } from './api.ts'
 import { branchIntent } from './summary.ts'
 
@@ -122,13 +119,6 @@ async function ask(
   return result
 }
 
-/** Whether a task of `kind` is live in conversation `id`. */
-async function liveTask(tx: Tx, id: ConversationId, kind: string) {
-  for (const status of ['pending', 'running', 'waiting', 'completing'] as const)
-    if ((await tx.scanTasks({ conversationId: id, kind, status }, 1)).items.length) return true
-  return false
-}
-
 function compactFocus(intent?: string) {
   return intent === undefined
     ? 'Keep the standing decisions, principles and open work; drop what the conversation no longer needs.'
@@ -182,7 +172,7 @@ async function coordinatorIn(
   return typeof id === 'number' ? (id as ConversationId) : undefined
 }
 
-/** The `compact` tool, the `lineage.woken` task and the `beforeCompact` summary hook. */
+/** The `lineage.woken` task and the `beforeCompact` summary hook. */
 export function selfCompaction(host: ExtensionHost) {
   const done = { status: 'terminal', outcome: { status: 'completed', result: null } } as const
   /**
@@ -287,37 +277,5 @@ export function selfCompaction(host: ExtensionHost) {
       return { kind: 'summary', summary }
     },
   })
-  const tool = defineTool({
-    name: 'compact',
-    deferred: true,
-    description:
-      'Compact your own context: older turns become a summary, recent ones stay verbatim, full history stays in storage. Use instructions to guide the summary. It runs after this turn; end the turn, and you are woken once it is done.',
-    parameters: obj({ instructions: opt(str()) }),
-    async execute({ instructions }, api, ctx) {
-      const id = api.conversationId
-      // The compaction and its wake-up commit together, so no crash leaves one without the other. @ultimate's own hook
-      // wakes it after any manual compaction; anyone else is woken here.
-      const taskId = await host.harness().commit(async (tx) => {
-        // A subagent's report is its run's answer: a wake-up after the compaction would start a run whose answer never
-        // reaches its parent. Its automatic compaction continues the run instead.
-        if ((await tx.conversation(id))?.owner)
-          throw new Error(
-            'A subagent does not compact itself: its automatic compaction continues the run. Finish and report instead.',
-          )
-        if (await liveTask(tx, id, CompactionTask.definition.name))
-          throw new Error('Already compacting')
-        const ultimate = (await coordinatorIn(host, tx)) === id
-        const created = await admitCompaction(tx, id, instructions)
-        if (!ultimate)
-          (await tx.doc(WokenReceipt, id, String(created), null)).task = await tx.createTask(
-            Woken,
-            { id, compaction: created },
-            { conversationId: id, ownership: { kind: 'conversation' }, background: true },
-          )
-        return created
-      }, ctx)
-      return { output: [{ type: 'text', text: JSON.stringify({ taskId }) }] }
-    },
-  })
-  return { Woken, tool, hook: summarize }
+  return { Woken, hook: summarize }
 }

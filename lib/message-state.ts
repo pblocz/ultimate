@@ -24,7 +24,7 @@ export const isOwed = (message: Status) => message.reply && message.state === 'd
 export const openQuestion = (message: Status) => message.to === 'user' && isOwed(message)
 
 /** One message as the conversation state reads it. */
-export type LoggedMessage = Status & { from: number | 'user' | 'remote' }
+type LoggedMessage = Status & { from: number | 'user' | 'remote' }
 /** The message log data a conversation state reads; the messages extension owns the stored document. */
 export type ConversationLog = { messages: readonly LoggedMessage[] }
 /** The message log on conversation 1, whose kind messages owns, as a lower extension can read it. */

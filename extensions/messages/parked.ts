@@ -51,7 +51,7 @@ export function parkTimeout(seconds?: number): number {
 }
 
 /** Where one question of the card stands in the answer the user gave. */
-export type AnswerStatus = 'answered' | 'skipped' | 'unanswered'
+type AnswerStatus = 'answered' | 'skipped' | 'unanswered'
 /** One question's part of the answer: the question, and what the user said to it. */
 export type Given = { ref?: string; question: string; status: AnswerStatus; answer?: string }
 /** The user's answer to a parked question: what the call resumes with. */

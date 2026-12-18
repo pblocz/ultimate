@@ -78,7 +78,7 @@ const runtimeOf = (host: Pick<ExtensionHost, 'resource' | 'onClose'>): Runtime =
   })
 
 /** `~/.ultimate/automations/<project>`: one home keeps one set of folders. */
-export const automationsRoot = (host: Pick<ExtensionHost, 'userHome' | 'home'>) =>
+const automationsRoot = (host: Pick<ExtensionHost, 'userHome' | 'home'>) =>
   join(host.userHome, '.ultimate/automations', basename(host.home))
 /** The automation's own folder: where its command starts, and where its state and runs live. */
 export const automationFolder = (host: Pick<ExtensionHost, 'userHome' | 'home'>, id: string) =>
@@ -93,7 +93,7 @@ export const runFolder = (
 const key = (automation: string, run: string) => `${automation}:${run}`
 
 /** Keep both bounds even for a single very long output line. */
-export function trimLog(output: string): string {
+function trimLog(output: string): string {
   if (!output) return ''
   const lines = output.split('\n')
   const trailing = lines.at(-1) === ''
@@ -156,7 +156,7 @@ export async function outcomeOf(
 }
 
 /** The pid a run's pid file names, or undefined when there is none. */
-export async function pidOf(
+async function pidOf(
   host: Pick<ExtensionHost, 'userHome' | 'home'>,
   automationId: string,
   runId: string,

@@ -29,7 +29,7 @@ export function inspectPng(bytes: Buffer) {
 }
 
 /** One PNG chunk: its length, its type, its bytes and its CRC. */
-export function pngChunk(type: string, bytes: Buffer) {
+function pngChunk(type: string, bytes: Buffer) {
   const head = Buffer.alloc(8)
   head.writeUInt32BE(bytes.length, 0)
   head.write(type, 4, 'latin1')

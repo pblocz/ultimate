@@ -2,7 +2,7 @@
 import type { RepoReading } from './refs.ts'
 
 /** The muted tone of a line that has nothing wrong; `behind` and a failure stand out from it. */
-export const muted = 'text-muted-foreground/70'
+const muted = 'text-muted-foreground/70'
 
 /** The home folder as `~`, so a long path fits a row; the home folder itself stays whole. */
 export const short = (path: string) => path.replace(/^\/(?:home|Users)\/[^/]+(?=\/)/, '~')

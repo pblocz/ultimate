@@ -25,10 +25,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 
 /** The key of a project's families: its main checkout for a linked worktree, as its trust decision is. */
-export function projectKey(
-  projectRoot: string,
-  access: ProjectAccess = createProjectAccess(projectRoot),
-) {
+function projectKey(projectRoot: string, access: ProjectAccess = createProjectAccess(projectRoot)) {
   try {
     return access.key()
   } catch {

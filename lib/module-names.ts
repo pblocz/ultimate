@@ -15,7 +15,7 @@ export const modulePrefixes = {
 } as const
 
 /** The scope every name starts with; nothing else in it resolves as a package. */
-export const moduleScope = '@ultimate/'
+const moduleScope = '@ultimate/'
 
 /**
  * The repository-relative path `specifier` names, with any `?query` kept, or undefined when it is no name. Throws

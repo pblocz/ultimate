@@ -18,7 +18,7 @@ type Delivery = {
   targets: string[]
 }
 /** The task kind of one wake fire. */
-export const DELIVERY_TASK = 'ultimate.automation-delivery'
+const DELIVERY_TASK = 'ultimate.automation-delivery'
 const owner = {
   ownership: { kind: 'conversation' as const },
   conversationId: ROOT_CONVERSATION_ID,
@@ -30,7 +30,7 @@ const terminal = {
 }
 
 /** The targets as stored: `#12` for one conversation, `@name` for a standing agent, resolved at each fire. */
-export function targets(value: unknown): string[] {
+function targets(value: unknown): string[] {
   const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : []
   const found = list.map((item) => (typeof item === 'number' ? `#${item}` : String(item).trim()))
   if (!found.length) throw new Error('Wake at least one conversation')

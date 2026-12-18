@@ -95,7 +95,7 @@ export function nextSeenAt(
 }
 
 /** A conversation the user created as a chat; the shared create operation marks it with the `chat` label. */
-export const isChat = (conversation: ConversationSummary) =>
+const isChat = (conversation: ConversationSummary) =>
   conversation.label === 'chat' &&
   conversation.parentConversationId === undefined &&
   conversation.branchOf === undefined

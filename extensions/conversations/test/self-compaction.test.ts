@@ -1,7 +1,7 @@
 /**
- * Compaction owned by `conversations`: the `compact` tool, the manual-compaction wake-ups and the summary hook, while
- * `lineage` is disabled. A branch keeps its intent, @ultimate's summary ends with the project memory when `memory` is
- * enabled, and an automatic compaction or a stale summary wakes nothing.
+ * Compaction owned by `conversations`: the manual-compaction wake-ups and the summary hook, while `lineage` is
+ * disabled. A branch keeps its intent, @ultimate's summary ends with the project memory when `memory` is enabled, and
+ * an automatic compaction or a stale summary wakes nothing.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
@@ -12,13 +12,11 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import {
   CompactionTask,
   configure,
-  defineExtension,
-  defineTask,
   LiveDoc,
   ProviderDoc,
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
-import type { Conversation, ConversationId, TaskId } from '@earendil-works/pi-durable'
+import type { Conversation, ConversationId } from '@earendil-works/pi-durable'
 import { afterAll, expect, it } from 'vitest'
 import { Memory } from '@ultimate/ext/memory/memory.ts'
 import { Standing } from '@ultimate/ext/subagents/api.ts'
@@ -142,20 +140,6 @@ async function ultimateConversation(server: Server) {
   return conversation
 }
 
-const runCompact = async (server: Server, id: ConversationId) => {
-  const tool = server.host.registry
-    .snapshot()
-    .extension('conversations')
-    ?.tools?.find((candidate) => candidate.name === 'compact')
-  if (!tool) throw new Error('conversations offers no compact tool')
-  const result = await tool.execute(
-    {},
-    { conversationId: id } as unknown as Parameters<typeof tool.execute>[1],
-    context,
-  )
-  return JSON.parse(textOf((result as { output?: unknown }).output)) as { taskId: TaskId }
-}
-
 const wakeTasks = (server: Server, id: ConversationId) =>
   server.harness.commit(
     async (tx) => (await tx.scanTasks({ conversationId: id, kind: 'lineage.woken' }, 10)).items,
@@ -181,66 +165,21 @@ async function wakeText(conversation: Conversation) {
   return textOf(woken.model?.[0]?.content)
 }
 
-it('compacts a top-level conversation with the compact tool and wakes it once to continue, with lineage disabled', async () => {
-  const { server, condensed } = await launch({ lineage: false })
+it('wakes a non-coordinator conversation from a queued lineage.woken task after a manual compaction, with lineage disabled', async () => {
+  const { server } = await launch({ lineage: false })
   const conversation = await longConversation(server)
-  const { taskId } = await runCompact(server, conversation.id)
-  await server.harness.waitForTask(taskId, context)
-  expect(await wakeText(conversation)).toBe(WOKEN_OTHER_TEXT)
-  const view = await conversation.context(context)
-  expect(view.entries[0].kind).toBe('pi.compaction')
-  expect(view.entries.filter((entry) => entry.kind === 'lineage.woken')).toHaveLength(1)
-  expect(condensed).toHaveLength(1)
-})
-
-it('refuses compact on a subagent and a second call while one runs, with lineage disabled', async () => {
-  const { server, gate, condensed } = await launch({ lineage: false })
-  const conversation = await longConversation(server)
-  const anchor = defineTask<null, { phase: 'done' }, null>({
-    name: 'self-compaction.anchor',
-    version: 1,
-    initial: () => ({ phase: 'done' }),
-    phases: {
-      done: (_task, runtime, caller) =>
-        runtime.commit(
-          () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
-          caller,
-        ),
-    },
-    abort: (_task, runtime, caller) =>
-      runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), caller),
-  })
-  server.host.registry.install(defineExtension({ name: 'self-compaction-anchor', tasks: [anchor] }))
-  const child = await server.harness.commit(async (tx) => {
-    const owner = await tx.createTask(anchor, null, {
-      conversationId: conversation.id,
-      ownership: { kind: 'conversation' },
-      background: true,
-    })
-    return (await tx.createConversation({ ownership: { kind: 'task', taskId: owner } })).id
-  }, context)
-  await expect(runCompact(server, child)).rejects.toThrow(
-    'A subagent does not compact itself: its automatic compaction continues the run. Finish and report instead.',
+  const compaction = await conversation.compact(undefined, context)
+  const definition = server.host.registry.snapshot().task('lineage.woken')!
+  await server.harness.commit(
+    (tx) =>
+      tx.createTask(
+        definition as never,
+        { id: conversation.id, compaction },
+        { conversationId: conversation.id, ownership: { kind: 'conversation' }, background: true },
+      ),
+    context,
   )
-  const release = Promise.withResolvers<void>()
-  gate.condense = release.promise
-  let taskId: TaskId | undefined
-  try {
-    taskId = (await runCompact(server, conversation.id)).taskId
-    // The first compaction holds in its summary request, so the second call meets it running.
-    await until(() => condensed.length > 0)
-    await expect(runCompact(server, conversation.id)).rejects.toThrow('Already compacting')
-    const tasks = await server.harness.commit(
-      async (tx) =>
-        (await tx.scanTasks({ conversationId: conversation.id, kind: 'pi.compaction' }, 10)).items,
-      context,
-    )
-    expect(tasks).toHaveLength(1)
-  } finally {
-    release.resolve()
-  }
-  if (taskId === undefined) throw new Error('no compaction task was created')
-  await server.harness.waitForTask(taskId, context)
+  expect(await wakeText(conversation)).toBe(WOKEN_OTHER_TEXT)
 })
 
 it('keeps a branch intent as focus and carries the provider session and isolation options, with lineage disabled', async () => {

@@ -39,7 +39,7 @@ function recommended(question: Question): Answer['answer'] | undefined {
 }
 
 /** Approve answers every question with its recommendation, so only a message that recommends one for each gets it. */
-export function approval(questions: Question[] | undefined) {
+function approval(questions: Question[] | undefined) {
   if (!questions?.length) return undefined
   const answers = questions.map((question) => ({
     question: question.text,

@@ -145,7 +145,7 @@ The code does not follow the principles above in these places. A later iteration
 ## Related guides
 
 - [Core and extensions](core-and-extensions.md): where the optional coding extensions fit.
-- [Notes and compaction](core-and-extensions.md#the-agentic-flow-and-the-coding-flow): `messages` owns notes through `agent_message {wake: false}`, `conversations` owns the `compact` tool, the summary hook and the optional `conversations.compaction-brief` point that `memory` fills; the two note forms and the kept stored names are recorded there.
+- [Notes and compaction](core-and-extensions.md#the-agentic-flow-and-the-coding-flow): `messages` owns notes through `agent_message {wake: false}`, `conversations` owns the summary hook, the `lineage.woken` wake-up and the optional `conversations.compaction-brief` point that `memory` fills; the two note forms and the kept stored names are recorded there.
 - [Lineage](../../extensions/lineage/README.md#concepts): how a branch forks its source and where notes and compaction belong.
 - [Memory](../../extensions/memory/README.md): the project memory, the tools and the Memory surface.
 - [Threads](../../extensions/threads/README.md): how a conversation forked at a message is shown beside its source.

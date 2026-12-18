@@ -35,7 +35,7 @@ export type Row =
   | { kind: 'provided'; key: string; at: number; item: ProvidedItem }
 
 /** The row of a question, named apart from the server items: a notice's id and a message's id can be equal. */
-export const questionRow = (message: Message): Row => ({
+const questionRow = (message: Message): Row => ({
   kind: 'question',
   key: `question:${message.id}`,
   at: message.at,

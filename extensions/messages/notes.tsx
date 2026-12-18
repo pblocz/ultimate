@@ -40,7 +40,7 @@ export function Finished({ entry }: { entry: EntryRecord }) {
 }
 
 /** A note between conversations, tinted yellow: as received (`Note from #N`) and as left (`Note → #N`). */
-export function NoteCard({
+function NoteCard({
   label,
   id,
   text,

@@ -5,7 +5,8 @@ Part of the [extension guide](../../extensions/README.md).
 - Use the components first: `@/components/ui/*` (shadcn: button, checkbox, collapsible, command, dialog,
   dropdown-menu, kbd, popover, switch, tooltip) and `@/components/ai/*` (code block, conversation, message, reasoning,
   shimmer, tool, prompt input). Need another shadcn component? `pnpm dlx shadcn@latest add <component>` writes it to
-  `web/src/components/ui`.
+  `web/src/components/ui`. `components.json` points generated components at `@/lib/utils`, so keep
+  `web/src/lib/utils.ts`: it re-exports `cn` from the `cn` package. Existing components import `cn` from `cn` directly.
 - Style with Tailwind utilities and the theme tokens: `bg-background`, `bg-card`, `bg-muted`, `bg-terminal`,
   `text-foreground`, `text-muted-foreground`, `border-border`, `text-brand` (the one accent), `text-success`,
   `text-warning`, `text-error`, `text-diff-add`, `text-diff-del`. Opacity modifiers work: `bg-error/10`. They follow

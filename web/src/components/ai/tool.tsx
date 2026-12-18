@@ -185,7 +185,7 @@ export const ToolDiagnostics = ({
  * Show `image` in a new tab, alone at its own size. Chrome refuses a top-level `data:` URL, so the image travels as a
  * blob of its own type; the browser's image view then gives zoom and save. The URL lives as long as this page does.
  */
-export function openImageInNewTab(image: { data: string; mimeType: string }): void {
+function openImageInNewTab(image: { data: string; mimeType: string }): void {
   const bytes = Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0))
   const url = URL.createObjectURL(new Blob([bytes], { type: image.mimeType }))
   window.open(url, '_blank', 'noopener')

@@ -538,7 +538,7 @@ it('shows the ultimate definition as the file names it', () => {
   expect(inheritSwitch().checked).toBe(true)
   expect(rowsOf('Tools')).toEqual([])
   expect(ticksOf('Deferred tools')).toEqual([
-    'compact: ticked',
+    'compact: unticked',
     'remember: ticked',
     'branch: ticked',
     'conclude: unticked',
