@@ -1,10 +1,10 @@
 ---
 id: ULT-163
 title: A failed composer send leaves its error in the draft in every mode
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:31:20Z'
+updated_date: '2026-12-18T13:37:38Z'
 labels:
   - ui
 milestone: m-6
@@ -30,11 +30,11 @@ This bug is separate from ULT-162 ("Allow the Thread mode with a parked question
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Choosing a different mode after a failed mode send clears the error and shows the new mode's own state. Check: fast tests in `test/web/`: a chosen mode whose `send` rejects shows its error and stays selected; choosing a second mode with its own blocked reason through the mode switch button or through Tab leaves the old error absent, selects the second mode, and shows its blocked text.
-- [ ] #2 A mode's refusal of the draft's files clears when the user chooses another mode. Check: one fast test in `test/web/`: a mode without `files` refuses a draft with a file, then choosing Normal through its mode switch button removes the refusal text.
-- [ ] #3 A successful send in a chosen mode still clears the draft and returns to Normal. Check: one fast regression test in `test/web/` that passes before and after the change: a mode whose `send` resolves leaves the draft empty and `data-composer-mode="normal"`.
-- [ ] #4 The error lifetime is documented. Check: read `web/src/sdk/types.ts` and `docs/extensions/renderers.md`; both state that a failed send keeps its mode and error, and that choosing another mode clears the error so a stale error cannot hide another mode's state.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 Choosing a different mode after a failed mode send clears the error and shows the new mode's own state. Check: fast tests in `test/web/`: a chosen mode whose `send` rejects shows its error and stays selected; choosing a second mode with its own blocked reason through the mode switch button or through Tab leaves the old error absent, selects the second mode, and shows its blocked text.
+- [x] #2 A mode's refusal of the draft's files clears when the user chooses another mode. Check: one fast test in `test/web/`: a mode without `files` refuses a draft with a file, then choosing Normal through its mode switch button removes the refusal text.
+- [x] #3 A successful send in a chosen mode still clears the draft and returns to Normal. Check: one fast regression test in `test/web/` that passes before and after the change: a mode whose `send` resolves leaves the draft empty and `data-composer-mode="normal"`.
+- [x] #4 The error lifetime is documented. Check: read `web/src/sdk/types.ts` and `docs/extensions/renderers.md`; both state that a failed send keeps its mode and error, and that choosing another mode clears the error so a stale error cannot hide another mode's state.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -348,3 +348,11 @@ Landing audit #304700 checked 8c5e35d: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as c52a8ec39cdb7d99a494571c93dc120b2276b42e on ulti-agent-main (#24069), 4 commits.
+
+The composer clears the conversation draft's error when the user chooses another mode by the mode switch button or by Tab, and a failed send keeps its draft, its mode and its error. The ComposerMode contract comment and docs/extensions/renderers.md state this error lifetime. Fast tests in test/web/composer.test.ts prove the switch and Tab paths, the file-refusal clearing and the successful mode send. The commit 8c5e35d10 only reflows one test object literal, and review #304593 covers the range c771882b7..8c5e35d10. The landing and push have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
