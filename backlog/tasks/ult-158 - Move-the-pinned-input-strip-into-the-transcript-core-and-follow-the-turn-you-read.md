@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T02:31:31Z'
+updated_date: '2026-12-18T02:32:16Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -320,6 +320,35 @@ Landing audit #297763 checked 377dce9: passed.
 - Criterion 18: met. Audit #297763 checked commit b44574e. The notes and screenshots are unchanged, and the commit since it only reformats the ordering test in test/web/input-strip.test.ts.
 - Criterion 19: met. Audit #297763 checked commit b44574e. The measured preview values and screenshots are unchanged, and the commit since it only reformats web/src/app/reveal.ts and test/web/reveal.test.ts with no change to the 0.5 px landing.
 - Criterion 20: met. The task notes hold a new Review follow-up of #297425 with the range b44574e..377dce9f6, which covers the new tip, so the reviewed ranges end at 377dce9f6. It reports APPROVED with no P0 to P2 finding; the P3 findings are fixed, closed by the notes or accepted.
+
+---
+
+author: landing-audit
+created: 2026-12-18T02:32:16Z
+
+---
+
+Landing audit #297763 checked 12e711d: passed.
+- Criterion 1: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. I compared git diff 377dce9...12e711d: no test and no source file this criterion rests on changed.
+- Criterion 2: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the core strip test is unchanged.
+- Criterion 3: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the core strip test is unchanged.
+- Criterion 4: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the click test and web/src/app/input-strip.tsx are unchanged.
+- Criterion 5: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the title test is unchanged.
+- Criterion 6: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the typed user input test and web/src/app/input-strip.tsx are unchanged.
+- Criterion 7: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the messages provider test is unchanged.
+- Criterion 8: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the messages provider test and extensions/messages/web.tsx are unchanged.
+- Criterion 9: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the subagents provider test is unchanged.
+- Criterion 10: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the workspaces provider test is unchanged.
+- Criterion 11: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the automations provider test is unchanged.
+- Criterion 12: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the system row test is unchanged.
+- Criterion 13: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then changes only two fixtures in other suites; the four-provider test is unchanged.
+- Criterion 14: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The commit since then only adds lib/plain.ts to the copy list of test/agent-core-fixture.ts, which keeps the agent-core suite aligned with the moved helper. I ran the grep again at this tip and it prints nothing (exit 1).
+- Criterion 15: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. I ran the grep again at this tip: grep -rn "last-user" extensions web lib shared docs test prints no match (exit 1), and extensions/last-user/ does not exist.
+- Criterion 16: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. No documentation file changed since then; at this tip contracts.md matches InputSummary twice, slots.md holds the section 'The input strip', and core-tier.md has no last-user match (exit 1).
+- Criterion 17: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. No preview screenshot and no task note that this criterion rests on changed since then.
+- Criterion 18: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The notes, screenshots and the ordering test are unchanged by the commit since then.
+- Criterion 19: met. Audit #297763 checked commit b44574e and I kept the verdict at commit 377dce9. The measured preview values, the screenshots and web/src/app/reveal.ts are unchanged by the commit since then.
+- Criterion 20: met. The task notes hold a new Review follow-up of #297425 with the range 377dce9f6..12e711d68, which covers the new tip, so the reviewed ranges end at 12e711d68. It reports APPROVED with no new finding and no open P0 to P2 finding.
 
 ---
 <!-- COMMENTS:END -->
