@@ -1,10 +1,10 @@
 ---
 id: ULT-162
-title: Allow the Thread mode with a parked question and clear its leftover error
+title: Allow the Thread mode with a parked question
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T13:19:13Z'
+updated_date: '2026-12-18T13:24:05Z'
 labels: []
 dependencies: []
 ordinal: 196000
@@ -15,15 +15,12 @@ ordinal: 196000
 <!-- SECTION:DESCRIPTION:BEGIN -->
 The user's words: "I got this while I was trying to start a thread and a card was parked, but I noticed that even after replying the message didn't clear and it was there in both the thread and the normal reply. So I think one, we should be allowed to start a thread even if a card is parked... if we start a thread and there is a parked card we just either consider it closed or even thread from before the parked card... but the other thing is the bug of why that message is not clearing, even after changing to the normal reply, I could not send a steering message, for example."
 
-Decision (user): the Thread mode forks at the newest complete message entry before the current run when there is no finished turn. The thread carries the history up to that message, the draft becomes its first input, and the card in the source stays open and unchanged.
+Decision (user): when the conversation has no finished answer and a question card is parked, the Thread mode forks at the newest complete message entry before the parked card (a message entry whose tool calls all have results). The thread carries the history up to that message, the draft becomes its first input, and the card in the source stays open and unchanged.
 
 Findings (18 December 2026, on #296700):
 - Thread mode without a selected message calls StartAction without `at`. `lastAnswer` in `extensions/threads/server.ts` looks for a finished submission and throws `This conversation has no finished turn to fork yet` when the run is parked on an ask_user card and has never finished a turn. Starting a thread from a message's thread icon works because it names the message (`at`).
-- The red text is the conversation draft's `error` in `web/src/app/composer.tsx`. The draft is shared by Normal and Thread, and switching mode does not clear it. It clears only when the next send starts or on a reload.
-- A failed Thread send leaves Thread selected; only a successful send returns the composer to Normal.
-- While a card is parked, a Normal send is accepted and queued in `pi.inbox` as a steer, but it cannot affect the waiting turn until the card is answered. The state had no queued steer submission for #296700.
 
-Scope: `web/src/app/composer.tsx`, `web/src/app/composer-modes.ts`, `extensions/threads/` and their tests.
+Scope (narrowed by the user, card 2973 in #301617): the Thread fork behavior only. `extensions/threads/` and its tests. ULT-163 ("A failed composer send leaves its error in the draft in every mode") owns the composer draft error and clearing the error across modes.
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Definition of Done
@@ -139,4 +136,6 @@ One independent review by `refinement-review` on Draft 1 before approval. Every 
 - **The refusal-text bullet repeated criterion 4 (Too much).** Result: the bullet is removed; criterion 3 covers the refusal.
 
 Documentation check: no lasting decision is missing. The fallback fork point goes in `extensions/threads/README.md` and the code comments (criterion 6). The composer mode error-clearing rule goes in `docs/extensions/renderers.md` and `web/src/sdk/types.ts` (criterion 7). `docs/architecture/conversations-and-branches.md` stays true: a thread keeps the history up to its fork point, has no worktree and no lifecycle of its own.
+
+Refinement in progress, #301331. Scope change (user, card 2973 in #301617; verified in #301617 entries 303772 and 303860): narrow ULT-162 to the Thread fork behavior only. The title changes to "Allow the Thread mode with a parked question"; the findings about the composer draft error and the failed Thread mode staying selected are removed, together with the composer send scope; web/src/app/composer.tsx and web/src/app/composer-modes.ts leave the scope. ULT-163 owns clearing the composer error across every mode. The fork decision remains the user's choice on card 2958: when there is no finished answer and a card is parked, fork at the newest complete message entry before the parked card.
 <!-- SECTION:NOTES:END -->
