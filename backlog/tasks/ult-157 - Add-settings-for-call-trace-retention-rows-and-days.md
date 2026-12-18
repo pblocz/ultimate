@@ -1,10 +1,10 @@
 ---
 id: ULT-157
 title: Add settings for call trace retention rows and days
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:36:16Z'
+updated_date: '2026-12-18T00:44:45Z'
 labels:
   - settings
   - trace
@@ -21,14 +21,14 @@ Add settings for the two call trace retention limits so an operator can override
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A `traceRetention` value in the user settings file sets the trace's row and day limits. Check: one fast test in `test/trace.test.ts`: write the user settings file with `traceRetention: { days: 2 }`, create a harness, record a row dated 3 days ago and a recent row, and reopen the trace; the old row is gone and the recent row stays. Then, with `traceRetention: { rows: 2 }`, record four recent rows and reopen; the two newest rows remain.
-- [ ] #2 The harness reads `traceRetention` when it prepares the harness, so a later change to the file waits for the next start. Check: one fast test: write `traceRetention: { rows: 2 }`, create the harness, rewrite the file to `{ rows: 100 }`, record four recent rows, open the trace and reopen it; the two newest rows remain.
-- [ ] #3 A valid `traceRetention` in the trusted project settings file applies over the user settings value. Check: one fast test: user `{ rows: 5 }` and trusted project `{ rows: 2 }`; four recent rows become the two newest.
-- [ ] #4 A missing `traceRetention`, or a field omitted from it, keeps the default for that value: 200,000 rows and 7 days. Check: one fast test of the setting read: no value keeps 200,000 rows and 7 days, `{ rows: 2 }` keeps 2 rows and 7 days, and `{ days: 2 }` keeps 200,000 rows and 2 days.
-- [ ] #5 A `traceRetention` value that is not an object with positive safe integer fields and no other field is rejected in its layer with one notice, and the other layer or the defaults apply. Check: one fast test through `prepareHarness` with a `report` callback: trusted project `{ rows: 0 }` and user `{ rows: 3 }` reports one notice naming `traceRetention` and the project layer, and keeps at most three rows; a non-object user value reports one notice and keeps the default limits.
-- [ ] #6 Without `traceRetention`, the trace keeps the default 7-day limit. Check: fast regression test in `test/trace.test.ts`: `callTrace(file)` with no retention argument drops a row older than 7 days and keeps a recent row on open; it also passes on the base revision and guards the default, not the new setting.
-- [ ] #7 `docs/settings.md` documents `traceRetention` with its fields, defaults, layers, validation and that a change is read at the next start, and `docs/extensions/introspection.md` names the setting and the default limits. Check: read both files; each holds that text.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A `traceRetention` value in the user settings file sets the trace's row and day limits. Check: one fast test in `test/trace.test.ts`: write the user settings file with `traceRetention: { days: 2 }`, create a harness, record a row dated 3 days ago and a recent row, and reopen the trace; the old row is gone and the recent row stays. Then, with `traceRetention: { rows: 2 }`, record four recent rows and reopen; the two newest rows remain.
+- [x] #2 The harness reads `traceRetention` when it prepares the harness, so a later change to the file waits for the next start. Check: one fast test: write `traceRetention: { rows: 2 }`, create the harness, rewrite the file to `{ rows: 100 }`, record four recent rows, open the trace and reopen it; the two newest rows remain.
+- [x] #3 A valid `traceRetention` in the trusted project settings file applies over the user settings value. Check: one fast test: user `{ rows: 5 }` and trusted project `{ rows: 2 }`; four recent rows become the two newest.
+- [x] #4 A missing `traceRetention`, or a field omitted from it, keeps the default for that value: 200,000 rows and 7 days. Check: one fast test of the setting read: no value keeps 200,000 rows and 7 days, `{ rows: 2 }` keeps 2 rows and 7 days, and `{ days: 2 }` keeps 200,000 rows and 2 days.
+- [x] #5 A `traceRetention` value that is not an object with positive safe integer fields and no other field is rejected in its layer with one notice, and the other layer or the defaults apply. Check: one fast test through `prepareHarness` with a `report` callback: trusted project `{ rows: 0 }` and user `{ rows: 3 }` reports one notice naming `traceRetention` and the project layer, and keeps at most three rows; a non-object user value reports one notice and keeps the default limits.
+- [x] #6 Without `traceRetention`, the trace keeps the default 7-day limit. Check: fast regression test in `test/trace.test.ts`: `callTrace(file)` with no retention argument drops a row older than 7 days and keeps a recent row on open; it also passes on the base revision and guards the default, not the new setting.
+- [x] #7 `docs/settings.md` documents `traceRetention` with its fields, defaults, layers, validation and that a change is read at the next start, and `docs/extensions/introspection.md` names the setting and the default limits. Check: read both files; each holds that text.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -223,3 +223,11 @@ Landing audit #292542 checked 5acc079: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as eeda35fa2a794d3ab9ee3c91d5ac09f5698545dd on ulti-agent-main (#24069), 5 commits.
+
+The branch adds the layered `traceRetention` setting with defaults, validation and a start-time read, fast tests for the user layer, the trusted project layer, the defaults and the rejection notices, and documentation in `docs/settings.md` and `docs/extensions/introspection.md`. The new commit 5acc079 skips the project settings read when the project has no settings file, so harness preparation creates no `~/.ultimate` folder, and adds a test for that. All eight criteria hold and review #292245 approved the submitted tip. The branch has not landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
