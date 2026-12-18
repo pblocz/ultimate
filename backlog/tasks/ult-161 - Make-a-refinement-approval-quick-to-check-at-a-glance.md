@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:04:28Z'
+updated_date: '2026-12-18T12:04:48Z'
 labels:
   - ledger
   - skills
@@ -168,4 +168,86 @@ Refinement in progress, #296970
 Follow-up refinement review #299346 found no unresolved issue. Visual check: inspect the new summary step, not the existing discussion rule. Use an inline diagram when suitable. For an image that the summary cannot show inline, name it next to the explanation and use the existing image delivery or link. The card text remains short. No change to the visual guide.
 
 Evidence check: the read-only comparison can show what the model writes and the order it states. It cannot prove that the branch actually saved a note. Check the save requirement in the instructions. The paired sample is additional verification from `skill-creator`, not a deterministic test or a new landing requirement. It replaces the earlier idea of several approval rehearsals and requires no committed fixture.
+
+Refinement in progress, #296970
+
+## Draft 2 (unapproved), #296970
+
+This draft replaces Draft 1 for review. It does not approve the task or change its implementation scope.
+
+### Problem
+
+The current approval message shows the full refinement draft and review before the approval card. The user needs the full detail to be available, but cannot quickly check the problem, approach, decisions, files, and tests in a long message. It is hard to spot a behavior moved to the wrong layer, an unnecessary dependency, or an end-to-end test that a fast test can replace.
+
+### Outcome
+
+Before approval, the task holds the full draft and review in Notes. The conversation shows a fuller summary, then a short approval card.
+
+### Approach
+
+Use the Backlog skill and the existing approval card. First save the full draft with an unapproved heading that identifies the version. Then post the summary. Give the full problem and a useful overview of the approach, decisions that affect the result, file scope, layer ownership, new dependencies, and tests. Use the level of detail in sample B for ULT-155 in conversation #296970. Keep the full criteria and review findings in Notes. Use enough detail to check the proposal without a fixed word count.
+
+Use the existing visual guide. Put a useful diagram or mock next to the part of the summary it explains. If an image cannot appear inline, identify it there and use the existing way to deliver or link to it. Link to longer supporting material if it helps the user understand the proposal. Do not require a visual for a simple proposal that needs none.
+
+```mermaid
+flowchart LR
+  N[Full draft and review in Backlog Notes] -->|Save first| S[Summary with useful visuals]
+  S -->|Show next| C[Short approval card]
+  C -->|If approved| P[Approved plan and criteria]
+```
+
+The card names the task, its intended result, and the exact draft in Notes. If the user asks for a change, save another draft before the next summary and card. If the draft is not available, withhold both. Only approval writes the final plan and criteria. Earlier drafts do not establish approved scope.
+
+Keep the refinement policy in Backlog, which owns the task record. The refinement reviewer checks ownership and dependency direction against the project's design documents. The check adds no runtime dependency and does not change the project's testing policy.
+
+### Scope
+
+**Size:** Small change to four Markdown files in the source repository that holds the ledger.
+
+**Files:**
+- `extensions/backlog/skills/refine-task/SKILL.md`: Draft, summary, and card instructions.
+- `extensions/backlog/skills/refine-task/references/ledger-write.md`: Draft note and approval record.
+- `extensions/backlog/agents/refinement-review.md`: Ownership and dependency checks.
+- `extensions/backlog/README.md`: Explain the new approval flow and review checks.
+
+**Non-goals:** Do not change application code, the approval card layout, the Backlog board or its labels, the approval choices, ledger fields, or audit and test policy. Do not create a separate draft task or copy the full draft into the approval message.
+
+**Related task:** ULT-160, Define the levels of work items and use them in refinement, can proceed in either order. No change to the Backlog extension milestone, dependencies, or follow-up tasks.
+
+### Decisions
+
+1. Put the full unapproved draft and review in the existing task's Notes before the summary and approval card. [user]
+2. Post a fuller summary immediately above a short approval card. [user]
+3. Mark the draft in Notes. Do not put a Draft marker on the board. [user]
+4. Keep useful visuals and supporting material available in the summary. [user]
+
+### Choices I made
+
+- Give each draft a unique label that the card and approval record can cite. Keep the approved plan and criteria fields as the record of approved work.
+- Keep images previously shown in the conversation there until approval. Refer to them in the draft. Keep inline diagrams in the draft and the existing rule for attaching approved images.
+- Use the existing review finding types. Report a design conflict as a gap that the user resolves.
+
+### Verification before submission
+
+Inspect the changed Markdown for the acceptance criteria. As an additional check of the wording, use `skill-creator` to compare the current and revised instructions with the same model and inputs. Use a recent long approval such as ULT-155 and a draft with a useful diagram or mock, such as ULT-74. Run the two versions for each case in parallel. Note whether each response describes the required order, gives enough detail to check the proposal, and shows or points to the useful visual next to what it explains. Record what the model said separately from what the branch actually did. Do not write to the live ledger, ask the user for test approval, or commit evaluation fixtures.
+
+### Acceptance criteria (draft)
+
+1. The branch saves the complete unapproved draft and refinement review before the summary or card. Check: inspect the skill and ledger instructions for the required draft note, including the plan, criteria, and visual references when applicable. If the note is absent after a failed write, the instructions withhold the summary and card.
+2. The conversation shows a fuller summary immediately above a short approval card. Check: inspect the approval step for a complete problem statement, a useful overview of the approach, important decisions, file areas, and scope limits. It directs the branch to keep detailed criteria and review findings in Notes.
+3. The summary makes changes to layer ownership and dependencies visible. Check: inspect the instructions for what stays with its owner, the current and proposed owner for any move, and the direction and reason for each new dependency. If there are no changes of those kinds, the summary says so.
+4. The summary distinguishes fast tests from end-to-end tests. Check: inspect the summary instructions for what the fast tests prove and for the purpose and justification of each end-to-end test, with the fast coverage that accompanies it. The summary states if no end-to-end test is planned.
+5. When a visual helps the user review the problem, approach, or scope, the summary presents it near the text it explains. Check: inspect the summary step for its reference to the existing visual guide, its rule for displaying or pointing to the useful visual, and its guidance for links to supporting material.
+6. The approval card stays short and identifies what the user can approve. Check: inspect the approval step for the task ID, intended result, exact draft label and Notes location, and the same four approval choices.
+7. Each card refers to the latest draft it asks the user to approve. Check: inspect the Change and approval instructions. They require a new version before a new ask and name the chosen version in the approval record. Draft notes do not change the task's approved plan, criteria, or status.
+8. The refinement reviewer checks for misplaced ownership and unjustified or prohibited dependencies. Check: inspect the agent instructions for both checks against the project's design documents, with design conflicts in the existing category for the user's decision.
+9. The README explains how to review and identify a draft. Check: inspect it for the order and location of the full draft, summary, and card, why Notes keeps the draft before approval, how the record distinguishes drafts from approved scope, how the summary uses helpful visuals, and what the refinement reviewer checks.
+
+### Refinement review
+
+- Evidence: Fixed. Inspect the changed Markdown for named requirements. The existing fast test of the review categories checks preserved behavior only. The default-model trial on ULT-155 tested the proposed text and detail level, not the runtime. All acceptance checks can run before submission.
+- Draft history and visuals: Fixed. Each snapshot is clearly unapproved. The approval note names the chosen snapshot. Keep the existing image attachment timing and point to visuals shown in the conversation. The README and ledger instructions explain the distinction between draft notes and approved scope. No audit change.
+- Ownership, findings, and navigation: Fixed. The Approach names ownership and dependencies. The reviewer uses the existing Gaps category and the project design documents. The card identifies the task and draft. If the draft note is not available, the skill uses the existing failed-write procedure. The path without a user to approve stays unchanged.
+- Excess detail: Fixed. No committed evaluation fixture, fixed word count, or additional workflow machinery. The bounded paired comparison checks the wording separately from the acceptance evidence.
+- Follow-up review: Check the visual rule in the summary step. Keep an inline diagram by its explanation. For an image, name it there and use the existing image or link path. The paired comparison shows model output and the order it states. It does not prove a ledger write. The README covers the new behavior. No finding remains open.
 <!-- SECTION:NOTES:END -->
