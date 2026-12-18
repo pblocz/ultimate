@@ -210,6 +210,8 @@ type Draft = {
 
 // In-flight submissions and retryable failures belong to the conversation, not its mounted editor.
 const drafts = new Map<number | undefined, ReturnType<typeof createDraft>>()
+/** Staged upload references by draft image object, so a retry reuses them until a reload makes new objects. */
+const stagedReferences = new WeakMap<object, string>()
 function createDraft(id: number | undefined) {
   const key = id === undefined ? undefined : `ultimate.draft.${id}`
   let value: Draft = {
@@ -564,10 +566,16 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
         if (previous) input = mergedSteer(previous, input)
         // Sending means following the run from here, wherever the reader had scrolled to.
         events.emit('ultimate:sent', { conversationId: id })
-        // Each image uploads in its own request; the submit names the references, not the image bytes.
+        // Each image uploads in its own request once; a retry reuses its staged reference.
         const references = []
-        for (const { data, mimeType } of input.images)
-          references.push({ ref: (await api.uploadImage({ data, mimeType }, id)).ref })
+        for (const image of input.images) {
+          let ref = stagedReferences.get(image)
+          if (!ref) {
+            ref = (await api.uploadImage(image, id)).ref
+            stagedReferences.set(image, ref)
+          }
+          references.push({ ref })
+        }
         await api.submit(input.text, queue, id, references)
       }
       clearDraft(draft, submitted)
@@ -581,7 +589,11 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
         restore(mergedSteer(previous, { text: draft.get().text, images: [] }).text)
         setImages((current) => [...previous!.images, ...current])
       }
-      setError(errorMessage(failure))
+      const message = errorMessage(failure)
+      if (message === 'Unknown image upload' || message === 'Image upload expired') {
+        for (const image of input.images) stagedReferences.delete(image)
+      }
+      setError(message)
     } finally {
       draft.set({ sending: false })
       composerModes.sending(id, false)

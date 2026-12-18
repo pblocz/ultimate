@@ -1,82 +1,79 @@
 import { randomUUID } from 'node:crypto'
+import { rmSync } from 'node:fs'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { InputImage } from '@ultimate/shared/channel-host.ts'
 
-/** The most base64 characters all staged uploads together may hold. */
-const maxStagedChars = 64 * 1024 * 1024
-/** The most staged uploads one store may hold at once. */
-const maxStagedEntries = 100
-
-export type StagedUpload = { ref: string } | { error: string }
-
 /**
- * Staged images of the admitted web channel, keyed by an unguessable reference. A reference works only through the
- * web route that created it: submit resolves its references, consumes them on success, and keeps them on failure
- * for a retry. A fresh store starts with each server open, so old uploads are gone. An upload lives ten minutes;
- * each upload expires on its own timer, and a full store refuses new uploads without dropping admitted references.
+ * Staged images of the admitted web channel, written to files in `directory` and keyed by an unguessable reference.
+ * The store keeps only references and expiry metadata in memory. A reference works only through the web route that
+ * created it: submit resolves its references, consumes them on success, and keeps them on failure for a retry. A
+ * fresh store clears the directory at open, so old uploads are gone. Each upload lives ten minutes on its own timer.
  */
-export function createUploads(
-  options: { now?: () => number; ttlMs?: number; maxChars?: number; maxEntries?: number } = {},
-) {
+export function createUploads(options: { directory: string; now?: () => number; ttlMs?: number }) {
+  const { directory } = options
   const now = options.now ?? Date.now
   const ttlMs = options.ttlMs ?? 10 * 60 * 1000
-  const limit = options.maxChars ?? maxStagedChars
-  const entryLimit = options.maxEntries ?? maxStagedEntries
   const entries = new Map<
     string,
-    {
-      data: string
-      mimeType: string
-      expiresAt: number
-      chars: number
-      timer: ReturnType<typeof setTimeout>
-    }
+    { file: string; mimeType: string; expiresAt: number; timer: ReturnType<typeof setTimeout> }
   >()
-  let total = 0
-  function remove(ref: string) {
+  const ready = rm(directory, { recursive: true, force: true })
+  async function remove(ref: string) {
     const entry = entries.get(ref)
     if (!entry) return
     entries.delete(ref)
-    total -= entry.chars
     clearTimeout(entry.timer)
+    await rm(entry.file, { force: true })
   }
   return {
-    add(image: InputImage): StagedUpload {
-      const chars = image.data.length + image.mimeType.length
-      if (entries.size >= entryLimit || total + chars > limit)
-        return { error: 'Staged image storage is full' }
+    async add(image: InputImage): Promise<string> {
+      await ready
+      await mkdir(directory, { recursive: true, mode: 0o700 })
       const ref = randomUUID()
+      const file = join(directory, `${ref}.image`)
+      await writeFile(file, image.data, { mode: 0o600 })
       const expiresAt = now() + ttlMs
-      const timer = setTimeout(() => remove(ref), Math.max(0, expiresAt - now()))
-      entries.set(ref, {
-        data: image.data,
-        mimeType: image.mimeType,
-        expiresAt,
-        chars,
-        timer,
-      })
-      total += chars
-      return { ref }
+      const timer = setTimeout(
+        () => {
+          const entry = entries.get(ref)!
+          entries.delete(ref)
+          try {
+            rmSync(entry.file, { force: true })
+          } catch (error) {
+            console.error('Removing expired image upload failed:', error)
+          }
+        },
+        Math.max(0, expiresAt - now()),
+      )
+      entries.set(ref, { file, mimeType: image.mimeType, expiresAt, timer })
+      return ref
     },
     /** The `InputImage`s of `refs` in order, or the error that refuses the submit. Nothing is consumed. */
-    resolve(refs: readonly string[]): { images: InputImage[] } | { error: string } {
+    async resolve(refs: readonly string[]): Promise<{ images: InputImage[] } | { error: string }> {
+      await ready
       const at = now()
       const images: InputImage[] = []
       for (const ref of refs) {
         const entry = entries.get(ref)
         if (!entry) return { error: 'Unknown image upload' }
         if (entry.expiresAt <= at) {
-          remove(ref)
+          await remove(ref)
           return { error: 'Image upload expired' }
         }
-        images.push({ data: entry.data, mimeType: entry.mimeType })
+        images.push({ data: await readFile(entry.file, 'utf8'), mimeType: entry.mimeType })
       }
       return { images }
     },
-    consume(refs: readonly string[]) {
-      for (const ref of refs) remove(ref)
+    async consume(refs: readonly string[]) {
+      await ready
+      for (const ref of refs) await remove(ref)
     },
-    close() {
+    async close() {
+      await ready
       for (const entry of entries.values()) clearTimeout(entry.timer)
+      entries.clear()
+      await rm(directory, { recursive: true, force: true })
     },
   }
 }

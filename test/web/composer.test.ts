@@ -660,3 +660,136 @@ it('keeps the draft text and images and shows the error when the submit fails', 
     1,
   )
 })
+
+it('reuses staged references when retrying a failed submit of a 20-image draft', async () => {
+  const id = 76
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  const uploads: unknown[] = []
+  const submits: unknown[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    const path = pathOf(url)
+    if (path.endsWith('/images')) {
+      uploads.push(JSON.parse(init?.body as string))
+      return Response.json({ ref: `ref-${uploads.length}` })
+    }
+    if (path.endsWith('/submit')) {
+      submits.push(JSON.parse(init?.body as string))
+      if (submits.length === 1) return Response.json({ error: 'Model refused' }, { status: 400 })
+      return Response.json({ submissionId: 9 })
+    }
+    return Response.json({ rev: 1 })
+  })
+  await attachImages(images(20), 20)
+  fillComposer(id, 'Look')
+  submit()
+  await settled(() => render().includes('Model refused'), 'the submit error')
+  expect(uploads).toHaveLength(20)
+  expect(previews()).toBe(20)
+  submit()
+  await settled(() => submits.length === 2, 'the retried submit')
+  expect(uploads).toHaveLength(20)
+  expect(submits[1]).toEqual({
+    text: 'Look',
+    images: Array.from({ length: 20 }, (_, index) => ({ ref: `ref-${index + 1}` })),
+  })
+  expect(submits[1]).toEqual(submits[0])
+})
+
+it('keeps a successful upload reference after a later image upload fails', async () => {
+  const id = 77
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  const uploads: unknown[] = []
+  const submits: unknown[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    const path = pathOf(url)
+    if (path.endsWith('/images')) {
+      uploads.push(JSON.parse(init?.body as string))
+      if (uploads.length === 2) return Response.json({ error: 'Upload failed' }, { status: 500 })
+      return Response.json({ ref: `ref-${uploads.length}` })
+    }
+    if (path.endsWith('/submit')) {
+      submits.push(JSON.parse(init?.body as string))
+      return Response.json({ submissionId: 9 })
+    }
+    return Response.json({ rev: 1 })
+  })
+  await attachImages(images(2), 2)
+  fillComposer(id, 'Look')
+  submit()
+  await settled(() => render().includes('Upload failed'), 'the upload error')
+  expect(previews()).toBe(2)
+  submit()
+  await settled(() => submits.length === 1, 'the retried submit')
+  expect(uploads).toHaveLength(3)
+  expect(uploads[2]).toEqual(uploads[1])
+  expect(submits[0]).toEqual({
+    text: 'Look',
+    images: [{ ref: 'ref-1' }, { ref: 'ref-3' }],
+  })
+})
+
+it('uploads again when a retry follows an expired upload reference', async () => {
+  const id = 78
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  const uploads: unknown[] = []
+  const submits: unknown[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    const path = pathOf(url)
+    if (path.endsWith('/images')) {
+      uploads.push(JSON.parse(init?.body as string))
+      return Response.json({ ref: `ref-${uploads.length}` })
+    }
+    if (path.endsWith('/submit')) {
+      submits.push(JSON.parse(init?.body as string))
+      if (submits.length === 1)
+        return Response.json({ error: 'Image upload expired' }, { status: 400 })
+      return Response.json({ submissionId: 9 })
+    }
+    return Response.json({ rev: 1 })
+  })
+  await attachImages(images(1), 1)
+  fillComposer(id, 'Look')
+  submit()
+  await settled(() => render().includes('Image upload expired'), 'the expired error')
+  submit()
+  await settled(() => submits.length === 2, 'the retried submit')
+  expect(uploads).toHaveLength(2)
+  expect(submits[1]).toEqual({ text: 'Look', images: [{ ref: 'ref-2' }] })
+})
+
+it('uploads again when a retry follows an unknown upload reference', async () => {
+  const id = 79
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  const uploads: unknown[] = []
+  const submits: unknown[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    const path = pathOf(url)
+    if (path.endsWith('/images')) {
+      uploads.push(JSON.parse(init?.body as string))
+      return Response.json({ ref: `ref-${uploads.length}` })
+    }
+    if (path.endsWith('/submit')) {
+      submits.push(JSON.parse(init?.body as string))
+      if (submits.length === 1)
+        return Response.json({ error: 'Unknown image upload' }, { status: 400 })
+      return Response.json({ submissionId: 9 })
+    }
+    return Response.json({ rev: 1 })
+  })
+  await attachImages(images(1), 1)
+  fillComposer(id, 'Look')
+  submit()
+  await settled(() => render().includes('Unknown image upload'), 'the unknown error')
+  submit()
+  await settled(() => submits.length === 2, 'the retried submit')
+  expect(uploads).toHaveLength(2)
+  expect(submits[1]).toEqual({ text: 'Look', images: [{ ref: 'ref-2' }] })
+})

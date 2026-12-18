@@ -124,9 +124,7 @@ export async function extensionHarness(
   let closeWeb: (() => Promise<void>) | undefined
   let closing: Promise<void> | undefined
   /** Use the real JSON routes only for tests that check the web API. */
-  const web = async (
-    routeOptions: { now?: () => number; maxChars?: number; maxEntries?: number } = {},
-  ) => {
+  const web = async (routeOptions: { now?: () => number } = {}) => {
     const http = createServer((request, response) => {
       void routes.handle(request, response).then(
         (handled) => {
@@ -141,7 +139,7 @@ export async function extensionHarness(
     })
     const { port } = http.address() as AddressInfo
     const routes = createRoutes(
-      { harness, system } as ExtensionHost,
+      { harness, system, home: host.home } as ExtensionHost,
       { access, events, backend: services, extensions: () => extensions } as WebChannelRuntime,
       String(port),
       routeOptions,
@@ -185,7 +183,7 @@ export async function extensionHarness(
       conversations: () => services().conversations(),
       facetAdded: (file: string) => watcher.emit('add', file),
       vite,
-      web: async (webOptions?: { now?: () => number; maxChars?: number; maxEntries?: number }) => {
+      web: async (webOptions?: { now?: () => number }) => {
         const api = await web(webOptions)
         closeWeb = api.stop
         endpoint = api.url

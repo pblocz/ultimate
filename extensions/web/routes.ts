@@ -1,5 +1,6 @@
 /** The browser API: `/api/*` routes, the event stream, and the admission check of every request. */
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { join } from 'node:path'
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, DocumentWatch, EntryId, JsonObject } from '@earendil-works/pi-durable'
@@ -161,11 +162,11 @@ export function createRoutes(
   host: ExtensionHost,
   runtime: WebChannelRuntime,
   port: string,
-  options: { now?: () => number; maxChars?: number; maxEntries?: number } = {},
+  options: { now?: () => number } = {},
 ) {
   const harness = host.harness()
   const backend = runtime.backend()
-  const uploads = createUploads(options)
+  const uploads = createUploads({ directory: join(host.home, 'staged-uploads'), ...options })
   const extensions = runtime.extensions()
   const { access, events } = runtime
   const streams = new Set<() => Promise<void>>()
@@ -470,7 +471,7 @@ export function createRoutes(
                   throw new HttpError(400, 'Expected image references')
                 return (item as { ref: string }).ref
               })
-              const resolved = uploads.resolve(refs)
+              const resolved = await uploads.resolve(refs)
               if ('error' in resolved) throw new HttpError(400, resolved.error)
               try {
                 // The web names its device itself; a browser cannot claim a channel source.
@@ -485,7 +486,7 @@ export function createRoutes(
                   deviceOf(request.headers),
                 )
                 // Only a submit that stored the message consumes its staged images; a failure keeps them for a retry.
-                uploads.consume(refs)
+                await uploads.consume(refs)
                 json(202, { submissionId })
               } catch (error) {
                 if (error instanceof Error && error.name === 'InputLimitError')
@@ -499,9 +500,7 @@ export function createRoutes(
               await conversations.get(id)
               const parsed = parseImage(data)
               if (!parsed.ok) throw new HttpError(parsed.limit ? 413 : 400, parsed.message)
-              const added = uploads.add(parsed.image)
-              if ('error' in added) throw new HttpError(413, added.error)
-              json(200, { ref: added.ref })
+              json(200, { ref: await uploads.add(parsed.image) })
               break
             }
             case 'abort':
@@ -525,7 +524,7 @@ export function createRoutes(
       return true
     },
     async close() {
-      uploads.close()
+      await uploads.close()
       await Promise.all([...streams].map((stop) => stop()))
     },
   }
