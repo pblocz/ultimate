@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question and clear its leftover error
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T13:10:51Z'
+updated_date: '2026-12-18T13:18:38Z'
 labels: []
 dependencies: []
 ordinal: 196000
@@ -38,4 +38,6 @@ Scope: `web/src/app/composer.tsx`, `web/src/app/composer-modes.ts`, `extensions/
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #301331. Fork point (user, card 2958): when a conversation has no finished answer and a question card is parked, Thread mode forks at the newest complete message entry before the parked card (a message entry whose tool calls all have results). Recorded as: the previous draft said "before the current run", which in #296700 left no message entry, because a reset precedes the run's input. In #296700 the newest complete message before the parked card is the assistant's last step, the ULT-160 notes edit (entry 301450, closed by tool result 301454). The thread carries the history up to that step, the draft becomes its first input, and the card in the source stays open and unchanged. Rejected: the last user input ("Start work on ledger task ULT-160.", entry 296728), because the thread would inherit none of the run's work.
+
+Refinement in progress, #301331. User answer (card 2967): not sure what happened when trying to send a steering message in Normal after the failed Thread send; the question was unanswered. Code check: a Normal Send is enabled with text and the server accepts a Normal send while a card is parked as a queued steer. Result: the task keeps a fast guard test for the Normal send path, does not change steer delivery while parked or the touch keyboard's Enter key, and does not claim to fix an unknown block.
 <!-- SECTION:NOTES:END -->
