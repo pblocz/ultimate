@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T11:58:18Z'
+updated_date: '2026-12-18T12:03:28Z'
 labels:
   - ledger
   - skills
@@ -154,4 +154,12 @@ Keep the refinement policy in Backlog, which owns the task record. The refinemen
 - Draft history and visuals: Fixed. Each snapshot is clearly unapproved. The approval note names the chosen snapshot. Keep the existing image attachment timing and point to visuals shown in the conversation. The README and ledger instructions explain the distinction between draft notes and approved scope. No audit change.
 - Ownership, findings, and navigation: Fixed. The Approach names ownership and dependencies. The reviewer uses the existing Gaps category and the project design documents. The card identifies the task and draft. If the draft note is not available, the skill uses the existing failed-write procedure. The path without a user to approve stays unchanged.
 - Excess detail: Fixed. No mandatory model trials, fixture, or fixed word count. No unresolved findings.
+
+Refinement in progress, #296970
+
+User direction after approval question 2917: Read `skill-creator` and reconsider the task. Preserve visuals and useful supporting material so the user can understand the outcome without first reading the full draft. The approval question was not answered.
+
+Source check: The earlier investigation in #17425, entry 18058, applied Andrej Karpathy's post on diagrams and other explainers to task review. ULT-83 “Restructure the refine-task skill: scope first, ask only what changes the build” records the user's decision to keep each useful visual beside what it explains. `references/visuals.md` already guides the choice of a diagram, mock, or other visual. Reuse that rule in the summary: show the key visual beside the relevant text when it helps the user review. Link to longer supporting material when it helps. Keep the full draft and visual references in Notes. No new visual format, board control, or file area.
+
+Skill-creator review: Keep the order of the draft write, summary, and card explicit. Leave the choice of the right visual and the length of the summary flexible. Reuse the visual and ledger references instead of copying their rules into the skill. Add a small paired evaluation of the revised and current texts on realistic inputs during implementation. This checks actual model responses separately from direct inspection of the instructions. No test helper, script, trigger change, or runtime code is needed.
 <!-- SECTION:NOTES:END -->
