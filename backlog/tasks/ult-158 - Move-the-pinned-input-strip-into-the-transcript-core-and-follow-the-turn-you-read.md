@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T00:29:48Z'
+updated_date: '2026-12-18T01:59:10Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -184,4 +184,49 @@ Refinement review report shown with the approved draft (independent review in tw
 - Excess detail: Fixed. Removed the `data-ui` choice, the route suite check and the repeated look non-goal.
 
 Milestone change approved with the draft: added m-6 Conversation improvements. No dependency changes.
+
+Implementation, commits eb898ed78, 0882c6b7e, 36c3b1dd6 (tip 36c3b1dd646a7e8c81fcc45cf2358ee72c34fcb3).
+
+Diff from the approved plan:
+- Slot now takes optional below/from order bounds and slotItems keeps each item's order. The core exports TranscriptPins from web/src/app/input-strip.tsx and renders transcript.top items below order 1, then the input strip, then items from order 1 (the offscreen-question marks).
+- The reveal move is a pure helper web/src/app/reveal.ts (revealMove), used by the transcript hold; it measures the current pinned stack and drops the prompt card only when the top of the transcript cannot clear the full stack, and lands 0.5 px inside the reading line so scroll rounding leaves the row below it.
+- The strip's data-ui value is input-strip, so no code or doc names last-user.
+- Added fast tests for the reveal helper, Slot order bounds and TranscriptPins placement; extended plainText tests with Markdown edge cases found by mutation testing. No scope change.
+
+Acceptance evidence:
+1. test/web/input-strip.test.ts "shows the last input whose row top reached the reading line..." passes: with rows id1 top40, id3 top100 (line), id5 top140 -> shows Second input (not First/Newest); id5 top90 -> Newest; id5 top100, 100.5, 101 -> Newest. Run after change: pass.
+2. Same file "hides the strip when no input row reached..." rows at line+1.5 and line+100 -> no data-ui="input-strip". Pass.
+3. Same file "skips an input with no row or with a zero-height row": newest row removed, then height 0 -> Older input shown. Pass.
+4. Same file "asks the transcript to reveal the shown input on a click and keeps showing it": aria-label Jump to the input; click emits ultimate:reveal-entry {conversationId:7, entryId:3}; strip still shows Shown input, not Newer input. Pass.
+5. Same file "keeps the full one-line text in the title, before the ellipsis": long Markdown board message -> title and text node hold the full plain one-line text without marks. Pass.
+6. Same file "renders a typed user input in the neutral row...": no extension records; You in the neutral row (border-border/80 bg-secondary/80), plain words, /skill:review check this change, 1 image, 2 files, no source icons. Pass.
+7. extensions/messages/test/web/input-strip.test.ts "provides the neutral You line...": user board.message -> You, plain words, data-tint="none", no mail/accent. Pass.
+8. Same messages test "provides the sender address...": standing @ultimate, board.reply #14 (title, #14), remote Ultimate; accent fill/edge/name, 14 px lucide-mail icon, plain words. Pass.
+9. extensions/subagents/test/web/input-strip.test.ts "provides the sender, brand tint, bot icon and plain body...": report scout #31; instruction @ultimate #43; brand fill/edge/text-brand and class lucide-bot size-3.5 shrink-0 text-brand; plain body. Pass.
+10. extensions/workspaces/test/web/input-strip.test.ts "provides the lander line...": label lander; landed, push-failed and failed headlines; bg-success/warning/error fill, border-*/25 edge, text-*, check/triangle-alert/x icons size-3.5. Pass.
+11. extensions/automations/test/web/input-strip.test.ts "provides the fire line...": name Daily checks; fired: Run the test suite.; no text -> fired only; success fill/edge/tone and inline-block size-1.5 shrink-0 rounded-full bg-success dot. Pass.
+12. test/web/input-strip.test.ts "shows the neutral system row...": watchdog.quiet with Markdown and lander report without workspaces -> system, first line without marks, neutral classes, no mail/bot/check/text-brand/success. Pass.
+13. Same file "renders each source through the four installed providers...": real messages, subagents, workspaces and automations providers; board.message, subagents.report, lander report, automations.fired all render their line and no data-extension-error. Pass.
+14. test/plain.test.ts (9 tests) passes with the former cases plus added edge cases. grep -nE "function plainText|export .*plainText" extensions/messages/ui.tsx extensions/messages/plain.ts prints nothing (exit 1). extensions/messages/test/plain.test.ts (5 question/reply tests) passes.
+15. extensions/last-user removed; grep -rn "last-user" extensions web lib shared docs test prints nothing (exit 1).
+16. grep checks: contracts.md matches InputSummary (lines 170/176), reading line (189/190), system (186); slots.md matches "input strip" (line 50); grep -l "input strip" lists messages, subagents, workspaces, automations READMEs; messages README plain.ts lines 222/224 name question/reply forms and lib/plain.ts; core-tier.md grep last-user prints nothing.
+17. Preview branch conversation #61 (server on 4799 from this worktree), screenshots attached: dark/light desktop and 390 px phone. Desktop strip box y122..154 (32 px); phone strip x0 width390 height34 edge to edge; one line with ellipsis, full text in title, muted arrow; compared with ULT-147 mock.png/mock-light.png and the base-revision screenshot assets/ULT-158/ULT-158-base-dark-desktop.png (base strip top122 bottom154 height32). Screenshot names: ULT-158-dark-desktop-bottom.png, -light-desktop-bottom, -dark-phone-bottom, -light-phone-bottom, -base-dark-desktop.
+18. Offscreen waiting question with strip shown at bottom: mark aria "A question awaits your reply above", rect top170 bottom198; pinned stack bottom158 and strip button bottom154 -> mark 12 px below the pinned stack, 16 px below the button, at the column's left edge (x428..456, reading column starts x468); screenshots ULT-158-dark-desktop-bottom.png (dark) and -light-desktop-bottom.png.
+19. Preview measurements (row top minus pinned-stack bottom = reading line; the strip button bottom is 4 px above the reading line from the approved 4 px bottom padding):
+- bottom (scrollTop 3438): strip shows newest input "Seventh turn..." (newest row top -579.5).
+- older reply (scrollTop 1301, Fourth input row top 100.25): strip shows Fourth turn.
+- above first input (scrollTop 0): strip absent.
+- click middle (Fourth): row top 158.25 vs pinned bottom 158, diff 0.25; strip stays Fourth; screenshot ULT-158-dark-desktop-click-middle.png.
+- click first (First, start card intersects the view after click, prompt hidden, scrollTop 26): row top 120 vs pinned bottom 120, diff 0; strip stays First; screenshot ULT-158-dark-desktop-click-first.png.
+- click newest (Seventh): row top 158.5 vs pinned bottom 158, diff 0.5; strip stays Seventh; screenshot ULT-158-dark-desktop-click-newest.png.
+Also attached: ULT-158-dark-desktop-top.png (top, no strip), ULT-158-dark-desktop-older.png.
+
+Mutation (changed ranges from pnpm test:mutation:ranges bb27c7705 HEAD, incremental report reports/):
+- web/src/app/input-strip.tsx 136 killed, 0 survived, 0 no coverage; reveal.ts 18 killed, 0/0; boundary.tsx 26 killed, 0/0; registry.ts 5 killed, 0/0; types.ts no mutants.
+- lib/plain.ts: 108 killed, 5 equivalent survivors, 0 no coverage: heading/list trailing \s+ vs \s (lines 12, 14), blank-line trim condition (line 33 true and text without trim), and code.trim() (line 42): the final whitespace collapse and trim normalize each difference in output.
+- extensions/automations/web.tsx 4 killed, subagents 17 killed, workspaces 2 killed; messages/web.tsx 27 killed and 3 equivalent survivors at line 153: origin && origin.from !== 'user' ? origin.from : 'user' and the two 'user' literals all pass the same accent id for every branch (the non-message path returns undefined).
+- transcript.tsx changed lines have no mutants.
+- --force was not needed for the later runs; each covering test set was passed with --testFiles.
+
+Evidence limits: the base-revision preview server's workspaces server facet failed to load from the temporary worktree node_modules link, which does not affect the strip comparison; the base screenshot shows the old last-user strip at the same box as this branch. All fast tests are new or extended and pass after the change; the core strip tests cannot run on the base revision because the core strip did not exist there.
 <!-- SECTION:NOTES:END -->
