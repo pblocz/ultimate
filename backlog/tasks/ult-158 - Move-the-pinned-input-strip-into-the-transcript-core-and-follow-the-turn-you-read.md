@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T00:16:53Z'
+updated_date: '2026-12-18T00:19:12Z'
 labels: []
 dependencies: []
 ordinal: 192000
@@ -45,4 +45,6 @@ Refinement in progress, #290405. Decision (user, message 2859): the scope is rig
 Refinement in progress, #290405. Decision (user, message 2872; replaces the earlier rule detail that a row is selected only when it is wholly above the top of the view): the strip uses the standard scroll-spy rule with a reading line at the bottom of the pinned top stack. It shows the last input whose row top is at or above that line. It hides when no input has reached the line. A click jumps to the input the strip shows; its row lands at the reading line, directly below the strip, and the strip keeps showing that input. This resolves the refinement review finding that, with the earlier rule, the strip would show the previous input after a click and the jumped row would land below the strip. The old click behavior (hide the strip first, row directly below the prompt card) is replaced by this standard behavior.
 
 Refinement in progress, #290405. Decision (user, message 2874; resolves the review finding that moving `plainText` conflicts with the helper-ownership rule): move `plainText` to `lib/plain.ts` as a core helper and update its callers; this is core behavior, not an extension change. Do not change `docs/architecture/core-and-extensions.md`.
+
+Refinement in progress, #290405. Decision (user, message 2877; resolves the review finding that deleting `extensions/last-user/README.md` removes the only record of the strip): document the strip in four places. `docs/extensions/contracts.md` holds the `InputSummary` point, the `InputLine` shape, its providers, the reading-line rule and the neutral `system` fallback. `docs/extensions/slots.md` holds the strip's place, look, line cuts, title and click rule. The README of each provider (`messages`, `subagents`, `workspaces`, `automations`) names the strip line it provides. `docs/extensions/core-tier.md` drops `last-user.input-summary`.
 <!-- SECTION:NOTES:END -->
