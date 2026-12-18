@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T17:18:44Z'
+updated_date: '2026-12-18T17:23:02Z'
 labels: []
 dependencies: []
 references:
@@ -363,4 +363,15 @@ Review, #17140, range 97b271e..23e42d1: NEEDS CHANGES
 - [P3] A compaction as the first request after a restart runs in the project folder, server.ts:39-46: fixed in d3fd696 (README limit).
 Decisions: criterion 16 accepts exec, wait and multi_tool_use.parallel at proxy and assisted (card 136); the task ID moves to ULT-167 (card 138). Open: card 141.
 Review follow-up, #17140, range 23e42d1..d3fd696: APPROVED. The P2 and the first P3 are fixed; the container text and the compaction limit are fixed in the README; the environment and the container setting wait for the user. Whole range reviewed: 97b271e..d3fd696. be5ab8b after it changes one README line (the task ID), not reviewed.
+
+User decisions, card 141 in #15720, 2026-12-18 (they settle the two items marked "open, waiting for the user (card 141 ...)" in the Review section above):
+- Question 1, option "Give them Ultimate's full environment": at `augmented` and `agent`, `genie app-server` gets the whole environment of the Pi process, so Genie's own commands see the same variables as Pi's own `bash`. `proxy` and `assisted` keep the allowlist. Rejected: keep the allowlist at every level and list it as a limit. Done in 47d4cc7.
+- Question 2, option "No, leave the container settings as they are". The user's note: "I mean I don't know why you are mentioning the container, but that's out of the scope here. The scope is building extension, nothing about who is going to use it, configuration outside of it in this instance, etc." 47d4cc7 removes the container text from the README and keeps only the Mac-only limit of criterion 21. Rejected: add `pi-genie-bridge` to the container's disable list.
+
+Evidence of 47d4cc7: failing run `npx vitest run test/launch.test.ts` on be5ab8b, 2 failed (augmented launch, agent launch: child env 5 keys, expected 8); passing run `pnpm test`, 5 files, 51 tests passed; live, plain Pi `--model pi-genie/agent`, Genie's own command printed `env-ok|set` for `$ULT167_MARK` and `SSH_AUTH_SOCK`; mutation by hand 8 of 8 killed (/tmp/ult162/mutation-4.txt). Criterion 1 test now asserts the full environment at `augmented` and `agent` and the allowlist at `proxy` and `assisted` (`test/launch.test.ts` "<level> launch").
+
+Review follow-up, #17140, range d3fd696..47d4cc7: APPROVED. The environment P3 is settled by card 141 question 1 (fixed in 47d4cc7); the container P3 is settled by card 141 question 2.
+- [P3] DATABRICKS_* variables of the Pi process reach Genie's sign-in command and its databricks commands at augmented and agent, package/src/environment.ts:35-41: fixed in a52db6f (README limit; the user's decision covers the whole environment, so no code change).
+Decisions: card 141 question 1 (full environment at augmented and agent), card 141 question 2 (container settings unchanged, out of scope).
+Review follow-up, #17140, range 47d4cc7..a52db6f: APPROVED, no new findings. Whole range reviewed: 97b271e..a52db6f, APPROVED, no open finding.
 <!-- SECTION:NOTES:END -->
