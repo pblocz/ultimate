@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:29:40Z'
+updated_date: '2026-12-18T13:30:22Z'
 labels:
   - ui
 milestone: m-6
@@ -310,3 +310,21 @@ Review follow-up, #304593, range 12bba2a5e..2064fee49: APPROVED
 - No open findings. The P3 line length is fixed. Reviews now cover c771882b7..2064fee49.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T13:30:22Z
+
+---
+
+Landing audit #304700 checked 2064fee: passed.
+- Criterion 1: met. Commit 12bba2a5e adds two tests in test/web/composer.test.ts: one chooses the second mode by the mode switch button, one chooses it by Tab. Each one first shows `boom` with `data-composer-mode="test.fail"` from a rejecting mode, then asserts `boom` is absent, `data-composer-mode="test.blocked"` and `Blocked by the provider`. The commit message records that both failed on the base revision and that pnpm test --run test/web/composer.test.ts test/web/composer-modes.test.ts test/web/composer-send.test.ts passed with 17 tests after the change.
+- Criterion 2: met. Commit 12bba2a5e adds the test `clears a mode refusal of the draft files when the user chooses Normal` in test/web/composer.test.ts. It stores a draft file, shows `Files stay here: remove them to send to Branch` from a mode without `files`, then clicks Normal through the mode switch button and asserts that the refusal text is absent and `data-composer-mode="normal"` is present. The commit message records the test failing before the change and the 17 passing tests after it.
+- Criterion 3: met. Commit 12bba2a5e adds the fast regression test `clears the draft and returns to Normal after a chosen mode send succeeds` in test/web/composer.test.ts. It asserts `data-composer-mode="normal"` and an empty editor value. The commit message records that this test passed on the base revision and in the 17 passing tests after the change.
+- Criterion 4: met. I read both files at the tip. `web/src/sdk/types.ts` in the ComposerMode comment says: `On failure the draft, the mode and the error stay. Choosing another mode clears the error, so a stale error cannot hide the new mode's state.` `docs/extensions/renderers.md` says: `A failed mode send keeps its draft, its mode and its error; choosing another mode clears the error, so a stale error cannot hide the new mode's state.` Commit 2064fee49 rewraps the renderers.md sentence only.
+- Criterion 5: met. The task notes hold `Review, #304593, range c771882b7..12bba2a5e: APPROVED` and `Review follow-up, #304593, range 12bba2a5e..2064fee49: APPROVED`. Taken together, the ranges end at the submitted tip 2064fee49, which follows the second range directly. The records name no P0, P1 or P2 finding; the two P3 findings need no result, and both have one.
+
+---
+<!-- COMMENTS:END -->
