@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T10:24:21Z'
+updated_date: '2026-12-18T11:54:04Z'
 labels:
   - ledger
   - skills
@@ -50,4 +50,11 @@ Refinement in progress, #296700. Investigation results (subagents #298347, #2983
 - Ledger data (88 Done tasks with audit records): audit rounds track owner folders more than criteria (Spearman 0.44 against 0.20; mean rounds 1.7 for 2 or fewer owners, 2.1 for 3 to 6, 3.7 for 7 or more). Worst case ULT-95.4: 18 owners, 14 audit conversations, manual landing, post-landing fix. ULT-34.7 (44 criteria) and ULT-151.1 (33) landed clean. No branch ran out of context.
 - Epics: children created with the user's words and refined one at a time worked (ULT-95, ULT-116). Children approved with the epic (ULT-64) worked best. Unrefined children collected deferred scope and stalled (ULT-34.8, ULT-151.2, ULT-151.3). Epic order drifted (ULT-34 plan, ULT-95.7). Epic status and close are manual: ULT-34 stays To refine with 13 of 14 children Done; ULT-95 and ULT-116 closed by hand 1.5 days and 9.5 hours after the last child.
 - Outside sources: every framework moves an item down a level when it is too big for its time box (Jira, Azure Boards, SAFe, Scrum, Shape Up). Rolling wave planning, DEEP backlog, Cynefin splitting and Shape Up agree on late refinement of children; none measures it. METR: agent success falls steeply with task length. Anthropic's long-running harness: one feature per session was critical. SAFe and Azure keep kind and level as separate axes. No source gives a rule to close an epic.
+
+Refinement in progress, #296700. User decisions (card 2907):
+1. The approval of an epic plan offers options in the same way as the task approval: approve the epic; approve and refine the first child in this session; approve and request a refinement of the first child in a new branch, so that its investigation starts clean. [user]
+2. The level decision is not one fixed check at the start. A refinement starts from an idea or a prompt. The investigation or the discussion can show later that the scope is bigger than it looked. The wording must allow the split at the point where the evidence shows it. [user]
+3. The main signal is the count of owner folders (extensions and top-level folders) that the work touches. The rule warns not to use that count alone: two parts with very different concerns are separate tasks too. [user]
+4. Ask the split question only when a signal shows, at the point where it shows. The old question came on every refinement and was not specific, so it was useless (ULT-83). [user]
+These replace the proposal in the previous note that a split check runs once, at the start, and that the same session always refines the first child.
 <!-- SECTION:NOTES:END -->
