@@ -24,6 +24,7 @@ export function createUploads(options: {
     string,
     { file: string; mimeType: string; expiresAt: number; timer: ReturnType<typeof setTimeout> }
   >()
+  const orphans = new Set<string>()
   const ready = (async () => {
     await options.cleanup
     await mkdir(directory, { recursive: true, mode: 0o700 })
@@ -37,21 +38,36 @@ export function createUploads(options: {
     () => undefined,
   )
   let closed: Promise<void> | undefined
+  async function deleteFile(file: string) {
+    await rm(file, { force: true })
+  }
+  async function flushOrphans() {
+    for (const file of orphans) {
+      try {
+        await deleteFile(file)
+        orphans.delete(file)
+      } catch {
+        // Keep the path for a later cleanup attempt; closing removes the folder.
+      }
+    }
+  }
   async function remove(ref: string) {
     const entry = entries.get(ref)
     if (!entry) return
     entries.delete(ref)
     clearTimeout(entry.timer)
     try {
-      await rm(entry.file, { force: true })
+      await deleteFile(entry.file)
     } catch (error) {
       console.error('Removing staged image upload failed:', error)
+      orphans.add(entry.file)
     }
   }
   function operate<T>(work: () => Promise<T>): Promise<T> {
     if (closing) return Promise.reject(new Error('Image upload store is closed'))
     const task = pending.then(async () => {
       await ready
+      await flushOrphans()
       return await work()
     })
     pending = task.then(
@@ -77,6 +93,7 @@ export function createUploads(options: {
               rmSync(entry.file, { force: true })
             } catch (error) {
               console.error('Removing expired image upload failed:', error)
+              orphans.add(entry.file)
             }
           },
           Math.max(0, expiresAt - now()),
@@ -97,7 +114,12 @@ export function createUploads(options: {
             await remove(ref)
             return { error: 'Image upload expired' }
           }
-          images.push({ data: await readFile(entry.file, 'utf8'), mimeType: entry.mimeType })
+          try {
+            images.push({ data: await readFile(entry.file, 'utf8'), mimeType: entry.mimeType })
+          } catch {
+            await remove(ref)
+            return { error: 'Image upload expired' }
+          }
         }
         return { images }
       })

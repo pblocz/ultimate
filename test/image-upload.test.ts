@@ -306,6 +306,11 @@ it('keeps a stored message and logs the cleanup failure when staged files cannot
   const calls = [...logged.mock.calls]
   logged.mockRestore()
   expect(result.status).toBe(202)
+  // A later upload operation removes the file whose deletion failed.
+  const next = await f.uploadRef(id, tiny(1))
+  const files = await readdir(storeDirectory)
+  expect(files).toContain(`${next}.image`)
+  expect(files).not.toContain(`${ref}.image`)
   await f.opened.harness.waitForIdle(context)
   expect(f.imagesIn((await f.inputs()).at(-1))).toEqual([tiny(0)])
   expect(calls).toContainEqual(['Removing staged image upload failed:', expect.anything()])

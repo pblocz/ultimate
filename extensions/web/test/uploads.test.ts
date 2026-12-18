@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
@@ -56,6 +56,35 @@ it('logs a setup failure when closing', async () => {
     'Closing image upload store failed to prepare:',
     expect.anything(),
   )
+})
+
+it('reports expiry when a staged file is gone before resolution reads it', async () => {
+  const { uploads } = await store()
+  const ref = await uploads.add(image('YQ=='))
+  await rm(join(uploads.directory, `${ref}.image`))
+  expect(await uploads.resolve([ref])).toEqual({ error: 'Image upload expired' })
+  expect(await uploads.resolve([ref])).toEqual({ error: 'Unknown image upload' })
+  await uploads.close()
+})
+
+it('retries a failed file deletion on a later operation', async () => {
+  const { uploads } = await store()
+  const ref = await uploads.add(image('YQ=='))
+  const file = join(uploads.directory, `${ref}.image`)
+  await chmod(uploads.directory, 0o500)
+  const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await uploads.consume([ref])
+  expect(existsSync(file)).toBe(true)
+  expect(logged).toHaveBeenCalledWith('Removing staged image upload failed:', expect.anything())
+  await chmod(uploads.directory, 0o700)
+  const other = await uploads.add(image('Yg=='))
+  expect(existsSync(file)).toBe(false)
+  expect(existsSync(join(uploads.directory, `${other}.image`))).toBe(true)
+  // Once deleted, the path is forgotten: a new file there is left alone.
+  await writeFile(file, 'new')
+  await uploads.resolve([])
+  expect(existsSync(file)).toBe(true)
+  await uploads.close()
 })
 
 it('opens when its root folder does not exist yet', async () => {
@@ -207,6 +236,11 @@ it('tolerates a missing file and logs a failed delete when its timer fires', asy
   await mkdir(join(failing.uploads.directory, `${blocked}.image`))
   vi.advanceTimersByTime(1_000)
   expect(logged).toHaveBeenCalledWith('Removing expired image upload failed:', expect.anything())
+  const blockedFile = join(failing.uploads.directory, `${blocked}.image`)
+  await rm(blockedFile, { recursive: true })
+  await writeFile(blockedFile, 'stale')
+  await failing.uploads.resolve([])
+  expect(existsSync(blockedFile)).toBe(false)
   expect(await failing.uploads.resolve([blocked])).toEqual({
     error: 'Unknown image upload',
   })
