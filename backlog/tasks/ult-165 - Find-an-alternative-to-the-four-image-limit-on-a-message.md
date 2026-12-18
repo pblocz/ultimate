@@ -4,7 +4,7 @@ title: Find an alternative to the four-image limit on a message
 status: To refine
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T16:54:10Z'
+updated_date: '2026-12-18T16:58:57Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -63,4 +63,22 @@ Refinement in progress, #306028
 Refinement in progress, #306028
 
 - Decision (user, 18 Dec 2026, #306028): when a model request would exceed the model's `inputLimits` because of images in earlier turns, the `beforeRequest` hook replaces the oldest history images with a short text placeholder in that request only, moving the cut in batches so the prompt-cache prefix stays stable. Stored entries and the transcript keep every image. A new message whose own images exceed the model's budget stops with an error before the provider call.
+
+Refinement in progress, #306028
+
+Independent refinement review of Draft 1 (`/home/node/refine/ULT-165/draft-1.md`) by the `refinement-review` subagent (model `openai-codex/gpt-6.1-terra`) returned 8 minor findings, 1 excess-detail finding and 7 questions.
+
+Settled findings for Draft 2:
+- The check for the separate uploads moves to the composer, and the route check keeps resolution and stored order (criterion 2 split).
+- The failed-send check covers both upload and submit failures and asserts text, images and error (criterion 6).
+- Forwarding, `ask_user` and branch first messages each get a check on the shared limit (criterion 8).
+- Count and byte limits are tested separately, naming which oldest images disappear and which newest remain (criterion 9); each of `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` gets its own fail-fast check with no stored input and no model request (criterion 12).
+- One fast harness test runs a real generation request with the core budget policy installed (new criterion).
+- Telegram photo selection gets a fast check for the cap of 20 (new criterion).
+- `maxRequestBytes` is measured on the serialized `messages` the hook receives; the provider remains the final check of the full request. If removing every image still leaves the request over a limit, the provider error shows as today.
+- A staged upload reference lives 10 minutes, is removed on a successful submit or expiry, and stays for retry after a failed submit.
+- The budget hook takes the run's model from `AgentDoc` on the run's first request and keeps it in task memo for later requests of that run; a model change applies to the next run. The fail-fast check at submit uses the model selected then.
+- The policy covers conversation generation requests (`GenerationTask`), not compaction or other model calls. The hook never throws to stop a request; the submit check is the fail-fast boundary.
+- Excess detail removed: no required hook-installation analogy or internal placement in the task. Add `docs/architecture/core-and-extensions.md` to Files with a criterion for the core image-budget policy and its reason.
+- Open design question to the user: the upload transport is a core web-channel `/api/*` command beside `submit`, or an extension action in a core-tier extension (the Action pattern in `docs/architecture/patterns.md`).
 <!-- SECTION:NOTES:END -->
