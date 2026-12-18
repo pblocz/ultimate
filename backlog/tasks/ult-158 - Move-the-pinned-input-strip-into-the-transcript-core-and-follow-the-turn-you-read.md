@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T01:59:10Z'
+updated_date: '2026-12-18T02:05:49Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -229,4 +229,21 @@ Mutation (changed ranges from pnpm test:mutation:ranges bb27c7705 HEAD, incremen
 - --force was not needed for the later runs; each covering test set was passed with --testFiles.
 
 Evidence limits: the base-revision preview server's workspaces server facet failed to load from the temporary worktree node_modules link, which does not affect the strip comparison; the base screenshot shows the old last-user strip at the same box as this branch. All fast tests are new or extended and pass after the change; the core strip tests cannot run on the base revision because the core strip did not exist there.
+
+Review, #297425, range bb27c7705cdc33d61c6cf1f3e65336d0f3b4e862..36c3b1dd646a7e8c81fcc45cf2358ee72c34fcb3: APPROVED
+- [P3] Equivalence proof missing for 8 survivors, lib/plain.ts:12/14/33/42 and extensions/messages/web.tsx:153: fixed in b44574e (exact mutants applied by hand with covering test runs recorded in the commit message)
+- [P3] Brittle useCallback dependency assertion, test/web/input-strip.test.ts: input-strip now passes an inline subscribe closure as place.tsx did; test asserts the subscription behavior only: fixed in b44574e
+- [P3] Scroll cost of entries.toReversed() and per-input querySelector, web/src/app/input-strip.tsx:75: no change: no criterion names a long transcript, and this is the simple reading-line rule
+- [P3] Hysteresis from the strip height: fixed in b44574e (docs/extensions/contracts.md now notes the reading line includes the shown strip)
+- [P3] Criterion 19 edge wording: user decision: none; task notes record that the reading line is the pinned-stack bottom and the button bottom is 4 px above it from the approved mock padding
+Decisions: none
+
+Review follow-up, #297425, range 36c3b1dd646a7e8c81fcc45cf2358ee72c34fcb3..b44574e94acb78a12a2e81f0976fed1a5c60d9c3: APPROVED (whole reviewed range bb27c7705..b44574e9)
+- [P3] Equivalence proof missing: fixed in b44574e; exact mutants and hand runs recorded in the commit message
+- [P3] Brittle useCallback dependency test: fixed in b44574e
+- [P3] Hysteresis note: fixed in b44574e
+- [P3] Scroll cost: open, accepted; no criterion on long transcripts
+- [P3] Criterion 19 edge: accepted by task notes
+- [P3] Subscribe recreated per render (N1): no change, accepted with the scroll cost; the inline closure mirrors the old place.tsx, and the snapshot value does not change so it cannot loop
+Decisions: none
 <!-- SECTION:NOTES:END -->
