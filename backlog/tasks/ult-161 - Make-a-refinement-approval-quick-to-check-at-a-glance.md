@@ -1,10 +1,10 @@
 ---
 id: ULT-161
 title: Make a refinement approval quick to check at a glance
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:08:22Z'
+updated_date: '2026-12-18T12:08:25Z'
 labels:
   - ledger
   - skills
