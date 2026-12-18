@@ -4,7 +4,7 @@ title: Upload each image separately and fit model requests to model image limits
 status: In progress
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T17:23:49Z'
+updated_date: '2026-12-18T21:44:43Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -327,4 +327,71 @@ Refinement review outcome (independent `refinement-review` subagent, model `open
 - "Every model request" overstated: fixed; Outcome, Approach and Non-goals limit the policy to `GenerationTask` conversation requests.
 - Hook errors cannot stop a request because Pi catches them: fixed; Approach and Choices make the submit check the fail-fast boundary and state the hook never throws to stop a request; criterion 17 tests no model call.
 - Excess hook-installation detail: removed; Approach states the behavior and core ownership, and Choices leaves installation to the implementer.
+
+## Implementation evidence
+
+User decision (implementation, #309789/311695, #309789/311711): store staged web uploads on disk in `<home>/staged-uploads` instead of a 64 MiB / 100-entry in-memory cap. The memory cap and its refusal policy were added in 03fb7337c and removed in 030b66cd7. All changed files are inside the approved Files areas, with related docs and tests serving the task.
+
+All checks below ran on submitted tip 1f387a41535cf55a5726ef4d1582b91b03d0e462.
+
+- Criterion 1: `pnpm test --run test/web/composer.test.ts` passed 18 tests. `attaches up to 20 images and refuses the 21st with Attach up to 20 images.` checks 20 attached and the refusal text.
+- Criterion 2: `pnpm test --run test/web/composer.test.ts` passed 18 tests. `uploads each image in its own request on Send and submits references without image bytes` checks three uploads, one submit, three references and no image data.
+- Criterion 3: `pnpm test --run test/image-upload.test.ts` passed 16 tests. `uploads each image separately, resolves the references and stores the blocks in order` uploads five 2 MiB images separately, submits five references, and finds five Pi image blocks in order.
+- Criterion 4: `pnpm test --run test/image-upload.test.ts` and `test/image-validation.test.ts` passed (16 and 5 tests). `refuses unsupported types, malformed base64 and images over 2 MiB without storing a message` checks each bad input with no stored message.
+- Criterion 5: `pnpm test --run test/image-upload.test.ts extensions/web/test/uploads.test.ts` passed (16 and 18 tests). `keeps a staged reference for a retry, consumes it on success and refuses an expired one` covers keep on failed submit, consume on success, and expiry refusal with no stored message.
+- Criterion 6: `pnpm test --run test/image-upload.test.ts` passed 16 tests. `stores image-only and text-plus-image messages and keeps the blocks after reopening` checks both message shapes and reopened harness blocks.
+- Criterion 7: `pnpm test --run test/server.test.ts -t "image|skill command|queues images"` passed 3 tests: `expands a skill command in submitted image content and preserves unknown commands` and `queues images as steer and follow-up content while busy`.
+- Criterion 8: `pnpm test --run test/web/composer.test.ts` passed 18 tests. The upload-failure and submit-failure tests assert draft text, images and error remain.
+- Criterion 9: `pnpm test --run test/channel-host.test.ts` passed 8 tests. `accepts 20 images, refuses 21 with At most 20 images, and validates each image` checks 20 accepted with image blocks and 21 refused with `At most 20 images`.
+- Criterion 10: `pnpm test --run extensions/messages/test/messages.test.ts` passed 86 tests. `forwards 20 images and refuses 21 with the shared limit`, `sends 20 images with ask_user and refuses 21 at the shared limit`, and `forwards 20 images to a branch prompt and refuses 21 at the shared limit` check 20 accepted and 21 refused with `images: entry <id> has 21 images; at most 20 go along`.
+- Criterion 11: `pnpm test --run extensions/telegram/test/images.test.ts` passed (in the 9-file 94-test run). Photo selection with 21 image attachments returns 20 images and skips the rest.
+- Criteria 12-15 and 18: `pnpm test --run test/image-budget.test.ts` passed 15 tests. They cover count limit replacement and stored entry retention, byte limit serialized messages fit and text-only over limit, batch cut preserving older replacement when one newer image arrives, old tool-result images counted, and a model without inputLimits unchanged.
+- Criterion 16: `pnpm test --run test/image-upload.test.ts test/image-budget.test.ts` passed (16 and 15 tests); `test/image-budget.test.ts` includes the installed core policy on a real generation request with captured provider request showing `[Earlier image omitted]` and stored entry keeping every image.
+- Criterion 17: `pnpm test --run test/image-upload.test.ts` passed 16 tests. Separate submit tests for `maxPerMessage`, `maxPerRequest` and `maxRequestBytes` assert the limit error naming the model limit, no stored entry, and no faux model request.
+- Criterion 19: Read `docs/extensions/channel-host.md` line 61 (up to 20 images), `extensions/telegram/README.md` line 22 (up to 20 images), and `docs/architecture/core-and-extensions.md` line 93 (entries keep Pi image blocks; core generation policy fits request copies to selected model `inputLimits`, with reason). `pnpm exec vp check` passed all changed files.
+- Criterion 20: Review sections below cover the full range from base 79245b1 to tip 1f387a41 and the final round is APPROVED.
+
+Overall checks on tip 1f387a415:
+- `pnpm test --run test/image-upload.test.ts test/image-validation.test.ts extensions/web/test/uploads.test.ts test/channel-host.test.ts test/channel-host-parity.test.ts test/image-budget.test.ts test/web/composer.test.ts test/web/api.test.ts extensions/telegram/test/images.test.ts`: 9 files, 94 passed.
+- `pnpm test --run test/server.test.ts -t "image|skill command|queues images"`: 3 passed.
+- `pnpm test --run extensions/messages/test/messages.test.ts`: 86 passed.
+- `pnpm exec vp check` (changed files): pass, no lint/type/format errors.
+- Mutation run recorded in commits: `extensions/web/uploads.ts` 111 killed, 0 survived; `extensions/web/routes.ts` 63 killed, 1 equivalent resource-key string hand-verified; `web/src/app/composer.tsx` 20 killed; `server/image-validation.ts` 60 killed; `server/image-budget.ts` 68 killed, 6 timeout, one equivalent hand-verified; `extensions/telegram/images.ts` 42 killed, one equivalent hand-verified; remaining changed server/harness/api mutants killed or unchanged cached lines noted in commit messages.
+
+Review, #311117, range 79245b1ad48d45cadd657e3d0db3c57740ff0b77..7d721936cceb43e74eb989dac3869e37ef74fcc1: NEEDS CHANGES
+- [P1] Staged uploads can exhaust server memory, extensions/web/uploads.ts:12-18: fixed in 030b66cd7.
+- [P2] Submit body limit changed without approval, extensions/web/routes.ts:376: fixed in 762128b02.
+- [P2] Changed behavior lacks recorded before-change evidence, test/web/composer.test.ts:554-563: fixed in 03fb7337c.
+- [P2] Mutation verification is invalid, extensions/web/routes.ts:395: fixed in 03fb7337c.
+- user decision: store staged uploads on disk instead of an in-memory cap (#309789/311695, #309789/311711); implemented in 030b66cd7.
+
+Review follow-up, #311117, range 7d721936cceb43e74eb989dac3869e37ef74fcc1..762128b02e3428cc46134401d7733ffef9f41ac5: NEEDS CHANGES
+- [P1] Staged upload memory timer leak and entry count bound, extensions/web/uploads.ts:25-49: fixed in 03fb7337c.
+- [P2] Storage cap can discard a valid reference before expiry, extensions/web/uploads.ts:32-36: user decision: store staged uploads on disk instead (#309789/311695), removing the cap in 030b66cd7.
+- [P2] File outside approved areas lib/images.ts: fixed in 03fb7337c (moved to server/image-validation.ts).
+- [P2] Submit body limit: fixed in 762128b02.
+- [P2] Before-change evidence not fully fixed: fixed in 03fb7337c.
+- [P2] Mutation runtime error not fully fixed: fixed in 03fb7337c.
+
+Review follow-up, #311117, range 762128b02e3428cc46134401d7733ffef9f41ac5..03fb7337c9b4af92c30ed5802bd6a16576848c5e: NEEDS CHANGES
+- [P2] A failed send can prevent the user from retrying a large draft, extensions/web/uploads.ts:43-46: fixed in 030b66cd7 (composer reuses staged references on retry and after partial upload failure; 20-image retry tests; later before-change evidence fixed in b36897ff0).
+- user decision: store staged uploads on disk instead of the 64 MiB / 100-entry refusal policy (#309789/311695); implemented in 030b66cd7.
+
+Review follow-up, #311117, range 03fb7337c9b4af92c30ed5802bd6a16576848c5e..030b66cd7d6700a2be42b509ebbf1673464f38d1: NEEDS CHANGES
+- [P1] A web extension reload can remove the active store files, extensions/web/routes.ts:169: fixed in b36897ff0.
+- [P2] Cleanup failure can report a stored submit as failed, extensions/web/routes.ts:477-489: fixed in b36897ff0.
+- [P2] Close can race an active upload, extensions/web/uploads.ts:30-35: fixed in b36897ff0.
+- [P2] New retry tests lack recorded before-change evidence, test/web/composer.test.ts:663-735: fixed in b36897ff0.
+
+Review follow-up, #311117, range 030b66cd7d6700a2be42b509ebbf1673464f38d1..b36897ff0a1a0e83c9e21366721c0c7fb7d92a78: NEEDS CHANGES
+- [P2] Expiry can race a file read, extensions/web/uploads.ts:72-100: fixed in 45bb4c3be (missing-file translation; other read errors preserved in 1f387a415).
+- [P2] A failed file deletion leaves the image without expiry cleanup, extensions/web/uploads.ts:40-80: fixed in 45bb4c3be (orphan retention and retry; idle retry timer added in 1f387a415).
+
+Review follow-up, #311117, range b36897ff0a1a0e83c9e21366721c0c7fb7d92a78..45bb4c3be9439b39363ba7c9bce513fb76f94468: NEEDS CHANGES
+- [P2] A failed deletion has no retry while the store is idle, extensions/web/uploads.ts:44-96: fixed in 1f387a415.
+- [P2] A read error can discard a valid reference, extensions/web/uploads.ts:117-121: fixed in 1f387a415.
+- [P2] The new checks lack recorded before-change evidence, extensions/web/test/uploads.test.ts:61-88: fixed in 1f387a415.
+
+Review follow-up, #311117, range 45bb4c3be9439b39363ba7c9bce513fb76f94468..1f387a41535cf55a5726ef4d1582b91b03d0e462: APPROVED
+- No blocking or new findings.
 <!-- SECTION:NOTES:END -->
