@@ -6,7 +6,7 @@ title: >-
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
-updated_date: '2026-12-18T02:05:49Z'
+updated_date: '2026-12-18T02:10:02Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -247,3 +247,37 @@ Review follow-up, #297425, range 36c3b1dd646a7e8c81fcc45cf2358ee72c34fcb3..b4457
 - [P3] Subscribe recreated per render (N1): no change, accepted with the scroll cost; the inline closure mirrors the old place.tsx, and the snapshot value does not change so it cannot loop
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T02:10:02Z
+
+---
+
+Landing audit #297763 checked b44574e: blocked.
+- Criterion 1: met. test/web/input-strip.test.ts 'shows the last input whose row top reached the reading line...' asserts Second input with rows at 40, 100 (line) and 140, Newest input with the newest row at 90, and Newest input with the newest row at the line, 0.5 px and 1 px below it. The notes record the run as passing.
+- Criterion 2: met. test/web/input-strip.test.ts 'hides the strip when no input row reached the reading line' puts the rows at line+1.5 and line+100 and asserts no data-ui="input-strip".
+- Criterion 3: met. test/web/input-strip.test.ts 'skips an input with no row or with a zero-height row' removes the newest row and then sets its height to 0; the test asserts the older input both times.
+- Criterion 4: met. test/web/input-strip.test.ts 'asks the transcript to reveal the shown input on a click and keeps showing it' asserts aria-label="Jump to the input", the ultimate:reveal-entry payload {conversationId: 7, entryId: 3}, and that the strip still shows Shown input.
+- Criterion 5: met. test/web/input-strip.test.ts 'keeps the full one-line text in the title, before the ellipsis' renders a long Markdown board.message and asserts title="<one line>", the same text node, and no ** marks.
+- Criterion 6: met. test/web/input-strip.test.ts 'renders a typed user input in the neutral row...' uses no extension records and asserts >You</span>, the plain words, /skill:review check this change, 1 image, 2 files and the neutral classes border-border/80 bg-secondary/80.
+- Criterion 7: met. extensions/messages/test/web/input-strip.test.ts 'provides the neutral You line for a message from the user through the inbox' asserts >You</span>, the plain words, data-tint="none" and no mail icon or accent class.
+- Criterion 8: met. extensions/messages/test/web/input-strip.test.ts 'provides the sender address, accent, mail icon and words...' asserts the standing agent address, board.reply #14 with the conversation title and #14, the remote address, each accent fill, edge and tone, the lucide-mail size-3.5 icon and the plain words.
+- Criterion 9: met. extensions/subagents/test/web/input-strip.test.ts 'provides the sender, brand tint, bot icon and plain body...' asserts scout #31 and @ultimate #43, bg-brand/5|border-brand/20|text-brand, the lucide-bot size-3.5 icon and the body without **.
+- Criterion 10: met. extensions/workspaces/test/web/input-strip.test.ts 'provides the lander line with the outcome tone, icon and headline' asserts >lander</span>, the landed, push-failed and not-landed headlines, the success, warning and error fill, edge and tone classes, and the check, triangle-alert and x icons.
+- Criterion 11: met. extensions/automations/test/web/input-strip.test.ts 'provides the fire line with the name, success tint, dot and fired text' asserts Daily checks, fired: Run the test suite., >fired</span> with no colon for a fire without text, the success classes and the size-1.5 rounded-full bg-success dot.
+- Criterion 12: met. test/web/input-strip.test.ts 'shows the neutral system row for another typed input and for an input with its owner off' renders a watchdog.quiet input with Markdown and a lander report with no workspaces provider; it asserts >system</span>, the first line without marks, the neutral row and no mail, bot, check or text-brand class.
+- Criterion 13: met. test/web/input-strip.test.ts 'renders each source through the four installed providers without an extension error' installs the real messages, subagents, workspaces and automations providers, renders board.message, subagents.report, a lander report and automations.fired, and asserts each line and no data-extension-error.
+- Criterion 14: met. lib/plain.ts exports plainText and test/plain.test.ts holds 9 fast tests in the top-level test folder. The grep -nE "function plainText|export .*plainText" over extensions/messages/ui.tsx and extensions/messages/plain.ts prints nothing (exit 1). The callers in messages, questions and automations import plainText from @ultimate/lib/plain.ts, and extensions/messages/plain.ts keeps questionLine and replyOf.
+- Criterion 15: met. extensions/last-user/ does not exist in the worktree. grep -rn "last-user" extensions web lib shared docs test prints no match.
+- Criterion 16: met. In the worktree, docs/extensions/contracts.md matches InputSummary, reading line and system, and names InputLine, its optional tint, the four providers and the neutral system fallback. docs/extensions/slots.md holds a section 'The input strip' with the place below the prompt card and before the offscreen marks, the look, the line cuts, the title and the click rule. grep -l "input strip" lists the four provider READMEs. extensions/messages/README.md names the question and reply forms in plain.ts and plainText in lib/plain.ts. docs/extensions/core-tier.md has no last-user match.
+- Criterion 17: met. The task notes record the preview screenshots of branch conversation #61 in dark and light themes at desktop and 390 px, the desktop box y122..154 (32 px), the phone box x0, width 390, height 34, edge to edge, and the comparison with the ULT-147 mock and the base screenshot. The files ULT-158-dark-phone-bottom.png and ULT-158-light-desktop-bottom.png in backlog/assets/ULT-158/ show the strip below the prompt card, on one line with an ellipsis.
+- Criterion 18: met. The notes record the offscreen waiting question mark at rect top 170, bottom 198, 12 px below the pinned stack bottom 158 and 16 px below the strip button bottom 154, and name ULT-158-light-desktop-bottom.png. That screenshot shows the mark below the strip at the column edge. test/web/input-strip.test.ts 'pins the prompt card above the strip and the contributions from order 1 below it' also proves the marks render after the strip.
+- Criterion 19: met. The notes record the measured preview values: at the bottom the strip shows Seventh turn; at the older reply it shows Fourth turn; at the top it is absent. For the three clicks they record row top 158.25 against pinned bottom 158 (diff 0.25), row top 120 against 120 (diff 0), and row top 158.5 against 158 (diff 0.5), each with the strip keeping that input. The named screenshots exist in backlog/assets/ULT-158/, and ULT-158-dark-desktop-click-middle.png shows the Fourth turn row directly below the strip.
+- Criterion 20: met. The Review sections of #297425 in the task notes cover bb27c7705..36c3b1dd6 and the follow-up 36c3b1dd6..b44574e9, so the reviewed ranges end at the tip. No P0 to P2 finding exists. Each P3 finding has a result, and the fixed-in commit b44574e is in the range from the target to the tip.
+- tsconfig.web.json: extra file. The areas of the Files list do not cover it. The change adds lib/plain.ts to the include list of the web type-check, and the task notes state no scope change for it.
+
+---
+<!-- COMMENTS:END -->
