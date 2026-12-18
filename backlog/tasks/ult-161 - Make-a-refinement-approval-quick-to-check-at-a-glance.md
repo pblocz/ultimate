@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T10:17:46Z'
+updated_date: '2026-12-18T10:17:52Z'
 labels:
   - ledger
   - skills
@@ -62,4 +62,10 @@ Refinement in progress, #296970
 Refinement review #298243, evidence for card and README: Fixed. Check the named passages in the changed Markdown before submission. A sample approval is useful as an optional example, not a deterministic test of model output. The card criterion now names all the sections and does not imply that the layer or test lines are absent.
 
 Refinement review #298243, evidence for owner and dependency checks: Fixed. The criterion is about explicit instructions in the reviewer definition. Inspect those instructions, rather than treating one model answer as proof. The current instruction to check the design can already cause a reviewer to find both problems. Keep the existing fast test of the four finding types as regression evidence only. Record the inspection in the task notes before submission. No check requires a landing.
+
+Refinement in progress, #296970
+
+Refinement review #298243, old drafts in task Notes: Fixed. Label every snapshot unapproved. The approval note identifies the approved snapshot. Only the approved plan and criteria fields and actual approved changes in task notes apply to implementation. A draft is not an approval, a scope change, or a waiver. The README and ledger instructions will explain this. This preserves the existing landing-audit rule that an exception must be an actual user decision or an approved scope change. No audit change.
+
+Refinement review #298243, visuals in draft Notes: Fixed without a scope change. `references/visuals.md` already permits an image link in a draft and keeps task attachments until after approval. Keep previously shown images in the conversation before approval, with a reference from the draft note. Include inline diagrams where applicable. Do not attach an image before approval or add an attachment flow.
 <!-- SECTION:NOTES:END -->
