@@ -42,8 +42,9 @@ async function lastAnswer(host: ExtensionHost, source: ConversationId): Promise<
 }
 
 /**
- * The newest complete message entry: a message whose tool calls each have a tool result after it. The scan runs newest
- * first, so a message with a pending call such as the parked question is skipped and the message before it is found.
+ * The newest complete message entry of this conversation: a message whose tool calls each have a tool result after it.
+ * The scan runs newest first and skips entries inherited from another conversation, so a message with a pending call
+ * such as the parked question is skipped and the message before it is found.
  */
 async function lastCompleteMessage(tx: Tx, source: ConversationId): Promise<EntryId | undefined> {
   const results = new Set<string>()
@@ -51,6 +52,7 @@ async function lastCompleteMessage(tx: Tx, source: ConversationId): Promise<Entr
   do {
     const page = await tx.scanEntries({ conversationId: source, order: 'descending' }, 100, cursor)
     for (const entry of page.items) {
+      if (entry.conversationId !== source) continue
       if (isCompleteMessage(entry, results)) return entry.id
       for (const id of resultCalls(entry)) results.add(id)
     }

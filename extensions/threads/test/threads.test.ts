@@ -340,6 +340,34 @@ describe('threads', () => {
     await (await f.server.harness.conversation(thread, context))!.waitForIdle(context)
   })
 
+  it('refuses a branch with only inherited messages as having no finished turn', async () => {
+    const f = await fixture()
+    const parent = (
+      await f.server.harness.commit(
+        (tx) => tx.createConversation({ ownership: { kind: 'ownerless' } }),
+        context,
+      )
+    ).id
+    const at = (
+      await f.server.harness.commit(
+        (tx) =>
+          tx.appendEntry(parent, {
+            kind: 'pi.user',
+            model: [{ role: 'user', content: 'Parent message', timestamp: Date.now() }],
+          }),
+        context,
+      )
+    ).id
+    const branch = (
+      await f.server.harness.commit(
+        (tx) => tx.forkConversation(parent, at, { ownership: { kind: 'ownerless' } }),
+        context,
+      )
+    ).id
+
+    expect((await f.action({ text: 'A tangent' }, branch)).data.error).toMatch(/no finished turn/)
+  })
+
   it('refuses a start with nothing to fork at, and an entry that is not a message', async () => {
     const f = await fixture()
     // A conversation with no finished turn has nothing to fork at.

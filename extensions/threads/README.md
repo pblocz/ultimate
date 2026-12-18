@@ -60,9 +60,10 @@ of a thread would nest without end and its line would stop naming one thread.
 ## Tests
 
 - `test/threads.test.ts`: the action over the real harness, for the fork origin (a plain answer and one that calls tools),
-  the fallback when there is no finished answer (at the newest complete message entry, the message before a parked
-  `ask_user` card, which stays open, and a message in an older scan page), the finished answer that still wins when a
-  complete message and a parked card follow it, the four sources and the refusal, and a send's fork point and stored
-  input.
+  a send without `at` preferring the newest finished answer when one exists, the fallback when there is no finished answer
+  (at the newest complete message entry, the message before a parked `ask_user` card, which stays open, and a message in
+  an older scan page), the finished answer that still wins when a complete message and a parked card follow it, a
+  branch with only inherited messages refusing as no finished turn, the four sources and the refusal, and a send's fork
+  point and stored input.
 - `test/web/threads.test.ts`: the panel, the line in its three states, the message action, the composer mode, the sidebar
   rows and the close, on the real store.
