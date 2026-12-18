@@ -4,7 +4,7 @@ import type { Message, ModelInputLimits } from '@earendil-works/pi-ai'
 import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import { configure } from '@earendil-works/pi-durable'
 import type { EntryRecord } from '@earendil-works/pi-durable'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { context } from '../server/harness.ts'
 import { maxImageBytes } from '../shared/protocol.ts'
 import { extensionHarness } from './extension-harness.ts'
@@ -172,11 +172,8 @@ it('refuses unsupported types, malformed base64 and images over 2 MiB without st
       error: 'Image exceeds 2 MiB',
     },
   ]
-  for (const { image, status, error } of bad) {
-    const ref = await f.uploadRef(id, image)
-    const result = await f.submit(id, '', [ref])
-    expect(result).toMatchObject({ status, data: { error } })
-  }
+  for (const { image, status, error } of bad)
+    expect(await f.upload(id, image)).toEqual({ status, data: { error } })
   await f.opened.harness.waitForIdle(context)
   expect(modelCalls).toBe(0)
   expect(await f.inputs()).toHaveLength(0)
@@ -220,7 +217,7 @@ it('keeps a staged reference for a retry, consumes it on success and refuses an 
   await f.uploadRef(id, tiny(4))
   expect(await f.submit(id, 'Pruned', [pruned])).toEqual({
     status: 400,
-    data: { error: 'Unknown image upload' },
+    data: { error: 'Image upload expired' },
   })
   await f.opened.harness.waitForIdle(context)
   expect(await f.inputs()).toHaveLength(2)
@@ -238,7 +235,7 @@ it('validates upload requests and submit image references', async () => {
   ])
     expect(await f.post(`/api/conversations/${id}/images`, body)).toEqual({
       status: 400,
-      data: { error: 'Expected image data and MIME type' },
+      data: { error: 'Expected supported image MIME type and base64 data' },
     })
   for (const unknown of [10, 999])
     expect(
@@ -280,6 +277,19 @@ it('validates upload requests and submit image references', async () => {
   })
 })
 
+it('clears staged upload timers when the web routes close', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  try {
+    const f = await open()
+    await f.uploadRef(f.opened.root.id, tiny(0))
+    expect(vi.getTimerCount()).toBeGreaterThan(0)
+    await f.close()
+    expect(vi.getTimerCount()).toBe(0)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 it('stores a text-only message submitted without images', async () => {
   const f = await open()
   f.opened.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
@@ -289,18 +299,41 @@ it('stores a text-only message submitted without images', async () => {
   expect(stored.model?.[0]?.content).toBe('Just text')
 })
 
-it('keeps the 1 MiB body limit on commands other than image uploads and actions', async () => {
+it('keeps the 12 MiB submit body limit and the 1 MiB limit on other commands', async () => {
   const f = await open()
   f.opened.host.faux!.setResponses([fauxAssistantMessage('Seen.')])
+  const long = 'x'.repeat(1100 * 1024)
+  const postLarge = async (path: string, body: unknown) => {
+    const response = await fetch(`${f.url}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Connection: 'close' },
+      body: JSON.stringify(body),
+    })
+    return { status: response.status, data: await response.json() }
+  }
   // A body over the 1 MiB default on a route without an image upload or action stays too large.
-  const body = JSON.stringify({ text: 'x'.repeat(1100 * 1024) })
-  const response = await fetch(`${f.url}/api/conversations/${f.opened.root.id}/submit`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body,
+  expect(await postLarge('/api/ui', { set: { extra: long } })).toEqual({
+    status: 413,
+    data: { error: 'Request too large' },
   })
-  expect(response.status).toBe(413)
-  expect(await response.json()).toEqual({ error: 'Request too large' })
+  // A text submission over 1 MiB stays accepted on a conversation whose id has two digits.
+  let tenth = 0
+  for (let count = 0; count < 9; count++)
+    tenth = (await f.post('/api/conversations', {})).data.id as number
+  expect((await f.submit(tenth, long)).status).toBe(202)
+  await f.opened.harness.waitForIdle(context)
+  const conversation = (await f.opened.harness.conversation(tenth as never, context))!
+  const entries = await conversation.entries({}, 10, undefined, context)
+  expect(entries.items.find((entry) => entry.kind === 'pi.user')?.model?.[0]?.content).toBe(long)
+  // The submit body limit applies only to the exact submit path.
+  for (const path of [
+    `/api/conversations/${tenth}/submit/extra`,
+    `/api/api/conversations/${tenth}/submit`,
+  ])
+    expect(await postLarge(path, { text: long })).toEqual({
+      status: 413,
+      data: { error: 'Request too large' },
+    })
 })
 
 it('stores image-only and text-plus-image messages and keeps the blocks after reopening', async () => {

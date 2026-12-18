@@ -34,7 +34,8 @@ import type {
   SubmissionState,
   SubmitRequest,
 } from '../shared/channel-host.ts'
-import { maxImageBytes, maxImages, imageMimeTypes } from '../shared/protocol.ts'
+import { maxImages } from '../shared/protocol.ts'
+import { parseImage } from '../lib/images.ts'
 import { UserInputEvent } from '../shared/events.ts'
 import type { Device } from '../shared/events.ts'
 import { emit, EVENT_LOG_LABEL } from './events.ts'
@@ -542,26 +543,12 @@ export async function createConversationHost(
     if (!Array.isArray(images)) throw new ChannelError('invalid_input', 'Expected images array')
     if (images.length > maxImages) throw new InputLimitError(`At most ${maxImages} images`)
     return images.map((image) => {
-      if (!image || typeof image !== 'object' || Array.isArray(image))
-        throw new ChannelError('invalid_input', 'Invalid image')
-      const { data, mimeType } = image
-      if (
-        typeof mimeType !== 'string' ||
-        !imageMimeTypes.includes(mimeType) ||
-        typeof data !== 'string' ||
-        !data ||
-        data.length % 4 !== 0 ||
-        !/^[A-Za-z0-9+/]+={0,2}$/.test(data)
-      )
-        throw new ChannelError(
-          'invalid_input',
-          'Expected supported image MIME type and base64 data',
-        )
-      if (Buffer.byteLength(data, 'base64') > maxImageBytes)
-        throw new InputLimitError('Image exceeds 2 MiB')
-      if (Buffer.from(data, 'base64').toString('base64') !== data)
-        throw new ChannelError('invalid_input', 'Invalid image base64 data')
-      return { mimeType, data }
+      const parsed = parseImage(image)
+      if (!parsed.ok)
+        throw parsed.limit
+          ? new InputLimitError(parsed.message)
+          : new ChannelError('invalid_input', parsed.message)
+      return parsed.image
     })
   }
 

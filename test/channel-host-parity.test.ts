@@ -213,24 +213,23 @@ it('reports the same failures as the web statuses', async () => {
     }),
   ).toEqual({ ok: false, code: 'invalid_input' })
 
-  // Bad image bytes are refused by the image validation after the web resolves its upload references.
-  const uploadAndSubmit = async (images: { data: string; mimeType: string }[]) => {
-    const refs = []
-    for (const item of images) {
-      const uploaded = await post(server, '/api/conversations/1/images', item)
-      expect(uploaded.status).toBe(200)
-      refs.push({ ref: uploaded.data.ref })
-    }
-    return (await post(server, '/api/conversations/1/submit', { text: '', images: refs })).status
-  }
+  // Bad image bytes are refused by the same image validation on upload and on a channel submit.
   const svg = [{ ...image, mimeType: 'image/svg+xml' }]
-  expect(await uploadAndSubmit(svg)).toBe(400)
+  expect((await post(server, '/api/conversations/1/images', svg[0])).status).toBe(400)
   expect(await direct(server, 'submit', { id: 1, input: { text: '', images: svg } })).toEqual({
     ok: false,
     code: 'invalid_input',
   })
   const twentyOne = Array.from({ length: 21 }, () => image)
-  expect(await uploadAndSubmit(twentyOne)).toBe(413)
+  const refs = []
+  for (const item of twentyOne) {
+    const uploaded = await post(server, '/api/conversations/1/images', item)
+    expect(uploaded.status).toBe(200)
+    refs.push({ ref: uploaded.data.ref })
+  }
+  expect(
+    (await post(server, '/api/conversations/1/submit', { text: '', images: refs })).status,
+  ).toBe(413)
   expect(await direct(server, 'submit', { id: 1, input: { text: '', images: twentyOne } })).toEqual(
     { ok: false, code: 'invalid_input' },
   )

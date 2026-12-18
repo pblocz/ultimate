@@ -14,6 +14,8 @@ import { UiState } from '@ultimate/server/ui-state.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 // oxlint-disable-next-line no-restricted-imports -- every request passes the core's admission check
 import { admit, deviceOf } from '@ultimate/server/request-security.ts'
+// oxlint-disable-next-line no-restricted-imports -- uploads validate an image with the core's channel validation
+import { parseImage } from '@ultimate/lib/images.ts'
 import { isChannelError } from '@ultimate/shared/channel-host.ts'
 import type { CreateConversationRequest, SubmitRequest } from '@ultimate/shared/channel-host.ts'
 import { createUploads } from './uploads.ts'
@@ -372,8 +374,13 @@ export function createRoutes(
         if (request.method !== 'POST') throw new HttpError(404, 'Unknown endpoint')
         const action = actionPath.exec(url.pathname)
         const upload = /^\/api\/conversations\/(\d+)\/images$/.exec(url.pathname)
-        // Image uploads and actions can carry media (an image, a voice recording); other commands stay small.
-        const data = await body(request, action || upload ? 12 * 1024 * 1024 : undefined)
+        // Submissions carry images, image uploads carry one, and actions can carry media (a voice recording).
+        const data = await body(
+          request,
+          action || upload || /^\/api\/conversations\/\d+\/submit$/.test(url.pathname)
+            ? 12 * 1024 * 1024
+            : undefined,
+        )
         if (action) {
           await runAction(request, response, extensions, action, data)
           return true
@@ -382,16 +389,9 @@ export function createRoutes(
           const id = routeId(upload[1])
           // Only a conversation's own upload is staged: an unknown conversation answers 404 as submit does.
           await backend.channelHost.conversations.get(id)
-          if (
-            typeof data.data !== 'string' ||
-            !data.data ||
-            typeof data.mimeType !== 'string' ||
-            !data.mimeType
-          )
-            throw new HttpError(400, 'Expected image data and MIME type')
-          json(200, {
-            ref: uploads.add({ data: data.data, mimeType: data.mimeType }),
-          })
+          const parsed = parseImage(data)
+          if (!parsed.ok) throw new HttpError(parsed.limit ? 413 : 400, parsed.message)
+          json(200, { ref: uploads.add(parsed.image) })
           return true
         }
         if (url.pathname === '/api/ui') {
@@ -525,6 +525,7 @@ export function createRoutes(
       return true
     },
     async close() {
+      uploads.close()
       await Promise.all([...streams].map((stop) => stop()))
     },
   }

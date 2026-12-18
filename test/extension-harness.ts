@@ -128,7 +128,7 @@ export async function extensionHarness(
     const http = createServer((request, response) => {
       void routes.handle(request, response).then(
         (handled) => {
-          if (!handled) response.writeHead(404).end()
+          if (!handled && !response.headersSent) response.writeHead(404).end()
         },
         (error: Error) => response.destroy(error),
       )
