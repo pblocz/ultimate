@@ -1,10 +1,10 @@
 ---
 id: ULT-165
-title: Find an alternative to the four-image limit on a message
+title: Upload each image separately and fit model requests to model image limits
 status: To implement
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T17:21:05Z'
+updated_date: '2026-12-18T17:21:32Z'
 labels: []
 dependencies: []
 ordinal: 199000
