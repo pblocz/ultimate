@@ -4,7 +4,7 @@ title: Allow the Thread mode with a parked question
 status: In progress
 assignee: []
 created_date: '2026-12-18T12:50:07Z'
-updated_date: '2026-12-18T14:42:11Z'
+updated_date: '2026-12-18T14:42:38Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -335,6 +335,20 @@ Landing audit #306405 checked f64ec3f: passed.
 - Criterion 3: met. The existing fast test `refuses a start with nothing to fork at, and an entry that is not a message` in extensions/threads/test/threads.test.ts asserts the /no finished turn/ refusal for a source with no message entry. Commit 457108582 records that it passed before and after the change.
 - Criterion 4: met. Read at f64ec3fb0: extensions/threads/README.md Action, composer-mode and Tests sections, the StartAction comment in extensions/threads/refs.ts and the useThreadMode comment in extensions/threads/web.tsx each state the fallback (newest finished answer, or newest complete message entry when there is none; while a card is parked, the message before the card, and the card stays open).
 - Criterion 5: met. Review #305933 covers d648b8635..457108582 and its follow-up covers 457108582..f64ec3fb0, so the reviewed ranges end at the submitted tip f64ec3fb0. Both P2 findings are 'fixed in f64ec3fb0' (in the target..tip range), and the follow-up approves the whole range.
+
+---
+
+author: landing-audit
+created: 2026-12-18T14:42:38Z
+
+---
+
+Landing audit #306405 checked d319f95: passed.
+- Criterion 1: met. Re-checked because d319f95d9 changed extensions/threads/test/threads.test.ts and extensions/threads/server.ts by formatting only. The fast test `forks at the newest complete message before a parked question when there is no finished answer` and the recorded failing run before the change and passing run after it are unchanged.
+- Criterion 2: met. Re-checked because d319f95d9 changed the test file and server.ts by formatting only. The fast test `keeps forking at the newest finished answer when a complete message and a parked card follow it` and its recorded pass before and after the change are unchanged.
+- Criterion 3: met. Re-checked because d319f95d9 changed the test file and server.ts by formatting only. The existing fast test `refuses a start with nothing to fork at, and an entry that is not a message` and its recorded pass before and after the change are unchanged.
+- Criterion 4: met. Reused Audit #306405 checked commit f64ec3f. Compared the commits f64ec3f..d319f95d9 and the task notes: d319f95d9 touches neither extensions/threads/README.md, the StartAction comment in extensions/threads/refs.ts nor the useThreadMode comment in extensions/threads/web.tsx, so those sources still state the fallback.
+- Criterion 5: met. The Review section #305933 covers d648b8635..457108582 and its follow-ups cover 457108582..f64ec3fb0 and f64ec3fb0..d319f95d9, so the reviewed ranges end at the submitted tip d319f95d9. Both P2 findings are `fixed in f64ec3fb0` (in the target..tip range), and the last follow-up approves the whole range.
 
 ---
 <!-- COMMENTS:END -->
