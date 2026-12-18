@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T10:47:31Z'
+updated_date: '2026-12-18T12:45:59Z'
 labels: []
 dependencies: []
 references:
@@ -120,4 +120,6 @@ Points for refinement
 - Open Genie issues: [#6](https://github.com/databricks/genie-code-cli/issues/6) (`apply_patch` rejects several hunks for one file), [#8](https://github.com/databricks/genie-code-cli/issues/8) (`genie exec resume` option order).
 
 Refinement in progress, #15107: the user chose that this task builds all four levels (`proxy`, `assisted`, `augmented`, `agent`), 2026-12-18. The user saw these facts first: `proxy` gives about the same as the `ug pi` models; `proxy` and `assisted` use Genie only as a model channel, which Omnigent PR #6109 says the Genie team asks clients not to do; each level adds its own config, process and tests. Rejected: only `augmented` and `agent`; `augmented`, `agent` and `assisted`.
+
+Refinement in progress, #15107: the user chose approach B, a copy of the `@vanillagreen/pi-codex-bridge` 1.1.0 source (MIT) in the new extension, 2026-12-18. Facts shown first: upstream retired the package on 2026-11-29 (kendex commit 5629678c, PR #7323; the retirement record in `kendex.toml` says "Use Pi's native sign-in."), so 1.1.0 is the last version; Pi's native `openai-codex` provider cannot use the Databricks Codex provider or Genie; no other Pi provider for the app-server protocol was found on GitHub (web search tools were down); Omnigent's Genie harness is Python (a reference, not a library); `genie exec --json` serves only the `agent` level. The user's words: "I might create its own repo, but for now lets start here in the shared folder. We have also the omniagent bases. Lets create the same split, a pi-genie-bridge that works in pi and pi-durable for ultimate". So: the code lives in `data/shared/extensions/` of `ulti-agent` for now; Omnigent's Genie harness is a reference; the same split as the Codex bridge: a Pi extension `pi-genie-bridge` that works in plain Pi, plus an Ultimate wrapper for Pi Durable. The Codex bridge stays on its patch. Rejected: D, a new repository with only the package (maybe later, by the user); A, a larger pnpm patch on a frozen package; C, a new bridge class on the protocol helpers.
 <!-- SECTION:NOTES:END -->
