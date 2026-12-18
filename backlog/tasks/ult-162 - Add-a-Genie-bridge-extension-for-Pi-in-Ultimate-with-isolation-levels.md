@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T13:38:23Z'
+updated_date: '2026-12-18T13:46:57Z'
 labels: []
 dependencies: []
 references:
@@ -130,4 +130,20 @@ Refinement in progress, #15107: the user chose that at `augmented` and `agent` G
 Refinement in progress, #15107: the user chose live checks as acceptance criteria, as in ULT-149: an exception for this task to the parent AGENTS.md rule "Verify the result without live data or credentials", 2026-12-18. The branch runs them on a scratch Ultimate instance before the submit. Fast tests with a fake app-server client and a fake host stay for the bridge logic and the wrapper. Reason shown: only a run against Genie proves that Genie accepts each level's settings (Genie rejects `-c` and the launch flags; the Genie One MCP server failed to start with exit 127; `environments: []` broke Genie's command tool). Rejected: live checks only after the landing.
 
 Refinement in progress, #15107: the user chose to install Genie Code CLI in `~/.genie` and sign in; the bridge uses `genie` from `PATH`, as the Codex bridge uses the `codex` that signs in. The branch asks the user for the sign-in step. The user named the Databricks CLI profile of the test workspace to use for the sign-in (#15107, card message 122); it is not written here because the task holds only public information. Rejected: the branch installs Genie in a scratch folder for the checks.
+
+Refinement in progress, #15107: refinement-review (subagent, 14 findings) on the draft. Draft fixes (agent, minor), not user decisions:
+- E1: criteria for each level assert the level fields in `thread/start`, `turn/start` and `thread/resume` (the copied bridge also sends `environments: []`, `approvalPolicy` and `sandbox` in `turn/start` and `thread/resume`).
+- E2: no skills link at `proxy`; the `proxy` live check also records the tools that Genie offers and the absence of a skills message.
+- E3: criterion 1 reads the launch through the bridge's launch seam (no spawned process, per src/docs/testing.md) and asserts that the level `config.toml` keeps each key of `~/.genie/config.toml` and adds the level's keys, which the README lists.
+- E4: the MCP server start does not close the app-server at `assisted`, `augmented` and `agent`; a conversation with no folder uses the project folder; plain Pi uses the session folder (fast test with a fake Pi context).
+- E5: the picker live check is removed; the fast provider test also asserts that the models are available.
+- D1: the README criterion also lists that the bridge sets no Genie model, provider, workspace or credential (Omnigent PR #6109), and that `proxy` and `assisted` use Genie only as a model channel.
+- G1: the level `config.toml` is a copy of the whole `~/.genie/config.toml` with the level keys winning ("nothing taken out"); settings that Genie accepts per thread go in the `config` field of `thread/start` and `thread/resume`. If the merge needs a TOML package, `local.sh` gets its install step, as for `pi-codex-bridge`.
+- G2: the branch finds in the live run what the private `GENIE_HOME` needs (onboarding state, the `PATH` of the Genie One helper). Stop rule: if the fix needs Genie's token cache or a shared `~/.genie`, the branch asks the user, because it touches the credential.
+- G3: `request_user_input` off and MCP elicitations declined at all levels; a Pi tool call from a thread that the bridge did not start gets an error result and does not close the app-server; both in the criterion for `augmented` and `agent`.
+- G4: the context window comes from Genie's catalog, as the Codex wrapper reads `codex debug models`, if Genie has the same command; a live criterion compares it with Genie's `modelContextWindow`. The ULT-149 change `model_context_window` is not copied: it is a model setting, and Genie reported 828,400 without it.
+- G6: corrected the choice: a thread resumes after a reload only when its last turn ended, as the Codex README says.
+- G7: one probe at load; each level's app-server starts at its first request.
+- T1: the investigation paragraph in the Approach is replaced by a pointer to the task notes.
+Open for the user: G5, thinking levels and `effort` on `turn/start`, and no `model` field.
 <!-- SECTION:NOTES:END -->
