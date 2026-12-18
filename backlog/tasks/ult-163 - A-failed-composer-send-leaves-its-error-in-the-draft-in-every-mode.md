@@ -4,7 +4,7 @@ title: A failed composer send leaves its error in the draft in every mode
 status: To refine
 assignee: []
 created_date: '2026-12-18T12:52:40Z'
-updated_date: '2026-12-18T13:00:11Z'
+updated_date: '2026-12-18T13:20:26Z'
 labels:
   - ui
 dependencies: []
@@ -104,4 +104,6 @@ Review was not independent: this is a small change in the composer module, and i
 - The old `ComposerMode` contract says the mode and error stay on failure. The change replaces it, so the contract comment and the renderers page are in the Files list with criterion 7.
 
 Documentation check: the lasting change is the composer mode failure behavior. Its documents are `web/src/sdk/types.ts` and `docs/extensions/renderers.md`; both are in the Files list and covered by criterion 7. No architecture pattern or settings key changes.
+
+Refinement in progress, #301617. User decision (card 2965): after a send fails in a chosen composer mode, the composer keeps that mode selected. Choosing another mode clears the error. The earlier Draft 1 choice to return the failed mode to Normal is dropped. Reason: the failed mode keeps the folder and draft choices for a retry, and the user asked only that the error stop following to other modes.
 <!-- SECTION:NOTES:END -->
