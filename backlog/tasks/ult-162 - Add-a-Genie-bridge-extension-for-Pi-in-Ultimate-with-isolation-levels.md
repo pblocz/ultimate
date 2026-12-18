@@ -4,7 +4,7 @@ title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T13:46:57Z'
+updated_date: '2026-12-18T14:51:05Z'
 labels: []
 dependencies: []
 references:
@@ -146,4 +146,6 @@ Refinement in progress, #15107: refinement-review (subagent, 14 findings) on the
 - G7: one probe at load; each level's app-server starts at its first request.
 - T1: the investigation paragraph in the Approach is replaced by a pointer to the task notes.
 Open for the user: G5, thinking levels and `effort` on `turn/start`, and no `model` field.
+
+Refinement in progress, #15107: review finding G5 settled by the user, 2026-12-18: the `pi-genie` models offer Genie's listed efforts (from `model/list`) as thinking levels, and the bridge sends Pi's thinking level as `effort` on `turn/start`. The bridge sends no `model` field, so Genie's own model stays. Rejected: no thinking control (Genie's own configured effort only).
 <!-- SECTION:NOTES:END -->
