@@ -224,8 +224,10 @@ function ThreadPanel() {
 // ---- the composer: the Thread mode ---------------------------------------------------------------------------------
 
 /**
- * The Thread mode of a conversation's composer: Send forks a thread at its last finished answer, posts the draft as the
- * thread's first message and opens the panel. Never in a thread's own composer.
+ * The Thread mode of a conversation's composer: Send forks a thread at its last finished answer, or at its newest
+ * complete message entry when there is no finished answer (while a card is parked, the message before the card, and the
+ * card stays open), posts the draft as the thread's first message and opens the panel. Never in a thread's own
+ * composer.
  */
 function useThreadMode({ conversation }: { conversation: number | undefined; dock: boolean }) {
   const conversations = useConversations()

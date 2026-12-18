@@ -25,10 +25,12 @@ The concluded conversations (`ext.conversations.concluded`) say which threads ar
 ## Action
 
 `StartAction` (`start`, `refs.ts`) is user-only. The caller's conversation is the source; `at` is a message of it, and
-without `at` the action forks at the source's last finished answer. `text` becomes the thread's first input, submitted by
-the durable `threads.start` task after the fork commits. A thread refuses to start a thread. The action reads the
-conversation's metadata label `thread` and refuses it, because a thread of a thread would nest without end and its line
-would stop naming one thread.
+without `at` the action forks at the source's last finished answer, or at its newest complete message entry when there
+is no finished answer. A message entry is complete when each tool call it makes has a tool result after it. While a
+question card is parked, that entry is the message before the card, and the card stays open and unchanged. `text`
+becomes the thread's first input, submitted by the durable `threads.start` task after the fork commits. A thread
+refuses to start a thread. The action reads the conversation's metadata label `thread` and refuses it, because a thread
+of a thread would nest without end and its line would stop naming one thread.
 
 ## UI (`web.tsx`)
 
@@ -43,8 +45,9 @@ would stop naming one thread.
   close X. On a narrow screen the panel is the drawer the shell already draws. The open thread is the durable UI state
   `ext.threads.open`, so a reload reopens the same thread.
 - **The composer mode** (`ComposerModes`): `Thread` follows `Normal` in a conversation's composer, never in a thread's own
-  composer. Its send forks a thread at the source's last finished answer, posts the draft as the thread's first message and
-  opens the panel.
+  composer. Its send forks a thread at the source's last finished answer, or at its newest complete message entry when
+  there is no finished answer (while a card is parked, the message before the card; the card stays open). It posts the
+  draft as the thread's first message and opens the panel.
 - **Sidebar rows** (`conversations.under-row`): an open thread is a row under its source's own row, in the ordinary chat list,
   the pinned list, the header rows and In flight. The two-bubble icon is in the brand colour, then the title, then the age, at most
   three rows and then `+N more`. A concluded thread leaves the list.
@@ -52,11 +55,15 @@ would stop naming one thread.
   section draws one as a branch, in In flight, in Earlier or in Concluded.
 
 `logic.ts` holds the parts the tests exercise without a store: `unlistedIds`, `threadsBySource`, `threadsByMessage`,
-`lineText`, `showsEnd` and `rowWindow`. It is browser-safe.
+`lineText`, `showsEnd`, `rowWindow`, `messageCalls`, `resultCalls` and `isCompleteMessage`. It is browser-safe.
 
 ## Tests
 
 - `test/threads.test.ts`: the action over the real harness, for the fork origin (a plain answer and one that calls tools),
-  the four sources and the refusal, and a send's fork point and stored input.
+  a send without `at` preferring the newest finished answer when one exists, the fallback when there is no finished answer
+  (at the newest complete message entry, the message before a parked `ask_user` card, which stays open, and a message in
+  an older scan page), the finished answer that still wins when a complete message and a parked card follow it, a
+  branch with only inherited messages refusing as no finished turn, the four sources and the refusal, and a send's fork
+  point and stored input.
 - `test/web/threads.test.ts`: the panel, the line in its three states, the message action, the composer mode, the sidebar
   rows and the close, on the real store.
