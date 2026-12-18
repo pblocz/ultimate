@@ -19,6 +19,7 @@ vi.mock('@/sdk', () => ({
   column: () => '',
   definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
+  InputSummary: { point: 'ultimate.inputSummary' },
   provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
   useConversation: () => undefined,
   useConversations: () => [],
@@ -84,7 +85,7 @@ it('provides the lander row in the header, the landing mark, the child checkout 
   expect(provider('subagents.child-isolated')).toBeDefined()
   expect((provider('subagents.child-isolated') as (id: number) => unknown)(7)).toBeTruthy()
   expect(provider('conversations.listed')).toBeDefined()
-  expect(provider('last-user.input-summary')).toBeDefined()
+  expect(provider('ultimate.inputSummary')).toBeDefined()
   expect(provider('lineage.lander-row')).toBeUndefined()
   expect(facet.slots?.['sidebar.header']).toEqual([
     { id: 'workspaces.lander', component: expect.any(Function) },

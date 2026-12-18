@@ -74,6 +74,7 @@
     "lib/families.ts",
     "lib/marks.ts",
     "lib/message-state.ts",
+    "lib/plain.ts",
     "lib/source-frames.ts",
     "extensions/subagents/message-types.ts",
     "test/web",

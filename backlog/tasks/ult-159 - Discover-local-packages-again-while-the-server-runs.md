@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-18T00:52:27Z'
+updated_date: '2026-12-18T13:12:41Z'
 labels:
   - extension
 dependencies: []
@@ -33,3 +33,11 @@ Items the user chose in #293265:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #294702.
+
+The user confirmed the playback of the scope: the manager watches each local package folder and its `package.json`; a folder added or removed, or a change to `package.json`, runs discovery again, without reading `node_modules/`; a duplicate extension name in packages of one scope keeps the later folder as the winner and adds a notice naming both folders; `docs/extensions/places.md` documents package grouping outside `~/.ultimate/extensions/`; one flat folder scan in `lib/` serves the manager and the tools.
+<!-- SECTION:NOTES:END -->

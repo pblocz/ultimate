@@ -131,5 +131,7 @@ A wake fire also delivers `automations.fired` `{id, name, text}` to each target 
 
 - **Automations tab** (right panel, after Activity; palette "Automations…"): every automation, worst first, with its trigger, condition and action in words, a state line, an enable switch, Run now, `…` with Edit and Delete, and its runs. A row whose kind is not registered says so and offers no Run now. A running script run shows the live tail of its `output.log` open below the run line, read about each second while the block is open; folding the block or the end of the run stops the read, and the end of the run folds the block unless the user toggled it. A finished script run shows its recorded output folded. Live and finished output render ANSI colour codes as colours. Other actions show no live output.
 - **Sidebar** (`automations.section` in `sidebar.main`): up to five active automations, hidden when none; **status-line chip**: the active count in the worst colour. Both open the panel.
-- **Transcript**: the `automation` call and the `automations.fired` input render as folding cards.
+- **Transcript**: the `automation` call and the `automations.fired` input render as folding cards. The transcript's
+  input strip reads `automations.fired` through the core `InputSummary` point (`ultimate.inputSummary`): the
+  automation's name, the success fill and edge, the green dot, and `fired` with `: text` when the fire has text.
 - **Dialog**: New asks for a name, a trigger kind, an optional condition and an action kind. It draws each kind's fields from the registered contract, suggests the schedule presets, and previews the next fire times.

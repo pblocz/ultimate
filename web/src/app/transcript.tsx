@@ -68,7 +68,9 @@ import {
 import type { BetweenGroup, CompactPart, WorkRun } from './compact.ts'
 import { foldKey, readFold, writeFold } from './fold.tsx'
 import { useHistory } from './history.ts'
+import { TranscriptPins } from './input-strip.tsx'
 import { readerLeft } from './follow.ts'
+import { revealMove } from './reveal.ts'
 import { column } from './layout.ts'
 import { callsStart, indexTools, partialOf, slotsOf, toolCallView } from './model.ts'
 import type { ToolResult } from './model.ts'
@@ -390,8 +392,6 @@ function TranscriptEntries() {
   // above it settles: the pinned strip arriving after the jump, rows above finishing their layout (Safari does not
   // anchor scrolling). The reader's own scroll or tap, or following the newest row again, lets it go.
   const held = useRef<Element>(null)
-  // The most the strip covered while holding: it hides while the start card shows, and chasing that would loop.
-  const cover = useRef(0)
   const hold = useEffectEvent(() => {
     const element = held.current
     const scroll = scrollRef.current
@@ -400,9 +400,7 @@ function TranscriptEntries() {
       held.current = null
       return
     }
-    cover.current = Math.max(cover.current, pinned.current?.offsetHeight ?? 0)
-    const move =
-      element.getBoundingClientRect().top - scroll.getBoundingClientRect().top - cover.current
+    const move = revealMove(element, scroll, pinned.current)
     // A short row at the end needs room below it to reach the top: tail space, with a row gap more so the reader is not
     // at the very bottom, where it is released.
     const room = scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop
@@ -483,7 +481,6 @@ function TranscriptEntries() {
     if (element) {
       stopScroll()
       held.current = element
-      cover.current = 0
       hold()
     }
     setReveal(undefined)
@@ -532,7 +529,7 @@ function TranscriptEntries() {
       {/* At the top of the view as it scrolls, taking no room: its margin cancels the gap after it. */}
       <div className="pointer-events-none sticky top-0 z-10 -mb-3 h-0 [overflow-anchor:none]">
         <div ref={pinned}>
-          <Slot name="transcript.top" />
+          <TranscriptPins pinned={pinned} />
         </div>
       </div>
       {!loading && entries.length > 0 && cursor !== undefined && (

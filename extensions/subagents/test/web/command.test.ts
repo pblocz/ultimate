@@ -19,6 +19,7 @@ vi.mock('@/sdk', () => ({
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
+  InputSummary: { point: 'ultimate.inputSummary' },
   provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
   Provided: () => null,
   useAction: () => ({ data: undefined, refetch: async () => undefined }),
@@ -54,6 +55,7 @@ vi.mock('../../messages.tsx', () => ({
   AgentMessages: () => null,
 }))
 vi.mock('../../ui.tsx', () => ({
+  AgentSender: () => null,
   ChildBadge: { point: 'subagents.child-badge' },
   ChildResult: { point: 'subagents.child-result' },
   openAgentSource: () => undefined,
@@ -86,6 +88,7 @@ it('adds the Agents & model families section to the Settings page, claims standi
   expect((facet.provides ?? []).map((provision) => provision.point)).toEqual([
     'settings.section',
     'conversations.listed',
+    'ultimate.inputSummary',
   ])
   expect((facet.commands ?? []).map((command) => command.id)).toEqual(['subagents.open'])
   expect(facet.slots?.['sidebar.header']).toEqual([

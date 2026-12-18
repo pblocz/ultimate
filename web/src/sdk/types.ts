@@ -299,6 +299,32 @@ export const MessageReference = definePoint<
   string | undefined
 >('ultimate.messageReference')
 
+/** What the transcript's input strip shows for an input entry one extension owns. */
+export interface InputLine {
+  /** The one-line label before the text: a sender address, an automation's name or `You`. */
+  label: ReactNode
+  /** The one-line text, cut with an ellipsis in the strip and kept whole in the button's `title`. */
+  text: string
+  /** The source's row tint. Without it the row stays neutral. */
+  tint?: {
+    /** The fill class of the row, as its source card fills it. */
+    fill: string
+    /** The hairline edge class of the row. */
+    edge: string
+    /** The colour class of the label and the icon. */
+    tone: string
+    /** The icon or dot before the label. */
+    icon: ReactNode
+  }
+}
+/**
+ * What the transcript's input strip shows for an input entry an extension owns: `messages` a message or reply,
+ * `subagents` an instruction or report, `workspaces` a lander report and `automations` an automation fire. A
+ * provider returns undefined for entries it does not own, and a line without a tint renders the neutral row. The
+ * core renders `pi.user` itself and falls back to the neutral `system` row.
+ */
+export const InputSummary = definePoint<EntryRecord, InputLine | undefined>('ultimate.inputSummary')
+
 /**
  * Where an error card can hand its report for debugging, unsent: `agent` provides it into the selected conversation's
  * draft, and `supercoordinator` replaces it with @ultimate's draft.
@@ -324,7 +350,8 @@ export const FileUpload = definePoint<
  * (`lineage`). Each mode is one segment of the composer's mode switch, after Normal; a bare Tab in the editor
  * cycles Normal and the modes in `order`, and the editor shows the chosen mode's `placeholder`. Send gives `send` the
  * draft's text; on success the draft clears and the composer goes back to Normal. On failure the draft, the mode and
- * the error stay. Inline images never go along; uploaded files go along as their paths only with `files`.
+ * the error stay. Choosing another mode clears the error, so a stale error cannot hide the new mode's state. Inline
+ * images never go along; uploaded files go along as their paths only with `files`.
  */
 export interface ComposerMode {
   /** Stable id, starting with the extension's name. */
