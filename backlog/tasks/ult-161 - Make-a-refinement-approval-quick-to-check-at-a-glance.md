@@ -4,7 +4,7 @@ title: Make a refinement approval quick to check at a glance
 status: In progress
 assignee: []
 created_date: '2026-12-18T01:48:17Z'
-updated_date: '2026-12-18T12:12:03Z'
+updated_date: '2026-12-18T12:12:49Z'
 labels:
   - ledger
   - skills
@@ -361,3 +361,25 @@ Divergence from approved scope: None.
 
 Review: not run, the branch changes no source file.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T12:12:49Z
+
+---
+
+Landing audit #299747 checked 185943a: passed.
+- Criterion 1: met. `extensions/backlog/skills/refine-task/SKILL.md` Step 7 item 1 saves the full unapproved draft in Notes before the summary or card and withholds both if the note is absent after a failed write. `references/ledger-write.md` section 'Before the approval summary: save the draft note' requires the full plan, criteria, refinement review, and visual references.
+- Criterion 2: met. `SKILL.md` Step 7 item 2 requires the full problem, who it affects, the intended result, the approach, the important decisions, the file areas, and the limits, and keeps the detailed criteria and review findings in Notes. Item 3 places the short card immediately after the summary.
+- Criterion 3: met. `SKILL.md` Step 7 item 2 'Ownership and dependencies' names what stays with its owner, the old and new owners for a move, the direction and reason for each new dependency, and states when there is no move or new dependency.
+- Criterion 4: met. `SKILL.md` Step 7 item 2 'Tests' names what fast tests prove, what each end-to-end test proves that a fast test cannot with its fast coverage, and requires an explicit statement when no end-to-end test is planned.
+- Criterion 5: met. `SKILL.md` Step 7 item 2 'Visuals' points to `references/visuals.md`, places a useful diagram or mock beside the text it explains, names the image or uses the existing delivery or link when inline is not possible, and links to longer material when it helps.
+- Criterion 6: met. `SKILL.md` Step 7 item 3 requires one short `ask_user` card with the task ID and title, the intended result, the exact draft label in Notes, and keeps the same four approval choices with their effects.
+- Criterion 7: met. `SKILL.md` Step 7 requires a new draft label before the next ask after Change, and `references/ledger-write.md` appends a complete labeled draft, keeps earlier drafts as history, states that draft notes change no approved field, and names the chosen draft label in the approval note.
+- Criterion 8: met. `extensions/backlog/agents/refinement-review.md` now checks ownership, the reason for a move, and the direction and reason for each new dependency against the project's design documents, flags them under Gaps, and keeps design conflicts with the user.
+- Criterion 9: met. `extensions/backlog/README.md` states that the full draft and review go to Notes before the summary and short card, why Notes holds them, the unapproved label and approval note that separate drafts from approved fields, the visual guidance, and the reviewer's ownership and dependency checks.
+
+---
+<!-- COMMENTS:END -->
