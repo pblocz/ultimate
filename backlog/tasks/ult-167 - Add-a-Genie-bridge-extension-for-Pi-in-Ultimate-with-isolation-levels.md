@@ -1,10 +1,10 @@
 ---
 id: ULT-167
 title: Add a Genie bridge extension for Pi in Ultimate, with isolation levels
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-18T00:52:31Z'
-updated_date: '2026-12-18T17:24:14Z'
+updated_date: '2026-12-18T17:26:12Z'
 labels: []
 dependencies: []
 references:
@@ -80,29 +80,29 @@ This is the same design as the `agent` level. The other levels also leave the wo
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Each level starts `genie app-server --stdio` with no other argument, in its own private `GENIE_HOME`. Its `config.toml` keeps each key of `~/.genie/config.toml` and adds the level's keys, which the README lists. Check: a fast test with a temporary `~/.genie/config.toml`: for each level, the launch arguments, the child's `GENIE_HOME` and the written `config.toml`.
-- [ ] #2 `proxy` sends Pi's prompt as `baseInstructions`, Pi's tools, `read-only`, the private folder and no MCP servers, and its home has no skills link. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`, and the absence of the link.
-- [ ] #3 `assisted` sends Pi's prompt as `baseInstructions`, Pi's tools, `read-only` and the private folder, with Genie's MCP servers on. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`, and that an MCP server start does not close the app-server.
-- [ ] #4 `augmented` sends no `baseInstructions`, Pi's prompt as `developerInstructions`, Pi's tools, no `environments` field, `danger-full-access`, `never` and the conversation's folder. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`.
-- [ ] #5 `agent` sends no `baseInstructions`, no `developerInstructions`, no Pi tools, no `environments` field, `danger-full-access`, `never` and the conversation's folder. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`.
-- [ ] #6 No level sends a `model` field, and each level sends Pi's thinking level as `effort` from Genie's listed efforts. Check: a fast test asserts `turn/start` for a request with a thinking level and one with thinking off.
-- [ ] #7 At `proxy`, a Genie command item stops the turn. At `assisted`, an MCP tool item does not stop the turn and a command item does. Check: a fast test for each level with the fake client.
-- [ ] #8 At `augmented` and `agent`, Genie's command, file and MCP items, an MCP server start, and a thread that the bridge did not start do not stop the turn or close the app-server. A Pi tool call from that other thread gets an error result. The turn ends with Genie's final message. Check: a fast test with the fake client sends these items, an MCP start, a sub-agent thread's notifications and its Pi tool call; the turn ends with `stopReason` `stop` and the final text.
-- [ ] #9 At every level, the bridge declines an MCP elicitation, and the level's settings turn off `request_user_input`. Check: a fast test asserts the answer to an elicitation request and the setting in the written `config.toml` or the thread `config`.
-- [ ] #10 A request in one conversation does not stop the waiting turn of another conversation. Check: a fast test like the ULT-149 test for its criterion 2: no `turn/interrupt` for conversation A, and A's next request answers its tool call on the same thread.
-- [ ] #11 In Ultimate, a conversation's thread folder at `augmented` and `agent` is its own folder, and the project folder when it has none. Check: a fast test with a fake host and two conversations with different folders plus one with no folder: `thread/start` `cwd` equals each expected folder.
-- [ ] #12 In plain Pi, the thread folder at `augmented` and `agent` is the session folder. Check: a fast test loads the package with a fake Pi context whose `cwd` is a temporary folder: `thread/start` `cwd` equals it.
-- [ ] #13 The provider `pi-genie` lists the four models as available and stays registered after a reload of the extension. Check: a fast test with a fake host loads the wrapper twice and closes the first facet: `pi-genie` is still registered with four models whose auth check passes; after the second close it is unregistered.
-- [ ] #14 With no `genie` on `PATH`, the load shows one notice that names the cause, and Ultimate offers no `pi-genie` model. Check: a fast test with a fake host and a `PATH` with no `genie`.
-- [ ] #15 In plain Pi, the package lists the four models and answers a turn. Check: `pi -e data/shared/extensions/pi-genie-bridge/package --list-models pi-genie` lists four models, and `pi -e <same> --model pi-genie/augmented -p "<prompt that runs bash>"` answers with the command output.
-- [ ] #16 On the scratch instance, `proxy` runs Pi's tools with Pi's prompt only. Check: a conversation on `pi-genie/proxy` runs a `bash` command and shows its output in the tool card. The Genie session file has Pi's prompt as `base_instructions`, no skills message, and only Pi's tools in the tools that Genie offers.
-- [ ] #17 On the scratch instance, `assisted` uses a Genie One MCP tool. Check: a conversation on `pi-genie/assisted` answers a question about the test workspace with a Genie One MCP tool, and the Genie session file shows the MCP tool call with no error.
-- [ ] #18 On the scratch instance, `augmented` uses Pi's tools and Genie's own tools in one conversation. Check: a conversation on `pi-genie/augmented` runs Pi's `bash` (a tool card shows) and Genie's own command tool. The Genie session file has Genie's own `base_instructions`, Pi's prompt as a developer message, and the Pi tool as a top-level call, not inside `exec`.
-- [ ] #19 On the scratch instance, an `agent` subagent runs a Databricks task in its worktree. Check: in a scratch project that is a git repository, a subagent with `model: pi-genie/agent` and `isolate: worktree` runs a query on the test workspace and writes a file. Its answer gives the query result, the file is in its worktree, and the Genie session file's `cwd` is the worktree.
-- [ ] #20 On the scratch instance, the context window of each `pi-genie` model equals the window that Genie uses. Check: `GET /api/models` gives each model's `contextWindow`; a Genie session file of the live checks gives `model_context_window` in its token usage, and the two values are equal.
-- [ ] #21 The README explains the setup, the level table and each level's keys, the origin of the copy and its changes from 1.1.0, and the Genie version of the live checks. It states that the bridge sets no Genie model, provider, workspace or credential (Omnigent PR #6109), and that `proxy` and `assisted` use Genie only as a model channel. Its limits are: Mac only, Genie's own tool calls not shown as tool cards, a new thread after a reload or a restart when a turn waits at a tool call, and Pi's prompt not sent at `agent`. Check: read `data/shared/extensions/pi-genie-bridge/README.md`; it has each of these.
-- [ ] #22 `docs/skills-and-extensions.md` says that `pi-genie-bridge` works only on a local run. Check: read the "User" line of "Where to put an extension".
-- [ ] #23 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 Each level starts `genie app-server --stdio` with no other argument, in its own private `GENIE_HOME`. Its `config.toml` keeps each key of `~/.genie/config.toml` and adds the level's keys, which the README lists. Check: a fast test with a temporary `~/.genie/config.toml`: for each level, the launch arguments, the child's `GENIE_HOME` and the written `config.toml`.
+- [x] #2 `proxy` sends Pi's prompt as `baseInstructions`, Pi's tools, `read-only`, the private folder and no MCP servers, and its home has no skills link. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`, and the absence of the link.
+- [x] #3 `assisted` sends Pi's prompt as `baseInstructions`, Pi's tools, `read-only` and the private folder, with Genie's MCP servers on. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`, and that an MCP server start does not close the app-server.
+- [x] #4 `augmented` sends no `baseInstructions`, Pi's prompt as `developerInstructions`, Pi's tools, no `environments` field, `danger-full-access`, `never` and the conversation's folder. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`.
+- [x] #5 `agent` sends no `baseInstructions`, no `developerInstructions`, no Pi tools, no `environments` field, `danger-full-access`, `never` and the conversation's folder. Check: a fast test asserts these fields in `thread/start`, `turn/start` and `thread/resume`.
+- [x] #6 No level sends a `model` field, and each level sends Pi's thinking level as `effort` from Genie's listed efforts. Check: a fast test asserts `turn/start` for a request with a thinking level and one with thinking off.
+- [x] #7 At `proxy`, a Genie command item stops the turn. At `assisted`, an MCP tool item does not stop the turn and a command item does. Check: a fast test for each level with the fake client.
+- [x] #8 At `augmented` and `agent`, Genie's command, file and MCP items, an MCP server start, and a thread that the bridge did not start do not stop the turn or close the app-server. A Pi tool call from that other thread gets an error result. The turn ends with Genie's final message. Check: a fast test with the fake client sends these items, an MCP start, a sub-agent thread's notifications and its Pi tool call; the turn ends with `stopReason` `stop` and the final text.
+- [x] #9 At every level, the bridge declines an MCP elicitation, and the level's settings turn off `request_user_input`. Check: a fast test asserts the answer to an elicitation request and the setting in the written `config.toml` or the thread `config`.
+- [x] #10 A request in one conversation does not stop the waiting turn of another conversation. Check: a fast test like the ULT-149 test for its criterion 2: no `turn/interrupt` for conversation A, and A's next request answers its tool call on the same thread.
+- [x] #11 In Ultimate, a conversation's thread folder at `augmented` and `agent` is its own folder, and the project folder when it has none. Check: a fast test with a fake host and two conversations with different folders plus one with no folder: `thread/start` `cwd` equals each expected folder.
+- [x] #12 In plain Pi, the thread folder at `augmented` and `agent` is the session folder. Check: a fast test loads the package with a fake Pi context whose `cwd` is a temporary folder: `thread/start` `cwd` equals it.
+- [x] #13 The provider `pi-genie` lists the four models as available and stays registered after a reload of the extension. Check: a fast test with a fake host loads the wrapper twice and closes the first facet: `pi-genie` is still registered with four models whose auth check passes; after the second close it is unregistered.
+- [x] #14 With no `genie` on `PATH`, the load shows one notice that names the cause, and Ultimate offers no `pi-genie` model. Check: a fast test with a fake host and a `PATH` with no `genie`.
+- [x] #15 In plain Pi, the package lists the four models and answers a turn. Check: `pi -e data/shared/extensions/pi-genie-bridge/package --list-models pi-genie` lists four models, and `pi -e <same> --model pi-genie/augmented -p "<prompt that runs bash>"` answers with the command output.
+- [x] #16 On the scratch instance, `proxy` runs Pi's tools with Pi's prompt only. Check: a conversation on `pi-genie/proxy` runs a `bash` command and shows its output in the tool card. The Genie session file has Pi's prompt as `base_instructions`, no skills message, and only Pi's tools in the tools that Genie offers.
+- [x] #17 On the scratch instance, `assisted` uses a Genie One MCP tool. Check: a conversation on `pi-genie/assisted` answers a question about the test workspace with a Genie One MCP tool, and the Genie session file shows the MCP tool call with no error.
+- [x] #18 On the scratch instance, `augmented` uses Pi's tools and Genie's own tools in one conversation. Check: a conversation on `pi-genie/augmented` runs Pi's `bash` (a tool card shows) and Genie's own command tool. The Genie session file has Genie's own `base_instructions`, Pi's prompt as a developer message, and the Pi tool as a top-level call, not inside `exec`.
+- [x] #19 On the scratch instance, an `agent` subagent runs a Databricks task in its worktree. Check: in a scratch project that is a git repository, a subagent with `model: pi-genie/agent` and `isolate: worktree` runs a query on the test workspace and writes a file. Its answer gives the query result, the file is in its worktree, and the Genie session file's `cwd` is the worktree.
+- [x] #20 On the scratch instance, the context window of each `pi-genie` model equals the window that Genie uses. Check: `GET /api/models` gives each model's `contextWindow`; a Genie session file of the live checks gives `model_context_window` in its token usage, and the two values are equal.
+- [x] #21 The README explains the setup, the level table and each level's keys, the origin of the copy and its changes from 1.1.0, and the Genie version of the live checks. It states that the bridge sets no Genie model, provider, workspace or credential (Omnigent PR #6109), and that `proxy` and `assisted` use Genie only as a model channel. Its limits are: Mac only, Genie's own tool calls not shown as tool cards, a new thread after a reload or a restart when a turn waits at a tool call, and Pi's prompt not sent at `agent`. Check: read `data/shared/extensions/pi-genie-bridge/README.md`; it has each of these.
+- [x] #22 `docs/skills-and-extensions.md` says that `pi-genie-bridge` works only on a local run. Check: read the "User" line of "Where to put an extension".
+- [x] #23 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -413,3 +413,11 @@ Landing audit #17578 checked a52db6f: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 7a6faf8a34dbf191547d90ba167a1b79276e3f88 on main (#39), 9 commits.
+
+The branch adds the pi-genie-bridge extension. It offers four Genie Code CLI isolation levels (proxy, assisted, augmented, agent) as Pi models, with a Pi package, an Ultimate wrapper, a README and fast tests. The task notes record 51 fast tests passing, live checks on Genie 0.6.0 for criteria 15 to 20, and user decisions on cards 136, 138 and 141. The recorded review covers 97b271e..a52db6f with no open P0 to P2 finding. The bridge is Mac-only and its live checks used Genie 0.6.0 only.
+<!-- SECTION:FINAL_SUMMARY:END -->
