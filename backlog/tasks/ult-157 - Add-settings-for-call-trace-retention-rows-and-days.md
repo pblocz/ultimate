@@ -4,7 +4,7 @@ title: Add settings for call trace retention rows and days
 status: In progress
 assignee: []
 created_date: '2026-12-17T23:41:10Z'
-updated_date: '2026-12-18T00:35:39Z'
+updated_date: '2026-12-18T00:36:16Z'
 labels:
   - settings
   - trace
@@ -203,6 +203,23 @@ Landing audit #292542 checked e2e5e90: passed.
 - Criterion 6: met. Audit #292542 checked commit 8b9d920. The commits since it, the divergence, the override reason and the task text did not change what criterion 6 rests on; e2e5e90 records the passing run of 26 tests.
 - Criterion 7: met. Audit #292542 checked commit 8b9d920. The commits since it change only the wrapping of one type alias in `server/trace.ts`; `docs/settings.md` and `docs/extensions/introspection.md` are the same as in that audit.
 - Criterion 8: met. Checked again because a new review section was added. Review, #292245, range f5be27079..6f3d3c248 raises one P2 and two P3 findings, all with the result 'fixed in 8b9d920e3'. Two follow-ups, #292245, cover 6f3d3c248..8b9d920e3 and 8b9d920e3..e2e5e90d8 and are APPROVED; the ranges end at the submitted tip e2e5e90d8.
+
+---
+
+author: landing-audit
+created: 2026-12-18T00:36:16Z
+
+---
+
+Landing audit #292542 checked 5acc079: passed.
+- Criterion 1: met. Checked again because `server/harness.ts` changed since audit #292542 checked e2e5e90. The test writes the user settings file and no project settings, so the new guard leaves the project layer empty and the user value applies; the commit message of 5acc079 records that `pnpm test --run test/trace.test.ts` passed 27 tests, which include this test.
+- Criterion 2: met. Checked again because `server/harness.ts` changed since audit #292542 checked e2e5e90. The read still runs while the harness prepares, and the commit message of 5acc079 records the passing run of 27 tests that includes this test.
+- Criterion 3: met. Checked again because `server/harness.ts` changed since audit #292542 checked e2e5e90. The test writes `<project>/.ultimate/settings.json`, so the new guard takes the gated read path and the trusted project value still wins; the commit message of 5acc079 records the passing run of 27 tests.
+- Criterion 4: met. Checked again because `server/harness.ts` changed since audit #292542 checked e2e5e90. `readTraceRetention` is unchanged and the commit message of 5acc079 records the passing run of 27 tests that includes the default-value test.
+- Criterion 5: met. Checked again because `server/harness.ts` changed since audit #292542 checked e2e5e90. The project-layer test writes a project settings file, so the new guard takes the gated read path and one notice is still reported; the commit message of 5acc079 records the passing run of 27 tests that includes the three notice tests.
+- Criterion 6: met. Checked again because `server/harness.ts` and `test/trace.test.ts` changed since audit #292542 checked e2e5e90. The `callTrace` default argument is unchanged, and the commit message of 5acc079 records the passing run of 27 tests that includes the 7-day regression test.
+- Criterion 7: met. Audit #292542 checked commit 8b9d920. The commits since it (e2e5e90 and 5acc079) change no doc file, so `docs/settings.md` and `docs/extensions/introspection.md` still hold the text that criterion 7 asks for.
+- Criterion 8: met. Checked again because a new review section was added. Review, #292245, range f5be27079..6f3d3c248 raises one P2 and two P3 findings, all with the result 'fixed in 8b9d920e3'. Follow-ups, #292245, cover 6f3d3c248..8b9d920e3, 8b9d920e3..e2e5e90d8 and e2e5e90d8..5acc07928, all APPROVED; the ranges end at the submitted tip 5acc07928.
 
 ---
 <!-- COMMENTS:END -->
