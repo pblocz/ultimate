@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs'
 import { mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
@@ -812,6 +813,11 @@ it('rejects a traceRetention that is not an object of positive safe integer rows
       `Invalid traceRetention ${JSON.stringify(value)} in user settings: ${reason}; ignoring it`,
     )
   }
+})
+
+it('does not create user settings folders when neither layer sets a settings file', async () => {
+  const harness = await traceSettingsHarness({})
+  expect(existsSync(join(harness.userHome, '.ultimate'))).toBe(false)
 })
 
 it('keeps the default 7-day limit when callTrace gets no retention argument', async () => {

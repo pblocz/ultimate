@@ -160,7 +160,11 @@ export async function prepareHarness(options: HostOptions) {
   const retention = await readTraceRetention({
     userHome,
     // Extension discovery reports a malformed project settings file; reporting it again here would duplicate it.
-    projectSettings: () => projectSettings(projectRoot, userHome, undefined, projectAccess),
+    // Skip the gated read when the project sets no settings file: the trust check creates `~/.ultimate` for its lock.
+    projectSettings: async () => {
+      if (!existsSync(join(projectRoot, '.ultimate/settings.json'))) return {}
+      return projectSettings(projectRoot, userHome, undefined, projectAccess)
+    },
     notice: reportSettings,
     resource: <T>(key: string, create: () => T): T => {
       if (!settingsResources.has(key)) settingsResources.set(key, create())
