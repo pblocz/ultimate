@@ -4,7 +4,7 @@ title: Define the levels of work items and use them in refinement
 status: To refine
 assignee: []
 created_date: '2026-12-18T01:35:46Z'
-updated_date: '2026-12-18T12:12:26Z'
+updated_date: '2026-12-18T12:19:35Z'
 labels:
   - ledger
   - skills
@@ -76,4 +76,9 @@ Refinement review (#refinement-review subagent) resolved as draft fixes:
 - Where the levels rule lives: no change. The skill holds the procedure and the extension README holds what the extension does (self-docs); `/workspace/AGENTS.md` ("A parent that groups work has type epic") stays true.
 
 Refinement in progress, #299524 (thread of #296700). The investigation is in `backlog/docs/investigations/doc-3 - Levels-of-work-items-and-refinement-investigation.md` (doc-3, commit 284b89929): the project's past refinement research, the ledger data on task size and epics, and the outside sources with their links. It holds no decision.
+
+Refinement in progress, #296700. Draft fixes after the user's Change answer (card 2921):
+- ULT-161 landed (185943a60): the approval now saves the full draft in the notes with a draft label, posts a summary, then a short card. This refinement follows it from Draft 2 on. The epic approval in the draft reuses the same procedure (Approach item 6, criterion 8).
+- The `skill-creator` skill was read. The draft now follows it: progressive disclosure (epic procedure in a reference file, template in `assets/`, each with a Reference Files row, no repeated text), each rule states its reason, the `description` names the split into an epic, and the trials follow its eval loop with a base-skill comparison and graded assertions. New criterion 12 checks the structure limits; criterion 13 (was 12) adds a third trial case, a mechanical change across three or more owner folders. `quick_validate.py` cannot run here: the container has no `python3`, so criterion 12 is a read check.
+- Approach points to doc-3 (`backlog/docs/investigations/doc-3 - Levels-of-work-items-and-refinement-investigation.md`), which thread #299524 wrote.
 <!-- SECTION:NOTES:END -->
