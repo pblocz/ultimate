@@ -48,7 +48,7 @@ export const reads = createReads(api, store)
 /**
  * A page an agent drives looks at the UI without steering the user's tabs: it reads the shared state once, then its
  * selection and panels are its own, never written or followed. Every automated browser counts (`navigator.webdriver`),
- * not only the `screenshot` and `browser` tools: an agent's own Playwright script on `?conversation=` once moved the
+ * not only the drive-browser skill: an agent's own Playwright script on `?conversation=` once moved the
  * user's tabs back and forth between conversations.
  */
 const detached = navigator.webdriver || sessionStorage.getItem('ultimate.detached') === '1'
@@ -60,7 +60,7 @@ export const uiState = createUiState(detached ? undefined : api.updateUi, {
       message: `UI state not saved: ${String(error)}`,
     }),
 })
-// A page the browser tool drives, here or on a preview, waits on state through `window.ultimate` (test-hook.ts).
+// A page an agent drives, here or on a preview, waits on state through `window.ultimate` (test-hook.ts).
 if (sessionStorage.getItem('ultimate.driven') === '1') window.ultimate = createTestHook(store, api)
 /** Installed web facets of `extensions/*`. */
 export const registry = createRegistry()

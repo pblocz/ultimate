@@ -9,7 +9,7 @@ existing extension and change it, then open only the [topic](#topics) you need:
 - A full-screen app with the agent docked beside it, or server data in the UI (actions):
   [the Commits example](../docs/extensions/example-app.md).
 - A surface made of the shell's own parts: `agent`. A status-line item: `status-line`.
-- Tool renderers (diffs, terminals, images): `coding-tools`, `browser`, `instance`, `processes`.
+- Tool renderers (diffs, terminals, images): `coding-tools`, `instance`, `processes`.
 - A right-panel tab: `info` (key/value sections), `tasks`, `subagents`.
 - Toolbar buttons, dialogs, commands, a popover: `models`.
 - A status-line action, an entry renderer over core: `self`.
@@ -36,6 +36,9 @@ An extension is a folder `<name>/` in `extensions/` (built-in), `~/.ultimate/ext
 - `test/`: its tests, which are not part of the extension: saving one reloads nothing, its classes stay out of the
   stylesheet, and its imports are free of the contract rules (they still use names outside the folder) and stay out of
   the dependency graph. See [Tests](#tests).
+
+An extension can hold only `README.md` and `skills/`: it then has no server or web facet, and Ultimate still lists
+it and enables it by default.
 
 Files ending in `.ts` belong to the server facet, files ending in `.tsx` to the web facet: split a large `web.tsx` into
 more `.tsx` files in the same folder (see `coding-tools/diff.tsx`). The folder name is the extension name; a

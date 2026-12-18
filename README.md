@@ -55,7 +55,7 @@ Read these first; they are the source of truth, so follow them and don't invent 
 "Start", "Recommended models" and "In your project"), AGENTS.md ("How work is organised") and docs/running.md.
 
 Then:
-1. Check the prerequisites from README "Start": Node 26, pnpm, Git 2.54 or newer, and a Chromium for the screenshot tools. Tell me
+1. Check the prerequisites from README "Start": Node 26, pnpm, Git 2.54 or newer, and a Chromium for the drive-browser skill. Tell me
    what is missing and how to install it on my system; ask before installing anything system-wide.
 2. Clone the repository unless I'm already in it, run `pnpm install`, then `pnpm add -g "$PWD"` so I get the
    `ultimate` command; if pnpm's global bin is not on my PATH yet, `pnpm setup` adds it.
@@ -72,16 +72,15 @@ Then:
 Stop and ask me whenever a step needs my password, a login or a decision.
 ```
 
-By default you get Pi's coding agent in a web UI: read, write, edit, bash, codemode, and browser debugging tools,
-with the conversation, model and thinking controls, login, and footer, plus every other built-in building block.
+By default you get Pi's coding agent in a web UI: read, write, edit, bash, codemode, and the `drive-browser` skill
+for a real browser, with the conversation, model and thinking controls, login, and footer, plus every other built-in building block.
 
 Needs Node 26, pnpm and Git 2.54 or newer.
 
 You log in to a model provider on first start, not before. Ultimate shares `~/.pi/agent` with
 `pi` (credentials, models, settings); personal skills and instructions go in `~/.ultimate/skills/` and
 `~/.ultimate/AGENTS.md`. The
-screenshot and browser tools need a Chromium: `/usr/bin/chromium`, Google Chrome, Playwright's cached Chromium, or
-`ULTIMATE_CHROMIUM=<path>`.
+`drive-browser` skill needs a Chromium: `/usr/bin/chromium`, Google Chrome, or Playwright's cached Chromium.
 
 ```bash
 pnpm install

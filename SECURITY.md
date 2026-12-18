@@ -33,8 +33,8 @@ scope is anything that lets a web page, a remote server or a repository break th
 Out of scope:
 
 - a hostile process already running on the machine, or an extension the operator chose to install;
-- the browser sandbox disabled with `ULTIMATE_CHROMIUM_SANDBOX=0` — the knob exists for environments
-  where sandboxing cannot start, and turning it off there is the operator's call;
+- the browser sandbox disabled by the `drive-browser` skill's CLI config (`chromiumSandbox: false`) — the
+  config exists for environments where sandboxing cannot start, and turning it off there is the operator's call;
 - attacks that require the operator to hand over access: a prompt they paste, a link they accept;
 - content an agent reads (a web page, a file, a tool result) steering what it does, unless it gets
   past a boundary enforced in code: project trust, the request and header policy, the origin rules that

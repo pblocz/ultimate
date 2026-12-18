@@ -8,7 +8,7 @@ import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { chromium } from 'playwright-core'
 import type { CDPSession, Page } from 'playwright-core'
 import { afterEach, expect, it } from 'vitest'
-import { browserBinary } from '../../extensions/browser/server.ts'
+import { browserBinary } from '../chromium.ts'
 import { fauxServer, post, removeTemp, temp } from '../helpers.ts'
 
 const cleanup: (() => Promise<void>)[] = []

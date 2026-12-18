@@ -1,8 +1,9 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, rm, symlink, writeFile } from 'node:fs/promises'
-import { basename, dirname, join } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { afterEach, expect, it } from 'vitest'
+import { discoverExtensions } from '../server/discovery.ts'
 import { expandSkillCommand, projectSkills } from '../server/skills.ts'
 import { skillRows } from '@ultimate/ext/prompt/server.ts'
 import { removeTemp, temp } from './helpers.ts'
@@ -567,4 +568,23 @@ it('loads enabled extensions in order below user and workspace skills, and nothi
       (s) => s.name === 'ship',
     ),
   ).toMatchObject({ scope: 'user', overrides: [] })
+})
+
+it('loads the drive-browser skill from the enabled built-in browser extension', async () => {
+  home = await temp()
+  const ultimateRoot = resolve('.')
+  const projectRoot = join(home, 'project')
+  const userHome = join(home, 'user')
+  await mkdir(projectRoot, { recursive: true })
+  const discovered = await discoverExtensions(ultimateRoot, projectRoot, userHome)
+  const found = projectSkills(
+    { projectRoot, userHome, home: join(home, 'runtime') },
+    projectRoot,
+    discovered,
+  ).skills.find((entry) => entry.name === 'drive-browser')
+  expect(found).toMatchObject({
+    scope: 'extension',
+    extension: 'browser',
+    filePath: resolve('extensions/browser/skills/drive-browser/SKILL.md'),
+  })
 })
