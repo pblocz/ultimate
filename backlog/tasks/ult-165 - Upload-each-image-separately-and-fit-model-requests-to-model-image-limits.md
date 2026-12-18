@@ -4,7 +4,7 @@ title: Upload each image separately and fit model requests to model image limits
 status: In progress
 assignee: []
 created_date: '2026-12-18T14:35:54Z'
-updated_date: '2026-12-18T21:44:43Z'
+updated_date: '2026-12-18T21:46:17Z'
 labels: []
 dependencies: []
 ordinal: 199000
@@ -395,3 +395,36 @@ Review follow-up, #311117, range b36897ff0a1a0e83c9e21366721c0c7fb7d92a78..45bb4
 Review follow-up, #311117, range 45bb4c3be9439b39363ba7c9bce513fb76f94468..1f387a41535cf55a5726ef4d1582b91b03d0e462: APPROVED
 - No blocking or new findings.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-18T21:46:17Z
+
+---
+
+Landing audit #312402 checked 1f387a4: passed.
+- Criterion 1: met. test/web/composer.test.ts `attaches up to 20 images and refuses the 21st with Attach up to 20 images.` asserts 20 previews and that error; the notes record the 18 composer tests passed on 1f387a415.
+- Criterion 2: met. test/web/composer.test.ts `uploads each image in its own request on Send and submits references without image bytes` asserts three upload requests, one submit, three references and no image data.
+- Criterion 3: met. test/image-upload.test.ts `uploads each image separately, resolves the references and stores the blocks in order` uploads five 2 MiB images (over 12 MiB total base64), submits their references and finds five blocks in order.
+- Criterion 4: met. test/image-upload.test.ts `refuses unsupported types, malformed base64 and images over 2 MiB without storing a message` covers each bad input and asserts no stored message and no model call; test/image-validation.test.ts covers the same errors.
+- Criterion 5: met. test/image-upload.test.ts `keeps a staged reference for a retry, consumes it on success and refuses an expired one` covers the failed-submit retry, the consumed reference with `Unknown image upload`, and expiry with `Image upload expired` and no stored message.
+- Criterion 6: met. test/image-upload.test.ts `stores image-only and text-plus-image messages and keeps the blocks after reopening` checks both shapes and the blocks after a reopened harness.
+- Criterion 7: met. test/server.test.ts was updated to upload-then-submit for the skill expansion and queued steer and follow-up image tests; the notes and commits record `pnpm test --run test/server.test.ts -t "image|skill command|queues images"` passing 3 tests.
+- Criterion 8: met. test/web/composer.test.ts `keeps the draft text and images and shows the error when an image upload fails` and `...when the submit fails` assert the draft text, image preview and error remain.
+- Criterion 9: met. test/channel-host.test.ts `accepts 20 images, refuses 21 with At most 20 images, and validates each image` asserts 20 stored image blocks and the refusal text.
+- Criterion 10: met. extensions/messages/test/messages.test.ts adds tests for forwarding, ask_user and branch prompts that accept 20 images and refuse 21 with `images: entry <id> has 21 images; at most 20 go along`; the notes record 86 passing tests.
+- Criterion 11: met. extensions/telegram/test/images.test.ts `takes 20 photos from one message and skips later photos` returns 20 images and never fetches the 21st.
+- Criterion 12: met. test/image-budget.test.ts `replaces the oldest image blocks to fit maxPerRequest and keeps the stored history intact` names the exact replaced and kept images and that the source history holds every image.
+- Criterion 13: met. test/image-budget.test.ts covers the byte limit with the serialized messages fitting and the newest images kept, and the text-only over-limit case replacing every image; the harness test `calls the provider unchanged when the text alone exceeds maxRequestBytes` runs it on a real request.
+- Criterion 14: met. test/image-budget.test.ts `moves the image cut in batches so one newer image leaves older replacements unchanged` asserts the first cut omits more than one image and one added image keeps that set.
+- Criterion 15: met. test/image-budget.test.ts `counts images in tool results and keeps the newest user image` asserts the old tool-result image becomes `[Earlier image omitted]` and the newer user image stays.
+- Criterion 16: met. test/image-budget.test.ts `runs the core budget policy on a real generation request and keeps the stored entry` captures the provider request with the placeholder and asserts the installed `image-budget` extension and every stored image.
+- Criterion 17: met. test/image-upload.test.ts adds one submit test for each of `maxPerMessage`, `maxPerRequest` and `maxRequestBytes`; each asserts the 413 error naming the limit, no stored entry and zero model calls.
+- Criterion 18: met. test/image-budget.test.ts `keeps every image when the model has no inputLimits` and `keeps every image in a request for a model without inputLimits` assert the messages are unchanged.
+- Criterion 19: met. The diff shows `up to 20 images` in docs/extensions/channel-host.md and extensions/telegram/README.md, and the new section in docs/architecture/core-and-extensions.md states that entries keep Pi image blocks and a core policy fits GenerationTask request copies to the model's inputLimits, with the reason.
+- Criterion 20: met. The Review sections for #311117 run from base 79245b1 to tip 1f387a415 with no gap; the last follow-up for 45bb4c3be..1f387a415 is APPROVED, and each P0 to P2 finding names a fix commit in the range or a user decision.
+
+---
+<!-- COMMENTS:END -->
