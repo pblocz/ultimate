@@ -45,6 +45,8 @@ export interface SlotItem {
   version: number
   id?: string
   component: ComponentType
+  /** The contribution's position within its slot; lower first. */
+  order: number
   phone: boolean
 }
 export interface PanelItem extends PanelContribution {
@@ -356,11 +358,7 @@ export function slotItems(
       phone: item.phone ?? false,
     })),
   )
-  if (!layout) {
-    return items
-      .toSorted((a, b) => compareNumbers(a.order, b.order))
-      .map(({ order: _order, ...item }) => item)
-  }
+  if (!layout) return items.toSorted((a, b) => compareNumbers(a.order, b.order))
   const priority = (item: SlotItem) => (item.id === undefined ? undefined : layout[item.id])
   const byOrder = (a: { order: number }, b: { order: number }) => compareNumbers(a.order, b.order)
   const mapped = items
@@ -369,7 +367,7 @@ export function slotItems(
       (a, b) => compareNumbers(priority(a) as number, priority(b) as number) || byOrder(a, b),
     )
   const free = items.filter((item) => priority(item) === undefined).toSorted(byOrder)
-  return [...mapped, ...free].map(({ order: _order, ...item }) => item)
+  return [...mapped, ...free]
 }
 
 /** Every facet that provides `point`, in discovery order: for points that combine their providers' values. */

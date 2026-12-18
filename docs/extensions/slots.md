@@ -45,6 +45,25 @@ width while the item renders nothing.
 slots: { 'header.right': [Badge], sidebar: { component: Conversations, order: -1 } }
 ```
 
+## The input strip
+
+The core transcript renders an input strip at the top of the view as it scrolls, in the pinned stack that holds
+`transcript.top`: below the pinned prompt card (`context`, order 0) and before the offscreen-question marks
+(`messages`, order 1). Contributions to `transcript.top` with an order below 1 render above the strip; those with an
+order of 1 or more render below it. The strip is core and always on; it has no extension switch and no slot entry. It
+shows the last input whose row top reached the reading line at the bottom of the pinned stack, and hides when no input
+has reached it.
+
+The strip keeps the approved look: a 32 px button row on desktop and 34 px, edge to edge, on a phone, in the
+transcript's reading column, with the page background behind the top area. The source's label sits before one line of
+text. The label cuts with an ellipsis at 150 px on desktop and 120 px on a phone, and the text takes the rest of the
+row and cuts with an ellipsis. The button's `title` holds the full one-line text before the ellipsis, and the arrow
+stays muted.
+
+A click asks the transcript to reveal the shown input's row with `ultimate:reveal-entry`: the row lands at the reading
+line directly below the strip, and the strip keeps showing that input. The button's accessible name is
+`Jump to the input`.
+
 ## The sidebar
 
 The `sidebar` extension owns the sidebar column and registers it in the `sidebar` slot. The column renders three

@@ -243,7 +243,9 @@ Actions for the **Agents & model families** section of the Settings page:
 - A `subagent` call renders the agent, task, the child's workspace branch and state, whether it works, its answer, and
   "open #id".
 - Instructions to a child and reports from it are stored as `subagents.instruction` and `subagents.report` inputs and
-  render as compact cards with the sender and a **Source** button; message bodies show in full.
+  render as compact cards with the sender and a **Source** button; message bodies show in full. The transcript's
+  input strip reads them through the core `InputSummary` point (`ultimate.inputSummary`): the sender as its card
+  names it, the brand fill and edge, the colored label, the 14 px bot icon and the plain body.
 - Source and Open add a header **Return** button back to where you came from. The core `ultimate:reveal-entry
   {conversationId, entryId, toolCallId?}` web event reveals a row at the top of the view without auto-follow pulling
   it back.

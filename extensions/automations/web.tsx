@@ -2,11 +2,16 @@ import { TimerIcon } from 'lucide-react'
 import { MessageResponse } from '@/components/ai/message'
 import { Tool, ToolContent, ToolDiagnostics, ToolHeader, ToolOutput } from '@/components/ai/tool'
 import { Button } from '@/components/ui/button'
-import { defineWebExtension, Fold, provide, useToolDuration, useUltimate } from '@/sdk'
-import type { EntryRecord, ToolCallView } from '@/sdk'
-import { plainText } from '@ultimate/ext/messages/ui.tsx'
-import { InputSummary } from '@ultimate/ext/last-user/ui.tsx'
-import type { InputLine } from '@ultimate/ext/last-user/ui.tsx'
+import {
+  defineWebExtension,
+  Fold,
+  InputSummary,
+  provide,
+  useToolDuration,
+  useUltimate,
+} from '@/sdk'
+import type { EntryRecord, InputLine, ToolCallView } from '@/sdk'
+import { plainText } from '@ultimate/lib/plain.ts'
 import { Chip } from './chip.tsx'
 import { AutomationsPanel } from './panel.tsx'
 import {
@@ -154,10 +159,12 @@ function firedInput(entry: EntryRecord): InputLine | undefined {
   return {
     label: name,
     text: words ? `fired: ${words}` : 'fired',
-    fill: 'bg-success/[0.07]',
-    edge: 'border-success/25',
-    tone: 'text-success',
-    icon: <Dot look="watching" />,
+    tint: {
+      fill: 'bg-success/[0.07]',
+      edge: 'border-success/25',
+      tone: 'text-success',
+      icon: <Dot look="watching" />,
+    },
   }
 }
 

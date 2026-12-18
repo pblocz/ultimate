@@ -1,4 +1,5 @@
-import { SquareArrowOutUpRightIcon } from 'lucide-react'
+import type { EntryRecord } from '@earendil-works/pi-durable'
+import { BotIcon, SquareArrowOutUpRightIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { MentionText, Message, MessageResponse } from '@/components/ai/message'
 import { Shimmer } from '@/components/ai/shimmer'
@@ -14,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import {
   cn,
   defineWebExtension,
+  InputSummary,
   provide,
   Provided,
   useConversation,
@@ -21,14 +23,16 @@ import {
   useToolDuration,
   useUltimate,
 } from '@/sdk'
-import type { ToolCallView } from '@/sdk'
+import type { InputLine, ToolCallView } from '@/sdk'
+import { plainText } from '@ultimate/lib/plain.ts'
 import { openSettings, SettingsSection } from '@ultimate/ext/settings/ui.tsx'
 import { DefinitionDialog } from './definitions.tsx'
 import { PersonaButton } from './persona.tsx'
 import { useAgentsSection } from './section.tsx'
 import { Tag } from './parts.tsx'
 import { AgentInbox, AgentInput, AgentMessages } from './messages.tsx'
-import { ChildBadge, ChildResult, openAgentSource, RunName } from './ui.tsx'
+import { AgentSender, ChildBadge, ChildResult, openAgentSource, RunName } from './ui.tsx'
+import type { AgentOrigin } from './message-types.ts'
 import { ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
 import { useStandingListed } from './standing.tsx'
 import { StandingAgents } from './standing.tsx'
@@ -191,11 +195,28 @@ function ChildList({ output }: { output: string }) {
   )
 }
 
+/** The input strip line of an agent input: its sender, brand fill and edge, bot icon and plain body. */
+function subagentInput(entry: EntryRecord): InputLine | undefined {
+  if (entry.kind !== 'subagents.instruction' && entry.kind !== 'subagents.report') return undefined
+  const origin = entry.data as AgentOrigin
+  return {
+    label: <AgentSender origin={origin} />,
+    text: plainText(origin.body),
+    tint: {
+      fill: 'bg-brand/5',
+      edge: 'border-brand/20',
+      tone: 'text-brand',
+      icon: <BotIcon aria-hidden="true" className={cn('size-3.5 shrink-0', 'text-brand')} />,
+    },
+  }
+}
+
 export default defineWebExtension({
   tools: { subagent: SubagentCall },
   provides: [
     provide(SettingsSection, useAgentsSection),
     provide(ConversationsListed, useStandingListed),
+    provide(InputSummary, subagentInput),
   ],
   entries: { 'subagents.instruction': AgentInput, 'subagents.report': AgentInput },
   inbox: AgentInbox,

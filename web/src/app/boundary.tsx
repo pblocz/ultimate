@@ -362,6 +362,8 @@ export function Slot({
   phone,
   errors,
   layout,
+  below,
+  from,
 }: {
   name: SlotName
   variant?: 'inline' | 'block'
@@ -372,9 +374,16 @@ export function Slot({
   errors?: HTMLElement | null
   /** Orders contributions with ids first by layout priority, then the others by their own `order`. */
   layout?: Readonly<Record<string, number>>
+  /** Keep only contributions whose `order` is below this value, for a slot the core splits around its own row. */
+  below?: number
+  /** Keep only contributions whose `order` is at or above this value. */
+  from?: number
 }) {
   const items = slotItems(useExtensions(), name, layout).filter(
-    (item) => phone === undefined || item.phone === phone,
+    (item) =>
+      (phone === undefined || item.phone === phone) &&
+      (below === undefined || item.order < below) &&
+      (from === undefined || item.order >= from),
   )
   return items.map(({ key, extension, version, component: Item }, index) => (
     <Fragment key={key}>

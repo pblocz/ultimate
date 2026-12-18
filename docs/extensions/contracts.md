@@ -166,5 +166,27 @@ export const CacheRebuiltLine = definePoint<
 The web core declares its own points in the SDK: `ParkedRuns`
 (pause), `RunStart` (tasks), `ConversationKind` (the title bar's kind before a title; messages names coordinator
 branches `branch · coordinator`), `ProjectLabel` (how the title bar and the window title name the project at a root;
-workspaces names a branch checkout `<project> #<conversation>`) and `MessageReference` (the copyable reference to a
-stored message; codemode). The server's counterpart is the extension point above.
+workspaces names a branch checkout `<project> #<conversation>`), `MessageReference` (the copyable reference to a
+stored message; codemode) and `InputSummary` (the input strip's line for an entry an extension owns). The server's
+counterpart is the extension point above.
+
+### The input strip
+
+The core transcript pins an input strip below the pinned prompt card, showing the input of the turn the reader reads.
+The core web SDK declares its point `InputSummary` (`ultimate.inputSummary`) in `web/src/sdk/types.ts`: its input is
+an `EntryRecord` and its value an `InputLine` or `undefined`. A provider returns a line only for the entries it owns:
+`messages` for `board.message` and `board.reply`, `subagents` for `subagents.instruction` and `subagents.report`,
+`workspaces` for `workspaces.lander-report`, and `automations` for `automations.fired`. The strip combines the
+providers with `<AllProvided>` and uses the first defined line.
+
+`InputLine` holds a `label` (a one-line label before the text), a `text` (one line, cut with an ellipsis and kept
+whole in the button's `title`) and an optional `tint` of `fill`, `edge`, `tone` and `icon`. A line without a tint
+renders the neutral row. The core renders a `pi.user` entry itself: `You` in the neutral row, with its words,
+`/skill:name request` for a skill input, or an attachment count. Any other input, or an input whose owning extension
+is off, shows the neutral `system` row with the first line of its model input without Markdown marks, through
+`plainText` in `lib/plain.ts`.
+
+Selection uses a reading line at the bottom of the pinned top stack: the strip shows the last input of the shown
+conversation whose row top is at or above the reading line, with a 1 px tolerance below it, and hides when no input
+has reached the line. An input with no row in the view or whose row has no height is skipped. A click emits
+`ultimate:reveal-entry` for the shown input. See [slots](slots.md) for the strip's place and look.
