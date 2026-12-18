@@ -6,6 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-17T23:44:03Z'
+updated_date: '2026-12-18T00:00:17Z'
 labels: []
 dependencies: []
 ordinal: 192000
@@ -35,3 +36,9 @@ Proposal accepted by the user: move the strip into `web/src/app/` below the prom
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #290405. Decision (user, message 2859): the scope is right. Move the strip into `web/src/app/` below the pinned prompt card, delete `extensions/last-user`, declare the input summary contract in the core web SDK with `messages`, `subagents`, `workspaces` and `automations` providing lines for their entries, and let the core render `pi.user` entries and the neutral `system` fallback. The user also confirmed moving `plainText` to `lib/plain.ts` and updating its callers in `messages`, `questions` and `automations`.
+<!-- SECTION:NOTES:END -->
