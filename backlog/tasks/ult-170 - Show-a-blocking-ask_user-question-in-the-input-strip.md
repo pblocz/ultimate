@@ -1,10 +1,10 @@
 ---
 id: ULT-170
 title: Show a blocking ask_user question in the input strip
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T01:58:15Z'
-updated_date: '2026-12-19T16:25:46Z'
+updated_date: '2026-12-19T16:26:20Z'
 labels:
   - ui
   - conversations
