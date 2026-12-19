@@ -4,7 +4,7 @@ title: Fail an Anthropic account limit without pausing the host
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:51:13Z'
-updated_date: '2026-12-19T21:09:55Z'
+updated_date: '2026-12-19T21:10:39Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -244,3 +244,25 @@ Review, #336136, range 79f897922..c0266ac73: APPROVED
 - No findings.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T21:10:39Z
+
+---
+
+Landing audit #336223 checked c0266ac: passed.
+- Criterion 1: met. Commit c0266ac73 adds the test 'makes a rejected Anthropic unified status a non-retryable account quota error' in test/tool-arguments.test.ts. It asserts the exact provider message plus the suffix and a false retry check for top-level, 7d and mixed-case rejected headers. The commit states this test failed on base because the suffix was missing and the tip run of the file passed.
+- Criterion 2: met. Commit c0266ac73 adds the test 'makes the spend-cap error code a non-retryable account quota error' in test/tool-arguments.test.ts. It uses a 429 with no rejected header and the structured error_code field in the body, and asserts the exact message plus the suffix and a false retry check. The commit states it failed on base and the tip run passed.
+- Criterion 3: met. Commit c0266ac73 adds the regression test 'leaves other 429s and non-429 errors unchanged' in test/tool-arguments.test.ts. It covers an allowed unified header, a wrong-suffix header, no Anthropic headers, bare spend-cap words, a missing response report, a 400 with a rejected header and an aborted error. The commit states the two regression tests passed on base 79f897922 and on the tip.
+- Criterion 4: met. Commit c0266ac73 adds the regression test 'passes the provider response to the caller onResponse callback' in test/tool-arguments.test.ts. It checks that a caller onResponse receives the response status and headers through the guarded stream. The commit states it passed on base 79f897922 and on the tip.
+- Criterion 5: met. Commit c0266ac73 adds the fast test 'fails an Anthropic account quota at once without pausing or retrying' in extensions/pause/test/pause.test.ts. It sends a rejected-header 429, asserts an unanswered submission with reason model_error, one provider call, pause.state paused false and no pause.limit card. The commit states it failed on base and the tip run passed.
+- Criterion 6: met. Commit c0266ac73 adds the fast test 'reports an Anthropic account quota once without a retry or rate-limit hint' in extensions/watchdog/test/watchdog.test.ts. It guards the models, sets maxRetries 3 with baseDelayMs 0, sends a rejected 7d-header 429, and asserts one watchdog.failure entry for the parent with retried false and no hint, no watchdog-retry input and one provider call. The commit states it failed on base and the tip run passed.
+- Criterion 7: met. Commit c0266ac73 adds a paragraph to the Rate limits section of extensions/pause/README.md. It names the rejected anthropic-ratelimit-unified-*-status header and the enforced_spend_limit_reached code, and states the run fails at once without a retry or pause.
+- Criterion 8: met. Commit c0266ac73 extends the server/tool-arguments.ts entry in docs/pi-upstream.md. It names the appended (Anthropic account quota exceeded) phrase, the rejected-header and spend-cap trigger, and the condition to drop the wording. The commit states node scripts/pi-upstream.ts reports 18 couplings checked.
+- Criterion 9: met. The task notes hold 'Review, #336136, range 79f897922..c0266ac73: APPROVED' with no findings, and c0266ac73 is the submitted tip. No commit follows the reviewed tip and no P0 to P2 finding is open.
+
+---
+<!-- COMMENTS:END -->
