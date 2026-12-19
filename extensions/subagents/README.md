@@ -195,7 +195,11 @@ empty fresh conversation in Normal. On both, the old conversation keeps its hist
 
 `subagents` contributes `subagents.standing` to `sidebar.header`: the standing agents group with each standing row, the
 subagent fold under it and the `conversations.under-row` rows. It claims those conversations through
-`conversations.listed`. The subagent fold under a conversation row is a component of this extension: it shows the
+`conversations.listed`. A standing row shows an idle agent's unseen answer as a solid amber corner dot on its agent
+tile, with the `New answer` label, while its state word stays as it is. The shared `StandingRow` (`rows.tsx`) decides
+it from the conversation and the seen record and unseen rule from `conversations`, so @ultimate's row and the standing
+agents group both show it. A shown row, a row with a seen answer or no seen record, a working row and a `waits on you`
+row keep their present dot and word. The subagent fold under a conversation row is a component of this extension: it shows the
 child count, unfolds the conversation's children and each child's own subagents, and keeps its fold state in
 `ext.conversations.expanded`. Its default-open mode starts open with one-line rows for every descendant; its `N` is the
 number of one-line child rows it hides including descendants. That mode records the chats the user hid in

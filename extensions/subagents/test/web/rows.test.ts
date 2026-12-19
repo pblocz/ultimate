@@ -21,6 +21,7 @@ const state = vi.hoisted(() => ({
   menuSelects: [] as (() => void)[],
   toggles: [] as ((open: boolean) => void)[],
   shownId: undefined as number | undefined,
+  seen: {} as Record<string, number>,
   coordinator: undefined as { name?: string; id?: number } | undefined,
   actions: {
     switchConversation: (id: number, _options?: unknown) => {
@@ -79,9 +80,23 @@ vi.mock('@ultimate/ext/conversations/ui.tsx', async () => {
   const stateModule = await import('@ultimate/lib/message-state.ts')
   return {
     AgentMark: ({ name, presence }: { name: string; presence: string }) =>
-      h('span', { 'data-agent-mark': name, 'data-presence': presence }),
+      h('span', {
+        'data-agent-mark': name,
+        'data-presence': presence,
+        ...(presence === 'unseen' ? { 'aria-label': 'New answer' } : {}),
+      }),
     ConversationPhase: { point: 'conversations.phase' },
     FeatureTag: () => null,
+    isUnseen: (
+      conversation: { id: number; busy: boolean; answerAt?: number },
+      seen: Readonly<Record<string, number>>,
+      shownId: number | undefined,
+    ) => {
+      if (conversation.busy || conversation.id === shownId) return false
+      const recorded = seen[conversation.id]
+      return recorded !== undefined && (conversation.answerAt ?? 0) > recorded
+    },
+    useSeenRecord: () => [state.seen, () => {}],
     StateMark: ({
       state: status,
       unseen,
@@ -205,6 +220,7 @@ beforeEach(() => {
   state.menuSelects = []
   state.toggles = []
   state.shownId = undefined
+  state.seen = {}
   state.coordinator = undefined
 })
 
@@ -213,6 +229,66 @@ it('maps a standing or subagent state to its presence', () => {
   expect(standingPresence('waits', true)).toBe('working')
   expect(standingPresence('waits', false)).toBe('waiting')
   expect(standingPresence('idle', false)).toBe('idle')
+})
+
+it('marks an idle off-show standing row with an unseen answer as the unseen presence', () => {
+  state.seen = { 4: 100 }
+  function Probe() {
+    return h(StandingRow, {
+      conversation: { id: 4, busy: false, answerAt: 500 },
+      name: 'sync',
+      shown: false,
+      presence: 'idle',
+      onOpen: () => {},
+      children: h('span', null, 'idle'),
+    })
+  }
+  const html = renderToStaticMarkup(h(Probe))
+  expect(html).toContain('data-presence="unseen"')
+  expect(html).toContain('aria-label="New answer"')
+})
+
+it('keeps the present presence and word of a shown, seen, never-seen, working or waiting standing row', () => {
+  state.seen = { 4: 100 }
+  const presenceState = { idle: 'idle', working: 'working', waiting: 'waits' } as const
+  const renderRow = (
+    shown: boolean,
+    presence: 'idle' | 'working' | 'waiting',
+    conversationRow = { id: 4, busy: false, answerAt: 500 },
+  ) =>
+    renderToStaticMarkup(
+      h(StandingRow, {
+        conversation: conversationRow,
+        name: 'sync',
+        shown,
+        presence,
+        onOpen: () => {},
+        children: h(StandingState, { state: presenceState[presence] }),
+      }),
+    )
+  const shown = renderRow(true, 'idle')
+  expect(shown).toContain('data-presence="idle"')
+  expect(shown).toContain('>idle<')
+  expect(shown).not.toContain('New answer')
+  state.seen = { 4: 500 }
+  const seen = renderRow(false, 'idle')
+  expect(seen).toContain('data-presence="idle"')
+  expect(seen).toContain('>idle<')
+  expect(seen).not.toContain('New answer')
+  state.seen = {}
+  const neverSeen = renderRow(false, 'idle')
+  expect(neverSeen).toContain('data-presence="idle"')
+  expect(neverSeen).toContain('>idle<')
+  expect(neverSeen).not.toContain('New answer')
+  state.seen = { 4: 100 }
+  const working = renderRow(false, 'working', { id: 4, busy: true, answerAt: 500 })
+  expect(working).toContain('data-presence="working"')
+  expect(working).toContain('>working<')
+  expect(working).not.toContain('New answer')
+  const waiting = renderRow(false, 'waiting')
+  expect(waiting).toContain('data-presence="waiting"')
+  expect(waiting).toContain('>waits on you<')
+  expect(waiting).not.toContain('New answer')
 })
 
 it('shows the standing agent row with its mark, title, children and compact menu', () => {

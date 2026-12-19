@@ -30,6 +30,7 @@ export {
 } from '@ultimate/lib/message-state.ts'
 export type { ConversationState, SettledState } from '@ultimate/lib/message-state.ts'
 export { StateMark } from './state.tsx'
+export { isUnseen, nextSeenAt, useSeenRecord } from './seen.tsx'
 
 /**
  * Rows under a conversation's row (`threads` lists its open threads there); several extensions may provide it and their

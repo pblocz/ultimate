@@ -5,12 +5,9 @@ import type { JsonObject } from '@earendil-works/pi-durable'
 import type { ConversationSummary } from '@ultimate/shared/protocol.ts'
 import { expect, it } from 'vitest'
 import {
-  chatBusy,
   chats,
   configuredRecent,
   DEFAULT_RECENT,
-  isUnseen,
-  nextSeenAt,
   pinToggle,
   splitChats,
   splitPinned,
@@ -122,42 +119,4 @@ it('reads recentConversations from project settings over user settings and ignor
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
-})
-
-it('follows the live run instead of a lagging chat summary when marking new answers', () => {
-  const chat = { id: 10, busy: true, answerAt: 500 }
-  const foreground = new Set([10])
-  const seen = { 10: 0 }
-  expect(
-    isUnseen({ ...chat, busy: chatBusy(10, 'answered', foreground, undefined) }, seen, 9),
-  ).toBe(false)
-  foreground.clear()
-  expect(
-    isUnseen({ ...chat, busy: chatBusy(10, 'answered', foreground, undefined) }, seen, 9),
-  ).toBe(true)
-})
-
-it('marks idle non-shown chats with a newer answer as unseen and seeds seen state even while busy', () => {
-  // Never opened before (seen[id] undefined) -> not unseen (prevents historical chats lighting up).
-  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, {}, 99)).toBe(false)
-
-  // Seen at 0 (switched away while first turn was running) and now idle with answerAt 500 -> unseen!
-  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, { 10: 0 }, 99)).toBe(true)
-
-  // Currently working or currently shown -> not unseen (working shows pulsing dot; shown clears it).
-  expect(isUnseen({ id: 10, busy: true, answerAt: 500 }, { 10: 0 }, 99)).toBe(false)
-  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, { 10: 0 }, 10)).toBe(false)
-
-  // Already seen at 500 -> not unseen.
-  expect(isUnseen({ id: 10, busy: false, answerAt: 500 }, { 10: 500 }, 99)).toBe(false)
-
-  // nextSeenAt: seeds 0 (or current answerAt) when viewing a busy top-level chat for the first time,
-  // leaves recorded value untouched while a follow-up turn is busy, and updates once idle.
-  expect(nextSeenAt({ busy: true, answerAt: undefined }, undefined)).toBe(0)
-  expect(nextSeenAt({ busy: true, answerAt: 500 }, 500)).toBeUndefined()
-  expect(nextSeenAt({ busy: false, answerAt: 900 }, 500)).toBe(900)
-  expect(nextSeenAt({ busy: false, answerAt: 900 }, 900)).toBeUndefined()
-  expect(
-    nextSeenAt({ busy: false, answerAt: 900, parentConversationId: 1 }, undefined),
-  ).toBeUndefined()
 })

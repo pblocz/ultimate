@@ -3,7 +3,6 @@ import { ConversationsListed } from '@ultimate/ext/conversations/ui.tsx'
 import { SidebarColumn } from './column.tsx'
 import { OpenLatest, OrdinaryConversations, useChatIds } from './ordinary.tsx'
 import { PinnedConversations } from './pinned.tsx'
-import { Seen } from './seen.tsx'
 import { ProjectTitle } from './title.tsx'
 
 export default defineWebExtension({
@@ -12,7 +11,7 @@ export default defineWebExtension({
     'sidebar.header': [{ id: 'sidebar.title', component: ProjectTitle }],
     'sidebar.main': [{ id: 'sidebar.pinned', component: PinnedConversations }],
     'sidebar.footer': [{ id: 'sidebar.chats', component: OrdinaryConversations }],
-    overlay: [OpenLatest, Seen],
+    overlay: [OpenLatest],
   },
   // The ordinary chats are the chat list's rows; other sidebar sections leave them to it.
   provides: [provide(ConversationsListed, useChatIds)],

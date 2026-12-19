@@ -45,8 +45,8 @@ and a chat has no parent and is not a branch. Branches, subagents, threads, stan
 show here. The latest activity (input or answer) comes first; empty new chats sort by their creation order.
 
 An idle row shows the chat title and the age of its latest input or answer. A solid amber dot marks a new answer
-in a chat you are not viewing. The sidebar tracks which answers you have seen in `ext.conversations.seen` (`Seen` in
-`seen.tsx`). Other states add a second line with the state, the last reply's activity if available, and the age. The
+in a chat you are not viewing: the ordinary and pinned rows read the seen record and the unseen rule (`useSeenRecord`,
+`isUnseen`) from `conversations`. Other states add a second line with the state, the last reply's activity if available, and the age. The
 task graph and conversation overview determine whether a chat is working. The message board supplies open questions.
 Under each chat row, the `subagents` extension renders that chat's subagent fold (`SubagentFold`), closed by default:
 opening it shows the chat's children. Under the fold, `conversations.under-row` shows the rows other extensions add,

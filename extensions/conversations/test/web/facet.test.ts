@@ -11,8 +11,11 @@ vi.mock('../../dialogs.tsx', () => ({
 vi.mock('../../summary-entry.tsx', () => ({ SummaryAction: () => null }))
 vi.mock('../../mention.tsx', () => ({ MentionLink: () => null }))
 vi.mock('../../sidebar.tsx', () => ({ ConversationSummaryLine: () => null }))
+vi.mock('../../seen.tsx', () => ({ Seen: () => null }))
 
-it('contributes conversations.summary to sidebar.main and registers no removed sidebar point', async () => {
+import { Seen } from '../../seen.tsx'
+
+it('contributes conversations.summary to sidebar.main, registers the Seen overlay and no removed sidebar point', async () => {
   const facet = (await import('../../web.tsx')).default as {
     slots?: Record<string, unknown[]>
     provides?: { point: string }[]
@@ -20,7 +23,7 @@ it('contributes conversations.summary to sidebar.main and registers no removed s
   expect(facet.slots?.['sidebar.main']).toEqual([
     { id: 'conversations.summary', component: expect.any(Function) },
   ])
-  expect(facet.slots?.overlay).toEqual([expect.any(Function)])
+  expect(facet.slots?.overlay).toEqual([expect.any(Function), Seen])
   const removed = [
     'sidebar.top',
     'sidebar.unlisted',

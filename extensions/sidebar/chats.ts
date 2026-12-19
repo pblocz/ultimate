@@ -65,35 +65,6 @@ export const chatBusy = (
   parked: ReadonlySet<number> | undefined,
 ) => !parked?.has(id) && (foreground.has(id) || runState === 'working' || runState === 'queued')
 
-/**
- * Whether a conversation has an answer newer than what the user has seen (`ext.conversations.seen`), while idle and
- * not currently shown.
- */
-export function isUnseen(
-  conversation: Pick<ConversationSummary, 'id' | 'busy' | 'answerAt'>,
-  seen: Readonly<Record<string, number>>,
-  shownId: number | undefined,
-): boolean {
-  if (conversation.busy || conversation.id === shownId) return false
-  const recorded = seen[conversation.id]
-  return recorded !== undefined && (conversation.answerAt ?? 0) > recorded
-}
-
-/**
- * The `answerAt` timestamp to record in `ext.conversations.seen` for the currently shown top-level conversation, or
- * `undefined` when nothing needs updating. While busy, seeds `answerAt ?? 0` when not yet recorded so switching away
- * before a chat's first turn finishes still marks the reply unseen when it arrives.
- */
-export function nextSeenAt(
-  conversation: Pick<ConversationSummary, 'busy' | 'answerAt' | 'parentConversationId'> | undefined,
-  recorded: number | undefined,
-): number | undefined {
-  if (!conversation || conversation.parentConversationId !== undefined) return undefined
-  const answerAt = conversation.answerAt ?? 0
-  if (!conversation.busy) return recorded === answerAt ? undefined : answerAt
-  return recorded === undefined ? answerAt : undefined
-}
-
 /** A conversation the user created as a chat; the shared create operation marks it with the `chat` label. */
 const isChat = (conversation: ConversationSummary) =>
   conversation.label === 'chat' &&

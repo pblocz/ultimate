@@ -24,12 +24,14 @@ import {
   conversationState,
   ConversationPhase,
   isSettledState,
+  isUnseen,
   settledState,
   StateMark,
   stateTone,
   stateWord,
   useAgentTitle,
   useOverview,
+  useSeenRecord,
   useShownId,
 } from '@ultimate/ext/conversations/ui.tsx'
 import type { ConversationState, Presence } from '@ultimate/ext/conversations/ui.tsx'
@@ -90,7 +92,7 @@ export function StandingRow({
   children,
 }: {
   /** Missing until @ultimate's conversation is first opened. */
-  conversation?: { id: number; busy: boolean }
+  conversation?: { id: number; busy: boolean; answerAt?: number }
   /** The agent's name without `@`: `ultimate`, `lander`, `sync`, … */
   name: string
   shown: boolean
@@ -99,6 +101,12 @@ export function StandingRow({
   children: ReactNode
 }) {
   const { title, brand } = useAgentTitle(name)
+  const [seen] = useSeenRecord()
+  const unseen =
+    presence === 'idle' &&
+    conversation !== undefined &&
+    isUnseen(conversation, seen, shown ? conversation.id : undefined)
+  const markPresence: Presence = unseen ? 'unseen' : presence
   return (
     <div
       className={cn(
@@ -116,7 +124,7 @@ export function StandingRow({
         onClick={onOpen}
         type="button"
       >
-        <AgentMark name={name} presence={presence} />
+        <AgentMark name={name} presence={markPresence} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-1.5">
             {brand ? (

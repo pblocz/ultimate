@@ -12,6 +12,7 @@ const state = vi.hoisted(() => ({
   park: undefined as ReadonlySet<number> | undefined,
   shownTop: undefined as ConversationSummary | undefined,
   working: new Map<number, 'self' | 'subagents'>(),
+  seen: {} as Record<string, number>,
   now: 1_000_000,
   switched: [] as number[],
   expanded: [] as number[],
@@ -51,9 +52,23 @@ vi.mock('@ultimate/ext/conversations/ui.tsx', async () => {
   const stateModule = await import('@ultimate/lib/message-state.ts')
   return {
     AgentMark: ({ name, presence }: { name: string; presence: string }) =>
-      h('span', { 'data-agent-mark': name, 'data-presence': presence }),
+      h('span', {
+        'data-agent-mark': name,
+        'data-presence': presence,
+        ...(presence === 'unseen' ? { 'aria-label': 'New answer' } : {}),
+      }),
     ConversationPhase: { point: 'conversations.phase' },
     StateMark: () => null,
+    isUnseen: (
+      conversation: { id: number; busy: boolean; answerAt?: number },
+      seen: Readonly<Record<string, number>>,
+      shownId: number | undefined,
+    ) => {
+      if (conversation.busy || conversation.id === shownId) return false
+      const recorded = seen[conversation.id]
+      return recorded !== undefined && (conversation.answerAt ?? 0) > recorded
+    },
+    useSeenRecord: () => [state.seen, () => {}],
     conversationState: stateModule.conversationState,
     isSettledState: stateModule.isSettledState,
     settledState: stateModule.settledState,
@@ -118,6 +133,7 @@ beforeEach(() => {
   state.park = undefined
   state.shownTop = undefined
   state.working = new Map()
+  state.seen = {}
   state.now = 1_000_000
   state.switched = []
   state.expanded = []
@@ -189,6 +205,16 @@ it('draws the agents group with the standing rows, names, states, ages, folds an
   state.conversations = [conversation(1)]
   state.docs['ultimate.standing-agents'] = { ultimate: 1 }
   expect(renderToStaticMarkup(h(StandingAgents))).toBe('')
+})
+
+it('marks an off-show idle standing agent with an unseen answer while keeping the idle word', () => {
+  state.conversations = [conversation(3, { title: '@three', inputAt: 500_000, answerAt: 900_000 })]
+  state.docs['ultimate.standing-agents'] = { three: 3 }
+  state.seen = { 3: 0 }
+  const html = renderToStaticMarkup(h(StandingAgents))
+  expect(html).toContain('data-presence="unseen"')
+  expect(html).toContain('aria-label="New answer"')
+  expect(html).toContain('>idle<')
 })
 
 it('falls back through the standing name sources and shows paused and waiting states', () => {
