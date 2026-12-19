@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T18:09:49Z'
+updated_date: '2026-12-19T18:19:55Z'
 labels:
   - ui
   - sidebar
@@ -112,4 +112,12 @@ Refinement in progress, #328851.
 Scope: the user left the lander rows out of ULT-179. Lander conversations run no model, refuse every input, and hold only `ultimate.lander` log entries, so they never get an answer time and the unseen rule cannot mark them. Their row already shows the queue count and `Landed N`. The mark covers @ultimate and the other standing agents.
 
 Draft fix (agent, not a user decision): the unseen decision moves into the shared standing row (`StandingRow` in `extensions/subagents`), which both the @ultimate row and the standing agents group render; both pass it the whole conversation. `supercoordinator` then needs no change and leaves the Files list.
+
+Refinement in progress, #328851. Resolved refinement-review findings (Draft 2):
+- Evidence gap, criterion 6 (moved tests do not prove the overlay is registered or the busy seed stays connected): fixed. Draft 2 moves the busy-time seed into the recording overlay in `conversations` with the same rules, and requires a fast overlay test (busy seed, idle record, child and already-seen write nothing) and a facet test for the overlay slot.
+- Evidence gap, criterion 5 (excluded states not tested): fixed. Draft 2 criterion 3 names the checks for shown, seen, never-seen, working, and `waits on you` rows. The rule is the idle dot's place; paused and failed rows keep their word and show the amber dot when the answer is unseen.
+- Evidence gap, criterion 7 (pinned unseen untested): fixed. Draft 2 criterion 5 adds a fast test of a pinned row with an unseen answer and names its base-revision run.
+- Documentation gap (ownership of the seen record and unseen rule): user decision. The user approved adding the sentence to `docs/architecture/core-and-extensions.md`; the document is in Files and Draft 2 criterion 7 checks it. Only the implementation makes it true.
+- Gap, busy-time seeding location: fixed. The recording overlay takes over the busy seed from the sidebar chat list, keeping the Agent-surface condition.
+- Too much: no findings.
 <!-- SECTION:NOTES:END -->
