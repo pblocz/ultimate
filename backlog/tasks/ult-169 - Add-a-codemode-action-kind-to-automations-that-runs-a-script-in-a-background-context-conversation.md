@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-18T23:42:45Z'
-updated_date: '2026-12-19T00:54:58Z'
+updated_date: '2026-12-19T00:55:14Z'
 labels:
   - automations
   - codemode
@@ -64,4 +64,47 @@ Open points: one context conversation per run or per automation; how the script 
 Refinement in progress, #313018: the user chose on 2026-12-18 to refine this task in chat #313018 instead of a separate refinement branch (answer to message 3045). Effects: a lasting decision that needs a document goes in the Files list with a criterion, because this chat cannot land a document; "Approve and implement here" is not offered.
 
 Refinement in progress, #313018: the user decided on 2026-12-18 to split ULT-169 into an epic with two children (answer to message 3047): 1. Run a codemode script as an automation action in a background context conversation; 2. Let an automation script start a branch with a standing agent as its starter, which depends on child 1. Reason for the cut: running the script and the branch start with its user-only decision are separate concerns, and each child lands and works alone.
+
+Draft 1 (unapproved), #313018: epic plan
+
+### Problem
+
+An automation today can run a shell command (`script`) or start a model conversation (`conversation`). A check that must act inside Ultimate, such as the Pi release check that creates a ledger task and starts its refinement, needs either a model run on every fire or a path into Ultimate that does not exist.
+
+**Why:** the user's words: "It's a script but it's running inside Ultimate. So it would have all the capabilities of Ultimate", and "the automation could do all that itself in code." Success: one automation checks, creates the task and starts the refinement, with no model run when nothing qualifies.
+
+### Outcome
+
+An automation runs a codemode script in a background context conversation, and the script can create a task and start a branch that reports to a standing agent.
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. Run a codemode script as an automation action in a background context conversation: an automation runs a script with the tools of a selected agent definition, makes no model call, and records the result on its run.
+2. Let an automation script start a branch with a standing agent as its starter: the Pi check script creates the task and starts its refinement branch, which reports to @ultimate. Waits on: child 1.
+
+**Why this cut:** the work holds two concerns in different modules. Child 1 is the run mechanism (automations or codemode, a context conversation, a `ToolTask` with a `Pi upstream:` marker). Child 2 is the branch start in `lineage` and a decision on the user-only rule of `startBranch`. Child 1 is useful alone: a script can call `backlog.createTask` and `automations.run`.
+
+### Non-goals
+
+- Do not build the webhook receiver; ULT-168, "Receive webhooks as events and start a Pi upgrade refinement from a script check", keeps it.
+- Do not add event emission from scripts.
+- Do not change the `script` or `conversation` action kinds.
+- Do not create the Pi release check automation record in this epic; it is configuration after child 2 lands.
+
+### Decisions
+
+1. Where the script runs: in a shallow background conversation created for the run, with a selected definition, that nobody talks to. Rejected: a standing agent's conversation as the context, because the script's calls would fill its chat and share its `store`. [user]
+2. One automation does the whole job, with no separate event step. [user]
+3. Split into an epic with two children. Rejected: one task, because the two concerns sit in different modules and the user-only decision deserves its own refinement. [user]
+
+### Documentation check
+
+- The new kind of conversation needs a row in "Kinds of conversation" in `docs/architecture/conversations-and-branches.md`: child 1's Files list and a criterion.
+- The `ToolTask` use needs an entry in `docs/pi-upstream.md` and a `Pi upstream:` marker: child 1.
+- Who may start a branch without the user, and the starter rule: `extensions/lineage/README.md` in child 2.
+- No document is true before the implementation, so this refinement lands none.
+
+Refinement review: skipped, as `references/epics.md` says for an epic, which has no criteria. Each child gets its own review.
 <!-- SECTION:NOTES:END -->
