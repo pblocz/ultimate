@@ -1,10 +1,10 @@
 ---
 id: ULT-151
 title: Clean up unused code and features
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-17T17:39:17Z'
-updated_date: '2026-12-17T21:08:28Z'
+updated_date: '2026-12-19T17:20:07Z'
 labels:
   - cleanup
 dependencies: []
@@ -98,3 +98,9 @@ No public extension contract or dynamic entry was in the batch. The classificati
 
 Decision for finding 26 (`pi-codex-bridge`): keep the user extension disabled for now.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by the user's decision on 19 December 2026. The dead-code audit list is complete and all three child tasks landed: ULT-151.1 "Remove the dead extensions and features" (landed as f5bbdbe7 on main, #30170), ULT-151.2 "Simplify the browser extension to the drive-browser skill" (landed as ea673929 on main, #30170), and ULT-151.3 "Remove unused code, exports and dependencies" (landed as 7ee90bad on ulti-agent-main, #24069). The task notes record the decisions for findings 1 to 26 and no finding remains open. No child is open. ULT-164, "Close an epic when its last child closes", is not implemented, so the epic closed by hand.
+<!-- SECTION:FINAL_SUMMARY:END -->
