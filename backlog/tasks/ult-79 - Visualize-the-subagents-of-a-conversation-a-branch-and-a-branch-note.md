@@ -1,10 +1,10 @@
 ---
 id: ULT-79
 title: Visualize the subagents of a conversation, a branch and a branch note
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:24:55Z'
+updated_date: '2026-12-19T13:27:55Z'
 labels:
   - ui
   - lineage
@@ -24,6 +24,15 @@ The user's words: "Create now another task that is for improvement conversation 
 Today a child conversation shows only where the call that made it sits in the transcript: the `subagent` call card names the child and gives a button that opens `#<id>` (`extensions/subagents/web.tsx`), and a `subagent list` card lists the children as rows. Nothing draws a conversation's tree: its subagents, the subagents of a branch, or the subagents behind a branch note. To see them the person scrolls the transcript for the calls.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 An ordinary chat row shows the folded `Sub-agents · N` list when the chat has subagents: closed by default, opening it shows the chat's children as rows, and a chat without subagents shows no fold. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar with an unpinned chat that has one child and one chat that has none; it renders the slot directly for the first render before any fold opens. It asserts the first chat has `aria-label="Sub-agents of conversation <chat id>"` and `Sub-agents · 1`; its child's `data-child-conversation` is absent in the first render and appears after opening; the chat without children has no fold. It fails on the base revision, where neither chat has a fold.
+- [ ] #2 A pinned chat row shows its subagents open when the page loads, as an In flight branch row does: one-line child rows inside the pinned group (`data-sidebar-pinned`), with a `Sub-agents · N` fold trigger above them. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar for the first render before any fold opens, with a pinned chat that has two children and a second pinned chat without children. It asserts the first chat's fold trigger (`aria-label="Sub-agents of conversation <pinned id>"` and `Sub-agents · 2`) and both children's `data-child-conversation` one-line rows (with the `└` glyph) appear inside `data-sidebar-pinned` after its pinned row (`data-ui="pinned-row"`), and the second pinned chat has no fold and no child rows in the pinned group. It fails on the base revision, where the pinned chat shows no subagents.
+- [ ] #3 The default-open fold mode shows the one-line rows for every descendant when it starts, hides them when closed, and shows them again when opened. Check: one fast web test in `extensions/subagents/test/web/` renders the default-open fold for a chat with two children and one grandchild, with no stored hidden state; it asserts the trigger reads `Sub-agents · 3` and all three `data-child-conversation` one-line rows appear in the first render. After closing the fold, the rows disappear and a render with the same saved UI state keeps them hidden. After opening it, the rows appear again. It fails on the base revision, where the fold has no default-open mode.
+- [ ] #4 `extensions/sidebar/README.md` states that an ordinary chat row renders the subagent fold closed by default, and a pinned chat row shows its subagents open with a fold that hides them; it names the fold and its open one-line rows as owned by `subagents`, and the sentence that a chat row does not list its subagents is gone. `extensions/subagents/README.md` states the fold's default-open mode, that its `N` is the number of one-line child rows it hides including descendants, and the UI state key under `ext.conversations.*` that records the hidden chats. Check: read the "Ordinary conversations" and "Pinned chats" sections of `extensions/sidebar/README.md` and the sidebar section of `extensions/subagents/README.md`; each states these behavior facts and where the fold state is kept, and neither says a chat row omits its subagents.
+- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -31,6 +40,44 @@ Today a child conversation shows only where the call that made it sits in the tr
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+In the sidebar, subagents show under @ultimate's row, each standing agent row, each In flight branch and each Earlier or Concluded branch. An ordinary chat row and a pinned chat row show none, although an ordinary chat can start subagents. The reader cannot tell from the sidebar that the chat delegated work, so they must open it and scroll the transcript for the `subagent` call cards.
+
+**Why:** the user's words: "ordinary chats do not have any subagents, but they run subagents, so it's a bit confusing." Success: the sidebar shows a chat's subagents under its row, as it does for the other rows. The user also said the scope is the sidebar rows only, and amended the pinned row: a pinned chat shows its subagents open as a branch row does, with a fold so the user can hide them.
+
+### Outcome
+
+An ordinary chat row in the lower chat list shows the chat's subagents under the row, in the existing `subagents` fold: a closed `Sub-agents · N` line as under a standing agent row, and opening it shows each child row. The ordinary fold keeps its existing count of direct children.
+
+A pinned chat row at the top shows its subagents open when the page loads, as an In flight branch row does: every child line at its depth, all shown. A fold trigger `Sub-agents · N` sits above them, where `N` is the number of lines the trigger hides; a click hides the lines, a second click shows them, and the hidden state persists like the other folds. A chat without subagents shows nothing under its row and no extra space. The two components keep their existing nesting, look and states; the only new visual is the fold trigger on the pinned chat.
+
+The approved mock, [sidebar-mock.png](../assets/ULT-79/sidebar-mock.png), pictures the current sidebar rows: the fold under an ordinary chat row closed and open, and the pinned chat row with its fold open over the one-line child rows.
+
+### Scope
+
+**Size:** small change, two modules (`extensions/sidebar` and `extensions/subagents`). It reuses the fold and the one-line child rows that `subagents` owns.
+
+**Non-goals:**
+- Do not change note cards (`Note from #N`), `Finished` cards or landing cards. The user said they are outside the scope; they stay as they are.
+- Do not change In flight branch rows (they keep no fold), Earlier or Concluded branch rows, standing agent rows or @ultimate's row.
+- Do not cap the pinned chat's subagent list and do not hide finished children; the fold is the control.
+- Do not carry a pinned chat's hidden choice to its ordinary row when it is unpinned, or the reverse; the two fold states stay separate.
+- Do not change thread rows, the lander row or the automations section.
+- Do not change the subagent rows' look, text, states or nesting, or the ordinary fold's closed-by-default behavior or its storage (`ext.conversations.expanded`).
+- Do not change the chat row's menu, title, state, pin or unpin behavior, or the `sidebar` layout.
+
+**Files:**
+- `extensions/sidebar/` (source, README, tests): the ordinary chat list renders the `subagents` fold closed by default for each chat; the pinned row renders the `subagents` default-open fold for each pinned chat; the README states both.
+- `extensions/subagents/` (source, README, tests): the fold gets a default-open mode that shows the one-line child rows, hides them on a click and records that choice in a separate UI state key under `ext.conversations.*`; the README states it.
+
+**Related tasks:**
+- ULT-81 Move the ordinary chat list into an extension of its own: it will move the ordinary chat list later. This task adds the fold to the current list; either task may land first.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -246,4 +293,18 @@ The three review questions, answered by the review and confirmed here:
 Final criteria check: each criterion names its evidence; criteria 1 and 2 are fast tests that fail before and pass after; criterion 3 is a fast fold-level test that fails before and passes after; criterion 4 is a document observation; criterion 5 is the standard review criterion. No criterion mixes evidence types or includes a post-landing check.
 
 Documentation check: the lasting statements this change makes false or incomplete are `extensions/sidebar/README.md` ("The row does not list the chat's subagents.") and `extensions/subagents/README.md` (the fold state only in `ext.conversations.expanded`). Both are in Files and criterion 4; the behavior needs implementation, so no document lands from this refinement branch. `docs/extensions/slots.md` and `docs/architecture/core-and-extensions.md` stay true. No follow-up task.
+
+Approved by the user on 2026-12-19 in #313796, from the approval card with option "Approve and request implementation" and draft label Draft 4 (unapproved), #313796.
+
+Rejected: add the subagent fold to note cards, `Finished` cards and landing cards: the user said this is outside the scope; the task shows sidebar rows only.
+Rejected: give the pinned chat row open subagent lines with no fold: the user said a pinned chat will have a fold so they can hide the list if they want.
+Rejected: cap the pinned list or hide finished children: the user chose the fold as the control, with no cap and no hiding of finished children.
+Rejected: give the pinned chat row a fold closed by default: the user chose it starts open, as an In flight branch row does, and a click hides it.
+
+Refinement review for Draft 4 (independent, refinement-review): no blocker and no finding for the user; four minor findings, all fixed before approval.
+- The default-open fold mode needed a fold-level test: fixed; criterion 3 tests open by default, close hides and records the hidden state, and open shows again; criterion 2 covers placement.
+- The composed test helpers open every fold and the Collapsible mock always renders children: fixed; criteria 1 and 2 state the first render happens before any fold opens, and the open list mounts only while the fold is open; the test renders the slot directly and selects the pinned fold's toggle.
+- The hidden state key was unnamed: fixed; the default-open fold uses a separate UI state key under `ext.conversations.*` for hidden chat ids; criterion 4 requires the subagents README to name it; a non-goal keeps the ordinary and pinned fold states separate.
+- The count and depth of the open list were open: fixed; the pinned open list shows all descendants, and `N` is the number of lines the trigger hides; criterion 3 seeds two children and one grandchild and asserts `Sub-agents · 3` and all three rows.
+Earlier reviews (Draft 1 and the amended pinned draft) also found no blocker and no finding for the user; their minor findings were closed in Draft 2 and the pinned amendment before Draft 4. The full criteria and review reports remain in the Draft 4 note.
 <!-- SECTION:NOTES:END -->
