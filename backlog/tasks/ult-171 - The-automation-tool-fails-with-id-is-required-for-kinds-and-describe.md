@@ -4,7 +4,7 @@ title: The automation tool fails with "id is required" for kinds and describe
 status: In progress
 assignee: []
 created_date: '2026-12-19T11:48:52Z'
-updated_date: '2026-12-19T12:56:06Z'
+updated_date: '2026-12-19T12:56:45Z'
 labels:
   - automations
 milestone: m-7
@@ -291,5 +291,9 @@ Files changed: extensions/automations/engine.ts, extensions/automations/server.t
 
 Review, #318611, range 4ede484ac7dc21ead6e28d5763d129295d2b4e65..37565f346: APPROVED
 - No P0 to P2 findings. P3 engine.ts:525-583: the actions reach the shared read path through operate, which still gives one read path with no transaction, receipt or verify. P3 commit message: no static mutant was ignored on a changed line, so no test is missing.
+Decisions: none
+
+Review follow-up, #318611, range 37565f346..ffb35888b: APPROVED
+- Formatting only (vp fmt on extensions/automations/test/tool.test.ts); no token changes and no P0 to P2 finding. The whole reviewed range is 4ede484ac7dc21ead6e28d5763d129295d2b4e65..ffb35888b.
 Decisions: none
 <!-- SECTION:NOTES:END -->
