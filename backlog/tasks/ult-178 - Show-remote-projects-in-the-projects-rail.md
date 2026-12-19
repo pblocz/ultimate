@@ -4,7 +4,7 @@ title: Show remote projects in the projects rail
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T18:16:29Z'
+updated_date: '2026-12-19T18:18:26Z'
 labels:
   - ui
 dependencies: []
@@ -353,3 +353,31 @@ Criterion 15 - met. The Review section covers the submitted tip e45d9da39, each 
 
 Final tip e45d9da39 checks: `pnpm test --run extensions/projects` 50 passed in 5 files; `pnpm exec vp check --no-fmt extensions/projects` passed (12 files); changed-range mutation run 106 mutants, 105 killed, 1 hand-checked equivalent survivor, 0 timeouts, 0 no coverage, 0 errors, 1 ignored static mutant with named tests. Failing and passing runs, mutation details and the hand check are in the commits e7cf0f635 and e45d9da39.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T18:18:26Z
+
+---
+
+Landing audit #332040 checked e45d9da: passed.
+- Criterion 1: met. The server test 'lists remote projects from user settings after the running local ones' asserts local rows first without remote or offline fields, then the two remote rows in setting order with remote true and origins, neither current, and a rewritten settings.json adds a new row on the next list call.
+- Criterion 2: met. The server test 'adds only valid user remoteProjects entries' covers the missing file, unparseable JSON, non-object values and project settings, skips a blank name and invalid values with one notice each, keeps the valid row, reports no second notice, and checks project settings are never read.
+- Criterion 3: met. The server test 'skips a remote entry whose origin repeats a running local project or an earlier remote entry' keeps only the local rows and the first valid remote entry for each origin.
+- Criterion 4: met. The server test 'reads each remote project status with its origin' asserts the URL, POST method, Content-Type, Origin header and body { args: {} }, and busy 2 with waiting 1 from the answer.
+- Criterion 5: met. The server test 'lists a remote whose status read fails as offline' covers an aborted timeout, a 403 with a usable body and a 200 without a usable busy. Each row has offline true and no busy or waiting, the local row stays unchanged, and the second call makes a second request for each remote.
+- Criterion 6: met. The diff of links.test.ts only appends the remote test. The three local link tests are unchanged, and commit e7cf0f635 records them passing at base 0b490f4 and after the change.
+- Criterion 7: met. The links test 'links a remote project to its configured URL from every page' gives https://laptop.tailnet:8443/ from 127.0.0.1 and 192.0.2.10, and https://metrics.example.com/.
+- Criterion 8: met. The rail test 'shows local and remote rows in one flat list' renders both rows for one local and one remote, checks local first then remote, the second-line host:port and host text, and the single current row with aria-current and the brand bar.
+- Criterion 9: met. The rail test 'shows remote waiting, working and offline state' asserts the amber ring and count, the glow, the dashed transparent swatch, the kept link, the footer totals '2 for you · 1 working', and no aria-current on remote rows.
+- Criterion 10: met. The menu test 'shows local and remote rows in one flat list' shows the column for one local and one remote, checks the row order, names, addresses, state classes and text, the current row's aria-current and missing link, and each remote link.
+- Criterion 11: met. The picker test 'lists remote projects with their addresses' checks the mixed entry text with the address and offline prefix, and that selecting a remote assigns its URL in this tab and opens it in a new tab.
+- Criterion 12: met. The task notes hold the five screenshots as image links, and the files exist in backlog/assets/ULT-178/. I opened rail-open.png and phone-column-offline.png: both show the configured names, addresses, waiting ring and counts, working glow, dashed offline swatch and offline prefix. The notes record the rig, the desktop and 390 px widths, and the stub servers.
+- Criterion 13: met. docs/settings.md lists remoteProjects in the user-only list with the reason, its flat shape, the URL rule, the empty default and live application. extensions/projects/README.md updates the opening line, the host.projects() order sentence and the two-or-more sentence, and describes the flat remote rows, the link rule, the offline row, the status read and the remoteAccess.origins requirement.
+- Criterion 14: met. docs/extensions/actions.md widens the server exception to a remote status read at a URL admitted by remoteAccess.origins. The root README.md replaces the blanket statement with this narrow read and still excludes codemode reads of another project and messages to another project.
+- Criterion 15: met. The Review section is 'Review, #331277, range 0b490f4..e45d9da39: APPROVED' and the follow-up covers e7cf0f635..e45d9da39. Finding 1 has a user decision, finding 2 is fixed in e45d9da39, and finding 3 is fixed in the notes and ledger assets, which exist.
+
+---
+<!-- COMMENTS:END -->
