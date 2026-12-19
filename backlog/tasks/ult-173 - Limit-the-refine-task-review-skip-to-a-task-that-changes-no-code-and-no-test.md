@@ -4,6 +4,7 @@ title: Limit the refine-task review skip to a task that changes no code and no t
 status: To refine
 assignee: []
 created_date: '2026-12-19T13:17:38Z'
+updated_date: '2026-12-19T13:22:58Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -28,3 +29,9 @@ User decision (message 3130, #318796): skip the independent review only when the
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #318796. The user confirmed (message 3141) that this refinement runs in #318796 instead of a separate refinement conversation; every other step stays. Decision [user, message 3130]: skip the independent review only when the task changes no code and no test. Every task that changes code or a test runs the review. Origin of the current sentence: commit 21eb7425a (ULT-83, #96219), moved unchanged by 91fe2d44f (ULT-109).
+<!-- SECTION:NOTES:END -->
