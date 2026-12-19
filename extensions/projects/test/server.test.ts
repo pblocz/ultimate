@@ -352,8 +352,8 @@ it('lists a remote whose status read fails as offline, keeps the local rows, and
       })
     if (url.origin === 'https://refused.tailnet:8443')
       return Response.json(
-        { error: 'Extension actions require a browser request' },
-        { status: 403 },
+        { result: { busy: 3, questions: { count: 1 } } },
+        { status: 403, statusText: 'Forbidden' },
       )
     return Response.json({ result: { busiest: 2 } })
   }

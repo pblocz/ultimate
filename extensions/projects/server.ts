@@ -41,6 +41,8 @@ async function remoteStatus(url: string, signal: AbortSignal, options: Required<
     body: JSON.stringify({ args: {} }),
     signal: AbortSignal.any([signal, options.timeout()]),
   })
+  // A refusal or another HTTP error is not a status answer, even when its body carries a result.
+  if (!response.ok) return undefined
   return ((await response.json()) as { result?: unknown }).result
 }
 
