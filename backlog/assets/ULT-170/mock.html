@@ -1,0 +1,331 @@
+<!doctype html>
+<html class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ULT-170 mock · blocking ask_user question in the top strip</title>
+    <link rel="stylesheet" href="../ULT-141/app-local.css" />
+    <style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: oklch(0.14 0.003 270); }
+      body { color: var(--foreground); font-family: 'Inter Variable', Inter, system-ui, sans-serif; }
+      .sheet { padding: 26px 30px 36px; width: 1584px; }
+      .sheet > header { display:flex; align-items:baseline; gap:16px; margin-bottom:18px; }
+      .sheet h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+      .sheet .note { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted-foreground); }
+      .sheet h2 { font-family: var(--font-mono); font-size: 12px; font-weight: 500; color: var(--muted-foreground); margin: 26px 0 12px; }
+      .grid { display: grid; grid-template-columns: 760px 760px; gap: 20px 24px; }
+      .panel { min-width: 0; }
+      .case-label { font-family: var(--font-mono); font-size: 11.5px; color: var(--brand); margin: 0 0 8px; display:flex; gap:8px; }
+      .case-label b { font-weight: 600; }
+      .case-label span { color: var(--muted-foreground); }
+      .frame { width: 760px; height: 420px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--background); box-shadow: 0 12px 30px -20px rgb(0 0 0 / 0.9); }
+      .log { position: relative; width: 760px; height: 420px; overflow: hidden; background: var(--background); }
+      .pinned { position: absolute; top: 0; left: 12px; width: 736px; padding: 0 24px; z-index: 10; pointer-events: none; }
+      .pin-wrap { pointer-events: auto; background: var(--background); padding: 8px 0 4px; }
+      .transcript { position: absolute; top: 16px; left: 12px; width: 736px; padding: 0 24px; display: flex; flex-direction: column; gap: 12px; }
+      .one-pin .transcript { top: 48px; }
+      .row { min-width: 0; }
+      .markdown p { margin: 0 0 10px; font-size: 13px; line-height: 1.65; color: var(--foreground); }
+      .pin { display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0 10px; text-align: left; cursor: pointer; border-radius: 6px; border: 1px solid color-mix(in oklab, var(--border) 80%, transparent); background: color-mix(in oklab, var(--secondary) 80%, transparent); box-shadow: 0 1px 2px rgb(0 0 0 / 0.18); color: var(--foreground); font: inherit; }
+      .pin:hover { background: color-mix(in oklab, var(--accent) 80%, transparent); }
+      .pin-label { flex: none; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.02em; color: color-mix(in oklab, var(--muted-foreground) 85%, transparent); }
+      .pin-text { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 1.4; color: color-mix(in oklab, var(--foreground) 90%, transparent); }
+      .pin-icon { flex: none; width: 14px; height: 14px; color: color-mix(in oklab, var(--muted-foreground) 75%, transparent); }
+      .pin-icon-left { flex: none; width: 14px; height: 14px; }
+      .tone-purple { border-color: color-mix(in oklab, var(--color-purple-500) 25%, transparent); background: color-mix(in oklab, var(--color-purple-500) 7%, transparent); }
+      .tone-purple .pin-label, .tone-purple .pin-icon-left { color: var(--color-purple-300); }
+      .tone-sky { border-color: color-mix(in oklab, var(--color-sky-500) 20%, transparent); background: color-mix(in oklab, var(--color-sky-500) 5%, transparent); }
+      .tone-sky .pin-label, .tone-sky .pin-icon-left { color: var(--color-sky-300); }
+      .scroll-btn { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); width: 28px; height: 28px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: var(--popover); color: var(--foreground); border: 1px solid var(--input); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); }
+      .scroll-btn svg { width: 14px; height: 14px; }
+      .phones { display: flex; gap: 30px; align-items: flex-start; }
+      .phone-wrap { width: 390px; }
+      .phone { width: 390px; height: 700px; border: 1px solid var(--border); border-radius: 26px; overflow: hidden; background: var(--background); box-shadow: 0 12px 30px -20px rgb(0 0 0 / 0.9); }
+      .phone .log { width: 390px; height: 700px; }
+      .phone .pinned { left: 0; width: 390px; padding: 0 12px; }
+      .phone .pin-wrap { padding: 10px 0 4px; }
+      .phone .pin { margin-inline: -12px; width: calc(100% + 24px); border-radius: 0; border-inline-width: 0; height: 34px; padding-inline: 12px; box-shadow: none; }
+      .phone .pin-label { max-width: 120px; }
+      .phone .transcript { top: 16px; left: 0; width: 390px; padding: 0 12px; }
+      .phone .one-pin .transcript { top: 56px; }
+      .phone .scroll-btn { bottom: 14px; }
+      .mock-note { font-family: var(--font-mono); font-size: 11px; line-height: 1.7; color: var(--muted-foreground); margin: 22px 0 0; max-width: 1400px; }
+      .mock-note b { color: var(--foreground); font-weight: 600; }
+      .mock-note code { font-family: var(--font-mono); }
+      .ref-table { margin-top: 10px; border-collapse: collapse; font-family: var(--font-mono); font-size: 11px; }
+      .ref-table th, .ref-table td { text-align: left; padding: 5px 16px 5px 0; border-bottom: 1px solid var(--border); vertical-align: top; }
+      .ref-table th { color: var(--muted-foreground); font-weight: 500; }
+      .ref-table td { color: color-mix(in oklab, var(--foreground) 85%, transparent); }
+      .ref-table td:first-child { color: var(--foreground); white-space: nowrap; }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <header>
+        <h1>ULT-170 mock · the top strip shows a blocking ask_user question</h1>
+        <div class="note">MOCK · dark theme · app CSS · desktop reading column 736 px · strip look, place, show/hide and click jump unchanged</div>
+      </header>
+
+      <div class="grid">
+        <!-- 1 -->
+        <section class="panel">
+          <div class="case-label"><b>1</b> <span>Blocking question in @ultimate's conversation · its card reached the reading line</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-purple" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <svg class="pin-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                    <span class="pin-label">@ultimate</span>
+                    <span class="pin-text">Approve ULT-170 as ready to implement?</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>When a blocking <code>ask_user</code> question card reaches the reading line at the bottom of the pinned stack, the strip shows the question. Its label is the sender as the card names it, in the card's accent, with the question icon and the first question's text on one line.</p>
+                    <p>Before the card reaches the line the strip keeps the earlier input; after it, a click jumps to the question card.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2 -->
+        <section class="panel">
+          <div class="case-label"><b>2</b> <span>Long question text and long label · both cut on one line</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-purple" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <svg class="pin-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                    <span class="pin-label">@ultimate</span>
+                    <span class="pin-text">Rename the strip's helper and move every test into the core suite, then update the docs?</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>The text is the first line of the first question without its Markdown marks, as the input strip shows other lines today. It cuts with an ellipsis and the button's title holds the full one-line text.</p>
+                    <p>The label cuts at 150 px on desktop and 120 px on a phone, so the question keeps the room.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3 -->
+        <section class="panel">
+          <div class="case-label"><b>3</b> <span>Blocking question with no structured questions · the message text</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-purple" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <svg class="pin-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                    <span class="pin-label">@ultimate</span>
+                    <span class="pin-text">The remote is unreachable. Retry with a longer timeout?</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>An <code>ask_user</code> call can ask with a free reply and no question list. Its card shows the message text, so the strip shows the first line of that text.</p>
+                    <p>When the card does ask questions, the strip shows the first question's text instead of the context line above it.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4 -->
+        <section class="panel">
+          <div class="case-label"><b>4</b> <span>After the user answered the blocking question · the row stays</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-purple" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <svg class="pin-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                    <span class="pin-label">@ultimate</span>
+                    <span class="pin-text">Approve ULT-170 as ready to implement?</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>A blocking question is a turn boundary and its card stays in the transcript with the answer beneath it. So the strip keeps showing the question while the reader reads the answer and the agent's continuation.</p>
+                    <p>The question row changes nothing else: no open or answered state is shown.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5 -->
+        <section class="panel">
+          <div class="case-label"><b>5</b> <span>wait: false question · skipped · the strip keeps the user's input</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <span class="pin-label">You</span>
+                    <span class="pin-text">Check the logs and tell me what changed.</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>An <code>ask_user</code> call with <code>wait: false</code> returns at once and stays a step inside the turn. It is not a turn boundary, so the strip keeps showing the input it shows today.</p>
+                    <p>The answer to that card comes later as a new input, which the strip shows under You when its row reaches the line.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6 -->
+        <section class="panel">
+          <div class="case-label"><b>6</b> <span>Blocking question in a branch · sender as its card names it</span></div>
+          <div class="frame">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-sky" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <svg class="pin-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                    <span class="pin-label">Fix the flaky test #14</span>
+                    <span class="pin-text">Approve ULT-170 as ready to implement?</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>In a branch's own conversation, a question card is from the branch itself. Its header names the conversation, and the strip uses that same address in the conversation's accent.</p>
+                    <p>In @ultimate's conversation, the same question is labeled @ultimate in purple.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <h2>Phone width · 390 px</h2>
+      <div class="phones">
+        <div class="phone-wrap">
+          <div class="case-label"><b>7</b> <span>Phone · blocking question from @ultimate · edge to edge, 34 px</span></div>
+          <div class="phone">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-purple" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <svg class="pin-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                    <span class="pin-label">@ultimate</span>
+                    <span class="pin-text">Approve ULT-170 as ready to implement?</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>The strip keeps its phone look: edge to edge, 34 px high, one line with an ellipsis and the arrow at the right.</p>
+                    <p>A tap jumps to the question card, which lands directly below the strip, and the strip keeps showing the question.</p>
+                    <p>When the question card is on screen or the view is above it, the strip hides as it does for any input.</p>
+                    <p>The reply continues here so the phone view has enough rows to look like a conversation in progress.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="phone-wrap">
+          <div class="case-label"><b>8</b> <span>Phone · branch label cuts at 120 px · the question keeps the room</span></div>
+          <div class="phone">
+            <div class="log one-pin" role="log">
+              <div class="pinned">
+                <div class="pin-wrap">
+                  <button class="pin tone-sky" type="button" data-ui="input-strip" aria-label="Jump to the input">
+                    <svg class="pin-icon-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+                    <span class="pin-label">Fix the flaky test #14</span>
+                    <span class="pin-text">Approve ULT-170 as ready to implement?</span>
+                    <svg class="pin-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></svg>
+                  </button>
+                </div>
+              </div>
+              <div class="transcript" data-ui="transcript">
+                <div class="row">
+                  <div class="markdown min-w-0">
+                    <p>A long conversation label cuts with an ellipsis and keeps its number visible; the question text takes the rest of the row.</p>
+                    <p>The offscreen question marks, the pinned prompt card above the strip and the other sources' rows stay as they are.</p>
+                  </div>
+                </div>
+              </div>
+              <button class="scroll-btn" aria-label="Scroll to bottom" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <p class="mock-note">
+        <b>The row</b> is the strip row from ULT-158, unchanged: 32 px on desktop, 34 px edge to edge on a phone, the same 150 px / 120 px label cut, one line of text cut with an ellipsis, the full one-line text in the button's <code>title</code>, the muted jump arrow and the accessible name <code>Jump to the input</code>. A blocking <code>ask_user</code> question takes its source card's style: the sender as the card names it, in the card's accent fill and hairline edge (purple for @ultimate, the conversation palette for a branch), with a 14 px question icon in the accent. The strip is core and always on; <code>messages</code> owns the question cards and supplies their lines.
+      </p>
+      <table class="ref-table">
+        <thead>
+          <tr><th>Situation</th><th>Strip row</th><th>Text</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>blocking ask_user question, card reached the line</td><td>sender as the card names it, card accent fill and edge, 14 px question icon</td><td>first question, else the message text; first line without Markdown marks</td></tr>
+          <tr><td>the same question after the user answered or dismissed it</td><td>the same row; stays while reading the answer and the continuation</td><td>the same text</td></tr>
+          <tr><td>wait: false ask_user question, card reached the line</td><td>skipped; the earlier input stays as today</td><td>as today</td></tr>
+          <tr><td>ask_user call refused before any card showed</td><td>skipped; no card exists</td><td>as today</td></tr>
+          <tr><td>a newer user message after the question</td><td>the user row, You</td><td>the message words</td></tr>
+          <tr><td>messages, replies, branch starts, reports, lander, automation, system inputs</td><td>unchanged</td><td>unchanged</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </body>
+</html>
