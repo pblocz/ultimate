@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T18:00:00Z'
+updated_date: '2026-12-19T18:09:49Z'
 labels:
   - ui
   - sidebar
@@ -106,4 +106,10 @@ The approved look is mock option A, attached as `../assets/ULT-179/unseen-corner
 8. The built standing rows match the approved mock: a solid amber dot in the corner of the agent tile, the same size and place as the presence dot, with the state word `idle` unchanged. Check: a screenshot of the standing rows booted from the branch at desktop width and 390 px, in the dark and light theme, compared with `../assets/ULT-179/unseen-corner-dot.png`.
 9. The documentation states the new owner of the seen record and the mark on the standing rows. Check: read `extensions/conversations/README.md`, `extensions/sidebar/README.md`, `extensions/subagents/README.md`, `extensions/supercoordinator/README.md`, and `extensions/workspaces/README.md`: `conversations` describes the seen record and the unseen rule, `sidebar` no longer claims it records seen times, and each row owner describes the amber corner dot for an unseen answer.
 10. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+Refinement in progress, #328851.
+
+Scope: the user left the lander rows out of ULT-179. Lander conversations run no model, refuse every input, and hold only `ultimate.lander` log entries, so they never get an answer time and the unseen rule cannot mark them. Their row already shows the queue count and `Landed N`. The mark covers @ultimate and the other standing agents.
+
+Draft fix (agent, not a user decision): the unseen decision moves into the shared standing row (`StandingRow` in `extensions/subagents`), which both the @ultimate row and the standing agents group render; both pass it the whole conversation. `supercoordinator` then needs no change and leaves the Files list.
 <!-- SECTION:NOTES:END -->
