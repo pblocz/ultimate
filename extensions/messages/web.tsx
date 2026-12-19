@@ -1,5 +1,5 @@
 import type { EntryRecord } from '@earendil-works/pi-durable'
-import { MailIcon } from 'lucide-react'
+import { MailIcon, MessageCircleQuestionIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import {
   api,
@@ -13,10 +13,11 @@ import {
   useConversation,
   useDocOf,
   useEvent,
+  TurnAnchors,
   useReady,
   useUltimate,
 } from '@/sdk'
-import type { InputLine } from '@/sdk'
+import type { InputLine, TurnAnchor } from '@/sdk'
 import { plainText } from '@ultimate/lib/plain.ts'
 import {
   Address,
@@ -40,9 +41,11 @@ import { AgentMessageCall, Finished, Note } from './notes.tsx'
 import { OpenMessages } from './open.tsx'
 import { QuestionPointer } from './pointer.tsx'
 import { OffscreenQuestions } from './waiting.tsx'
-import { CoordinatorDoc, StandingDoc } from '@ultimate/ext/subagents/ui.tsx'
+import { CoordinatorDoc, StandingDoc, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
+import { accentOf } from './accent.tsx'
+import { questionLine } from './plain.ts'
 import { MessagesDoc, CallerAction } from './refs.ts'
-import type { MessagesData } from './refs.ts'
+import type { Message, MessagesData } from './refs.ts'
 
 function MessageAnswerLabel({ entry }: { entry: EntryRecord }) {
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
@@ -165,6 +168,68 @@ function useMessageInput(entry: EntryRecord): InputLine | undefined {
   }
 }
 
+/** One line of a question card's text: its first question without marks, else the first line of the message text. */
+const questionText = (message: Pick<Message, 'text' | 'questions'>) => {
+  const asked = questionLine(message)
+  if (asked !== undefined) return asked
+  const line = message.text.split('\n').find((text) => text.trim())
+  return line ? plainText(line) : ''
+}
+
+/** The strip line of a question card: its sender address, the card's accent fill and edge, a question icon and text. */
+function questionInput(message: Message, destination: number | undefined): InputLine {
+  const accent = accentOf(message.from === destination ? 'ultimate' : message.from)
+  return {
+    label: <Address id={message.from} remote={message.remote} />,
+    text: questionText(message),
+    tint: {
+      fill: accent.fill,
+      edge: accent.edge,
+      tone: accent.name,
+      icon: (
+        <MessageCircleQuestionIcon
+          aria-hidden="true"
+          className={cn('size-3.5 shrink-0', accent.name)}
+        />
+      ),
+    },
+  }
+}
+
+/**
+ * The blocking `ask_user` question cards of the shown conversation, in transcript order: a turn anchor at each card
+ * that has its message in the log. A `wait: false` call and a call refused before any card showed give no anchor.
+ */
+function useTurnAnchors({
+  conversation,
+  entries,
+}: {
+  conversation: number | undefined
+  entries: readonly EntryRecord[]
+}): TurnAnchor[] {
+  const messages = useDocOf(1, MessagesDoc)?.messages
+  const { id: destination } = useDefaultConversation()
+  if (!messages) return []
+  const anchors: TurnAnchor[] = []
+  for (const entry of entries) {
+    if (entry.conversationId !== conversation) continue
+    const model = entry.model?.[0]
+    if (model?.role !== 'assistant') continue
+    for (const block of model.content) {
+      if (block.type !== 'toolCall' || block.name !== 'ask_user') continue
+      if ((block.arguments as { wait?: unknown } | undefined)?.wait === false) continue
+      const message = messages.find((item) => item.call === block.id)
+      if (!message) continue
+      anchors.push({
+        entryId: entry.id,
+        toolCallId: block.id,
+        line: questionInput(message, destination),
+      })
+    }
+  }
+  return anchors
+}
+
 export default defineWebExtension({
   slots: {
     overlay: [MessageNavigation],
@@ -217,5 +282,6 @@ export default defineWebExtension({
       conversation?.label === 'coordinator' ? 'branch · coordinator' : undefined,
     ),
     provide(InputSummary, useMessageInput),
+    provide(TurnAnchors, useTurnAnchors),
   ],
 })

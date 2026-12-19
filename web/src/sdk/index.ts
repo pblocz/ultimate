@@ -17,6 +17,7 @@ export {
   ProjectLabel,
   provide,
   RunStart,
+  TurnAnchors,
   WaitingQuestions,
 } from './types.ts'
 export { events, useEvent } from './events.ts'
@@ -48,6 +49,7 @@ export type {
   ToolCallView,
   ToolLineRenderer,
   ToolRenderer,
+  TurnAnchor,
   UltimateActions,
   UltimateContext,
   WebExtension,
