@@ -24,7 +24,6 @@ import {
 const state = vi.hoisted(() => ({
   mode: undefined as string | undefined,
   shown: 3,
-  coordinator: 3,
   standing: undefined as Record<string, number> | null | undefined,
   profiles: {} as Record<number, { definition?: string }>,
   definitions: [] as {
@@ -105,7 +104,6 @@ vi.mock('@ultimate/ext/subagents/ui.tsx', async () => {
     DefinitionsAction: subagents.DefinitionsAction,
     ProfileDoc: subagents.ProfileDoc,
     StandingDoc: subagents.StandingDoc,
-    useCoordinator: () => ({ id: state.coordinator }),
   }
 })
 // Supply the menu content to server rendering. The preview verifies the real trigger and menu.
@@ -200,7 +198,6 @@ beforeEach(() => {
   state.reads = createReads({ action: state.action } as unknown as Api, store as unknown as Store)
   state.mode = branchMode
   state.shown = coordinator
-  state.coordinator = coordinator
   state.standing = { ultimate: coordinator }
   state.profiles = { [coordinator]: { definition: 'ultimate' } }
   state.definitions = [{ name: 'ultimate', deferredTools: ['branch'] }]
