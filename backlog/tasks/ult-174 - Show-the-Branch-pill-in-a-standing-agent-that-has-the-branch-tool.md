@@ -4,7 +4,7 @@ title: Show the Branch pill in a standing agent that has the branch tool
 status: In progress
 assignee: []
 created_date: '2026-12-19T15:14:57Z'
-updated_date: '2026-12-19T16:20:51Z'
+updated_date: '2026-12-19T16:21:49Z'
 labels:
   - ui
   - lineage
@@ -256,4 +256,16 @@ Checks:
 - Mutation run at 9d0388250: pnpm test:mutation:ranges 4497a264f3e58d62a3283949e581e6972ed6a750 HEAD gave extensions/lineage/branchmode.tsx:2-3,22-22,28-29,74-106,110-110,112-112,163-163,171-171,178-178 and extensions/subagents/refs.ts:40-41. pnpm test:mutation --mutate with those ranges --testFiles extensions/lineage/test/web/branchmode.test.ts --force -> 51 mutants, 51 killed, 0 survived, 0 no coverage, 0 ignored (100%).
 
 Divergence: none.
+
+Review, #324469, range 4497a264f3e58d62a3283949e581e6972ed6a750..9d0388250cfbc5ca390770437f84eb08731152c5: APPROVED
+- [P3] Unused useCoordinator mock and coordinator state in the branchmode test, extensions/lineage/test/web/branchmode.test.ts: fixed in eb525aab4
+Decisions: none
+
+Review follow-up, #324469, range 9d0388250cfbc5ca390770437f84eb08731152c5..eb525aab4e05f47789a83495935fe634e10f8d93: APPROVED
+- [P3] Unused useCoordinator mock and coordinator state in the branchmode test: fixed in eb525aab4
+Decisions: none
+
+Whole range covered by the reviews: 4497a264f3e58d62a3283949e581e6972ed6a750..eb525aab4e05f47789a83495935fe634e10f8d93.
+
+Final tip checks at eb525aab4: pnpm test --run extensions/lineage/test/web/branchmode.test.ts -> 14 tests passed; vp lint and vp check --no-fmt on the changed test -> 0 warnings, 0 errors; forced mutation rerun with the same source ranges -> 51 mutants, 51 killed, 0 survived, 0 no coverage, 0 ignored. Criterion 10 met.
 <!-- SECTION:NOTES:END -->
