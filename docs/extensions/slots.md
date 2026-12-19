@@ -64,6 +64,11 @@ A click asks the transcript to reveal the shown input's row with `ultimate:revea
 line directly below the strip, and the strip keeps showing that input. The button's accessible name is
 `Jump to the input`.
 
+A blocking `ask_user` question card counts as a turn boundary: the core web point `TurnAnchors`, next to
+`InputSummary`, lets `messages` give a question card's strip line, and the strip shows it from the card top at the
+reading line onward. An `ask_user` call with `wait: false` and a call refused before any card showed do not count. The
+strip's look, its place, its show or hide rule and its click stay as described above.
+
 ## The sidebar
 
 The `sidebar` extension owns the sidebar column and registers it in the `sidebar` slot. The column renders three

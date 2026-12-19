@@ -246,7 +246,13 @@ A row elsewhere shows the conversation state with `conversations/ui.tsx`'s `Stat
   transcript's input strip reads `messages` through the core `InputSummary` point (`ultimate.inputSummary`): `You` in
   the neutral row for a message from the user through the inbox or an ended answer card, and the sender address, the
   message card accent in fill, edge and label, the 14 px mail icon and the plain words for a message or reply from
-  another conversation.
+  another conversation. Through the core `TurnAnchors` point (`ultimate.turnAnchors`, next to `InputSummary`),
+  `messages` also makes a blocking `ask_user` question card a turn boundary of the input strip: the strip shows it from
+  the card's top at the reading line onward, in the sender as the card names it, the card's accent in fill, edge and
+  label, a 14 px question icon (`MessageCircleQuestionIcon`) in the accent, and one line of the first question's text
+  without Markdown marks, or the first line of the message text when the card asks no questions. A call with
+  `wait: false` and a call refused before any card showed give no anchor. The row is the same in every state its card
+  renders in: open, including a stopped or timed-out call whose card stays open, answered and dismissed.
 - **Compact mode** (@ultimate's conversation): tool calls and thinking fold into “worked · N steps” rows, while
   messages, branch starts, workspace outcomes and answers stay. Its messages to you are bubbles in its
   accent with the answer card beneath; one sent from codemode is a bubble too, under a quiet “sent with codemode” line.

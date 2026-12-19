@@ -167,7 +167,8 @@ The web core declares its own points in the SDK: `ParkedRuns`
 (pause), `RunStart` (tasks), `ConversationKind` (the title bar's kind before a title; messages names coordinator
 branches `branch · coordinator`), `ProjectLabel` (how the title bar and the window title name the project at a root;
 workspaces names a branch checkout `<project> #<conversation>`), `MessageReference` (the copyable reference to a
-stored message; codemode) and `InputSummary` (the input strip's line for an entry an extension owns). The server's
+stored message; codemode), `InputSummary` (the input strip's line for an entry an extension owns) and `TurnAnchors` (the
+input strip's extra turn boundaries inside an entry; messages names blocking `ask_user` question cards). The server's
 counterpart is the extension point above.
 
 ### The input strip
@@ -186,9 +187,18 @@ renders the neutral row. The core renders a `pi.user` entry itself: `You` in the
 is off, shows the neutral `system` row with the first line of its model input without Markdown marks, through
 `plainText` in `lib/plain.ts`.
 
-Selection uses a reading line at the bottom of the pinned top stack: the strip shows the last input of the shown
-conversation whose row top is at or above the reading line, with a 1 px tolerance below it, and hides when no input
-has reached the line. An input with no row in the view or whose row has no height is skipped. The reading line
-includes the strip while shown, so a row in that band counts as reached once the strip is shown, as with any sticky
-scroll-spy header. A click emits `ultimate:reveal-entry` for the shown input. See [slots](slots.md) for the strip's
-place and look.
+The core web SDK also declares `TurnAnchors` (`ultimate.turnAnchors`) in `web/src/sdk/types.ts` next to `InputSummary`
+for extra turn boundaries inside an entry: its input is `{ conversation, entries }` and its value a list of
+`TurnAnchor`. A `TurnAnchor` names an `entryId`, a `toolCallId` inside that entry and one `InputLine`. `messages` fills
+it for a blocking `ask_user` call (`wait` is not false) whose message is in the log; a `wait: false` call and a call
+refused before any card showed give no anchor. The core knows only the entry and the tool call, not the `ask_user`
+tool. The anchor's box is the card inside the tool call element, not the entry's whole row.
+
+Selection uses a reading line at the bottom of the pinned top stack: the strip shows the last input or turn anchor of
+the shown conversation whose box top is at or above the reading line, with a 1 px tolerance below it, and hides when
+none has reached the line. It merges the input entries and the anchors in transcript order, so the last one reached
+wins. An input or anchor with no element in the view or with no height is skipped. The reading line includes the strip
+while shown, so a row in that band counts as reached once the strip is shown, as with any sticky scroll-spy header. A
+click emits `ultimate:reveal-entry`: for an input with the shown conversation id and its entry id, and for an anchor
+with its entry id and the tool call id too, so the card lands directly below the strip and the strip keeps showing the
+question. See [slots](slots.md) for the strip's place and look.

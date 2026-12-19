@@ -324,6 +324,29 @@ export interface InputLine {
  * core renders `pi.user` itself and falls back to the neutral `system` row.
  */
 export const InputSummary = definePoint<EntryRecord, InputLine | undefined>('ultimate.inputSummary')
+/**
+ * One turn boundary a provider adds beyond input entries: a card inside tool call `toolCallId` of entry `entryId`, and
+ * the strip line it shows from then on. The core measures the tool call's element and reveals it with the entry; it
+ * does not know the tool.
+ */
+export interface TurnAnchor {
+  /** The entry that holds the tool call. */
+  entryId: number
+  /** The tool call whose element is the card measured at the reading line and revealed on a click. */
+  toolCallId: string
+  /** What the strip shows once the card's top reached the reading line, until a later turn boundary reaches it. */
+  line: InputLine
+}
+/**
+ * Extra turn boundaries for the transcript's input strip, next to `InputSummary`: `messages` returns an anchor for a
+ * blocking `ask_user` question card (a call whose `wait` is not false and whose message is in the log). The core merges
+ * the anchors with the input entries in transcript order and picks the last reached box. An anchor whose entry is not
+ * in the shown conversation is ignored.
+ */
+export const TurnAnchors = definePoint<
+  { conversation: number | undefined; entries: readonly EntryRecord[] },
+  readonly TurnAnchor[]
+>('ultimate.turnAnchors')
 
 /**
  * Where an error card can hand its report for debugging, unsent: `agent` provides it into the selected conversation's

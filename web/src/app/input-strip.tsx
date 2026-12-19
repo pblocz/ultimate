@@ -13,8 +13,8 @@ import { skillInput, textOf, UserText } from './user-turn.tsx'
 import { events } from '../sdk/events.ts'
 import { plural } from '../sdk/format.ts'
 import { useConversation, useTranscript } from '../sdk/hooks.ts'
-import { InputSummary } from '../sdk/types.ts'
-import type { InputLine } from '../sdk/types.ts'
+import { InputSummary, TurnAnchors } from '../sdk/types.ts'
+import type { InputLine, TurnAnchor } from '../sdk/types.ts'
 
 const PIN_ROW =
   'flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-md border px-2.5 text-left shadow-sm transition-colors max-sm:-mx-3 max-sm:h-[34px] max-sm:w-[calc(100%+1.5rem)] max-sm:rounded-none max-sm:border-x-0 max-sm:px-3 max-sm:shadow-none'
@@ -61,10 +61,20 @@ export function pinText(message: Pick<UserMessage, 'content'>): string {
   return counts.filter(Boolean).join(' · ')
 }
 
+/** Whether `entry` is an input of `conversation`: a `pi.user` entry with no user message is not one someone wrote. */
+function isInputEntry(entry: EntryRecord, conversation: number | undefined): boolean {
+  if (entry.conversationId !== conversation || !isInput(entry)) return false
+  return entry.kind !== 'pi.user' || entry.model?.[0]?.role === 'user'
+}
+
+/** Whether a row's box top reached `line`, with a 1 px tolerance below it; a box with no height is skipped. */
+const reachedAt = (box: RowBox | undefined, line: number) =>
+  box !== undefined && box.height > 0 && box.top <= line + 1
+
 /**
  * The input entry the strip shows: the last input of `conversation` whose row top reached `line`, the reading line at
  * the bottom of the pinned top stack, with a 1 px tolerance below it. An input with no row in the view or a row with no
- * height is skipped. A `pi.user` entry with no user message is not an input that someone wrote.
+ * height is skipped.
  */
 export function reachedInput(
   entries: readonly EntryRecord[],
@@ -73,21 +83,60 @@ export function reachedInput(
   row: (entryId: number) => RowBox | undefined,
 ): EntryRecord | undefined {
   for (const entry of entries.toReversed()) {
-    if (entry.conversationId !== conversation || !isInput(entry)) continue
-    if (entry.kind === 'pi.user' && entry.model?.[0]?.role !== 'user') continue
-    const box = row(entry.id)
-    if (!box || box.height <= 0) continue
-    if (box.top <= line + 1) return entry
+    if (isInputEntry(entry, conversation) && reachedAt(row(entry.id), line)) return entry
   }
   return undefined
 }
 
+/** What the strip shows: an input entry, or a turn anchor a provider added inside an entry. */
+type TurnStep = { kind: 'input'; entry: EntryRecord } | { kind: 'anchor'; anchor: TurnAnchor }
+
+/**
+ * The last turn boundary of `conversation` whose box top reached `line`, with the same 1 px tolerance below it: an
+ * input entry's row, or a turn anchor's tool call inside its entry, merged in transcript order. A box with no element
+ * in the view or with no height is skipped.
+ */
+function reachedStep(
+  entries: readonly EntryRecord[],
+  anchors: readonly TurnAnchor[],
+  conversation: number | undefined,
+  line: number,
+  row: (entryId: number) => RowBox | undefined,
+  card: (entryId: number, toolCallId: string) => RowBox | undefined,
+): TurnStep | undefined {
+  const byEntry = new Map<number, TurnAnchor[]>()
+  for (const anchor of anchors) {
+    const list = byEntry.get(anchor.entryId)
+    if (list) list.push(anchor)
+    else byEntry.set(anchor.entryId, [anchor])
+  }
+  for (const entry of entries.toReversed()) {
+    if (entry.conversationId !== conversation) continue
+    for (const anchor of (byEntry.get(entry.id) ?? []).toReversed()) {
+      if (reachedAt(card(entry.id, anchor.toolCallId), line)) return { kind: 'anchor', anchor }
+    }
+    if (isInputEntry(entry, conversation) && reachedAt(row(entry.id), line))
+      return { kind: 'input', entry }
+  }
+  return undefined
+}
+
+/** The box of an element, or undefined when it has none. */
+function boxOf(element: Element | null | undefined): RowBox | undefined {
+  if (!element) return undefined
+  const box = element.getBoundingClientRect()
+  return { top: box.top, height: box.height }
+}
+
 /** The row of `entryId` in the transcript content, or undefined when it has none. */
 function rowOf(content: Element | null, entryId: number): RowBox | undefined {
-  const row = content?.querySelector(`[data-entry-id="${entryId}"]`)
-  if (!row) return undefined
-  const box = row.getBoundingClientRect()
-  return { top: box.top, height: box.height }
+  return boxOf(content?.querySelector(`[data-entry-id="${entryId}"]`))
+}
+
+/** The card of tool call `toolCallId` inside entry `entryId`, or undefined when it has none. */
+function cardOf(content: Element | null, entryId: number, toolCallId: string): RowBox | undefined {
+  const call = toolCallId.replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+  return boxOf(content?.querySelector(`[data-entry-id="${entryId}"] [data-tool-call-id="${call}"]`))
 }
 
 /** The reading line: the bottom of the pinned top stack, in viewport pixels. */
@@ -95,10 +144,21 @@ function readingLine(pinned: RefObject<HTMLDivElement | null>): number {
   return pinned.current?.getBoundingClientRect().bottom ?? 0
 }
 
-/** The input entry whose row top reached the reading line, kept current on scroll and resize. */
-function useReachedInput(pinned: RefObject<HTMLDivElement | null>): EntryRecord | undefined {
-  const id = useConversation((conversation) => conversation.id)
-  const entries = useTranscript()
+/** The step key of a turn boundary, equal for the same step so the snapshot stays stable. */
+const stepKey = (step: TurnStep | undefined) =>
+  step === undefined
+    ? undefined
+    : step.kind === 'input'
+      ? `entry:${step.entry.id}`
+      : `anchor:${step.anchor.entryId}:${step.anchor.toolCallId}`
+
+/** The turn boundary whose box top reached the reading line, kept current on scroll and resize. */
+function useReachedStep(
+  pinned: RefObject<HTMLDivElement | null>,
+  conversation: number | undefined,
+  entries: readonly EntryRecord[],
+  anchors: readonly TurnAnchor[],
+): TurnStep | undefined {
   const { scrollRef, contentRef } = useStickToBottomContext()
   const subscribe = (onChange: () => void) => {
     const scroll = scrollRef.current
@@ -113,11 +173,18 @@ function useReachedInput(pinned: RefObject<HTMLDivElement | null>): EntryRecord 
       resize.disconnect()
     }
   }
-  const snapshot = () =>
-    reachedInput(entries, id, readingLine(pinned), (entryId) => rowOf(contentRef.current, entryId))
-      ?.id
-  const selected = useSyncExternalStore(subscribe, snapshot, snapshot)
-  return entries.find((entry) => entry.id === selected)
+  const measure = () =>
+    reachedStep(
+      entries,
+      anchors,
+      conversation,
+      readingLine(pinned),
+      (entryId) => rowOf(contentRef.current, entryId),
+      (entryId, toolCallId) => cardOf(contentRef.current, entryId, toolCallId),
+    )
+  const snapshot = () => stepKey(measure())
+  useSyncExternalStore(subscribe, snapshot, snapshot)
+  return measure()
 }
 
 /**
@@ -180,23 +247,75 @@ function Pin({ entry, onJump }: { entry: EntryRecord; onJump: () => void }) {
   )
 }
 
-/**
- * The input of the turn the reader reads, pinned at the top of the transcript below the pinned prompt card. It shows
- * the last input whose row top reached the reading line at the bottom of the pinned top stack. A click jumps to the
- * row, which lands at that line, so the strip keeps showing the same input.
- */
-export function InputStrip({ pinned }: { pinned: RefObject<HTMLDivElement | null> }) {
-  const entry = useReachedInput(pinned)
-  if (!entry) return null
-  const jump = () =>
-    events.emit('ultimate:reveal-entry', {
-      conversationId: entry.conversationId,
-      entryId: entry.id,
-    })
+/** The strip row of the turn boundary whose box reached the reading line. */
+function StripPin({
+  pinned,
+  conversation,
+  entries,
+  anchors,
+}: {
+  pinned: RefObject<HTMLDivElement | null>
+  conversation: number | undefined
+  entries: readonly EntryRecord[]
+  anchors: readonly TurnAnchor[]
+}) {
+  const step = useReachedStep(pinned, conversation, entries, anchors)
+  if (!step) return null
+  if (step.kind === 'anchor') {
+    const { entryId, toolCallId, line } = step.anchor
+    return (
+      <div className="pointer-events-auto bg-background pb-1 first:pt-2 max-sm:first:pt-2.5">
+        <PinButton
+          label={line.label}
+          onJump={() =>
+            events.emit('ultimate:reveal-entry', {
+              conversationId: conversation,
+              entryId,
+              toolCallId,
+            })
+          }
+          text={line.text}
+          tint={line.tint}
+        />
+      </div>
+    )
+  }
+  const { entry } = step
   return (
     <div className="pointer-events-auto bg-background pb-1 first:pt-2 max-sm:first:pt-2.5">
-      <Pin entry={entry} onJump={jump} />
+      <Pin
+        entry={entry}
+        onJump={() =>
+          events.emit('ultimate:reveal-entry', {
+            conversationId: entry.conversationId,
+            entryId: entry.id,
+          })
+        }
+      />
     </div>
+  )
+}
+
+/**
+ * The input of the turn the reader reads, pinned at the top of the transcript below the pinned prompt card. It shows
+ * the last turn boundary whose box top reached the reading line at the bottom of the pinned top stack: an input, or a
+ * turn anchor a provider added inside an entry. A click jumps to the box, which lands at that line, so the strip
+ * keeps showing the same turn boundary.
+ */
+export function InputStrip({ pinned }: { pinned: RefObject<HTMLDivElement | null> }) {
+  const conversation = useConversation((value) => value.id)
+  const entries = useTranscript()
+  return (
+    <AllProvided input={{ conversation, entries }} point={TurnAnchors}>
+      {(values) => (
+        <StripPin
+          anchors={values.flatMap((value) => value)}
+          conversation={conversation}
+          entries={entries}
+          pinned={pinned}
+        />
+      )}
+    </AllProvided>
   )
 }
 

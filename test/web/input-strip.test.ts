@@ -25,6 +25,8 @@ const shell = vi.hoisted(() => ({
   entries: [] as readonly EntryRecord[],
   line: 100,
   rows: new Map<number, { top: number; height: number }>(),
+  cards: new Map<string, { top: number; height: number }>(),
+  board: undefined as { messages: unknown[]; next: number } | undefined,
   scrollNil: false,
   contentNil: false,
   pinNil: false,
@@ -32,6 +34,7 @@ const shell = vi.hoisted(() => ({
   removed: [] as string[],
   observers: [] as { observed: unknown[]; disconnected: boolean }[],
   subscribe: undefined as ((onChange: () => void) => () => void) | undefined,
+  snapshot: undefined as (() => unknown) | undefined,
   records: [] as ExtensionRecord[],
   clicks: new Map<string, () => unknown>(),
   emit: vi.fn<(name: string, value: unknown) => void>(),
@@ -51,6 +54,7 @@ vi.mock('react', async (original) => {
       getServer?: () => unknown,
     ) => {
       shell.subscribe = subscribe
+      shell.snapshot = get
       return getServer ? getServer() : get()
     }) as unknown as typeof actual.useSyncExternalStore,
   }
@@ -72,7 +76,15 @@ vi.mock('use-stick-to-bottom', async (original) => ({
       shell.contentRef.current = {
         querySelector: (selector: string) => {
           const id = /data-entry-id="(\d+)"/.exec(selector)?.[1]
-          const row = id === undefined ? undefined : shell.rows.get(Number(id))
+          const call = /data-tool-call-id="((?:[^"\\]|\\.)*)"/
+            .exec(selector)?.[1]
+            ?.replace(/\\(.)/g, '$1')
+          const row =
+            id === undefined
+              ? undefined
+              : call === undefined
+                ? shell.rows.get(Number(id))
+                : shell.cards.get(`${id}:${call}`)
           return row
             ? {
                 getBoundingClientRect: () => ({
@@ -133,6 +145,7 @@ vi.mock('@/sdk/hooks.ts', async (original) => {
     useDocOf: (_conversation: number | undefined, ref: { kind: string }) => {
       if (ref.kind === 'ultimate.standing-agents') return shell.standing
       if (ref.kind === 'ultimate.conversation-overview') return shell.overview
+      if (ref.kind === 'board') return shell.board
       return undefined
     },
     useAction: () => ({ data: shell.destination }),
@@ -186,6 +199,16 @@ const installed = (name: string, facet: unknown): ExtensionRecord => {
   }
 }
 
+/** All the provisions of a real facet, installed for the strip to use. */
+const installedFacet = (name: string, facet: unknown): ExtensionRecord => ({
+  name,
+  version: 1,
+  loading: false,
+  extension: {
+    provides: (facet as { provides?: unknown[] }).provides ?? [],
+  } as unknown as WebExtension,
+})
+
 const user = (id: number, conversationId: number, content: UserMessage['content']) =>
   ({
     id,
@@ -233,11 +256,69 @@ const fileLine = (name: string) =>
 
 const render = () => renderToStaticMarkup(h(InputStrip, { pinned }))
 
+/** An assistant entry with the given tool calls. */
+const toolEntry = (
+  id: number,
+  conversationId: number,
+  list: { id: string; name: string; arguments?: object }[],
+) =>
+  ({
+    id,
+    conversationId,
+    kind: 'pi.assistant',
+    model: [{ role: 'assistant', content: list.map((call) => ({ type: 'toolCall', ...call })) }],
+  }) as unknown as EntryRecord
+
+/** A pi.tool-result entry for `call`. */
+const toolResult = (id: number, conversationId: number, call: string, text = '') =>
+  ({
+    id,
+    conversationId,
+    kind: 'pi.tool-result',
+    model: [
+      {
+        role: 'toolResult',
+        toolCallId: call,
+        toolName: 'ask_user',
+        content: text ? [{ type: 'text', text }] : [],
+        timestamp: 0,
+      },
+    ],
+  }) as unknown as EntryRecord
+
+/** A question message the board log holds, from conversation `from` and tied to call `call`. */
+const asked = (
+  id: number,
+  call: string,
+  from: number,
+  details: { text?: string; questions?: { text: string }[]; state?: string } = {},
+) => ({
+  id,
+  from,
+  to: 'user',
+  at: 0,
+  reply: true,
+  state: details.state ?? 'delivered',
+  call,
+  text: details.text ?? 'Context of the question.',
+  ...(details.questions ? { questions: details.questions } : {}),
+})
+
+/** The messages facet installed for the shown conversation, @ultimate (#7). */
+const questionStrip = (messages: unknown[]) => {
+  shell.records = [installedFacet('messages', messagesFacet)]
+  shell.standing = { ultimate: 7 }
+  shell.destination = { address: '@ultimate' }
+  shell.board = { messages, next: messages.length + 1 }
+}
+
 beforeEach(() => {
   shell.id = 7
   shell.entries = []
   shell.line = 100
   shell.rows = new Map()
+  shell.cards = new Map()
+  shell.board = undefined
   shell.scrollNil = false
   shell.contentNil = false
   shell.pinNil = false
@@ -245,6 +326,7 @@ beforeEach(() => {
   shell.removed = []
   shell.observers = []
   shell.subscribe = undefined
+  shell.snapshot = undefined
   shell.scrollRef = { current: null }
   shell.contentRef = { current: null }
   shell.records = []
@@ -577,6 +659,251 @@ it('selects the last reached input of the conversation, skipping other entries a
   // A row top exactly 1 px below the reading line still counts as reached.
   rows.set(1, { top: 101, height: 20 })
   expect(reachedInput([older], 7, 100, row)?.id).toBe(1)
+})
+
+it('shows a blocking ask_user question once its card top reaches the reading line', () => {
+  questionStrip([asked(11, 'call-q', 7, { questions: [{ text: 'Approve **ULT-170**?' }] })])
+  shell.entries = [
+    user(1, 7, 'Please start the work.'),
+    toolEntry(2, 7, [{ id: 'call-q', name: 'ask_user', arguments: { text: 'Context' } }]),
+  ]
+  shell.rows = new Map([[1, { top: 40, height: 20 }]])
+  shell.cards = new Map([['2:call-q', { top: shell.line + 2, height: 60 }]])
+  let html = render()
+  expect(html).toContain('Please start the work.')
+  expect(html).not.toContain('Approve ULT-170?')
+
+  shell.cards.set('2:call-q', { top: shell.line, height: 60 })
+  html = render()
+  expect(html).toContain('Approve ULT-170?')
+  expect(html).not.toContain('Please start the work.')
+
+  shell.cards.set('2:call-q', { top: shell.line + 1, height: 60 })
+  html = render()
+  expect(html).toContain('Approve ULT-170?')
+  expect(html).not.toContain('Please start the work.')
+})
+
+it('keeps the question row in every state its card renders in', () => {
+  const question = { questions: [{ text: 'Approve ULT-170?' }] }
+  const call = toolEntry(2, 7, [{ id: 'call-q', name: 'ask_user', arguments: { text: 'Context' } }])
+  const cases: [string, EntryRecord[]][] = [
+    // Open, and a stopped call from which its message stays open: the call has no result.
+    ['delivered', [call]],
+    // A timed-out call: its result is in, and the open message keeps its card.
+    ['delivered', [call, toolResult(3, 7, 'call-q', 'Timed out.')]],
+    ['answered', [call, toolResult(3, 7, 'call-q', 'Yes.')]],
+    ['dismissed', [call, toolResult(3, 7, 'call-q', 'Dismissed.')]],
+  ]
+  for (const [messageState, entries] of cases) {
+    questionStrip([asked(11, 'call-q', 7, { ...question, state: messageState })])
+    shell.entries = entries
+    shell.cards = new Map([['2:call-q', { top: 40, height: 60 }]])
+    const html = render()
+    expect(html).not.toContain('data-extension-error')
+    expect(html).toContain('>@ultimate</span>')
+    expect(html).toContain('Approve ULT-170?')
+  }
+})
+
+it('skips a wait: false ask_user question', () => {
+  questionStrip([
+    asked(11, 'call-blocking', 7, { questions: [{ text: 'Blocking question?' }] }),
+    asked(12, 'call-later', 7, { questions: [{ text: 'Later question?' }] }),
+  ])
+  shell.entries = [
+    user(1, 7, 'Start here.'),
+    toolEntry(2, 7, [{ id: 'call-blocking', name: 'ask_user', arguments: { text: 'Context' } }]),
+    toolEntry(4, 7, [
+      { id: 'call-later', name: 'ask_user', arguments: { text: 'Later', wait: false } },
+    ]),
+  ]
+  shell.rows = new Map([[1, { top: 20, height: 20 }]])
+  shell.cards = new Map([
+    ['2:call-blocking', { top: 30, height: 60 }],
+    ['4:call-later', { top: 40, height: 60 }],
+  ])
+  const html = render()
+  expect(html).toContain('Blocking question?')
+  expect(html).not.toContain('Later question?')
+  expect(html).not.toContain('Start here.')
+})
+
+it('skips a refused ask_user call with no card', () => {
+  questionStrip([asked(11, 'call-blocking', 7, { questions: [{ text: 'Blocking question?' }] })])
+  shell.entries = [
+    user(1, 7, 'Start here.'),
+    toolEntry(2, 7, [{ id: 'call-blocking', name: 'ask_user', arguments: { text: 'Context' } }]),
+    toolEntry(4, 7, [
+      { id: 'call-refused', name: 'ask_user', arguments: { text: 'Refused context' } },
+    ]),
+    toolResult(5, 7, 'call-refused', 'Refused.'),
+  ]
+  shell.rows = new Map([[1, { top: 20, height: 20 }]])
+  shell.cards = new Map([
+    ['2:call-blocking', { top: 30, height: 60 }],
+    ['4:call-refused', { top: 40, height: 60 }],
+  ])
+  const html = render()
+  expect(html).toContain('Blocking question?')
+  expect(html).not.toContain('Refused context')
+  expect(html).not.toContain('Start here.')
+})
+
+it('picks a later user input over an earlier question once the input reaches the line', () => {
+  questionStrip([asked(11, 'call-q', 7, { questions: [{ text: 'Blocking question?' }] })])
+  shell.entries = [
+    toolEntry(2, 7, [{ id: 'call-q', name: 'ask_user', arguments: { text: 'Context' } }]),
+    user(5, 7, 'Later input words.'),
+  ]
+  shell.cards = new Map([['2:call-q', { top: 40, height: 60 }]])
+  shell.rows = new Map([[5, { top: shell.line + 2, height: 20 }]])
+  let html = render()
+  expect(html).toContain('Blocking question?')
+  expect(html).not.toContain('Later input words.')
+
+  shell.rows.set(5, { top: shell.line, height: 20 })
+  html = render()
+  expect(html).toContain('>You</span>')
+  expect(html).toContain('Later input words.')
+  expect(html).not.toContain('Blocking question?')
+
+  shell.rows.set(5, { top: shell.line - 1, height: 20 })
+  html = render()
+  expect(html).toContain('Later input words.')
+  expect(html).not.toContain('Blocking question?')
+})
+
+it('picks the last reached question when one entry asks twice', () => {
+  questionStrip([
+    asked(11, 'call-a', 7, { questions: [{ text: 'First question?' }] }),
+    asked(12, 'call-b', 7, { questions: [{ text: 'Second question?' }] }),
+  ])
+  shell.entries = [
+    toolEntry(2, 7, [
+      { id: 'call-a', name: 'ask_user', arguments: { text: 'A' } },
+      { id: 'call-b', name: 'ask_user', arguments: { text: 'B' } },
+    ]),
+  ]
+  shell.cards = new Map([
+    ['2:call-a', { top: 40, height: 60 }],
+    ['2:call-b', { top: shell.line + 20, height: 60 }],
+  ])
+  let html = render()
+  expect(html).toContain('First question?')
+  expect(html).not.toContain('Second question?')
+
+  shell.cards.set('2:call-b', { top: shell.line, height: 60 })
+  html = render()
+  expect(html).toContain('Second question?')
+  expect(html).not.toContain('First question?')
+})
+
+it('finds a question card whose tool call id has a quote and a backslash', () => {
+  questionStrip([asked(11, 'call"q\\1', 7, { questions: [{ text: 'Quoted question?' }] })])
+  shell.entries = [
+    toolEntry(2, 7, [{ id: 'call"q\\1', name: 'ask_user', arguments: { text: 'Context' } }]),
+  ]
+  shell.cards = new Map([['2:call"q\\1', { top: 40, height: 60 }]])
+  expect(render()).toContain('Quoted question?')
+})
+
+it('ignores an anchor inside an entry of another conversation', () => {
+  const anchors = [
+    {
+      entryId: 9,
+      toolCallId: 'call-x',
+      line: { label: 'Foreign', text: 'Foreign question' },
+    },
+  ]
+  shell.records = [
+    {
+      name: 'foreign',
+      version: 1,
+      loading: false,
+      extension: { provides: [{ point: 'ultimate.turnAnchors', use: () => anchors }] },
+    },
+  ]
+  shell.entries = [
+    user(1, 7, 'Shown input.'),
+    toolEntry(9, 9, [{ id: 'call-x', name: 'ask_user', arguments: {} }]),
+  ]
+  shell.rows = new Map([[1, { top: 40, height: 20 }]])
+  shell.cards = new Map([['9:call-x', { top: 30, height: 60 }]])
+  const html = render()
+  expect(html).toContain('Shown input.')
+  expect(html).not.toContain('Foreign question')
+})
+
+it('skips a question whose card is not in the view or has no height', () => {
+  questionStrip([asked(11, 'call-q', 7, { questions: [{ text: 'Blocking question?' }] })])
+  shell.entries = [
+    user(1, 7, 'Shown input.'),
+    toolEntry(2, 7, [{ id: 'call-q', name: 'ask_user', arguments: { text: 'Context' } }]),
+  ]
+  shell.rows = new Map([[1, { top: 40, height: 20 }]])
+  let html = render()
+  expect(html).toContain('Shown input.')
+  expect(html).not.toContain('Blocking question?')
+
+  shell.cards = new Map([['2:call-q', { top: 30, height: 0 }]])
+  html = render()
+  expect(html).toContain('Shown input.')
+  expect(html).not.toContain('Blocking question?')
+
+  shell.cards = new Map([['2:call-q', { top: 30, height: 60 }]])
+  shell.contentNil = true
+  expect(render()).not.toContain('data-ui="input-strip"')
+})
+
+it('changes the snapshot when another reached turn boundary wins', () => {
+  questionStrip([
+    asked(11, 'call-a', 7, { questions: [{ text: 'First question?' }] }),
+    asked(12, 'call-b', 7, { questions: [{ text: 'Second question?' }] }),
+  ])
+  shell.entries = [
+    user(1, 7, 'Shown input.'),
+    toolEntry(2, 7, [{ id: 'call-a', name: 'ask_user', arguments: {} }]),
+    toolEntry(4, 7, [{ id: 'call-b', name: 'ask_user', arguments: {} }]),
+  ]
+  shell.rows = new Map([[1, { top: 40, height: 20 }]])
+  render()
+  const shownInput = shell.snapshot?.()
+  shell.cards = new Map([['2:call-a', { top: 50, height: 60 }]])
+  const first = shell.snapshot?.()
+  shell.cards.set('4:call-b', { top: 60, height: 60 })
+  const second = shell.snapshot?.()
+  expect(new Set([shownInput, first, second]).size).toBe(3)
+})
+
+it('changes the snapshot when a later input reaches the reading line', () => {
+  shell.entries = [user(1, 7, 'First input.'), user(3, 7, 'Second input.')]
+  shell.rows = new Map([[1, { top: 40, height: 20 }]])
+  render()
+  const first = shell.snapshot?.()
+  shell.rows.set(3, { top: 60, height: 20 })
+  const second = shell.snapshot?.()
+  expect(second).not.toBe(first)
+})
+
+it('reveals a question card on a click and keeps showing the question', async () => {
+  questionStrip([asked(11, 'call-q', 7, { questions: [{ text: 'Blocking question?' }] })])
+  shell.entries = [
+    toolEntry(2, 7, [{ id: 'call-q', name: 'ask_user', arguments: { text: 'Context' } }]),
+  ]
+  shell.cards = new Map([['2:call-q', { top: 40, height: 60 }]])
+  let html = render()
+  expect(html).toContain('Blocking question?')
+  const click = shell.clicks.get('Jump to the input')
+  expect(click).toBeDefined()
+  await click?.()
+  expect(shell.emit).toHaveBeenCalledWith('ultimate:reveal-entry', {
+    conversationId: 7,
+    entryId: 2,
+    toolCallId: 'call-q',
+  })
+  html = render()
+  expect(html).toContain('Blocking question?')
 })
 
 it('filters a slot by phone and order bounds', () => {
