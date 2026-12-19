@@ -1,10 +1,10 @@
 ---
 id: ULT-179
 title: Show an unread mark on the standing agent row
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T18:57:37Z'
+updated_date: '2026-12-19T18:58:12Z'
 labels:
   - ui
   - sidebar
