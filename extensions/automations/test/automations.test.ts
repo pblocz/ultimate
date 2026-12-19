@@ -5,7 +5,7 @@ import { Metadata } from '@ultimate/server/metadata.ts'
 import { AutomationsApi } from '../api.ts'
 import type { ActionProvider, Automation, TriggerProvider } from '../types.ts'
 import { text } from '../types.ts'
-import { OldShape, fixture, until } from './fixture.ts'
+import { NullAnchor, OldShape, fixture, until } from './fixture.ts'
 import type { Fixture } from './fixture.ts'
 
 /** The inputs an automation left in a conversation, as a test reads them. */
@@ -349,6 +349,26 @@ it('never lets an automation set itself off with an event of its own run', async
   await until(async () => (await only(f)).runs.length === 2)
   expect((await only(f)).runs).toHaveLength(2)
   f.release()
+})
+
+it('fires an event from a conversation owned by a task with no automation id', async () => {
+  const f = await fixture()
+  const target = await scratch(f)
+  await f.action('create', {
+    name: 'Any event',
+    trigger: { kind: 'event', name: 'tester.happened' },
+    action: { kind: 'wake', to: [`#${target}`] },
+  })
+  const child = await f.opened.harness.commit(async (tx) => {
+    const anchor = await tx.createTask(NullAnchor, null, {
+      ownership: { kind: 'conversation' },
+      conversationId: f.opened.root.id,
+    })
+    return tx.createConversation({ ownership: { kind: 'task', taskId: anchor } })
+  }, context)
+  await f.emit('tester.happened', { conversation: child.id })
+  await until(async () => (await only(f)).runs.length === 1)
+  expect((await only(f)).runs[0]).toMatchObject({ outcome: 'done' })
 })
 
 it('pauses and deletes without ending a conversation action that is still going', async () => {

@@ -4,10 +4,11 @@ import type { ConversationId } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { AgentDoc } from '@earendil-works/pi-durable'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
-import { discoverAgents, hostDefault } from '@ultimate/lib/agents.ts'
+import { hostDefault } from '@ultimate/lib/agents.ts'
 import { Automations } from '../ledger.ts'
-import type { ActionProvider, Run, RunPatch } from '../types.ts'
+import type { ActionProvider } from '../types.ts'
 import { RunLabel, text as textOf } from '../types.ts'
+import { firstLine, profileOf, settle } from './run.ts'
 
 /** The task kind of one fire of a conversation action: it owns the conversation this fire made. */
 export const CONVERSATION_TASK = 'ultimate.automation-conversation'
@@ -21,29 +22,6 @@ const terminal = {
   outcome: { status: 'completed' as const, result: null },
 }
 const aborted = { status: 'terminal' as const, outcome: { status: 'aborted' as const } }
-
-/** Settle one run in `tx`; a run no longer kept changes nothing. */
-function settle(
-  state: { automations: Record<string, { runs: Run[] }> },
-  id: string,
-  runId: string,
-  patch: RunPatch,
-) {
-  const run = state.automations[id]?.runs.find((item) => item.id === runId)
-  if (!run) return
-  Object.assign(run, patch)
-  if (run.outcome !== 'running') run.finishedAt = Date.now()
-}
-
-/** The definition a run starts with, or undefined for a copy of the root agent. */
-async function profileOf(host: ExtensionHost, name: unknown) {
-  if (typeof name !== 'string' || !name.trim()) return undefined
-  const found = (await discoverAgents(host, host.modelRuntime)).definitions.find(
-    (definition) => definition.name === name,
-  )
-  if (!found) throw new Error(`Unknown agent: ${name}`)
-  return found
-}
 
 export function conversationAction(host: ExtensionHost) {
   const RunTask = defineTask<
@@ -218,8 +196,4 @@ export function conversationAction(host: ExtensionHost) {
     // Pause and delete leave this run alone: it is a conversation, not a command of ours.
   }
   return { provider, RunTask }
-}
-
-function firstLine(answer: string) {
-  return answer.trim().split('\n')[0].slice(0, 200)
 }

@@ -23,7 +23,6 @@ import {
   wordsFor,
 } from './registry.ts'
 import type { Kinds } from './registry.ts'
-import { CONVERSATION_TASK } from './providers/conversation.ts'
 import type {
   ActionProvider,
   Args,
@@ -287,13 +286,10 @@ export function engine(host: ExtensionHost) {
     for (const id of ids) {
       const creator = (await tx.conversation(id as ConversationId))?.owner
       if (!creator) continue
-      const task = await tx.task(creator.taskId)
-      if (
-        task?.kind !== CONVERSATION_TASK ||
-        (task.input as { automationId?: string }).automationId !== record.id
-      )
-        continue
-      // The conversation action's run is this automation's own; a command action has no conversation.
+      const task = (await tx.task(creator.taskId))!
+      const input = task.input as { automationId?: string } | null
+      if (input?.automationId !== record.id) continue
+      // A run task's input names its automation: the conversation is this automation's own.
       return true
     }
     return false
