@@ -1,10 +1,10 @@
 ---
 id: ULT-178
 title: Show remote projects in the projects rail
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T17:35:40Z'
+updated_date: '2026-12-19T17:38:37Z'
 labels:
   - ui
 dependencies: []
@@ -20,6 +20,25 @@ User's words: "Let's create a task to extend the rails for projects with remote 
 Today the rail lists only the projects of the same machine. The `projects` extension's `list` action calls `host.projects()`, which reads the folders and lock files under `~/.ultimate/projects` (`server/project.ts`, `projects()`). Each Docker container has its own `~/.ultimate`, so a container's rail shows only its own project. A remote Ultimate is reachable by URL, and the rail's link rule already builds a link to the page's host on a project's port, but there is no setting or action that adds a remote project to the rail.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The list returns every running local project first, in its current order, then each valid remote project from the user setting `remoteProjects` in setting order, with its configured name, URL origin and remote marker; local rows carry neither the remote nor the offline marker. Check: one fast test in `extensions/projects/` with a fake host and a temporary user home whose `settings.json` holds two remote entries: the local rows come first unchanged, then the two remote rows in setting order with `remote: true`, their configured names and origins, and neither is current; rewriting `settings.json` to a third entry and calling `list` again shows the new row without a restart.
+- [ ] #2 Only valid entries from user settings add remote rows, and an invalid entry reports one notice naming its value, once while the server runs. A missing or unparseable settings file, a non-object `remoteProjects`, and any `remoteProjects` in project settings add no remote rows; a blank project name and a value that is not an `http:` or `https:` URL are skipped with that notice; valid entries remain. Check: one fast test in `extensions/projects/` with temporary settings files, a fake host and a fake notice collector: each bad source or entry adds no row, the valid entry appears, a second list call reports no second notice, and the local list still returns.
+- [ ] #3 A remote entry whose URL origin repeats a running local project's origin or an earlier remote entry is skipped, and the first valid entry stays. Check: one fast test in `extensions/projects/` with a local project and two remote entries sharing origins: only the first valid entry for each origin appears.
+- [ ] #4 For each remote project, the local server posts to `<origin>/api/extensions/status/actions/status` with `Origin: <origin>`, `Content-Type: application/json` and body `{ "args": {} }`, and `busy` and `questions.count` from the answer become the row's live state. Check: one fast test in `extensions/projects/` with a fake fetch: the request URL, method, headers and body are as stated, and an answer `{ busy: 2, questions: { count: 1 } }` gives a row with `busy: 2` and `waiting: 1`.
+- [ ] #5 A remote project whose status read fails or does not answer in time is still listed with an offline marker and no live state; the local rows still return and the next list call asks it again. Check: one fast test in `extensions/projects/` with a fake fetch and an injected aborted timeout, covering a timeout, a 403 refusal and a 200 answer without a usable `busy`: each remote row has `offline: true` and no busy or waiting, the local row is unchanged, and a second list call makes a second status request for each.
+- [ ] #6 The local link rule does not change: no link for the current project, an other local project links to its loopback URL on a loopback page, and on another page it links to the page's host and that project's port. Check: the existing fast tests for the local link rule pass unchanged on the base revision and after the change.
+- [ ] #7 A remote project links to its configured URL from every page: from a loopback page and from a page on another host it gives the configured URL origin plus `/`. Check: one fast test in `extensions/projects/`: a remote project at `https://laptop.tailnet:8443` gives `https://laptop.tailnet:8443/` from a loopback page and from a page on `192.0.2.10`, and a remote project at `https://metrics.example.com` gives `https://metrics.example.com/`.
+- [ ] #8 The rail shows local and remote rows in one flat list, with the local projects first and configured remote projects after them; a remote row shows its configured name and, on the second line, `host:port` or `host` when the URL has no explicit port, with `offline · ` before an offline address. One local project and one remote project show the rail with both rows, and the current local row stays the only current row with its brand bar. Check: one fast render test in `extensions/projects/` with a two-row list and a mixed list: both rows appear for the two-row case, the mixed order is local first then remote, the second-line text matches, and only the local current row has `aria-current` and the brand bar.
+- [ ] #9 A waiting remote row shows the amber ring and waiting count, a working remote row shows the glow, an offline remote row has a transparent dashed swatch and keeps its link, and the footer's waiting and working totals include remote rows. Check: one fast render test in `extensions/projects/` with a mixed list containing a waiting remote, a working remote and an offline remote: the existing ring, count, glow and dashed-swatch classes, the kept link, and the footer numbers are as stated, and no remote row has `aria-current`.
+- [ ] #10 The phone's Projects column shows the same flat rows and appears with one local project and one remote project. Remote rows follow local rows with their configured name, address, waiting count or working dot, and `offline · ` before an offline address; the current local row keeps `this tab` and no link, and every remote row keeps its link. Check: one fast render test in `extensions/projects/` with a two-row list and a mixed list containing working, waiting and offline remote rows: the column appears for the two-row case, the row order, names, addresses, state text and classes, current row's `aria-current` and missing link, and each remote link are as stated.
+- [ ] #11 The picker lists remote projects with local ones, filtered by name, shows each remote address in place of `:port` with `offline · ` when offline, and opens a remote project's configured URL in this tab and in a new tab. Check: one fast test in `extensions/projects/`: the picker renders a mixed list and its remote entry text includes the address and offline prefix, and choosing a remote entry assigns the configured URL in this tab and opens it in a new tab.
+- [ ] #12 The rail, phone Projects column and picker match the approved mock for local and remote rows in the open, collapsed and offline states. Check: screenshots recorded in the task notes before submission, from a running server built from the branch's worktree with a temporary user home holding local projects and remote entries plus a small stub HTTP server for a remote that answers `status` and one that does not, at desktop width for the open and collapsed rail and at phone width 390 px for the Projects column, show the configured names, second-line addresses, waiting ring and count, working glow, offline dashed swatch and `offline · ` prefix, with the existing row sizes and rail widths.
+- [ ] #13 The settings and projects documentation explains `remoteProjects` and the remote rows: `docs/settings.md` lists the key in the user-only list with the reason that a repository must not choose network destinations, its flat shape, its URL rule, its empty default and that changes apply without restart; `extensions/projects/README.md` updates its opening line, its "rows in the order of `host.projects()`" sentence and its "two or more" sentence for local plus remote rows, and describes the flat remote rows, the link rule, the offline row, the status read and the requirement that the remote URL is in that instance's `remoteAccess.origins`. Check: read both documents; each named point appears.
+- [ ] #14 The actions and root documentation record the narrow remote status read and its reason: `docs/extensions/actions.md` widens its loopback-only exception to a server read of another instance's `status` at a URL admitted by that instance's `remoteAccess.origins`, and the root `README.md` replaces its blanket statement that Ultimate does not read another running instance with this narrow read while still excluding codemode reads and project messages. Check: read both documents; each named point appears.
+- [ ] #15 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -27,6 +46,86 @@ Today the rail lists only the projects of the same machine. The `projects` exten
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The projects rail, the phone's Projects column and the "Go to project…" picker list only the running Ultimate instances that share this machine's `~/.ultimate/projects` folder (`host.projects()`). Each Docker stack has its own user home, so a stack's rail shows only its own project. When two projects run in separate Docker stacks, no rail shows the other project, and there is no setting or control that adds a remote project.
+
+**Why:** The user's words: "Let's create a task to extend the rails for projects with remote projects. We have two projects here in docker and would like a way to connect them". Success: each stack's rail lists its local projects and the remote projects the user has configured, and one click opens a remote project.
+
+### Outcome
+
+The rail, the phone's Projects column and the "Go to project…" picker list every running local project and every project named in the user setting `remoteProjects`, in one flat list. Each remote row shows its configured name, opens its configured URL, and shows live state from that remote's `status` action. A remote project that does not answer stays in the list with an offline mark.
+
+### Approach
+
+The `projects` extension keeps ownership. Its `list` action returns the running local projects as today, then reads `remoteProjects` from `~/.ultimate/settings.json` and appends one row for each valid entry. The setting is a flat object from project name to URL, for example `{"assist": "https://host:8443"}`. Entries keep setting order. A value that is not an object counts as unset; a missing or unreadable settings file counts as unset too. An entry with a blank name or a value that is not an `http:` or `https:` URL is skipped and reports one notice naming the invalid value, once while the server runs; valid entries remain. A remote entry whose URL origin repeats a running local project's origin or an earlier remote entry is skipped. A valid URL is normalized to its origin. Project settings are never read for this key, so a repository cannot add network destinations. There is no new screen for adding or removing entries.
+
+`RunningProject` in `refs.ts` gains `remote?: true` for a configured remote row and `offline?: true` when its status read got no usable answer; local rows do not set either. The rail and phone column keep their existing rule that shows them only with two or more projects, and the count includes local and remote rows: one local project and one configured remote project show both surfaces, and a configured offline remote still counts.
+
+For each remote entry, the local server posts to `<origin>/api/extensions/status/actions/status` with `Origin: <origin>`, `Content-Type: application/json` and body `{ "args": {} }`, and gives it 1.5 seconds. `busy` and `questions.count` from the answer become the row's live state, as for another local instance. The remote instance must admit its own origin in `remoteAccess.origins`; otherwise the read is refused and the row shows offline. A failed or timed-out read, a refusal such as 403, or an answer without a usable `busy` marks that remote row offline and leaves its link in place. It does not delay or remove the local rows, and the next poll asks again. All remote reads run concurrently.
+
+The existing link rule stays as it is for local projects. For a remote project, the link is the configured URL origin plus `/` from every page, whether the page is on loopback or on another host. A remote row uses the existing opening state and bar and is never the current project.
+
+The look is a flat list with local projects first and configured remote projects after them, without machine labels or groups. A remote row uses the sidebar's colour rule for its configured name and the existing waiting ring, count and working glow. An offline remote row has a transparent dashed swatch, `offline · ` before its address, and keeps its link. On the open rail's second line, local rows keep `:port`; remote rows show `host:port`, or `host` when the URL has no explicit port. The phone's Projects column and the picker show the same rows, with the remote address in place of `:port` and `offline · ` when offline. The rail footer's waiting and working totals include remote rows. The mock below shows the intended look; it is a mock, not the built feature. The desktop image also contains the phone column; the phone image is at 390 px.
+
+![Mock: open rail, collapsed rail and phone Projects column with remote projects](../assets/ULT-178/mock-rail-desktop.png)
+
+![Mock: phone Projects column at 390 px with remote projects](../assets/ULT-178/mock-phone.png)
+
+Reuse: the existing `projects` row components and poll; the existing `status` action shape; the existing sidebar colour rule; `readSettings` from `lib/settings.ts`; and the existing opening state. No new extension, dependency or stylesheet rule is added, and no `lib/remote.ts` peer layer is copied.
+
+Documentation: `docs/settings.md` documents `remoteProjects`; `extensions/projects/README.md` describes the remote rows, links, offline rows, the two-or-more count, and the status read; `docs/extensions/actions.md` records the narrow server read of another instance's `status`; and the root `README.md` replaces its blanket statement that Ultimate does not read another running instance with this narrow read and the features it still excludes.
+
+### Scope
+
+**Size:** one branch, `extensions/projects` and three documentation files. The work stays in one module; tests and documentation do not add a module. No split is needed.
+
+**Non-goals:**
+- Do not add machine groups, machine labels or a setting shape with machine names. The user may ask for that later.
+- Do not discover all projects on a remote machine (`projects/list { local: true }`). Only configured entries appear.
+- Do not add controls to add, edit or remove remote projects. The user setting is the only configuration.
+- Do not add upstream's other cross-machine features: codemode `{ project }` reads, project messages, update or launcher forwarding, or a shared `lib/remote.ts`. Full cross-instance communication stays deferred in `plans/cross-instance-communication.md`.
+- Do not add Tailscale ports or a port registry; links use the configured URL.
+- Do not change local project discovery, local status reads, or the link rule for local projects.
+- Do not change the `status` action or another extension's actions; this task only reads `status`.
+- Do not add new CSS, and do not change the rail, row or phone widths.
+
+**Files:**
+- `extensions/projects/`: the server list and setting read, the status read, the link rule, the rail, the phone Projects column, the picker, `README.md`, and tests.
+- `docs/settings.md`: the `remoteProjects` key, in the user-only list with its reason.
+- `docs/extensions/actions.md`: the narrow remote `status` read; the file currently permits only a loopback read of another local instance's `status`.
+- `README.md`: the narrow remote read statement.
+
+**Related tasks:**
+- ULT-135 Port the upstream projects rail to React: built the rail and picker and left other machines out.
+- ULT-150 Add a direct way to see and switch projects on a phone: built the Projects column, which shares the same list and shows remote rows.
+
+No milestone change: the existing milestones do not fit the projects list.
+
+### Decisions
+
+1. The existing local project list stays and configured remote projects are added; both work together. Remote projects are configured one by one, each with its own name, and the list stays flat for now with no machine groups; grouping can come later. [user]
+2. Configuration is a flat user setting in `~/.ultimate/settings.json`, each key a project name and each value its URL. There is no add or remove screen, and the name is explicit rather than `remotes` to avoid confusion with other remote settings. Draft key: `remoteProjects`. [user]
+3. Remote rows show live state from the remote's `status` action. The local server posts to the remote URL's `/api/extensions/status/actions/status` with that URL's origin as `Origin`, waits at most 1.5 seconds, and reads `busy` and `questions.count`. A remote that does not answer stays listed with an offline mark and keeps its link. The README, `docs/extensions/actions.md` and settings docs record this narrow allowed read, and the remote URL must be in that instance's `remoteAccess.origins`. [user]
+4. The task stays on the projects list. It does not bring back upstream's codemode reads, project messages, update or launcher forwarding. [user, by choosing the projects list scope]
+5. An invalid `remoteProjects` entry is skipped with one notice naming the invalid value, once while the server runs, and valid entries remain. [user]
+
+### Choices I made
+
+- The setting key is `remoteProjects`, a flat object with project names as keys and URL strings as values. The key is explicit to match the user's request.
+- Local running projects come first in their current order; configured remote projects follow in setting order.
+- Only user settings are read for `remoteProjects`; trusted project settings never add remote rows. A repository must not choose network destinations for the rail.
+- A remote entry whose URL origin repeats a running local project's origin or an earlier remote entry is skipped, and the first valid entry stays. Row keys stay unique and one destination appears once.
+- The status read uses a 1.5 second limit per remote, runs concurrently for all remote entries, and has no long-lived cache: an unanswered remote is marked offline for that poll and asked again on the next poll. This matches the existing local other-instance read behavior.
+- The configured URL is treated as the remote project's address; no path is kept, and the link opens the URL origin plus `/`. This matches how Ultimate serves a project at the root of its origin.
+- The same flat list feeds the rail, the phone's Projects column and the picker, because all three read the existing `list` action. Remote rows appear in all three surfaces.
+- Open rows show `:port` for local projects and `host:port` for remote projects, with `host` alone when the URL has no explicit port. A leading `offline · ` marks an offline remote in the second line and title. This makes the destination clear without a new label or column.
+- No new CSS is added; row styles, rail widths and opening behavior stay as today.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -165,4 +264,26 @@ Findings and results:
 Final criteria check: every criterion has one evidence kind and can be proved before submission; there is no post-landing check. Changed behavior criteria name tests that fail before the change and pass after it; criterion 6 is the regression check for unchanged local links and passes before and after when run unchanged on the base revision; criterion 12 is the observation against the approved mock; criteria 13 and 14 are documentation observations. No e2e test is planned; fast tests cover the logic.
 
 Documentation check: `docs/settings.md` holds the `remoteProjects` key, its user-only rule and reason, shape, URL rule, default and live application (criterion 13). `docs/extensions/actions.md` holds the widened narrow remote `status` read exception and reason; root `README.md` holds the narrow exception and what stays excluded (criterion 14). `extensions/projects/README.md` holds the remote rows, links, offline state, two-or-more count and status read (criterion 13). `extensions/status/README.md` already states the remote call and `remoteAccess.origins` requirement, so it needs no edit. `plans/cross-instance-communication.md` in the outer repository stays deferred and is not changed by this task.
+
+Approved by the user on 2026-12-19 in #324186. Draft: "Draft 1 (unapproved), #324186".
+
+Rejected: machine-grouped rows and upstream's nested `remotes` setting shape: the user wants a flat list of configured remote projects now and may add groups later.
+Rejected: discovering every project on a remote machine through `projects/list { local: true }`: one proxied URL maps to one project in this setup, and the user chose configured entries.
+Rejected: UI controls to add and remove remote projects: the user chose a flat user setting.
+Rejected: the `remotes` setting name: the user asked for an explicit name to avoid confusion with other remote settings; the key is `remoteProjects`.
+Rejected: no live state for remote rows: the user chose live state from the remote `status` action.
+Rejected: skipping invalid entries silently: the user chose one notice naming the invalid value.
+Rejected: bringing back upstream's codemode reads, project messages, update or launcher forwarding: the scope stays the projects list and the full cross-instance plan stays deferred.
+
+Refinement review outcome (full report in the Draft 1 note):
+- Two-or-more threshold: Fixed. Approach, criteria 8 and 10 test one local plus one remote; criterion 13 names the projects README sentence. Answered by the user's two-stack case and the existing list-length check.
+- Row markers: Fixed. Approach names `RunningProject` fields `remote?: true` and `offline?: true`; criteria 1 and 5 assert them.
+- Refused read and answer without usable `busy`: Fixed. Approach and criterion 5 cover timeout, 403 refusal and a 200 answer without usable `busy`.
+- Missing or unparseable settings file: Fixed. Approach and criterion 2 treat both as unset.
+- Silent skip of an invalid entry: User decision (message 3216). Decisions 5, Approach and criterion 2 record one notice for the invalid value, once while the server runs.
+- Duplicate row keys: Fixed. Choices and criterion 3 skip a remote entry whose origin repeats a local project or an earlier remote entry.
+- Settings changes without restart: Fixed. Criterion 1 rewrites settings.json and calls list again.
+- Screenshot rig and location: Fixed. Criterion 12 uses a stub HTTP server that answers status and one that does not, and records screenshots in task notes before submission.
+- Documentation gaps: Fixed in criteria 13 and 14. No change to `extensions/status/README.md`, which already states the remote status call and the `remoteAccess.origins` requirement.
+- Too much: Fixed. Criterion 6 stays only as the local link regression guard; duplicate Choices bullets removed; criterion 9 names existing classes; no machine-label assertions remain in the render criteria.
 <!-- SECTION:NOTES:END -->
