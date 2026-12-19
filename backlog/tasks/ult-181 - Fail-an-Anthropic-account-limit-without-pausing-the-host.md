@@ -4,7 +4,7 @@ title: Fail an Anthropic account limit without pausing the host
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:51:13Z'
-updated_date: '2026-12-19T21:11:30Z'
+updated_date: '2026-12-19T21:11:47Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -267,6 +267,24 @@ Landing audit #336223 checked c0266ac: passed.
 - Criterion 7: met. Commit c0266ac73 adds a paragraph to the Rate limits section of extensions/pause/README.md. It names the rejected anthropic-ratelimit-unified-*-status header and the enforced_spend_limit_reached code, and states the run fails at once without a retry or pause.
 - Criterion 8: met. Commit c0266ac73 extends the server/tool-arguments.ts entry in docs/pi-upstream.md. It names the appended (Anthropic account quota exceeded) phrase, the rejected-header and spend-cap trigger, and the condition to drop the wording. The commit states node scripts/pi-upstream.ts reports 18 couplings checked.
 - Criterion 9: met. The task notes hold 'Review, #336136, range 79f897922..c0266ac73: APPROVED' with no findings, and c0266ac73 is the submitted tip. No commit follows the reviewed tip and no P0 to P2 finding is open.
+
+---
+
+author: landing-audit
+created: 2026-12-19T21:11:47Z
+
+---
+
+Landing audit #336223 checked 68619c4: passed.
+- Criterion 1: met. Audit #336223 checked c0266ac. git diff c0266ac..68619c419 shows only line wrapping in the account-quota test in test/tool-arguments.test.ts, so the checked test and its evidence did not change.
+- Criterion 2: met. Audit #336223 checked c0266ac. git diff c0266ac..68619c419 shows no change to the spend-cap test in test/tool-arguments.test.ts, so the earlier verdict holds.
+- Criterion 3: met. Audit #336223 checked c0266ac. git diff c0266ac..68619c419 rewraps two entries of the negative-case table in test/tool-arguments.test.ts without changing their response, message or retryability values, so the earlier verdict holds.
+- Criterion 4: met. Audit #336223 checked c0266ac. git diff c0266ac..68619c419 only changes the import formatting in test/tool-arguments.test.ts, not the onResponse regression test, so the earlier verdict holds.
+- Criterion 5: met. Audit #336223 checked c0266ac. git diff c0266ac..68619c419 only rewraps the fixture signature and the until call in extensions/pause/test/pause.test.ts, so the earlier verdict holds.
+- Criterion 6: met. Audit #336223 checked c0266ac. git diff c0266ac..68619c419 only rewraps the scanSubmissions call in extensions/watchdog/test/watchdog.test.ts, so the earlier verdict holds.
+- Criterion 7: met. Audit #336223 checked c0266ac. extensions/pause/README.md is not in the diff from c0266ac to 68619c419, so the earlier verdict holds.
+- Criterion 8: met. Audit #336223 checked c0266ac. docs/pi-upstream.md is not in the diff from c0266ac to 68619c419, so the earlier verdict holds.
+- Criterion 9: met. The task notes hold 'Review, #336136, range 79f897922..c0266ac73: APPROVED' and 'Review follow-up, #336136, range c0266ac73..68619c419: APPROVED', both with no findings. The reviewed ranges end at the submitted tip 68619c419, and no P0 to P2 finding is open.
 
 ---
 <!-- COMMENTS:END -->
