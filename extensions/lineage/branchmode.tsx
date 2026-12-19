@@ -1,6 +1,6 @@
 /**
- * The Branch mode of @ultimate's composer: Enter starts a coordinator branch with the draft as the user's first input
- * and opens it, without @ultimate's turn. The folder, model, and thinking choices apply to this draft only.
+ * The Branch mode of a standing agent's composer: Enter starts a coordinator branch with the draft as the user's first
+ * input and opens it, without the agent's turn. The folder, model, and thinking choices apply to this draft only.
  */
 import { ChevronDownIcon, FolderIcon, GitBranchPlusIcon, TriangleAlertIcon } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
@@ -19,12 +19,14 @@ import {
   useAction,
   useComposerMode,
   useConversation,
+  useDocOf,
   useModels,
   useUltimate,
 } from '@/sdk'
 import type { ComposerMode } from '@/sdk'
 import type { ModelTarget } from '@ultimate/ext/models/ui.tsx'
-import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
+import type { Definition } from '@ultimate/ext/subagents/refs.ts'
+import { DefinitionsAction, ProfileDoc, StandingDoc } from '@ultimate/ext/subagents/ui.tsx'
 import { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './ui.tsx'
 import type { BranchChoices } from './ui.tsx'
 
@@ -69,12 +71,45 @@ function useFolderChoice(conversation: number | undefined, refresh: boolean) {
   return { settings, folders, error, selected }
 }
 
+/**
+ * Whether `definition` gives its agent the `branch` tool: it names the tool in `tools`, in `deferredTools` or in an
+ * overlay's `addTools`, and does not list it in `denyTools`.
+ */
+export function hasBranchTool(
+  definition: Pick<Definition, 'tools' | 'deferredTools' | 'addTools' | 'denyTools'> | undefined,
+) {
+  return (
+    definition !== undefined &&
+    !definition.denyTools?.includes('branch') &&
+    (definition.tools?.includes('branch') === true ||
+      definition.deferredTools?.includes('branch') === true ||
+      definition.addTools?.includes('branch') === true)
+  )
+}
+
+/**
+ * Whether the composer of `conversation` belongs to a standing agent whose definition has the `branch` tool. The
+ * definitions read runs only for a standing agent, and no Branch mode is offered until it answers.
+ */
+function useHasBranchTool(conversation: number | undefined): conversation is number {
+  const standing = useDocOf(1, StandingDoc)
+  const agents: readonly (number | undefined)[] = Object.values(standing ?? {})
+  const isStanding = agents.includes(conversation)
+  const profile = useDocOf(isStanding ? conversation : undefined, ProfileDoc)
+  const { data } = useAction(DefinitionsAction, null, {
+    enabled: isStanding,
+    onError: () => {}, // A failed read hides Branch mode; the composer shows no notice for it.
+  })
+  const definition = data?.definitions.find((item) => item.name === profile?.definition)
+  return isStanding && hasBranchTool(definition)
+}
+
 /** The folder for this draft, beside the model controls. */
 export function BranchFolderPicker() {
   const conversation = useConversation((view) => view.id)
-  const coordinator = useCoordinator()
+  const allowed = useHasBranchTool(conversation)
   const mode = useComposerMode(conversation)
-  const on = conversation !== undefined && conversation === coordinator?.id && mode === branchMode
+  const on = allowed && mode === branchMode
   const { settings, folders, error, selected } = useFolderChoice(conversation, on)
   if (!on || (!error && (!folders || folders.length < 2))) return null
   const label = error?.message ?? selected?.name ?? folders?.[0]?.name
@@ -125,7 +160,7 @@ export function BranchFolderPicker() {
   )
 }
 
-/** Branch, in @ultimate's own composer only. */
+/** Branch, in the composer of a standing agent whose definition has the `branch` tool. */
 export function useBranchMode({
   conversation,
   dock,
@@ -133,14 +168,14 @@ export function useBranchMode({
   conversation: number | undefined
   dock: boolean
 }): ComposerMode | undefined {
-  const coordinator = useCoordinator()
+  const allowed = useHasBranchTool(conversation)
   const on = useComposerMode(conversation) === branchMode
   // The toolbar owns the folder read. Send uses the same snapshot as the picker.
   const { settings, selected } = useFolderChoice(conversation, false)
   const defaults = useDefaults(settings, on)
   const models = useModels()
   const { switchConversation } = useUltimate()
-  if (conversation === undefined || conversation !== coordinator?.id || dock) return undefined
+  if (!allowed || dock) return undefined
   const ref = defaults.data?.model
   const model = models?.models.find(
     (candidate) => candidate.provider === ref?.provider && candidate.id === ref.modelId,
