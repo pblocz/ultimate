@@ -149,12 +149,14 @@ Talk to `@ultimate` in its own conversation (its row in the sidebar header; on p
 top-bar button). It is the standing
 orchestrator, not a coding worker. Model-facing text names standing senders `#12 (@ultimate)`, user replies `user`.
 
-`branch { prompt, title?, family?, path?, isolated?, images?, settings? }` (deferred; offered to definitions that
-name it) starts a
+`branch { prompt, title?, family?, path?, isolated?, images?, starter?, settings? }` (deferred; offered to definitions
+that name it) starts a
 lineage branch from the explicit root, else the caller's tree root, else the only root, and sends the prompt as a
-`reply: false` first message; it returns the branch and message ids. `title` (one line, at most 60 characters) names it
+`reply: false` first message; it returns the branch and message ids. It records its caller as the branch's starter,
+unless `starter` names a standing agent by its `@name`; only a standing agent can be named. `title` (one line, at most
+60 characters) names it
 until its summary does. The branch runs the `coordinator` definition (instructions, pinned model and thinking when its
-provider has a login, else the default model) with the caller's tools, labelled `coordinator`, and its caller is
+provider has a login, else the default model) with the caller's tools, labelled `coordinator`, and its starter is
 recorded in `board.started`. Omit `isolated` to isolate the branch when the folder can be isolated, as the coordinator
 definition asks; `true` requires a worktree and fails without one; `false` uses the shared folder. `path` names the
 folder the branch works in, relative to the project root (see `extensions/lineage/README.md`). The result says
