@@ -4,7 +4,7 @@ title: Sort the Backlog board newest first by default
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:00:15Z'
-updated_date: '2026-12-19T16:35:10Z'
+updated_date: '2026-12-19T16:36:08Z'
 labels:
   - ui
   - ledger
@@ -244,3 +244,27 @@ Decisions: none
 
 Criterion 11: Met. Review #325819 covers tip b4f8f2f4bb0b87c4ebedf1fc8d9b29d7d80f9610 and is APPROVED. It found no P0 to P2 findings. The three P3 findings have their dispositions above.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T16:36:08Z
+
+---
+
+Landing audit #325916 checked b4f8f2f: passed.
+- Criterion 1: met. The fast test 'offers a Sort tasks choice after the milestone filter, starting on Newest first' asserts the select starts at 'newest', its two options are Newest first and Oldest first, and its rendered position is after the Milestone filter and before the task count. The commit message records it passing at b4f8f2f.
+- Criterion 2: met. The fast test 'lists each column by last change date on a first open' uses datedTasks() whose dates differ from the ledger order and asserts the most recently changed card first in each column. The commit message and the notes record it passing at b4f8f2f.
+- Criterion 3: met. The fast test 'reverses every column when Oldest first is chosen' uses the same dated board and asserts the least recently changed card first in each column. The commit message and the notes record it passing at b4f8f2f.
+- Criterion 4: met. The fast test 'keeps a column that shows all its cards expanded when the sort changes' clicks 'show 2 more', chooses Oldest first, and asserts all 8 cards stay and no 'show N more' button remains. It passed at b4f8f2f.
+- Criterion 5: met. The fast test 'sorts a task without a last change date by its creation date' places a task with updatedAt null and createdAt between two other tasks' dates and asserts it sits between them in both directions. It passed at b4f8f2f.
+- Criterion 6: met. The fast test in extensions/backlog/test/server.test.ts scripts a list of two tasks, one changed and one with updatedAt null, and asserts the board action returns createdAt and updatedAt for both. It passed at b4f8f2f.
+- Criterion 7: met. The fast test 'keeps the chosen sort after the surface closes and opens again' clears the component slots and refs while it keeps the stored UI state, then asserts the new render reads Oldest first and keeps the oldest-first order.
+- Criterion 8: met. The fast test 'applies the filter, the six-card limit and show N more after the chosen order' uses a filter word, dates that differ from the ledger order, and Oldest first, then asserts the first six matching tasks oldest first and the rest after 'show 2 more'.
+- Criterion 9: met. The notes name the built board screenshots built-board-desktop.png and built-board-phone.png, attached in assets/ULT-175/. Both files exist. The desktop image shows the Sort tasks select after the milestone choice and before the task count; the phone image shows it wrapped beside the milestone choice with the count on the next line, as in board-sort-desktop.png and board-sort-phone.png.
+- Criterion 10: met. extensions/backlog/README.md adds a Sort bullet in the board section with the place in the filter row, Newest first on first open, the order by last change date with the creation date as fallback, and the choice staying after the surface closes. Its `board` action description now lists the creation date and the last change date, or null for a task that never changed.
+- Criterion 11: met. The Review section 'Review, #325819, range 90075af..b4f8f2f' covers the submitted tip b4f8f2f and is APPROVED. It found no P0 to P2 findings. The three P3 findings have dispositions: two marked fixed in the task notes and one marked no change with a reason.
+
+---
+<!-- COMMENTS:END -->
