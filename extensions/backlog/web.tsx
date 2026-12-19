@@ -1215,7 +1215,7 @@ function DetailView({
           )}
           {task.subtasks.length > 0 && (
             <DetailSection title="Subtasks">
-              <p className="font-mono text-[12px] wrap-anywhere">{task.subtasks.join(', ')}</p>
+              <DetailText text={task.subtasks.map((subtask) => subtask.id).join(', ')} />
             </DetailSection>
           )}
         </div>

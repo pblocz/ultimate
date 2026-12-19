@@ -37,7 +37,8 @@ export type TaskDetail = TaskSummary & {
   comments: TaskComment[]
   finalSummary: string | null
   dependencies: string[]
-  subtasks: string[]
+  /** Each subtask as the Backlog CLI returns it: its ID and its title. */
+  subtasks: { id: string; title: string }[]
 }
 
 /**

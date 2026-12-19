@@ -22,6 +22,8 @@ The Start branch control of a card sits in its ID row, after the priority. It op
 
 A task ID written in a message, such as `ULT-15` or `ULT-2.1`, shows as a chip with that task's first label, its title and its ID. It works in running text and as inline code, since both a person and an agent write the ID that way. Select the chip to open the task on the Backlog surface. An ID the ledger does not hold stays its plain text, and a code span that holds anything besides an ID keeps its code. The chip reads the board, so it follows a retitled task within a minute.
 
+The Subtasks section of a task detail shows each subtask as the same chip, in one comma-separated line. Select a chip there to open that subtask on the Backlog surface. A subtask the board does not hold stays its plain ID.
+
 The Ultimate host needs the `backlog` executable and an existing ledger. The default ledger is `backlog/` in the project. To use a different ledger, set `backlog.root` in the trusted project's `.ultimate/settings.json`. Use an absolute path or a path relative to the project. Point it to the Backlog.md `backlog/` directory that contains `config.yml`.
 
 ```json
@@ -36,7 +38,7 @@ A card shows the type its task holds in the ledger, as a tinted chip beside the 
 
 ## A card's marks
 
-A card shows the number of tasks it groups and how many of the tasks it waits on are Done. The marks sit after the acceptance criteria count and before the milestone, in the row's own size and colour. The subtask mark counts every board task that names this task as its parent. The dependency mark reads the dependencies whose task holds the ledger's last configured status, the status a close moves a task to. A task with neither shows no mark. The detail view header shows the same marks; its Dependencies and Subtasks sections stay as they are.
+A card shows the number of tasks it groups and how many of the tasks it waits on are Done. The marks sit after the acceptance criteria count and before the milestone, in the row's own size and colour. The subtask mark counts every board task that names this task as its parent. The dependency mark reads the dependencies whose task holds the ledger's last configured status, the status a close moves a task to. A task with neither shows no mark. The detail view header shows the same marks. Its Dependencies section stays plain IDs, and its Subtasks section shows each subtask as the task chip.
 
 The board read counts both relations from its one `backlog task list --json` call, so a card adds no CLI call. A task the list does not hold, such as an archived one, counts as neither a subtask nor a Done dependency.
 
