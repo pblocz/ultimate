@@ -4,7 +4,7 @@ title: The Subtasks section of a task detail shows [object Object]
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:01:11Z'
-updated_date: '2026-12-19T16:50:13Z'
+updated_date: '2026-12-19T17:02:44Z'
 labels:
   - ui
   - ledger
@@ -213,4 +213,19 @@ The user corrected Draft 1 in message 3176: the task IDs in the Description of a
 Refinement review outcome for Draft 2: criterion 1 now asserts the subtask IDs passed to the expansion, because the web suite mocks the message renderer and cannot draw a chip; criteria 4 and 5 observe the chips and the selection in the running app, and the existing expansion tests cover the chip renderer. Criterion 6 requires the README update (it says the Subtasks section stays as it is today). A subtask that the board does not hold stays its plain ID (Outcome, non-goals and a choice). For Draft 1, the guard tests passed before the change as the draft stated.
 
 Approved visuals attached: subtasks.png (desktop, dark) and subtasks-phone.png (390 px, dark).
+
+### Implementation evidence
+
+- Criterion 1: `extensions/backlog/test/web/board.test.ts`, test "shows each subtask by its ID through the task ID expansion, in one comma-separated line". At e0cb6dc90 before the change it failed: the Subtasks section read `[object Object], [object Object], [object Object]`. At 944023f2a it passed: the view holds `ULT-151.1, ULT-151.2, ULT-151.3` and no `[object Object]`.
+- Criterion 2: `extensions/backlog/test/web/board.test.ts`, test "shows no Subtasks section for a task with no subtasks". Passed before the change and after it.
+- Criterion 3: `extensions/backlog/test/server.test.ts`, test "returns each subtask with its ID and title, as the CLI gives it". Passed before the change and after it; the action passes the CLI subtask objects through unchanged.
+- Criterion 4: In a scratch server from this worktree with the branch code, ULT-151's task detail shows the Subtasks section with three task chips, each with the label `cleanup`, its title and its ID, separated by commas and wrapped at the card width as the approved mock shows. The chips use the same task ID expansion and computed style as a task ID in the Description section. Screenshot: [subtasks-branch.png](../assets/ULT-176/subtasks-branch.png). Phone (390 px): [subtasks-branch-phone.png](../assets/ULT-176/subtasks-branch-phone.png). Compare with [subtasks.png](../assets/ULT-176/subtasks.png).
+- Criterion 5: In the same run, selecting the ULT-151.1 chip opened the task detail of ULT-151.1 on the Backlog surface: header ID `ULT-151.1`, title "Remove the dead extensions and features", page title ending in `Backlog`.
+- Criterion 6: `extensions/backlog/README.md` says in "Task IDs in messages" that the Subtasks section of a task detail shows each subtask as the same chip, and in "A card's marks" that the Dependencies section stays plain IDs and the Subtasks section shows each subtask as the task chip.
+- Drift: none.
+
+Review, #327432, range e0cb6dc90..944023f2a: APPROVED
+- [P3] Phone comma wraps onto its own line, extensions/backlog/web.tsx:1218: no change: the wrap comes from the existing chip renderer, the approved phone mock shows the same wrap, and the task has a non-goal of not changing the chip's look.
+- [P3] Desktop screenshot truncates the second chip title, backlog/assets/ULT-176/subtasks-branch.png: no change: the conversation side panel narrowed the card in the screenshot, and the chip truncation is existing chip behavior.
+Decisions: none
 <!-- SECTION:NOTES:END -->
