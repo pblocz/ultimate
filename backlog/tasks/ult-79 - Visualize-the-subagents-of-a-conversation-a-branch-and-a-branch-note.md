@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: To refine
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:12:09Z'
+updated_date: '2026-12-19T13:14:57Z'
 labels:
   - ui
   - lineage
@@ -167,4 +167,11 @@ Final criteria check: each criterion names its evidence; criteria 1 and 2 are fa
 Documentation check: the only lasting statement this change makes false is `extensions/sidebar/README.md` ("The row does not list the chat's subagents."). It is in Files and criterion 3; the behavioral change needs implementation, so no document lands from this refinement branch. No follow-up task.
 
 Refinement in progress, #313796. User decision (message 3118): the pinned chat row at the top shows its subagents open as a branch row does, not folded. In the ordinary chat list at the bottom, the chat row keeps the fold closed by default. This changes Draft 2 criterion 2 and the Outcome: the ordinary chat row uses the closed folded list; the pinned chat row uses the always-open one-line child rows that an In flight branch row shows. The scope stays sidebar rows only.
+
+Refinement in progress, #313796. Independent review (refinement-review) of Draft 3 after the user's pinned-row amendment. One finding is for the user and stays open pending the answer: a pinned chat row shows every subagent with no fold, so a long pinned chat would grow the top of the sidebar without limit (SubagentLines lists every child at every depth, with no state filter). Minor findings, settled in the draft:
+- Criterion 2 must scope the no-children assertion inside the pinned group (`data-sidebar-pinned`) and use a second pinned chat; the page already has children under @ultimate and a branch.
+- Criterion 2 must distinguish the one-line `SubagentLine` rows from `ChildRow` cards and prove nesting: assert the `└` glyph and a grandchild too.
+- Criterion 1 must do its own first render before opening folds; `renderSidebar()` opens every fold before returning.
+- The pinned lines can render in `PinnedList`'s map or inside `PinnedRow`; if inside `PinnedRow`, the existing `pinned.test.ts` mock gains `useConversations` and `ParkedRuns`. Lines go before `UnderRow`.
+Base-revision failure claims are true; no criterion needs a post-landing check; the only false document is `extensions/sidebar/README.md`; the `SubagentLine` code comment saying "under an In flight branch" becomes slightly stale but is outside the Files list.
 <!-- SECTION:NOTES:END -->
