@@ -4,7 +4,7 @@ title: Show a blocking ask_user question in the input strip
 status: To refine
 assignee: []
 created_date: '2026-12-19T01:58:15Z'
-updated_date: '2026-12-19T16:20:39Z'
+updated_date: '2026-12-19T16:21:05Z'
 labels:
   - ui
   - conversations
@@ -57,4 +57,96 @@ Refinement in progress, #322022. Independent refinement review (refinement-revie
 (10) Too much removed: helper names from Choices, component names from Approach, the mock storage sentence, the repeated skip rule from Choices (one clause in Approach now), the accent helper name in criterion 2 (now the same accent classes as the sender's message card), and the row detail from contracts/slots in criterion 11 (kept in the messages README).
 (11) Gaps: the card-state rule is fixed above; the point's hook shape is left to the implementer; compact mode works with the core-owned tool call element selector, so no change.
 Self-check: criteria 1 to 7 are fast web tests and fail before the change; criteria 8 and 9 are preview observations obtainable before submission; criterion 10 is the regression check for the existing input-strip tests; criterion 11 is the document observation; criterion 12 is the standard review criterion. No post-landing checks. Size: two modules (core web and extensions/messages), one branch; no dependency or milestone change.
+
+Draft 1 (unapproved), #322022 — the full plan, criteria and Refinement review for approval.
+
+# ULT-170 Show a blocking ask_user question in the input strip
+
+### Problem
+
+The input strip at the top of a transcript shows the input of the turn the reader reads. It counts a typed user message and every entry that the harness placed as an input (`isInput` in `lib/entries.ts`). A blocking `ask_user` question is not an input entry: its card renders inside the assistant entry that holds the `ask_user` tool call, so the strip skips it. While the reader scrolls through the question card and the agent's continuation, the strip still shows the earlier user message under `You`. A `wait: false` `ask_user` returns at once and stays a step inside the turn; a blocking call parks at the question and continues with the answer, so its card works like a turn boundary.
+
+**Why:** In the user's words: "the previous message card at the top does not show ask_user questions, specifically the blocking ones that are kind of like a turn." Success: while the reader is on a blocking question card or the continuation that follows it, the strip names the question in the card's own style, and a click goes to the card.
+
+### Outcome
+
+The input strip shows a blocking `ask_user` question from its card's top at the reading line onward, in the card's sender, accent and question icon with one line of the question, and a click jumps to the question card.
+
+### Approach
+
+The core strip keeps its reading-line rule, its look and its place between the pinned prompt card and the offscreen-question marks. `messages` owns the `ask_user` tool, its card and the message log, so it decides which assistant entries count as turn boundaries and supplies their strip lines. The core web SDK declares a web point next to `InputSummary` for extra turn anchors: an anchor names an entry, a tool call inside it and one `InputLine`. `messages` fills it for a blocking `ask_user` call (`wait` is not false) whose message is in the log, the same record its card renders from. A `wait: false` call and a call refused before any card showed give no anchor. The core knows only the entry and the tool call to measure and reveal, not the `ask_user` tool.
+
+Selection merges the input entries and the anchors in transcript order: the strip picks the last one whose box top reached the reading line, within the same 1 px tolerance. For an anchor the box is the card inside the tool call, not the assistant entry's whole row, so text above the call does not switch the strip early. An anchor with no element in the view or a zero-height element is skipped, as an input row is today. A click emits `ultimate:reveal-entry` with the conversation id, the entry id and the tool call id, which the transcript already uses to reveal a question card; the card lands directly below the strip and the strip keeps showing the question.
+
+The question row takes the question card's sender and accent, an accent-coloured 14 px question icon, and one line of the first question's text without Markdown marks, or the message text when the card asks no questions. The row stays the same after the user answers or dismisses the question, because the card is the turn's record. The approved look is in `../assets/ULT-170/mock.png` (kept before approval at `/home/node/refine/ULT-170/mock.png`, source `mock.html`; attached after approval).
+
+### Scope
+
+**Size:** one branch, two modules: the core web code (`web/`) and `extensions/messages`, plus the docs that describe them.
+
+**Non-goals:**
+- Do not change which entries count as inputs (`isInput` in `lib/entries.ts`) or the server uses of that rule.
+- Do not change the strip lines of another source: typed user messages, user messages and answers from the inbox or an answer card, messages and replies from another conversation, subagent instructions and reports, lander reports, automation fires and system inputs.
+- Do not change the strip's place, its 32 px desktop and 34 px phone look, the 150 px and 120 px label cuts, the show and hide rule or the accessible name `Jump to the input`.
+- Do not change the question card, its answer card, the question state or the offscreen-question marks.
+- Do not show a `wait: false` question, a call refused before its card showed, the question's answer text, or a separate open or answered state in the strip.
+- Do not add a setting, server facet, stored document, event or stored state.
+
+**Files:**
+- `web/src/app/input-strip.tsx`: merge input entries and turn anchors, measure a card inside a tool call, render the question row, and reveal the entry with its tool call.
+- `web/src/sdk/types.ts` and `web/src/sdk/index.ts`: the core web point for turn anchors and its types, next to `InputSummary`.
+- `extensions/messages/web.tsx`: fill the point with blocking `ask_user` question anchors and their lines from the message log and call arguments.
+- `extensions/messages/README.md`: the question line and which `ask_user` calls count.
+- `docs/extensions/contracts.md`: the input strip section and the core web point list.
+- `docs/extensions/slots.md`: the input strip section.
+
+**Related tasks:**
+- ULT-97 Let the user continue a waiting ask_user call without closing its card: it changes how a waiting call ends and the card stays a turn boundary for this strip. No order requirement.
+
+### Decisions
+
+1. A blocking `ask_user` question shows in the strip from its card's top at the reading line onward, and its row stays while the reader reads the answer and the agent's continuation. [user]
+2. The row takes the question card's style: the sender as the card names it, the card's accent in fill, edge and label, a 14 px question icon in the accent, and one line of the first question's text without Markdown marks; with no questions it shows the message text. [user]
+3. A `wait: false` question and a call refused before any card showed stay skipped; the strip's look, place, show or hide rule and the offscreen-question marks stay unchanged. [user]
+4. A click jumps to the question card, which lands directly below the strip, and the strip keeps showing the question. [user]
+5. The `messages` extension supplies which question cards count and their lines; the core strip stays generic and does not know the `ask_user` tool. [user]
+
+### Choices I made
+
+- Measure the question card itself (the tool call's element) rather than the assistant entry's whole row: an assistant message that writes text before its `ask_user` call switches the strip only when the card reaches the line.
+- Merge the anchors in transcript order with the input entries: the last reached anchor wins, by the same rule and 1 px tolerance as today.
+- Keep one row for a question card in every state its card renders in (open, including a stopped or timed-out call, answered and dismissed): the card stays the turn's record, so the strip adds no state word.
+- Show the answer to a `wait: false` card as today: the answer arrives as an input entry from the user (`board.message`, `input: true`), which the strip shows under `You` when its row reaches the line. This task changes no part of that.
+- Reuse `ultimate:reveal-entry` with the entry id and the tool call id instead of a new event: messages navigation already reveals question cards that way.
+
+### Acceptance criteria
+
+1. When a blocking `ask_user` question card's top reaches the reading line and no later turn boundary reached it, the strip shows the question line instead of the earlier input; while the card's top is below the line, the strip keeps the earlier input. Check: one fast web test with the messages facet installed renders a typed user input above the line and an assistant entry that holds a blocking `ask_user` call and its card message; with the card top at the line and 1 px below it the strip shows the question line and not the user's text, and with the card top below the line it shows the user's message.
+2. The question row takes the question card's style: the sender as the card names it, the same accent fill, edge and label classes as that sender's message card, a 14 px question icon in the accent, and one line of the first question's text without Markdown marks; when the card asks no questions, it shows the first line of the message text. Check: one fast web test renders the question line through the messages provider for `@ultimate` and for a branch conversation, with and without a question list; it asserts each sender label, the same accent classes as the sender's message card, the question icon in the accent, and the plain one-line text without marks.
+3. A blocking question keeps its row in every state its card renders in: open, including a stopped or timed-out call whose card stays open, answered and dismissed. Check: one fast web test with the messages facet installed renders an open message, a stopped call with its open message, an answered message and a dismissed message; each shows the same question row.
+4. A `wait: false` `ask_user` question is skipped: when its card reached the line it does not win the strip. Check: one fast web test with the messages facet installed and an earlier user input, a blocking question card and a later `wait: false` card, all above the line, shows the blocking question row and neither the `wait: false` question nor the earlier input.
+5. A blocking `ask_user` call that was refused before any card showed is skipped: its entry does not win the strip. Check: one fast web test with the messages facet installed, an earlier user input, a blocking question card with its message and a later blocking `ask_user` call with an error result and no message, all above the line, shows the question row that has a card and neither the refused call nor the earlier input.
+6. The last reached anchor in transcript order wins: a blocking question card followed by a later user input shows the question while the input is below the line, and shows `You` with the input's words once the input reaches the line. Check: one fast web test with the messages facet installed places a blocking question card above the line and a later user input at and then 1 px above the line; it asserts the question row first and then `You` with the input's words.
+7. A click on the question row asks the transcript to reveal the question card and keeps showing the question: the click emits `ultimate:reveal-entry` with the shown conversation id, the assistant entry id and the `ask_user` tool call id. Check: one fast web test fires the click handler of the question row, asserts the event payload, and renders the strip again to see the same question.
+8. In the branch preview, the question row matches the approved mock at desktop width and at 390 px width: the sender label, the accent fill and hairline edge, the 14 px question icon in the accent, and one line of question text cut with an ellipsis. Check: preview screenshots at both widths of a parked blocking question card seeded by sending @ultimate a prompt that asks it to call `ask_user` and wait, compared with `../assets/ULT-170/mock.png`.
+9. In the branch preview, a click on the question row lands the question card directly below the strip: the card's top is 0 to 1 px below the strip's bottom and the strip keeps showing the question. Check: in the same seeded preview, scroll until the question row shows with the card above the line, click the strip, and measure the card's top against the strip's bottom; the strip still shows the question.
+10. Today's strip lines, selection, show or hide rule, click event and accessible name, and slot order stay the same for typed user inputs, user messages and answers from the inbox or an answer card, messages and replies from another conversation, subagent instructions and reports, lander reports, automation fires and system inputs, with the strip above the offscreen-question marks. Check: the existing fast web input-strip test cases for those sources, the reading-line selection, the click event and the slot order pass after the change with their assertions unchanged.
+11. The documentation describes the rule and the row: the input strip section and core web point list in `docs/extensions/contracts.md` and the input strip section in `docs/extensions/slots.md` state that a blocking `ask_user` question card counts as a turn boundary, that `wait: false` and refused calls do not, the unchanged look and click, and the core web point next to `InputSummary`; the `messages` README also states the sender, accent, icon and text of the row and which calls count. Check: read those three documents; each states these facts.
+12. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Independent review by the `refinement-review` subagent of Draft 1, with these results:
+- Criterion 6 (wait: false answer) could pass on the base revision and did not check merge order: Fixed. Criterion 6 is now the merge-order check; the wait: false answer behavior stays in Choices.
+- Criteria 4 and 5 could pass with an inert provider: Fixed. Both fixtures now include a blocking question card with its message above the line and assert its row wins.
+- Criterion 7 mixed the new reveal payload with the preserved accessible name: Fixed. Criterion 7 checks the payload and the kept question; the accessible name is in criterion 10.
+- Criterion 8 mixed new look with preserved heights and arrow: Fixed. Criterion 8 names only the new row parts.
+- Criteria 8 and 9 did not name the preview fixture: Fixed. Both name a parked blocking question card seeded by sending @ultimate a prompt that asks it to call `ask_user` and wait.
+- Criterion 3 tested two of the five states: Fixed. Criterion 3 covers open, stopped call with its open message, answered and dismissed; Approach and Choices use one condition (a blocking call whose message is in the log).
+- Criterion 10 said "as on the base revision": Fixed. It says "with their assertions unchanged".
+- Documentation gap: No gap. The three documents are in Files with criterion 11.
+- Non-goal "document" wording could forbid the documentation edits: Fixed. It says "stored document".
+- Too much removed: helper names from Choices, component names from Approach, the mock storage sentence, the repeated skip rule from Choices, the accent-helper name in criterion 2, and the row detail from contracts/slots in criterion 11.
+- Card states: fixed above. The point's hook shape is left to the implementer. Compact mode works with the core tool call element; no change.
+All checks can be obtained before submission: criteria 1 to 7 are fast web tests that fail before the change, criteria 8 and 9 are preview observations, criterion 10 is the existing regression tests, criterion 11 is a document read, and criterion 12 is the standard review criterion. No end-to-end test is planned. No post-landing check.
 <!-- SECTION:NOTES:END -->
