@@ -182,6 +182,8 @@ function made(fields: Partial<BoardTask> & Pick<BoardTask, 'id' | 'status' | 'ti
     milestone: null,
     acceptanceCriteriaCompleted: 0,
     acceptanceCriteriaCount: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
     relations,
     ...fields,
   }
@@ -332,6 +334,7 @@ const tabs = () =>
   )
 const field = () => control('Filter tasks')
 const milestoneFilter = () => control('Milestone filter')
+const sortSelect = () => control('Sort tasks')
 /** The options of a select, in the order it lists them. */
 function choicesOf(id: string) {
   const found = state.records.filter((item) => item.type === 'select' && item.props.id === id)
@@ -357,6 +360,51 @@ function fillField(text: string) {
 function chooseMilestone(value: string) {
   milestoneFilter().onChange({ target: { value } })
   return render()
+}
+/** Choose a sort direction, and render what the board shows. */
+function chooseSort(value: string) {
+  sortSelect().onChange({ target: { value } })
+  return render()
+}
+/** A board whose task dates differ from the ledger order. */
+function datedTasks(): BoardTask[] {
+  return [
+    made({
+      id: 'ULT-1',
+      title: 'Old change',
+      status: 'To refine',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-02T00:00:00Z',
+    }),
+    made({
+      id: 'ULT-2',
+      title: 'New change',
+      status: 'To refine',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-05T00:00:00Z',
+    }),
+    made({
+      id: 'ULT-3',
+      title: 'Mid change',
+      status: 'To refine',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-03T00:00:00Z',
+    }),
+    made({
+      id: 'ULT-4',
+      title: 'Older done',
+      status: 'Done',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-04T00:00:00Z',
+    }),
+    made({
+      id: 'ULT-5',
+      title: 'Newer done',
+      status: 'Done',
+      createdAt: '2026-01-01T00:00:00Z',
+      updatedAt: '2026-01-06T00:00:00Z',
+    }),
+  ]
 }
 
 beforeEach(() => {
@@ -386,6 +434,136 @@ it('shows a filter field and a milestone choice above the columns, with the matc
   ])
   expect(html).toContain('11 of 11 tasks')
   expect(fillField('refactor')).toContain('1 of 11 tasks')
+})
+
+it('offers a Sort tasks choice after the milestone filter, starting on Newest first', () => {
+  const html = render()
+  expect(sortSelect().value).toBe('newest')
+  expect(String(sortSelect().className)).toContain('w-auto cursor-pointer font-mono')
+  expect(choicesOf('backlog-filter-sort')).toEqual([
+    { value: 'newest', name: 'Newest first' },
+    { value: 'oldest', name: 'Oldest first' },
+  ])
+  const milestoneAt = html.indexOf('aria-label="Milestone filter"')
+  const sortAt = html.indexOf('aria-label="Sort tasks"')
+  expect(milestoneAt).toBeGreaterThan(-1)
+  expect(sortAt).toBeGreaterThan(milestoneAt)
+  expect(sortAt).toBeLessThan(html.indexOf('11 of 11 tasks'))
+})
+
+it('lists each column by last change date on a first open, the most recently changed task first', () => {
+  state.board = { ...board, tasks: datedTasks() }
+  render()
+  expect(cards()).toEqual(['ULT-2', 'ULT-3', 'ULT-1', 'ULT-5', 'ULT-4'])
+})
+
+it('reverses every column when Oldest first is chosen', () => {
+  state.board = { ...board, tasks: datedTasks() }
+  render()
+  chooseSort('oldest')
+  expect(cards()).toEqual(['ULT-1', 'ULT-3', 'ULT-2', 'ULT-4', 'ULT-5'])
+})
+
+it('keeps a column that shows all its cards expanded when the sort changes', () => {
+  render()
+  button('show 2 more').onClick()
+  render()
+  const refineCards = () => cards().filter((id) => Number(id.split('-')[1]) <= 8)
+  expect(refineCards()).toHaveLength(8)
+  chooseSort('oldest')
+  expect(refineCards()).toHaveLength(8)
+  expect(
+    state.records.filter(
+      (item) => item.type === 'button' && textOf(item.props.children) === 'show 2 more',
+    ),
+  ).toHaveLength(0)
+})
+
+it('sorts a task without a last change date by its creation date', () => {
+  state.board = {
+    ...board,
+    tasks: [
+      made({
+        id: 'ULT-1',
+        title: 'Earlier change',
+        status: 'To refine',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-02T00:00:00Z',
+      }),
+      made({
+        id: 'ULT-2',
+        title: 'Never changed',
+        status: 'To refine',
+        createdAt: '2026-01-04T00:00:00Z',
+        updatedAt: null,
+      }),
+      made({
+        id: 'ULT-3',
+        title: 'Later change',
+        status: 'To refine',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-06T00:00:00Z',
+      }),
+    ],
+  }
+  render()
+  expect(cards()).toEqual(['ULT-3', 'ULT-2', 'ULT-1'])
+  chooseSort('oldest')
+  expect(cards()).toEqual(['ULT-1', 'ULT-2', 'ULT-3'])
+})
+
+it('keeps the chosen sort after the surface closes and opens again', () => {
+  state.board = { ...board, tasks: datedTasks() }
+  render()
+  chooseSort('oldest')
+  expect(state.ui.get('sort')).toBe('oldest')
+  // Reopen: the component state is new, and the stored UI state of the surface stays.
+  state.slots.clear()
+  state.refs.clear()
+  render()
+  expect(sortSelect().value).toBe('oldest')
+  expect(cards()).toEqual(['ULT-1', 'ULT-3', 'ULT-2', 'ULT-4', 'ULT-5'])
+})
+
+it('applies the filter, the six-card limit and show N more after the chosen order', () => {
+  const dates = [
+    '2026-01-05T00:00:00Z',
+    '2026-01-01T00:00:00Z',
+    '2026-01-08T00:00:00Z',
+    '2026-01-03T00:00:00Z',
+    '2026-01-07T00:00:00Z',
+    '2026-01-04T00:00:00Z',
+    '2026-01-02T00:00:00Z',
+    '2026-01-06T00:00:00Z',
+  ]
+  state.board = {
+    ...board,
+    tasks: dates.map((updatedAt, index) =>
+      made({
+        id: `ULT-${index + 1}`,
+        title: `Match ${index + 1}`,
+        status: 'To refine',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt,
+      }),
+    ),
+  }
+  render()
+  fillField('match')
+  chooseSort('oldest')
+  expect(cards()).toEqual(['ULT-2', 'ULT-7', 'ULT-4', 'ULT-6', 'ULT-1', 'ULT-8'])
+  button('show 2 more').onClick()
+  render()
+  expect(cards()).toEqual([
+    'ULT-2',
+    'ULT-7',
+    'ULT-4',
+    'ULT-6',
+    'ULT-1',
+    'ULT-8',
+    'ULT-5',
+    'ULT-3',
+  ])
 })
 
 it('shows only the tasks that hold every word in an ID, a title, a label or a milestone title', () => {

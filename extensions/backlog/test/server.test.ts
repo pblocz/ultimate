@@ -385,6 +385,35 @@ describe('Backlog reads', () => {
     }
   })
 
+  it('returns the creation date and the last change date of each task, null for a task that never changed', async () => {
+    const { ctx } = await fixture()
+    const original = reads['task list --json']
+    reads['task list --json'] = JSON.stringify({
+      kind: 'task-list',
+      tasks: [
+        { ...summary, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
+        { ...summary, id: 'WORK-1.3', createdAt: '2026-01-03T00:00:00Z', updatedAt: null },
+      ],
+    })
+    try {
+      await expect(actions.board(null, ctx)).resolves.toMatchObject({
+        state: 'ready',
+        data: {
+          tasks: [
+            {
+              id: 'WORK-1.2',
+              createdAt: '2026-01-01T00:00:00Z',
+              updatedAt: '2026-01-02T00:00:00Z',
+            },
+            { id: 'WORK-1.3', createdAt: '2026-01-03T00:00:00Z', updatedAt: null },
+          ],
+        },
+      })
+    } finally {
+      reads['task list --json'] = original
+    }
+  })
+
   it('marks the subtasks and the Done dependencies of every task from the one list call', async () => {
     const { ctx } = await fixture()
     const original = reads['task list --json']

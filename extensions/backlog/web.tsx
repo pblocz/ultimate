@@ -363,28 +363,36 @@ function inMilestone(task: BoardTask, milestone: string) {
   return task.milestone === milestone
 }
 
+/** The date a task takes its place in the sort: its last change, or its creation while it never changed. */
+const changedAt = (task: BoardTask) => Date.parse(task.updatedAt ?? task.createdAt)
+
 /**
- * The tasks the board shows, in the ledger's order: the text and the milestone choice both apply. The choice is `''`
- * for every milestone, `'none'` for a task without one, and a milestone ID otherwise.
+ * The tasks the board shows, in the chosen order: the text and the milestone choice both apply. The choice is `''`
+ * for every milestone, `'none'` for a task without one, and a milestone ID otherwise. Tasks with the same date keep
+ * the ledger order, because the sort is stable.
  */
 function matchingTasks(
   tasks: BoardTask[],
   milestones: Milestone[],
   text: string,
   milestone: string,
+  sort: string,
 ) {
   const words = wordsOf(text)
-  return tasks.filter(
-    (task) =>
-      inMilestone(task, milestone) &&
-      holdsWords(task, words, milestoneOf(task.milestone, milestones)),
-  )
+  const direction = sort === 'oldest' ? 1 : -1
+  return tasks
+    .filter(
+      (task) =>
+        inMilestone(task, milestone) &&
+        holdsWords(task, words, milestoneOf(task.milestone, milestones)),
+    )
+    .toSorted((a, b) => direction * (changedAt(a) - changedAt(b)))
 }
 
 /**
- * What the board keeps while it is open: the filter, and the columns that show all their cards. The chosen tab and the
- * folded columns outlive the surface, since they are the way back into a long board. The filter does not: a stale
- * filter would hide tasks for a reason the person no longer sees.
+ * What the board keeps while it is open: the filter, the sort, and the columns that show all their cards. The chosen
+ * tab, the folded columns and the sort outlive the surface, since they are the way back into a long board. The filter
+ * does not: a stale filter would hide tasks for a reason the person no longer sees.
  */
 function useBoardView(statuses: string[]) {
   const [text, setText] = useState('')
@@ -392,6 +400,7 @@ function useBoardView(statuses: string[]) {
   const [expanded, setExpanded] = useState<string[]>([])
   const [tab, setTab] = useExtensionUiState<string>('tab', '')
   const [folded, setFolded] = useExtensionUiState<string[]>('folded', [])
+  const [sort, setSort] = useExtensionUiState<string>('sort', 'newest')
   // A filter change returns each column to its first cards: the person asked for other tasks, not for more of these.
   const refilter = (apply: () => void) => {
     apply()
@@ -400,12 +409,14 @@ function useBoardView(statuses: string[]) {
   return {
     text,
     milestone,
+    sort,
     /** The status a phone shows: the chosen one, else the ledger's first, so a fresh board shows its first status. */
     chosen: statuses.includes(tab) ? tab : (statuses[0] ?? ''),
     expanded,
     folded,
     setText: (next: string) => refilter(() => setText(next)),
     setMilestone: (next: string) => refilter(() => setMilestone(next)),
+    setSort,
     choose: setTab,
     toggleFold: (status: string) =>
       setFolded(
@@ -552,7 +563,7 @@ function DragGhost({ drag }: { drag: DragView }) {
   )
 }
 
-/** The filter above the columns: the text, the milestone choice, and the matching tasks against all of them. */
+/** The filter above the columns: the text, the milestone choice, the sort choice, and the matching tasks against all. */
 function FilterRow({
   view,
   milestones,
@@ -596,6 +607,16 @@ function FilterRow({
           </option>
         ))}
         <option value="none">No milestone</option>
+      </select>
+      <select
+        aria-label="Sort tasks"
+        className={cn(input, 'w-auto cursor-pointer font-mono text-[11.5px]')}
+        id="backlog-filter-sort"
+        onChange={(event) => view.setSort(event.target.value)}
+        value={view.sort}
+      >
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
       </select>
       <span className="ml-auto font-mono text-[11px] text-muted-foreground">
         {matching} of {total} {total === 1 ? 'task' : 'tasks'}
@@ -808,7 +829,7 @@ function BoardView({
   onWrote: (result: WriteResult) => void
 }) {
   const { tasks, statuses, milestones } = board
-  const matching = matchingTasks(tasks, milestones, view.text, view.milestone)
+  const matching = matchingTasks(tasks, milestones, view.text, view.milestone, view.sort)
   const columns = useRef(new Map<string, HTMLElement | null>())
   // A drag that ends suppresses the click the browser sends next, so a dropped card never opens the task.
   const suppressClick = useRef(false)
