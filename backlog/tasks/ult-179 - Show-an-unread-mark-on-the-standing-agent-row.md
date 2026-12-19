@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T19:23:57Z'
+updated_date: '2026-12-19T19:41:59Z'
 labels:
   - ui
   - sidebar
@@ -314,4 +314,39 @@ Acceptance criteria, evidence at 17eac2870:
 Checks: `pnpm test --run extensions/conversations/test/web extensions/sidebar/test extensions/subagents/test/web extensions/supercoordinator/test/web extensions/workspaces/test/web extensions/lineage/test/web` 46 files, 193 passed; `pnpm exec vp check --no-fmt extensions/conversations extensions/sidebar extensions/subagents extensions/conversations/test/web/seen.test.ts` 102 files, no warnings/lint/type errors. Mutation on changed ranges: 103 killed, 0 timeout, 0 no coverage, 1 survived (equivalent `seen.tsx:22:10`, applied by hand and 6 seen tests passed), 3 ignored static (documented in commit message).
 
 Drift: none from the approved plan. The recording overlay preserves the old rules exactly: idle top-level answer records on every surface; busy seeding runs only on the Agent surface; child and already-seen answers write nothing.
+
+Review fixes and final verification, commit 2b8a0b3cf (base b68f105f3), #332950.
+
+Code review outcomes (reviewer #334334, range b68f105f3..2b8a0b3cf):
+Review, #334334, range b68f105f33c90e9018542c4aa32404cea104a00a..17eac2870a20f7d00efe7b3ca0857b7696094c12: NEEDS CHANGES
+- [P2] Seen times can change for ordinary chats, extensions/conversations/seen.tsx:47-49: fixed in 2b8a0b3cf (overlay uses both summary and live chat busy state).
+- [P2] Standing-row tests do not check the required state words, extensions/subagents/test/web/rows.test.ts:252-283: fixed in 2b8a0b3cf (rows.test renders StandingState and asserts idle, working and waits on you).
+- [P2] Base run does not prove the overlay behavior changed, extensions/conversations/test/web/seen.test.ts:99-151: fixed in 2b8a0b3cf (equivalent base overlay test ran: idle passed, busy-seed failed the assertion "expected [] to have a length of 1"; changed tests pass).
+Decisions: none
+
+Review follow-up, #334334, range 17eac2870a20f7d00efe7b3ca0857b7696094c12..3e5609a83e56a9eccb65a9358d80f962c29ef279: NEEDS CHANGES
+- [P2] Opposite busy-state disagreement changes seen times, extensions/conversations/seen.tsx:76-81: fixed in 2b8a0b3cf (busy requires summary busy and live chat busy on the Agent surface; tests cover both disagreements).
+- [P2] Source file outside approved areas, lib/message-state.ts:110-123: fixed in 2b8a0b3cf (lib/message-state.ts and sidebar/chats.ts restored; final diff has no file outside the approved areas).
+Decisions: none
+
+Review follow-up, #334334, range 3e5609a83e56a9eccb65a9358d80f962c29ef279..bdd7743a932868f9fe848e2c7a105a13238af05d: NEEDS CHANGES
+- [P2] Answer recorded beside another surface, extensions/conversations/seen.tsx:84-86: fixed in 2b8a0b3cf (live chat state used only when the Agent surface is shown; memory test added).
+- [P2] Old seen rules remain in sidebar/chats.ts:72-95: fixed in 2b8a0b3cf (removed unused isUnseen and nextSeenAt from sidebar/chats.ts).
+Decisions: none
+
+Review follow-up, #334334, range bdd7743a932868f9fe848e2c7a105a13238af05d..2b8a0b3cfd5cfe156c9d7e553ad15a08bb2a31ce: APPROVED. Whole range covered b68f105f33c90e9018542c4aa32404cea104a00a..2b8a0b3cfd5cfe156c9d7e553ad15a08bb2a31ce. Earlier findings fixed; no new decisions, findings or files outside approved areas.
+
+Final acceptance evidence at 2b8a0b3cf:
+1. `extensions/subagents/test/web/rows.test.ts` "marks an idle off-show standing row with an unseen answer as the unseen presence" and `standing.test.ts` "marks an off-show idle standing agent with an unseen answer while keeping the idle word" pass.
+2. `extensions/conversations/test/web/marks.test.ts` "draws the unseen presence as an amber dot in the presence dot’s place, labelled New answer" and "draws each presence dot with its colour and keeps the unseen dot’s size on small tiles" pass.
+3. `extensions/conversations/test/web/seen.test.ts` "marks an idle off-show conversation with an answer newer than the seen record as unseen" and "follows the live run instead of a lagging chat summary when marking new answers" pass; `extensions/subagents/test/web/rows.test.ts` "keeps the present presence and word of a shown, seen, never-seen, working or waiting standing row" now asserts the dots and the `idle`, `working`, and `waits on you` words with no `New answer` label.
+4. `extensions/conversations/test/web/seen.test.ts`: "seeds the first seen time while the shown top-level conversation is busy on the Agent surface" (working, queued, foreground task, park, background task and beside another surface cases), "records the shown top-level conversation’s latest answer once it is idle", "records the answer when the live chat state is idle even though the summary still says busy", "records the answer when the summary is idle even though a foreground task is busy", "writes nothing for a child conversation, an already seen answer or no shown id", plus `facet.test.ts` "contributes conversations.summary to sidebar.main, registers the Seen overlay and no removed sidebar point" all pass. `extensions/sidebar/chats.ts` has no isUnseen or nextSeenAt definitions (only imports them from conversations in sidebar rows).
+5. Base b68f105f3 and after change: pinned/ordinary-row/branch-row/tree tests passed (28 tests base; 46 files / 195 tests after change), including the pinned unseen test.
+6. Preview screenshots and DOM checks are in the earlier note for the branch build; visuals unchanged in final tip (mark and row code untouched by the overlay fixes). Final check files: `/tmp/playwright-cli/c332950-dark-desktop.png`, `c332950-light-desktop.png`, `c332950-dark-phone.png`, `c332950-light-phone.png`.
+7. Docs read and still accurate: core-and-extensions.md approved sentence after the conversations ownership sentence; conversations README Seen answers; sidebar README reads seen record/rule from conversations; subagents README describes amber unseen corner dot on standing rows.
+8. Review APPROVED above covers the submitted tip; no P0-P2 finding remains open.
+
+Final checks: `pnpm test --run extensions/conversations/test/web extensions/sidebar/test extensions/subagents/test/web extensions/supercoordinator/test/web extensions/workspaces/test/web extensions/lineage/test/web` 46 files / 195 passed; `pnpm exec vp check --no-fmt extensions/conversations extensions/sidebar extensions/subagents` 101 files, no warnings/lint/type errors. Final mutation on the changed line ranges (commit message of 2b8a0b3cf): 149 killed, 0 timeout, 0 no coverage, 1 survived (equivalent `seen.tsx:36:10`, applied by hand and 8 seen tests passed), 4 ignored static, 0 errors.
+
+Drift from approved plan: none in files or scope; the live busy/ordinary chat check now lives in `extensions/conversations/seen.tsx` (a small 6-line helper), with no file outside the approved areas.
 <!-- SECTION:NOTES:END -->
