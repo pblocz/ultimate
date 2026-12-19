@@ -4,7 +4,7 @@ title: Show remote projects in the projects rail
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T18:15:47Z'
+updated_date: '2026-12-19T18:16:29Z'
 labels:
   - ui
 dependencies: []
@@ -340,4 +340,16 @@ Finding 1 (P2 slow remote delays local rows): user decision (message 3239, answe
 Finding 2 (P2 refused response can appear online): fixed in e45d9da39 as recorded above.
 
 Finding 3 (P2 screenshot evidence): fixed. The 5-row phone Projects column scrolls four rows at 176 px, so the top `phone-column.png` stops before the offline row. Added `phone-column-offline.png` taken at 390x844 with the rows scrolled by 44 px, showing `workspace 1 for you · :4796`, `assist 127.0.0.1:4981`, `review 2 for you · 127.0.0.1:4983` and `metrics offline · 127.0.0.1:4982` with the dashed swatch. The top image shows the current `my-app` row, the waiting ring and count and the working glow; the scrolled image shows the remote waiting row and the offline row. Assets: ![phone Projects column top](../assets/ULT-178/phone-column.png), ![phone Projects column offline row](../assets/ULT-178/phone-column-offline.png).
+
+Review, #331277, range 0b490f4310118c131fdbfbb4fa080909a1e1a40d..e45d9da394ff016f2720531eb3e952d2eb1c2f41: APPROVED
+- [P2] slow remote delays local rows, extensions/projects/server.ts:137: user decision: keep the single list answer with a 1.5 s limit (message 3239, answer 1a)
+- [P2] refused response can appear online, extensions/projects/server.ts:45: fixed in e45d9da39
+- [P2] screenshot evidence missing the picker and a phone row with the offline remote, backlog/assets/ULT-178: fixed in the notes and assets (picker.png added, phone-column-offline.png added in ledger commit 2cf65d377, rail and phone screenshots replaced with the remote waiting row)
+Decisions: keep the single list answer with a 1.5 s limit (user message 3239, answer 1a).
+
+Review follow-up, #331277, range e7cf0f635a9d056d4858f99ae98e4a8dc3fbcab6..e45d9da394ff016f2720531eb3e952d2eb1c2f41: APPROVED (no new findings; findings 1 to 3 resolved as above, whole range 0b490f4..e45d9da39 reviewed).
+
+Criterion 15 - met. The Review section covers the submitted tip e45d9da39, each P0 to P2 finding is fixed or has the user's decision, and the reviewer approved the whole range.
+
+Final tip e45d9da39 checks: `pnpm test --run extensions/projects` 50 passed in 5 files; `pnpm exec vp check --no-fmt extensions/projects` passed (12 files); changed-range mutation run 106 mutants, 105 killed, 1 hand-checked equivalent survivor, 0 timeouts, 0 no coverage, 0 errors, 1 ignored static mutant with named tests. Failing and passing runs, mutation details and the hand check are in the commits e7cf0f635 and e45d9da39.
 <!-- SECTION:NOTES:END -->
