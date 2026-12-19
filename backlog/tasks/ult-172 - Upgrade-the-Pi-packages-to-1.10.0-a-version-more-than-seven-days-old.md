@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.10.0, a version more than seven days old
 status: To refine
 assignee: []
 created_date: '2026-12-19T12:24:40Z'
-updated_date: '2026-12-19T13:15:18Z'
+updated_date: '2026-12-19T13:27:21Z'
 labels:
   - dependencies
   - pi
@@ -157,4 +157,17 @@ flowchart LR
 12. `pnpm check` exits 0 on the new packages. Check: run `pnpm check`; it exits 0. The branch runs the whole-repository check because the new package types are imported across `extensions/`, `lib/`, `server/`, `shared/`, `web/` and `test/`, and a file-level check misses a caller that the upgrade breaks.
 13. The fast suite passes on the new packages. Check: run the fast-suite command from the lander settings in `/workspace/.ultimate/settings.json`; it exits 0. The branch needs the full fast suite because the upgrade changes shared harness types and behavior that tests across the repository exercise; use the worker and hook limits from that command so the host does not time out.
 14. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+Refinement review, #317354 (Draft 1): findings resolved before approval.
+
+- Evidence gap 1 (minor): fixed. Criterion 12 (storage check) records `diff -r` of `dist/storage/` between the 1.9.0 and 1.10.0 packages (no differences) and the `pi.tool` version (5); criterion 13 requires the `Pi Durable 1.10.0 storage check` section.
+- Evidence gap 2 (minor): fixed. New criterion 4 greps for `1.9.0` and allows only the `Pi Durable 1.9.0 storage check` section; Approach step 3 updates the patch path in `test/layers.test.ts`; Choices name all `@earendil-works/*@1.9.0` entries of `minimumReleaseAgeExclude` as moving.
+- Evidence gap 3 (minor): fixed. Approach step 2 and Choices use one scratch 1.10.0 install without the patches for criteria 5 to 9.
+- Evidence gap 4 (minor): fixed. Criteria 14 and 15 record the command, exit code and test counts in the task notes and commit message.
+- Evidence gap 5 (minor): fixed. Removed the Post-landing checks; Approach step 6 states the host restart after landing.
+- Documentation gap 1 (user): fixed. The user agreed to add the patch rule sentence to `docs/pi-upstream.md`; committed in `aab95bf98` on this refinement branch, only `docs/pi-upstream.md`. `pnpm check` exits 0 on the commit.
+- Documentation gap 2 (user): fixed. The user agreed to add the storage-check rule sentences to `docs/pi-upstream.md`; committed in `aab95bf98`.
+- Gap 1 (user): resolved. The user chose option A: run a short storage and rollback check for the `pi.tool` version 5 records and record it in `docs/pi-upstream.md` and the task notes (criteria 12 and 13).
+- Gap 2 (minor): fixed. All `@earendil-works/*@1.9.0` entries in `minimumReleaseAgeExclude` move to 1.10.0, including `pi-agent-core`, `pi-telemetry`, `pi-tui` and `pi-schema`; remove an entry only if the lock file no longer holds that package.
+- Too much 1 to 3: fixed. Removed the offset detail and the unverified stack details from Choices; removed the marker grep from criterion 10.
 <!-- SECTION:NOTES:END -->
