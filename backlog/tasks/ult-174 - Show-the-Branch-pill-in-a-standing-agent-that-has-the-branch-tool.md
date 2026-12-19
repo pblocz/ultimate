@@ -4,7 +4,7 @@ title: Show the Branch pill in a standing agent that has the branch tool
 status: In progress
 assignee: []
 created_date: '2026-12-19T15:14:57Z'
-updated_date: '2026-12-19T16:09:27Z'
+updated_date: '2026-12-19T16:20:51Z'
 labels:
   - ui
   - lineage
@@ -228,4 +228,32 @@ Refinement review outcome for Draft 1:
 Documentation check: the lasting rule is recorded in `extensions/lineage/README.md` (UI section) and the comments in `extensions/lineage/branchmode.tsx`, both in the Files list and covered by criterion 9. No architecture page becomes false.
 
 Implementation branch: the `branch` tool is not offered in this refinement conversation. The starter is asked to start the implementation branch in `/repo/src` with the `branch` tool, the prompt `Start work on ledger task ULT-174.` and `settings: {task: 'ULT-174'}`.
+
+Implementation #323529, branch 9d0388250 on base 4497a264f.
+
+Changed files:
+- extensions/lineage/branchmode.tsx: hasBranchTool, useHasBranchTool (standing index + profile + definitions read), BranchFolderPicker and useBranchMode conditions, comments.
+- extensions/subagents/refs.ts: Definition gains addTools.
+- extensions/lineage/README.md: UI section states when Branch mode and its folder picker appear.
+- extensions/lineage/test/web/branchmode.test.ts: tests for criteria 1-8 and guard cases.
+
+Acceptance evidence:
+1. `extensions/lineage/test/web/branchmode.test.ts` > 'offers Branch mode to a standing agent that is not the coordinator when its definition has branch': standing index holds helper 7 (not coordinator 3), profile names helper, definition deferredTools ['branch']; asserts mode matches id lineage.branch, label Branch, order 20. Failing on base 4497a264f (received undefined), passing at 9d0388250.
+2. Same file > 'gives a definition the branch tool only when it names branch and does not deny it': table over hasBranchTool; tools, deferredTools and addTools yield true; denyTools ['branch'] (with or without listing branch), other names, and no lists yield false. Passing at 9d0388250 (new interface).
+3. Same file > 'offers no Branch mode to the coordinator when its definition denies branch or does not name it': coordinator 3 in standing index, profile ultimate; denyTools case and none-named case both yield undefined. Failing on base 4497a264f (received Branch mode), passing at 9d0388250.
+4. Same file > 'offers no Branch mode while the definitions read has no result or fails': pending definitions promise and failed definitions action both yield undefined for standing agents whose definitions do name branch; definitions read was called. Passing at 9d0388250.
+5. Same file > 'does not read definitions for a composer outside the standing agents': ordinary chat 9 renders no picker and no mode and makes no DefinitionsAction call. Passing at 9d0388250.
+6. Same file > 'shows the folder picker and starts the branch for a standing agent that is not the coordinator': shown conversation 7 in Branch mode renders 'Branch folder: Project root'; mode send calls StartBranchAction with starter 7 and options { conversationId: 7 }. Failing on base 4497a264f (empty html), passing at 9d0388250.
+7. Same file > 'keeps Branch mode in @ultimate’s coordinator conversation when its ultimate definition has branch': coordinator conversation with standing index, profile and ultimate definition fixtures yields Branch mode label/order, target defaults and branchDefaults call. Passing on base 4497a264f and after the change at 9d0388250 (regression).
+8. Same file > 'offers no Branch mode in a docked composer or to a conversation outside the standing index': standing helper with branch definition docked yields undefined; ordinary chat 9 outside standing index whose profile names the branch definition yields undefined. Passing on base 4497a264f and after the change at 9d0388250 (regression).
+Additional guard tests at 9d0388250: 'offers no Branch mode when the standing index is absent' and 'offers no Branch mode when a standing agent has no profile definition'.
+9. Observed at 9d0388250: the UI section of extensions/lineage/README.md says Branch mode appears in the composer of each standing agent whose definition has the branch tool, the coordinator included, and not in another conversation or a docked composer; the folder picker shows under the same condition. Comments in extensions/lineage/branchmode.tsx describe a standing agent whose definition has the branch tool and no longer say @ultimate's composer only.
+
+Checks:
+- Failing run on base 4497a264f: pnpm test --run extensions/lineage/test/web/branchmode.test.ts -> 12 tests, 5 failed, 7 passed.
+- Passing runs at 9d0388250: pnpm test --run extensions/lineage/test/web/branchmode.test.ts -> 14 tests passed; pnpm test --run extensions/lineage/ -> 20 files, 99 tests passed.
+- Lint/type check: pnpm exec vp lint and pnpm exec vp check --no-fmt on the changed source and test files -> 0 warnings, 0 errors.
+- Mutation run at 9d0388250: pnpm test:mutation:ranges 4497a264f3e58d62a3283949e581e6972ed6a750 HEAD gave extensions/lineage/branchmode.tsx:2-3,22-22,28-29,74-106,110-110,112-112,163-163,171-171,178-178 and extensions/subagents/refs.ts:40-41. pnpm test:mutation --mutate with those ranges --testFiles extensions/lineage/test/web/branchmode.test.ts --force -> 51 mutants, 51 killed, 0 survived, 0 no coverage, 0 ignored (100%).
+
+Divergence: none.
 <!-- SECTION:NOTES:END -->
