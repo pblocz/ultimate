@@ -1,7 +1,7 @@
 import { ArrowLeftRightIcon } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { cn, useAction, useUltimate } from '@/sdk'
-import { shownPort, target } from './links.ts'
+import { shownAddress, target } from './links.ts'
 import { pickerDialog } from './picker.tsx'
 import { openOnPlainClick, projectSwatch, usePageVisible, waitingRing } from './rail.tsx'
 import { ListAction } from './refs.ts'
@@ -60,6 +60,7 @@ export function ProjectsColumn() {
 
 function Row({ project }: { project: RunningProject }) {
   const here = project.current
+  const offline = project.offline === true
   const href = target(project, location)
   const waiting = project.waiting ?? 0
   // Waiting outranks working: the two never show together.
@@ -77,10 +78,11 @@ function Row({ project }: { project: RunningProject }) {
           here
             ? 'h-5 w-2 rounded-[3px] outline-1 outline-offset-2 outline-foreground/45'
             : 'h-4 w-1.5',
+          offline && 'border border-dashed border-muted-foreground/40 bg-transparent',
           state === 'waiting' && waitingRing,
         )}
         data-swatch
-        style={{ backgroundColor: projectSwatch(project.name) }}
+        style={{ backgroundColor: offline ? 'transparent' : projectSwatch(project.name) }}
       >
         {state === 'working' && (
           <span
@@ -111,7 +113,7 @@ function Row({ project }: { project: RunningProject }) {
               {' · '}
             </>
           )}
-          {shownPort(project)}
+          {shownAddress(project)}
         </span>
       </span>
     </>

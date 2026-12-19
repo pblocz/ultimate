@@ -31,3 +31,27 @@ it("links to the page's own host on the project's port from any other page", () 
   ])
     expect(target(other, { protocol: 'http:', hostname })).toBe(`http://${hostname}:4748/`)
 })
+
+it('links a remote project to its configured URL from every page', () => {
+  const remote: RunningProject = {
+    name: 'assist',
+    url: 'https://laptop.tailnet:8443',
+    current: false,
+    remote: true,
+  }
+  expect(target(remote, { protocol: 'http:', hostname: '127.0.0.1' })).toBe(
+    'https://laptop.tailnet:8443/',
+  )
+  expect(target(remote, { protocol: 'http:', hostname: '192.0.2.10' })).toBe(
+    'https://laptop.tailnet:8443/',
+  )
+  const metrics: RunningProject = {
+    name: 'metrics',
+    url: 'https://metrics.example.com',
+    current: false,
+    remote: true,
+  }
+  expect(target(metrics, { protocol: 'http:', hostname: '127.0.0.1' })).toBe(
+    'https://metrics.example.com/',
+  )
+})

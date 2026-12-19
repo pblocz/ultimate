@@ -1,8 +1,10 @@
-/** Projects: the Ultimate instances running on this machine, with their live state, and the rail's shared pin. */
+/** Projects: this machine's Ultimate instances and configured remote projects, with their live state, and the rail's shared pin. */
 import { join } from 'node:path'
+import type { JsonObject } from '@earendil-works/pi-durable'
 import { defineExtension } from '@earendil-works/pi-durable'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { readJson, updateJson } from '@ultimate/lib/json-file.ts'
+import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { ListAction, PinAction } from './refs.ts'
 import type { RunningProject } from './refs.ts'
@@ -48,6 +50,51 @@ async function remoteStatus(url: string, signal: AbortSignal, options: Required<
  */
 const unanswered = () => undefined
 
+type RemoteEntry = { name: string; origin: string }
+
+/** An `http:` or `https:` URL from `remoteProjects`, or undefined for another value. */
+function remoteUrl(value: unknown) {
+  if (typeof value !== 'string') return undefined
+  let url: URL
+  try {
+    url = new URL(value)
+  } catch {
+    return undefined
+  }
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url : undefined
+}
+
+/**
+ * The configured remote projects from the user setting `remoteProjects`, a flat object from project name to URL.
+ * Only user settings are read: a repository must not choose network destinations. A missing or unreadable settings
+ * file and a value that is not an object count as unset. An invalid entry is skipped and reports one notice naming
+ * its value, once while the server runs; valid entries remain.
+ */
+async function remoteEntries(host: ExtensionHost): Promise<RemoteEntry[]> {
+  const settings = await readSettings(userSettingsPath(host.userHome)).catch(
+    (): JsonObject => ({}),
+  )
+  const raw = settings.remoteProjects
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return []
+  const reported = host.resource('projects.remoteProjects', () => new Set<string>())
+  const report = (name: string, value: unknown) => {
+    const message = `Invalid remoteProjects entry ${JSON.stringify(name)}: ${JSON.stringify(value)} in user settings; ignoring it`
+    if (reported.has(message)) return
+    reported.add(message)
+    host.notice(message)
+  }
+  const entries: RemoteEntry[] = []
+  for (const [name, value] of Object.entries(raw)) {
+    const url = remoteUrl(value)
+    if (!name.trim() || !url) {
+      report(name, value)
+      continue
+    }
+    entries.push({ name, origin: url.origin })
+  }
+  return entries
+}
+
 export async function list(
   host: ExtensionHost,
   signal: AbortSignal,
@@ -61,18 +108,31 @@ export async function list(
     const url = current ? host.system().process.url : lock?.url
     return url ? [{ name, url, current }] : []
   })
-  return Promise.all(
-    running.map(async (project) => ({
-      ...project,
-      ...liveState(
-        await (
-          project.current
-            ? host.invoke('status', 'status', {}, signal)
-            : remoteStatus(project.url, signal, options)
-        ).catch(unanswered),
-      ),
-    })),
-  )
+  // Running local projects claim their origins first, then each remote entry claims its own in setting order.
+  const origins = new Set(running.map((project) => new URL(project.url).origin))
+  const remote: RemoteEntry[] = []
+  for (const entry of await remoteEntries(host)) {
+    if (origins.has(entry.origin)) continue
+    origins.add(entry.origin)
+    remote.push(entry)
+  }
+  const local = running.map(async (project): Promise<RunningProject> => ({
+    ...project,
+    ...liveState(
+      await (
+        project.current
+          ? host.invoke('status', 'status', {}, signal)
+          : remoteStatus(project.url, signal, options)
+      ).catch(unanswered),
+    ),
+  }))
+  const configured = remote.map(async ({ name, origin }): Promise<RunningProject> => {
+    const state = liveState(await remoteStatus(origin, signal, options).catch(unanswered))
+    return state.busy === undefined
+      ? { name, url: origin, current: false, remote: true, offline: true }
+      : { name, url: origin, current: false, remote: true, ...state }
+  })
+  return Promise.all([...local, ...configured])
 }
 
 const pinPath = (host: ExtensionHost) => join(host.userHome, '.ultimate', 'projects-rail.json')

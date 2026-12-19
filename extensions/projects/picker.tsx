@@ -10,7 +10,7 @@ import {
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Kbd } from '@/components/ui/kbd'
 import { cn, formatKeys, useAction, useDialog } from '@/sdk'
-import { shownPort, target } from './links.ts'
+import { shownAddress, target } from './links.ts'
 import { openProject, projectSwatch } from './rail.tsx'
 import { ListAction } from './refs.ts'
 import type { RunningProject } from './refs.ts'
@@ -159,7 +159,7 @@ function Choice({ project, onSelect }: { project: RunningProject; onSelect: () =
             <span className="size-1.5 animate-pulse-dot rounded-full bg-brand" />
           )
         )}
-        {here ? 'this tab' : shownPort(project)}
+        {here ? 'this tab' : shownAddress(project)}
       </span>
     </CommandItem>
   )

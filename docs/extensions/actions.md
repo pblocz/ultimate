@@ -115,6 +115,7 @@ This is an explicit opt-out from agent action dispatch, not a security sandbox a
 
 The HTTP endpoint remains browser-only: requests require `Sec-Fetch-Site: same-origin` or a loopback `Origin`
 matching the server's port. A plain agent `curl` receives 403; use `ultimate.action` instead of forging browser headers.
-One server exception: an instance's server may read another local instance's `status` action over loopback with
-that instance's own origin as the `Origin` header, as the `projects` rail does. The reason: no other path reads
-another project's live state, because `host.projects()` reads only manifests and locks, never another project's SQLite.
+One server exception: an instance's server may read another instance's `status` action with that instance's own origin
+as the `Origin` header, either another local instance over loopback or a remote instance at a URL admitted by that
+instance's `remoteAccess.origins`, as the `projects` rail does. The reason: no other path reads another project's live
+state, because `host.projects()` reads only manifests and locks, never another project's SQLite.
