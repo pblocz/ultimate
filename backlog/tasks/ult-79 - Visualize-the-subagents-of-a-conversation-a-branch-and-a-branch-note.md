@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: To refine
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T12:46:48Z'
+updated_date: '2026-12-19T12:49:18Z'
 labels:
   - ui
   - lineage
@@ -46,4 +46,56 @@ Refinement in progress, #313796. Findings from the code (2026-12-19):
 - extensions/sidebar/README.md says "The row does not list the chat's subagents."; it becomes false and changes with the task. No other document or README states that chat rows omit subagents.
 - No task depends on ULT-79 and it has no dependencies. ULT-81 "Move the ordinary chat list into an extension of its own" (To refine) will later move the ordinary chat list; no order, and no dependency. Milestone m-6 "Conversation improvements" fits.
 - The change sits in one module (extensions/sidebar) and is small: reuse SubagentFold under ordinary and pinned chat rows. The independent refinement review is skipped for that reason; the final criteria and documentation checks are done by #313796.
+
+Draft 1 (unapproved), #313796
+
+### Problem
+
+In the sidebar, subagents show under @ultimate's row, each standing agent row, each In flight branch and each Earlier or Concluded branch. An ordinary chat row and a pinned chat row show none, although an ordinary chat can start subagents. The reader cannot tell from the sidebar that the chat delegated work, so they must open it and scroll the transcript for the `subagent` call cards.
+
+**Why:** the user's words: "ordinary chats do not have any subagents, but they run subagents, so it's a bit confusing." Success: the sidebar shows a chat's subagents under its row, as it does for the other rows. The user also said the scope is the sidebar rows only: note cards and landing cards stay as they are.
+
+### Outcome
+
+An ordinary chat row and a pinned chat row show the chat's subagents under the row, in the existing `subagents` fold: a closed `Sub-agents · N` line as under a standing agent row. Opening it shows each child row and the child's own subagents. A chat without subagents shows no fold and no extra space. The fold keeps the existing look, states and fold-state key; no new visual values.
+
+A mock shown during refinement pictures the current sidebar rows with the fold under an ordinary chat row (closed and open) and under a pinned chat row (closed): `sidebar-mock.png` in `/home/node/refine/ULT-79/`.
+
+### Scope
+
+**Size:** small change, one module (`extensions/sidebar`). It reuses the fold that `subagents` owns.
+
+**Non-goals:**
+- Do not change note cards (`Note from #N`), `Finished` cards or landing cards. The user said they are outside the scope; they stay as they are.
+- Do not change In flight branch rows (they keep their always-shown one-line child list), Earlier or Concluded branch rows, standing agent rows or @ultimate's row.
+- Do not change thread rows, the lander row or the automations section.
+- Do not change the fold's look, text, child rows, states or fold-state key (`ext.conversations.expanded`).
+- Do not change the chat row's menu, title, state, pin or unpin behavior, or the `sidebar` layout.
+
+**Files:**
+- `extensions/sidebar/` (source, README, tests): the ordinary chat list renders the `subagents` fold for each chat; the pinned row renders it for each pinned chat; the README states this.
+
+**Related tasks:**
+- ULT-81 Move the ordinary chat list into an extension of its own: it will move the ordinary chat list later. This task adds the fold to the current list; either task may land first.
+
+### Acceptance criteria
+
+1. An ordinary chat row shows the folded `Sub-agents · N` list when the chat has subagents: closed by default, opening it shows the chat's children as rows, and a chat without subagents shows no fold. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar with an unpinned chat that has one child and one chat that has none, and asserts the first chat has `aria-label="Sub-agents of conversation <chat id>"` and `Sub-agents · 1`, its child's `data-child-conversation` appears only after the fold opens, and the chat without children has no fold. It fails on the base revision, where neither chat has a fold.
+2. A pinned chat row shows the same fold under its row, closed by default, and unfolds its children like an ordinary chat. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar with a pinned chat that has one child; after opening its fold it asserts the fold and the child's `data-child-conversation` appear after the pinned row (`data-ui="pinned-row"`), and a pinned chat without children has no fold. It fails on the base revision, where the pinned chat has no fold.
+3. `extensions/sidebar/README.md` states that an ordinary chat row and a pinned chat row render the subagent fold under the row, closed by default, owned by `subagents`; the sentence that a chat row does not list its subagents is gone. Check: read the "Ordinary conversations" and "Pinned chats" sections of `extensions/sidebar/README.md`; both state the fold shows under the chat row with that behavior, and neither says a chat row does not list its subagents.
+4. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+The independent review was not run: the change is one module (`extensions/sidebar`) and its behavior is clear from the discussion. #313796 asked the three review questions itself.
+
+- Would each check tell the approved behavior apart from its absence? Criteria 1 and 2 fail on the base revision, where neither ordinary nor pinned chats render a fold; the check for a chat without children passes on the base and after. Criterion 3 names the sentences to read.
+- Can the branch obtain the evidence before submission? Yes. Both tests run in the fast sidebar web suite without a server; the README is readable in the branch. No post-landing check.
+- Is each test a fast test at the smallest boundary? Yes: the composed sidebar render in `extensions/sidebar/test/web/` proves the row placement without a server, and the fold's own behavior stays covered by its existing fast test.
+
+Final criteria check: each criterion names its evidence; criteria 1 and 2 are fast tests that fail before and pass after; criterion 3 is a document observation; criterion 4 is the standard review criterion. No criterion mixes evidence types or includes a post-landing check.
+
+Documentation check: the only lasting statement this change makes false is `extensions/sidebar/README.md` ("The row does not list the chat's subagents."). It is in Files and criterion 3; the behavioral change needs implementation, so no document lands from this refinement branch. `extensions/subagents/README.md` and `docs/extensions/slots.md` do not say which rows show the fold and stay true. No follow-up task.
+
+Review counts: the independent review was not run; no findings.
 <!-- SECTION:NOTES:END -->
