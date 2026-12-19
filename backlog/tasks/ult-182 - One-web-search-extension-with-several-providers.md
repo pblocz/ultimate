@@ -4,7 +4,7 @@ title: One web search extension with several providers
 status: To refine
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-19T22:54:17Z'
+updated_date: '2026-12-19T22:58:40Z'
 labels: []
 dependencies: []
 ordinal: 219000
@@ -36,4 +36,6 @@ Refinement in progress, #336382. Decision (user): the web search extension is a 
 Refinement in progress, #336382. Decision (user): the extension tries providers in priority order until one call succeeds. The setting `webSearch.providers` lists provider IDs in order; without the setting the list is `["searxng"]`. A provider ID that is not registered counts as a failure. For extract, the extension skips providers without extract support. When all providers fail, the tool error names each provider and its error. The tools have no provider argument. Decision (user): this task changes only the new built-in extension. It does not change the `ddgs-search` user extension in `ulti-agent`; that change becomes a follow-up task. This replaces the earlier note that the branch starts on `/repo`: the implementation branch starts on `/repo/src` only. Size check after this answer: one module (`extensions/web-search`), one concern; no split is needed.
 
 Refinement in progress, #336382. Decision (user): this task adds both `web_search` and `web_extract` to the new extension; extraction is an optional provider operation. A fast test can register a fake provider with extract to prove the path. The user then asked to look at a built-in Node extraction option (library research) before settling whether the extension also ships a built-in extraction provider; that point is still open. Research so far: `defuddle` + `linkedom` works on real pages; OpenClaw (Node, MIT) uses `@mozilla/readability` + `linkedom` in its `web-readability` plugin and keeps `web_fetch` separate from search providers.
+
+Refinement in progress, #336382. Decision (user): the extension also ships a built-in extraction provider with ID `readability`. It uses `@mozilla/readability` 0.6.0, `linkedom` 0.18.15 and `turndown` 7.2.5 as dependencies. It fetches the URL with Node `fetch`, extracts the article with Readability, and converts it to Markdown with Turndown. The default `webSearch.providers` list is `["searxng", "readability"]` in this task, so `web_extract` works with the built-in extension alone. A later DDGS provider can sit before `readability` in the list. Maturity check (recorded for the decision): Readability 19.6M downloads/month, linkedom 44.5M, turndown 79.3M; OpenClaw uses Readability with linkedom in its built-in `web-readability` plugin and keeps `web_fetch` separate from search providers; `defuddle` was rejected for its younger status and more dependencies; `ddg-kit` is archived and was withdrawn.
 <!-- SECTION:NOTES:END -->
