@@ -4,7 +4,7 @@ title: The Subtasks section of a task detail shows [object Object]
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:01:11Z'
-updated_date: '2026-12-19T17:02:44Z'
+updated_date: '2026-12-19T17:07:26Z'
 labels:
   - ui
   - ledger
@@ -229,3 +229,23 @@ Review, #327432, range e0cb6dc90..944023f2a: APPROVED
 - [P3] Desktop screenshot truncates the second chip title, backlog/assets/ULT-176/subtasks-branch.png: no change: the conversation side panel narrowed the card in the screenshot, and the chip truncation is existing chip behavior.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T17:07:26Z
+
+---
+
+Landing audit #327708 checked 944023f: passed.
+- Criterion 1: met. extensions/backlog/test/web/board.test.ts holds the subtask test with the three {id, title} objects. The commit message records the failing run at e0cb6dc90 and the passing run at 944023f2a.
+- Criterion 2: met. extensions/backlog/test/web/board.test.ts holds the test 'shows no Subtasks section for a task with no subtasks'. The commit message records that it passed before and after the change.
+- Criterion 3: met. extensions/backlog/test/server.test.ts holds the test 'returns each subtask with its ID and title, as the CLI gives it'. The commit message records that it passed before and after the change, and refs.ts keeps the { id, title } subtask shape.
+- Criterion 4: met. The task notes hold the running-app evidence and the Markdown image link ../assets/ULT-176/subtasks-branch.png, and the file exists in backlog/assets/ULT-176/.
+- Criterion 5: met. The task notes record that selecting the ULT-151.1 chip opened the ULT-151.1 task detail on the Backlog surface.
+- Criterion 6: met. The README diff names the Subtasks section and its chip in 'Task IDs in messages', and says in 'A card's marks' that Dependencies stays plain IDs and Subtasks shows each subtask as the task chip.
+- Criterion 7: met. The Review section #327432 covers range e0cb6dc90..944023f2a, which ends at the submitted tip. It has only P3 findings, each with a reason for no change.
+
+---
+<!-- COMMENTS:END -->
