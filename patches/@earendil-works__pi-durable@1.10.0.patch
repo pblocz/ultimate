@@ -354,7 +354,7 @@ diff --git a/dist/harness/types.d.ts b/dist/harness/types.d.ts
 index 62b185303e4f656244ebdc1f8f12f47b4a0e60b7..fa19596e1475f711255f3737a0f3ea727d584045 100644
 --- a/dist/harness/types.d.ts
 +++ b/dist/harness/types.d.ts
-@@ -923,6 +923,9 @@ export interface Harness extends Session {
+@@ -949,6 +949,9 @@ export interface Harness extends Session {
       * never do.
       */
      resume(): void;
@@ -364,7 +364,7 @@ index 62b185303e4f656244ebdc1f8f12f47b4a0e60b7..fa19596e1475f711255f3737a0f3ea72
      /**
       * When this Session next needs a running process, from the scheduler's memory: `active` while some task can run now
       * or is running, `at` for the earliest sleep. Answers also while scheduling is paused. A host that wakes the
-@@ -1004,6 +1007,8 @@ export interface HookApi extends DocumentReader {
+@@ -1030,6 +1033,8 @@ export interface HookApi extends DocumentReader {
  export type HookResult<T> = T | undefined | Promise<T | undefined>;
  /** Hooks of the built-in generation task. */
  export interface GenerationHooks {
