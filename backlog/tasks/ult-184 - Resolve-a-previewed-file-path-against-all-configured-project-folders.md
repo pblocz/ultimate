@@ -4,7 +4,7 @@ title: Resolve a previewed file path against all configured project folders
 status: To refine
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-19T23:50:35Z'
+updated_date: '2026-12-19T23:50:47Z'
 labels: []
 dependencies: []
 type: enhancement
@@ -187,4 +187,8 @@ Independent review by the `refinement-review` subagent of Draft 1:
 3. `extensions/files/refs.ts` states the old resolution rule in the `ReadAction` comment. **Fixed:** the comment is in the `extensions/files` Files area, the Approach says the comment states the same rule, and criterion 6 checks the comment next to the README and `docs/settings.md`.
 
 Documentation check: the lasting decisions are the resolution order and the use of the `folders` setting. The behavior and the reason go in `extensions/files/README.md` and `docs/settings.md`, both in the Files list with criterion 6; the behavior does not exist before implementation, so this branch lands no document. No architecture document changes, and no settings key is added or changed.
+
+Final criteria check, #338216
+
+Draft fix: criteria 1, 2 and 4 now say that their fast test fails before the change and passes after it. No scope change, so the independent review was not run again. No criterion needs a post-landing check.
 <!-- SECTION:NOTES:END -->
