@@ -1,10 +1,10 @@
 ---
 id: ULT-172
 title: Upgrade the Pi packages to 1.10.0, a version more than seven days old
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T12:24:40Z'
-updated_date: '2026-12-19T13:29:30Z'
+updated_date: '2026-12-19T13:40:02Z'
 labels:
   - dependencies
   - pi
