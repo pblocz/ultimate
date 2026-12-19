@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T18:58:12Z'
+updated_date: '2026-12-19T19:23:57Z'
 labels:
   - ui
   - sidebar
@@ -296,4 +296,22 @@ Refinement review outcome (independent review on Draft 1, resolved in Draft 2):
 - Too much: no findings.
 
 The approved mock is attached as `../assets/ULT-179/unseen-corner-dot.png`.
+
+Implementation, commit 17eac2870 (base b68f105f3), #332950.
+
+Changed: `extensions/conversations/seen.tsx` (new: `useSeenRecord`, `isUnseen`, `nextSeenAt`, `Seen` overlay, stored key `ext.conversations.seen`), `extensions/conversations/ui.tsx` exports, `extensions/conversations/web.tsx` overlay slot, `extensions/conversations/marks.tsx` (`Presence` `unseen`, amber corner dot, `New answer` label/tooltip, decorative tile hidden only for the glyph), `extensions/sidebar/ordinary.tsx` / `pinned.tsx` / `web.tsx` / `chats.ts` (read seen record and rule from `conversations`; remove sidebar `Seen` overlay and moved rules; deleted `seen.tsx` and its test), `extensions/subagents/rows.tsx` (`StandingRow` computes unseen from the conversation, shown state and seen record), READMEs and `docs/architecture/core-and-extensions.md`.
+
+Acceptance criteria, evidence at 17eac2870:
+1. Pass: `extensions/subagents/test/web/rows.test.ts` "marks an idle off-show standing row with an unseen answer as the unseen presence" (conversation 4 idle, answerAt 500, seen 4:100, shown false -> `data-presence="unseen"`, `aria-label="New answer"`) and `extensions/subagents/test/web/standing.test.ts` "marks an off-show idle standing agent with an unseen answer while keeping the idle word" (standing agent 3 -> unseen presence, `aria-label="New answer"`, `>idle<`).
+2. Pass: `extensions/conversations/test/web/marks.test.ts` "draws the unseen presence as an amber dot in the presence dot’s place, labelled New answer" (same position/size classes as idle presence, `bg-amber-400`, `aria-label="New answer"`, `role="img"`, tile not aria-hidden and glyph aria-hidden) and "draws each presence dot with its colour and keeps the unseen dot’s size on small tiles".
+3. Pass: `extensions/conversations/test/web/seen.test.ts` "marks an idle off-show conversation with an answer newer than the seen record as unseen" (never-seen false, seen 0/answer 500 true, busy false, shown false, seen 500 false) and "follows the live run instead of a lagging chat summary when marking new answers"; `extensions/subagents/test/web/rows.test.ts` "keeps the present presence of a shown, seen, never-seen, working or waiting standing row" (shown, seen, never-seen idle; working; waiting; none has `New answer`).
+4. Pass: `extensions/conversations/test/web/seen.test.ts` "seeds the first seen time while the shown top-level conversation is busy on the Agent surface" (busy seeds 0 when unrecorded; busy follow-up leaves recorded untouched; busy beside another surface writes nothing), "records the shown top-level conversation’s latest answer once it is idle" (records 500; updater returns earlier record unchanged when already seen; idle beside Memory still records, preserving the old rule), "writes nothing for a child conversation, an already seen answer or no shown id"; `extensions/conversations/test/web/facet.test.ts` "contributes conversations.summary to sidebar.main, registers the Seen overlay and no removed sidebar point" asserts the overlay slot is `[summary dialog, Seen]`.
+5. Pass on base b68f105f3 and after change: `pnpm test --run extensions/sidebar/test/web/pinned.test.ts extensions/sidebar/test/web/ordinary-row.test.ts extensions/lineage/test/web/branch-row.test.ts extensions/lineage/test/web/tree.test.ts` (4 files, 28 tests) passed including the new pinned case "keeps an idle pinned chat’s word and turns its dot amber for an unseen answer" (`data-status="waiting"`, `bg-amber-400`, `>idle<`); the same files passed in the after-change run (193 tests across 46 files). `extensions/sidebar/test/web/composed.test.ts` also asserts the sidebar overlay is `[OpenLatest]` and renders the real pinned/ordinary rows.
+6. Preview at desktop 1280x720 and phone 390x844, dark and light: ULTIMATE and Triage standing rows each show the solid amber corner dot at the bottom-right of the 24 px agent tile, 8 px, same place/size as the presence dot, with the state word `idle`; DOM check on the ULTIMATE row returned `presence: unseen`, `aria-label: New answer`, `role: img`, dot class `absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-sidebar size-2 bg-amber-400`, tile 24x24 and dot 8x8 at x=34..42/y=117..125 beside tile x=16..40/y=99..123; hover showed tooltip `New answer`; console 0 errors/0 warnings. Screenshots: `/tmp/playwright-cli/c332950-dark-desktop.png`, `c332950-light-desktop.png`, `c332950-dark-phone.png`, `c332950-light-phone.png`. (Preview code was the branch at 4c6b4e32c; 17eac2870 changes only the overlay surface guard, not the rows or mark.)
+7. Pass: read `docs/architecture/core-and-extensions.md` (approved sentence now follows the sentence listing what `conversations` owns), `extensions/conversations/README.md` (new "Seen answers" section: stored record, recording overlay, busy seed, unseen rule), `extensions/sidebar/README.md` (reads record/rule from `conversations`, no longer claims to track/record seen times), `extensions/subagents/README.md` (amber unseen corner dot and rules on standing rows).
+8. Pending code review.
+
+Checks: `pnpm test --run extensions/conversations/test/web extensions/sidebar/test extensions/subagents/test/web extensions/supercoordinator/test/web extensions/workspaces/test/web extensions/lineage/test/web` 46 files, 193 passed; `pnpm exec vp check --no-fmt extensions/conversations extensions/sidebar extensions/subagents extensions/conversations/test/web/seen.test.ts` 102 files, no warnings/lint/type errors. Mutation on changed ranges: 103 killed, 0 timeout, 0 no coverage, 1 survived (equivalent `seen.tsx:22:10`, applied by hand and 6 seen tests passed), 3 ignored static (documented in commit message).
+
+Drift: none from the approved plan. The recording overlay preserves the old rules exactly: idle top-level answer records on every surface; busy seeding runs only on the Agent surface; child and already-seen answers write nothing.
 <!-- SECTION:NOTES:END -->
