@@ -1,17 +1,17 @@
 ---
 id: ULT-177
 title: The Thread and Branch composer modes block attached images
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-19T16:02:11Z'
-updated_date: '2026-12-19T17:20:01Z'
+updated_date: '2026-12-19T17:21:35Z'
 labels:
   - ui
   - threads
   - lineage
 milestone: m-6
 dependencies: []
-type: bug
+type: epic
 ordinal: 212000
 ---
 
@@ -30,6 +30,44 @@ Cause: in `web/src/app/composer.tsx`, `send()` checks `if (target && images.leng
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The composer's mode switch sends the draft elsewhere: New starts a fresh conversation, Thread starts a thread of the source conversation, and Branch starts a branch. When the draft holds an attached image, Send refuses it in every mode with the red text `Images stay here: remove them to send elsewhere`, and the image stays in the draft. The user reported it on a phone with the Thread pill selected and one attached image.
+
+**Why:** The user's words: "Create a bug on why threads and branch pull blocks images and start a refinement". Success: with the New, Thread or Branch pill chosen, Send carries the draft's attached images with the text into the conversation the mode starts. The modes have no reason to refuse them: the `branch` tool already starts a branch with images.
+
+### Outcome
+
+With the New, Thread or Branch pill chosen, Send uploads each attached image once and gives the references to the mode, so New, Thread and Branch carry the images into the new conversation's first message, up to the same 20 images Normal mode allows.
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. ULT-177.1 Let an extension action carry staged image references: the web action route resolves staged image references with the existing upload store, gives the resolved images to the action, and consumes the references on success. Lands alone; no visible change until a caller sends references.
+2. ULT-177.2 The composer modes carry attached images: the composer uploads each attached image once and gives the chosen mode's send the references; `ComposerMode.send` takes them, and New, Thread and Branch carry the images with the text into the new conversation's first message. Waits on ULT-177.1.
+
+**Why this cut:** The work spans two concerns with different owners. The core action transport is a reusable action capability in `shared/`, `server/`, `extensions/web/` and the SDK action call; the composer modes are a contract change across `web/` and the `threads`, `lineage` and `agent` extensions. ULT-177.1 lands and works alone with its own tests, and ULT-177.2 builds on it; one task would mix a core protocol change with three extension UI changes.
+
+### Non-goals
+
+- Do not carry attached files with the Branch or New modes: their refusal of files stays, and Thread keeps sending files as paths.
+- Do not change a legacy `ComposerRedirect` target: its `send(text)` takes text only, and its refusal of images stays. No extension in the repository uses it today.
+- Do not allow an image-only Branch start: a branch start still needs text for its intent and title.
+- Do not change how a thread or branch transcript renders images, or store images as files (ULT-166 owns the file store).
+- Do not change New's behavior after a successful clear followed by a failed submit: a retry clears again, as the earlier New task recorded.
+
+### Decisions
+
+1. The composer mode rule: the attached images go along with every offered mode (New, Thread, Branch); the documented rule "Inline images never go along" changes. [user]
+2. Transport: each attached image uploads first and the mode passes references, as Normal does, so all modes carry up to 20 images within the 12 MiB action request body limit. Rejected: base64 image bytes in the action arguments, because about five full-size images fail with `Request too large`; rejected: capping Thread and Branch at what fits one request, because it gives a different limit from Normal and New. [user]
+3. Split: the work is two tasks, the action transport first and the composer modes second, which depends on it. [user]
+4. Rejected alternatives checked by the Sol surveyor: create the destination conversation first and submit from the browser, because a failed submit leaves an empty thread and Branch would lose its durable first input and the admission before the start returns that Backlog and Project Git rely on; a web-extension upload service or references inside the action arguments, because handlers would depend on the optional web extension or the route would know each action's argument fields, and resolved bytes would enter the traced arguments; reuse the attachments or messages image paths, because they give host paths or stored-history references, not images from an unsent draft.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -85,4 +123,17 @@ In order. Each child can land and work alone.
 - The extension behavior (child 2): `extensions/threads/README.md`, `extensions/lineage/README.md` and `extensions/agent/README.md` change with child 2 and get a criterion there.
 - No new named pattern or changed pattern rule in `docs/architecture/patterns.md`; the transport reuses the staged upload reference pattern of `submit`.
 - An epic has no criteria, so the independent refinement review is skipped; each child gets its own review in its own refinement.
+
+Approved by the user on 2026-12-19 in #322893. Draft label: `Draft 1 (unapproved), #322893` (epic plan; the user chose Approve and refine the first child here).
+
+Children: ULT-177.1 "Let an extension action carry staged image references" (first); ULT-177.2 "The composer modes carry attached images" (waits on ULT-177.1).
+
+Rejected: create the destination conversation first and submit from the browser, because a failed submit leaves an empty thread and Branch would lose its durable first input and the admission before the start returns that Backlog and Project Git rely on.
+Rejected: a web-extension upload service for the action transport, because the handlers would depend on the optional web extension and clean up uploads themselves.
+Rejected: references inside the action arguments, because the action route would know each action's argument fields, and resolved bytes would enter the traced arguments.
+Rejected: base64 image bytes in the action arguments, because the composer allows up to 20 images of 2 MiB and an action request body is 12 MiB, so about five full-size images fail with `Request too large`.
+Rejected: capping Thread and Branch at what fits one action request, because it gives a different limit from Normal and New.
+Rejected: reusing the attachments or messages image paths, because they give host paths or stored-history references, not images from an unsent draft.
+
+Refinement review: skipped for an epic, which has no acceptance criteria; each child gets its own refinement review. Documentation check: `docs/extensions/actions.md` and `docs/extensions/sdk.md` go with ULT-177.1; `docs/extensions/renderers.md`, `web/src/sdk/types.ts` and the threads, lineage and agent READMEs go with ULT-177.2; no pattern rule changes.
 <!-- SECTION:NOTES:END -->
