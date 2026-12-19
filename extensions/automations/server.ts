@@ -226,6 +226,13 @@ export default function automations(host: ExtensionHost) {
             context,
           )
           if (cached) return cached
+          const viewed = await api.read(args as Args)
+          if (viewed !== undefined)
+            return tool.memo(
+              'result',
+              { output: [{ type: 'text' as const, text: concise(viewed) }] },
+              context,
+            )
           const caller = tool.conversationId
           const receipt = await tool.commit(
             async (tx) => json((await tx.doc(Receipts, tool.taskId))[tool.callId] ?? {}),
