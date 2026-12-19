@@ -195,8 +195,10 @@ both, the old conversation keeps its history in the sidebar.
 subagent fold under it and the `conversations.under-row` rows. It claims those conversations through
 `conversations.listed`. The subagent fold under a conversation row is a component of this extension: it shows the
 child count, unfolds the conversation's children and each child's own subagents, and keeps its fold state in
-`ext.conversations.expanded`. A child's isolated-checkout icon comes through the `subagents.child-isolated` point,
-which `workspaces` fills.
+`ext.conversations.expanded`. Its default-open mode starts open with one-line rows for every descendant; its `N` is the
+number of one-line child rows it hides including descendants. That mode records the chats the user hid in
+`ext.conversations.subagentsHidden`. A child's isolated-checkout icon comes through the `subagents.child-isolated`
+point, which `workspaces` fills.
 
 ## Contract
 

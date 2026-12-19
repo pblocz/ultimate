@@ -47,6 +47,7 @@ const state = vi.hoisted(() => ({
     repoll: () => {},
   },
   toggles: [] as ((open: boolean) => void)[],
+  foldTriggers: {} as Record<string, ((open: boolean) => void) | undefined>,
 }))
 
 function holder() {
@@ -256,24 +257,33 @@ vi.mock('@/components/ui/button', () => ({
   Button: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) =>
     h('button', props, children),
 }))
-vi.mock('@/components/ui/collapsible', () => ({
-  Collapsible: ({
-    children,
-    onOpenChange,
-    ...props
-  }: { children?: ReactNode; onOpenChange?: (open: boolean) => void } & Record<
-    string,
-    unknown
-  >) => {
-    if (onOpenChange) state.toggles.push(onOpenChange)
-    return h('div', props, children)
-  },
-  CollapsibleContent: ({ children }: { children?: ReactNode }) => h(Fragment, null, children),
-  CollapsibleTrigger: ({
-    children,
-    ...props
-  }: { children?: ReactNode } & Record<string, unknown>) => h('button', props, children),
-}))
+vi.mock('@/components/ui/collapsible', async () => {
+  const { createContext, useContext } = await import('react')
+  const Toggle = createContext<((open: boolean) => void) | undefined>(undefined)
+  return {
+    Collapsible: ({
+      children,
+      onOpenChange,
+      ...props
+    }: { children?: ReactNode; onOpenChange?: (open: boolean) => void } & Record<
+      string,
+      unknown
+    >) => {
+      if (onOpenChange) state.toggles.push(onOpenChange)
+      return h(Toggle.Provider, { value: onOpenChange }, h('div', props, children))
+    },
+    CollapsibleContent: ({ children }: { children?: ReactNode }) => h(Fragment, null, children),
+    CollapsibleTrigger: ({
+      children,
+      ...props
+    }: { children?: ReactNode } & Record<string, unknown>) => {
+      const toggle = useContext(Toggle)
+      const label = props['aria-label']
+      if (typeof label === 'string' && toggle) state.foldTriggers[label] = toggle
+      return h('button', props, children)
+    },
+  }
+})
 vi.mock('@/components/ui/dialog', () => ({
   Dialog: ({ children, open }: { children?: ReactNode; open?: boolean }) =>
     open ? children : null,
@@ -512,10 +522,12 @@ function seed() {
   state.messages = []
   state.ui.set('ext.conversations.pinned', [22])
   state.ui.set('ext.conversations.expanded', [1, 13])
+  state.foldTriggers = {}
 }
 
 function renderSidebar() {
   state.toggles = []
+  state.foldTriggers = {}
   let html = renderToStaticMarkup(h(Slot, { name: 'sidebar' }))
   // Open every fold (Earlier, Concluded, subagents) and render again.
   for (const toggle of state.toggles.splice(0)) toggle(true)
@@ -683,6 +695,80 @@ it('shows the subagent fold under the @ultimate row and under an Earlier branch 
   expect(html.indexOf('aria-label="Sub-agents of conversation 1"')).toBeLessThan(
     html.indexOf('data-inbox-sidebar'),
   )
+})
+
+it('shows the subagents of an ordinary chat row as a closed fold, and none for a chat without subagents', () => {
+  state.conversations.push(
+    conversation(50, { label: 'chat', title: 'Delegating chat', inputAt: state.now - 500 }),
+    conversation(51, {
+      label: 'worker',
+      title: 'A chat child',
+      parentConversationId: 50,
+      ownerTaskId: 8,
+    }),
+    conversation(60, { label: 'chat', title: 'Plain chat', inputAt: state.now - 600 }),
+  )
+  state.toggles = []
+  state.foldTriggers = {}
+  const first = renderToStaticMarkup(h(Slot, { name: 'sidebar' }))
+  const fold = first.indexOf('aria-label="Sub-agents of conversation 50"')
+  expect(fold).toBeGreaterThan(-1)
+  expect(first.slice(fold, first.indexOf('</button>', fold))).toContain('Sub-agents · 1')
+  expect(first).not.toContain('data-child-conversation="51"')
+  expect(first).not.toContain('aria-label="Sub-agents of conversation 60"')
+
+  // Opening the fold shows the chat's child row.
+  state.foldTriggers['Sub-agents of conversation 50']!(true)
+  const opened = renderToStaticMarkup(h(Slot, { name: 'sidebar' }))
+  expect(opened).toContain('data-child-conversation="51"')
+})
+
+it('shows the subagents of a pinned chat open in the pinned group, with a fold trigger that hides the lines', () => {
+  state.ui.set('ext.conversations.pinned', [23, 22])
+  state.conversations.push(
+    conversation(23, { label: 'chat', title: 'Pinned without children', inputAt: state.now - 450 }),
+    conversation(61, {
+      label: 'scout',
+      title: 'First pinned child',
+      parentConversationId: 22,
+      ownerTaskId: 9,
+    }),
+    conversation(62, {
+      label: 'worker',
+      title: 'Second pinned child',
+      parentConversationId: 22,
+      ownerTaskId: 10,
+    }),
+  )
+  state.toggles = []
+  state.foldTriggers = {}
+  const first = renderToStaticMarkup(h(Slot, { name: 'sidebar' }))
+  const start = first.indexOf('data-sidebar-pinned')
+  const end = first.indexOf('data-in-flight', start)
+  expect(start).toBeGreaterThan(-1)
+  expect(end).toBeGreaterThan(start)
+  const pinned = first.slice(start, end)
+  const firstRow = pinned.indexOf('data-ui="pinned-row"')
+  const secondRow = pinned.indexOf('data-ui="pinned-row"', firstRow + 1)
+  const trigger = pinned.indexOf('aria-label="Sub-agents of conversation 22"')
+  const child61 = pinned.indexOf('data-child-conversation="61"')
+  const child62 = pinned.indexOf('data-child-conversation="62"')
+  expect(firstRow).toBeGreaterThan(-1)
+  expect(secondRow).toBeGreaterThan(firstRow)
+  expect(trigger).toBeGreaterThan(firstRow)
+  expect(trigger).toBeLessThan(secondRow)
+  expect(pinned.slice(trigger, pinned.indexOf('</button>', trigger))).toContain('Sub-agents · 2')
+  expect(child61).toBeGreaterThan(trigger)
+  expect(child62).toBeGreaterThan(trigger)
+  expect(child62).toBeLessThan(secondRow)
+  for (const child of [child61, child62]) {
+    const row = pinned.slice(pinned.lastIndexOf('<button', child), pinned.indexOf('</button>', child))
+    expect(row).toContain('└')
+    expect(row).toContain('mx-2 flex h-6')
+  }
+  // The second pinned chat has no fold and no child rows.
+  expect(pinned).not.toContain('aria-label="Sub-agents of conversation 23"')
+  expect(pinned.slice(secondRow)).not.toContain('data-child-conversation')
 })
 
 it('registers no removed sidebar insertion point in any of the facets', () => {

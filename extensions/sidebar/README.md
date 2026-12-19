@@ -48,8 +48,9 @@ An idle row shows the chat title and the age of its latest input or answer. A so
 in a chat you are not viewing. The sidebar tracks which answers you have seen in `ext.conversations.seen` (`Seen` in
 `seen.tsx`). Other states add a second line with the state, the last reply's activity if available, and the age. The
 task graph and conversation overview determine whether a chat is working. The message board supplies open questions.
-The row does not list the chat's subagents. Under each chat row, `conversations.under-row` shows the rows other
-extensions add, such as its open threads.
+Under each chat row, the `subagents` extension renders that chat's subagent fold (`SubagentFold`), closed by default:
+opening it shows the chat's children. Under the fold, `conversations.under-row` shows the rows other extensions add,
+such as its open threads.
 
 Hover over a row to read its full title and summary history, most recent first. Use the `…` menu to rename the
 chat or compact its context. When the sidebar is docked, you can also double-click the row to rename it. The shown row has
@@ -83,7 +84,9 @@ pinned chats show the newest pin first.
 
 A pinned row copies the In flight branch row: the pin glyph, the state dot and the title, then its label tag, its state
 word and the age. It always says where the chat stands, `idle` included, and its dot turns amber for an answer the user
-has not read. It also renders `conversations.under-row` for its conversation.
+has not read. It shows its subagents open when the page loads, as an In flight branch row does: the `subagents`
+one-line child rows sit under a `Sub-agents · N` fold trigger that hides them when clicked and shows them again on a
+second click. It also renders `conversations.under-row` for its conversation.
 
 The pins are the user's own sidebar state, `ext.conversations.pinned` in `state.tsx` (`usePins`): a `number[]` whose
 last entry is the newest pin. They survive a reload like `ext.conversations.seen` and `ext.conversations.openSections`,

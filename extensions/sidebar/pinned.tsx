@@ -1,5 +1,6 @@
 import { PinIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { cn, formatAgo, ParkedRuns, Provided } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import { ConversationPhase, FeatureTag, SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
@@ -12,6 +13,7 @@ import { useChatRows } from './ordinary.tsx'
 import { ChatMenu, saveTitle } from './row.tsx'
 import { usePins, useShell } from './state.tsx'
 import { UnderRow } from '@ultimate/ext/conversations/ui.tsx'
+import { SubagentFold } from '@ultimate/ext/subagents/ui.tsx'
 
 /** A pinned row's state dot, drawn as the In flight branch row draws its own; `unseen` keeps a new answer amber. */
 const dots: Record<ConversationState | 'unseen', { className: string; status: string }> = {
@@ -61,7 +63,9 @@ export function PinnedList({ parked }: { parked?: ReadonlySet<number> }) {
           primary={primary}
           shown={conversation.id === shownId}
           unseen={isUnseen(conversation, seen, shownId)}
-        />
+        >
+          <SubagentFold conversation={conversation.id} defaultOpen />
+        </PinnedRow>
       ))}
     </ul>
   )
@@ -81,6 +85,7 @@ export function PinnedRow({
   shown,
   unseen,
   now,
+  children,
 }: {
   conversation: ConversationSummary
   overview?: OverviewRow
@@ -91,6 +96,8 @@ export function PinnedRow({
   shown: boolean
   unseen: boolean
   now: number
+  /** What sits under the row, such as its subagents. */
+  children?: ReactNode
 }) {
   const actions = useShell()
   const [editing, setEditing] = useState(false)
@@ -187,6 +194,7 @@ export function PinnedRow({
           </div>
         )}
       </div>
+      {children}
       <UnderRow id={id} />
     </li>
   )
