@@ -762,7 +762,10 @@ it('shows the subagents of a pinned chat open in the pinned group, with a fold t
   expect(child62).toBeGreaterThan(trigger)
   expect(child62).toBeLessThan(secondRow)
   for (const child of [child61, child62]) {
-    const row = pinned.slice(pinned.lastIndexOf('<button', child), pinned.indexOf('</button>', child))
+    const row = pinned.slice(
+      pinned.lastIndexOf('<button', child),
+      pinned.indexOf('</button>', child),
+    )
     expect(row).toContain('└')
     expect(row).toContain('mx-2 flex h-6')
   }

@@ -75,8 +75,10 @@ vi.mock('@/components/ui/collapsible', () => ({
     return h('div', { ...props, 'data-open': String(Boolean(open)) }, children)
   },
   CollapsibleContent: pass,
-  CollapsibleTrigger: ({ children, ...props }: { children?: ReactNode } & Record<string, unknown>) =>
-    h('button', props, children),
+  CollapsibleTrigger: ({
+    children,
+    ...props
+  }: { children?: ReactNode } & Record<string, unknown>) => h('button', props, children),
 }))
 vi.mock('@/components/ui/dropdown-menu', () => ({
   DropdownMenu: pass,

@@ -307,10 +307,7 @@ function Fold({
       open={open}
       onOpenChange={(next) => {
         if (defaultOpen)
-          setHidden((previous) => [
-            ...previous.filter((key) => key !== id),
-            ...(next ? [] : [id]),
-          ])
+          setHidden((previous) => [...previous.filter((key) => key !== id), ...(next ? [] : [id])])
         else
           setExpanded((previous) => [
             ...previous.filter((key) => key !== id),
@@ -338,11 +335,7 @@ function Fold({
                 />
               ))
             : children.map((child) => (
-                <FoldChild
-                  conversation={child}
-                  key={child.id}
-                  parked={parked.has(child.id)}
-                />
+                <FoldChild conversation={child} key={child.id} parked={parked.has(child.id)} />
               )))}
       </CollapsibleContent>
     </Collapsible>
@@ -505,11 +498,6 @@ export function SubagentLines({ conversation }: { conversation: number }) {
 function LineRows({ id, parked }: { id: number; parked: ReadonlySet<number> }) {
   const conversations = useConversations()
   return descendantsOf(conversations, id).map(({ conversation: child, depth }) => (
-    <SubagentLine
-      conversation={child}
-      depth={depth}
-      key={child.id}
-      parked={parked.has(child.id)}
-    />
+    <SubagentLine conversation={child} depth={depth} key={child.id} parked={parked.has(child.id)} />
   ))
 }
