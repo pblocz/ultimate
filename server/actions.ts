@@ -1,11 +1,14 @@
 import { exec } from '../lib/exec.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
+import type { InputImage } from '../shared/channel-host.ts'
 import type { Device } from '../shared/events.ts'
 import type { ExtensionHost } from './extensions.ts'
 
 export interface ActionContext {
   host: ExtensionHost
   conversationId?: number
+  /** Resolved staged images of a UI call that carried image references, in their order; absent otherwise. */
+  images?: InputImage[]
   /** The browser that asked, for a call from the UI; agents' calls have none. */
   device?: Device
   signal: AbortSignal

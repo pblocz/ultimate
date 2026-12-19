@@ -11,6 +11,20 @@ import { extensionHarness } from './extension-harness.ts'
 import { removeTemp, temp } from './helpers.ts'
 
 const cleanups: (() => Promise<void>)[] = []
+const probe = `export default { name: 'probe' }
+let calls = 0
+export const actions = {
+  echo: (_args, ctx) => {
+    calls++
+    return { present: 'images' in ctx, ...(ctx.images === undefined ? {} : { images: ctx.images }) }
+  },
+  fail: () => {
+    calls++
+    throw new Error('Probe action failed')
+  },
+  count: () => calls,
+}
+`
 const textBlocks = (entry: EntryRecord | undefined) =>
   ((entry?.model?.[0]?.content as { type: string; text?: string }[] | undefined) ?? []).filter(
     (block) => block.type === 'text',
@@ -31,6 +45,8 @@ async function open(
       join(projectRoot, '.ultimate/settings.json'),
       JSON.stringify({ extensions: { disable: ['web'] } }),
     )
+    await mkdir(join(projectRoot, '.ultimate/extensions/probe'), { recursive: true })
+    await writeFile(join(projectRoot, '.ultimate/extensions/probe/server.ts'), probe)
     cleanups.push(() => removeTemp(home))
   }
   const opened = await extensionHarness({
@@ -55,20 +71,23 @@ async function open(
     await opened.close()
   }
   cleanups.push(close)
-  const post = async (path: string, body: unknown) => {
+  const post = async (path: string, body: unknown, headers: Record<string, string> = {}) => {
     const response = await fetch(url + path, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(body),
     })
     const data = (await response.json().catch(() => ({}))) as {
       error?: string
       id?: number
       ref?: string
+      result?: unknown
       submissionId?: number
     }
     return { status: response.status, data }
   }
+  const action = (name: string, body: Record<string, unknown> = {}) =>
+    post(`/api/extensions/probe/actions/${name}`, { args: null, ...body }, { Origin: url })
   const upload = (id: number, image: { data: string; mimeType: string }) =>
     post(`/api/conversations/${id}/images`, image)
   const uploadRef = async (id: number, image: { data: string; mimeType: string }) => {
@@ -102,6 +121,7 @@ async function open(
     projectRoot,
     close,
     post,
+    action,
     upload,
     uploadRef,
     submit,
@@ -274,6 +294,97 @@ it('validates upload requests and submit image references', async () => {
   expect(await f.submit(id, 'Look', ['missing'])).toEqual({
     status: 400,
     data: { error: 'Unknown image upload' },
+  })
+})
+
+it('gives an action the resolved images in the order of its references', async () => {
+  const f = await open()
+  const id = f.opened.root.id
+  const first = await f.uploadRef(id, tiny(0))
+  const second = await f.uploadRef(id, tiny(1))
+  const called = await f.action('echo', {
+    conversationId: id,
+    images: [{ ref: first }, { ref: second }],
+  })
+  expect(called).toEqual({
+    status: 200,
+    data: { result: { present: true, images: [tiny(0), tiny(1)] } },
+  })
+})
+
+it('gives an action without image references a context without images', async () => {
+  const f = await open()
+  const called = await f.action('echo', { conversationId: f.opened.root.id })
+  expect(called).toEqual({ status: 200, data: { result: { present: false } } })
+})
+
+it('consumes action references on success and refuses a repeated call', async () => {
+  const f = await open()
+  const id = f.opened.root.id
+  const ref = await f.uploadRef(id, tiny(0))
+  const body = { conversationId: id, images: [{ ref }] }
+  expect((await f.action('echo', body)).status).toBe(200)
+  expect(await f.action('echo', body)).toEqual({
+    status: 400,
+    data: { error: 'Unknown image upload' },
+  })
+})
+
+it('keeps action references when the action fails and gives them to the retry', async () => {
+  const f = await open()
+  const id = f.opened.root.id
+  const ref = await f.uploadRef(id, tiny(0))
+  const body = { conversationId: id, images: [{ ref }] }
+  const failed = await f.action('fail', body)
+  expect(failed).toEqual({ status: 500, data: { error: 'Probe action failed' } })
+  expect(await f.action('echo', body)).toEqual({
+    status: 200,
+    data: { result: { present: true, images: [tiny(0)] } },
+  })
+})
+
+it('refuses unknown and expired action references before the action runs', async () => {
+  let now = 1_000_000
+  const f = await open({ now: () => now })
+  const id = f.opened.root.id
+  expect(await f.action('echo', { conversationId: id, images: [{ ref: 'missing' }] })).toEqual({
+    status: 400,
+    data: { error: 'Unknown image upload' },
+  })
+  const ref = await f.uploadRef(id, tiny(0))
+  now += 10 * 60 * 1000
+  expect(await f.action('echo', { conversationId: id, images: [{ ref }] })).toEqual({
+    status: 400,
+    data: { error: 'Image upload expired' },
+  })
+  expect(await f.action('count', { conversationId: id })).toEqual({
+    status: 200,
+    data: { result: 0 },
+  })
+})
+
+it('refuses malformed and over-limit action image references before the action runs', async () => {
+  const f = await open()
+  const id = f.opened.root.id
+  for (const images of [{}, [null], ['x'], [{ ref: 7 }], [{ ref: '' }]])
+    expect(await f.action('echo', { conversationId: id, images })).toEqual({
+      status: 400,
+      data: { error: 'Expected image references' },
+    })
+  const many = Array.from({ length: 21 }, (_, index) => ({ ref: `missing-${index}` }))
+  expect(await f.action('echo', { conversationId: id, images: many })).toEqual({
+    status: 413,
+    data: { error: 'At most 20 images' },
+  })
+  expect(await f.action('count', { conversationId: id })).toEqual({
+    status: 200,
+    data: { result: 0 },
+  })
+  const ref = await f.uploadRef(id, tiny(0))
+  const twenty = Array.from({ length: 20 }, () => ({ ref }))
+  expect(await f.action('echo', { conversationId: id, images: twenty })).toEqual({
+    status: 200,
+    data: { result: { present: true, images: twenty.map(() => tiny(0)) } },
   })
 })
 

@@ -35,8 +35,11 @@ are watched with `useDocOf` (the shown one included), replays their changes, and
 `api` sends commands: `submit(text, whenBusy?, conversationId?, images?)`, `uploadImage({ data, mimeType }, conversationId?)`,
 `abort()`, `configure({ model?, thinkingLevel?, definition?, preset? })`, `compact()`,
 `createConversation({ title?, definition?, preset?, model?, thinkingLevel? })`, `restart()`, and
-`action(extension, name, args?)`. `submit` names each image with the reference returned by `uploadImage`, and the
-conversation model's `inputLimits` check the uploaded image bytes. Conversation commands default to the shown
+`action(extension, name, args?, { conversationId?, images?, signal?, keepalive? })`. `submit` names each image with
+the reference returned by `uploadImage`, and the conversation model's `inputLimits` check the uploaded image bytes.
+`api.action` sends its `images` option as staged upload references (at most 20) that the action receives as
+`ActionContext.images`; a successful action consumes the references and a failed action keeps them for a retry. Only
+UI calls carry images: `host.invoke` and codemode calls receive none. Conversation commands default to the shown
 conversation. With no conversation shown, a chat write (`submit`, `abort`, `cancelSubmission`, `configure`, `compact`)
 rejects with `Select a conversation` and sends no request; it never falls back to
 conversation 1. The selectors are described in [channel host](channel-host.md#stop-cancellation-and-configuration).

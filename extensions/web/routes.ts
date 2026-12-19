@@ -6,7 +6,7 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, DocumentWatch, EntryId, JsonObject } from '@earendil-works/pi-durable'
 import type { ServerEvents } from '@ultimate/shared/protocol.ts'
-import { UI_REVISION } from '@ultimate/shared/protocol.ts'
+import { maxImages, UI_REVISION } from '@ultimate/shared/protocol.ts'
 // oxlint-disable-next-line no-restricted-imports -- `/api/models` answers the core's model list
 import { listModels } from '@ultimate/server/models.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
@@ -19,7 +19,11 @@ import { admit, deviceOf } from '@ultimate/server/request-security.ts'
 // oxlint-disable-next-line no-restricted-imports -- uploads validate an image with the core's channel validation
 import { parseImage } from '@ultimate/server/image-validation.ts'
 import { isChannelError } from '@ultimate/shared/channel-host.ts'
-import type { CreateConversationRequest, SubmitRequest } from '@ultimate/shared/channel-host.ts'
+import type {
+  CreateConversationRequest,
+  InputImage,
+  SubmitRequest,
+} from '@ultimate/shared/channel-host.ts'
 import { createUploads } from './uploads.ts'
 
 class HttpError extends Error {
@@ -119,6 +123,7 @@ async function runAction(
   request: IncomingMessage,
   response: ServerResponse,
   extensions: ReturnType<WebChannelRuntime['extensions']>,
+  uploads: ReturnType<typeof createUploads>,
   [, name, key]: RegExpExecArray,
   data: Record<string, unknown>,
 ) {
@@ -128,6 +133,26 @@ async function runAction(
   const id = data.conversationId
   if (id !== undefined && (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1))
     throw new HttpError(400, 'Invalid conversation id')
+  let refs: string[] | undefined
+  if (data.images !== undefined) {
+    if (!Array.isArray(data.images)) throw new HttpError(400, 'Expected image references')
+    for (const item of data.images) {
+      if (
+        !item ||
+        typeof (item as { ref?: unknown }).ref !== 'string' ||
+        !(item as { ref: string }).ref
+      )
+        throw new HttpError(400, 'Expected image references')
+    }
+    refs = data.images.map((item) => (item as { ref: string }).ref)
+    if (refs.length > maxImages) throw new HttpError(413, 'At most 20 images')
+  }
+  let images: InputImage[] | undefined
+  if (refs !== undefined) {
+    const resolved = await uploads.resolve(refs)
+    if ('error' in resolved) throw new HttpError(400, resolved.error)
+    images = resolved.images
+  }
   const controller = new AbortController()
   const cancel = () => {
     if (!response.writableEnded) controller.abort()
@@ -144,7 +169,10 @@ async function runAction(
       id,
       'ui',
       deviceOf(request.headers),
+      images,
     )
+    // Only a successful action consumes its staged images; a failure keeps them for a retry.
+    if (refs !== undefined) await uploads.consume(refs)
     reply(response, 200, { result })
   } catch (error) {
     // An aborted action is the client leaving (a newer call, an unmount), not a fault.
@@ -390,7 +418,7 @@ export function createRoutes(
             : undefined,
         )
         if (action) {
-          await runAction(request, response, extensions, action, data)
+          await runAction(request, response, extensions, uploads, action, data)
           return true
         }
         if (url.pathname === '/api/ui') {
