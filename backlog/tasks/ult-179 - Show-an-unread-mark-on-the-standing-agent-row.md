@@ -4,6 +4,7 @@ title: Show an unread mark on the standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
+updated_date: '2026-12-19T17:55:15Z'
 labels:
   - ui
   - sidebar
@@ -31,3 +32,11 @@ The check the user asked for: the upstream repository has the same gap. Upstream
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #328851.
+
+Look of the unread mark: the user chose the corner presence dot on the agent tile to turn solid amber when the row is idle with an unseen answer (mock option A, "Corner dot turns amber"). The state word stays `idle`. Amber on this dot also means `waits on you`; the state word tells the two apart. The mark covers @ultimate, the other standing agents, and the lander rows.
+<!-- SECTION:NOTES:END -->
