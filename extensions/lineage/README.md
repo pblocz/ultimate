@@ -45,10 +45,15 @@ transaction.
   standing agent can be named. It sends the prompt as the caller's `reply: false` message. Its result is
   `Branch #12 started in a worktree; message 5 sent.`, without a mode when the branch records none.
 - **The user action.** `startBranch {text, starter?, path?, title?, isolated?, family?, thinkingLevel?, settings?}` is
-  user-only. It forks the conversation `starter` names, else conversation 1, records `Started.by`, and admits the text as
-  the branch's own first input before it answers. A `starter` that is a subagent or no conversation is refused before
-  the fork. `branchDefaults {family?, thinkingLevel?}` answers the family, the model and the thinking level a branch
-  started now would use; `branchFolders` lists the folders it can start in.
+  user-only; images arrive through the action call's `images` option (`ActionContext.images`), not in `args`. It forks
+  the conversation `starter` names, else conversation 1, records `Started.by`, and admits the text and resolved images
+  as the branch's own first input before it answers: a text block and the image blocks. The images are stored in the
+  `lineage.prompt` task input (resolved images, not references) and written with the prompt. A `starter` that is a
+  subagent or no conversation is refused before the fork. An image-only Branch draft fails with
+  `Write what the branch should do` and starts nothing. Inside the forking transaction, after the branch is configured,
+  the branch's own model checks the images against its `inputLimits`; over a limit fails with the model's limit message
+  and creates no branch. `branchDefaults {family?, thinkingLevel?}` answers the family, the model and the thinking level
+  a branch started now would use; `branchFolders` lists the folders it can start in.
 - **The branch coordinator.** A start configures the branch with the `coordinator` definition (`agents/coordinator.md`) and
   its family, on the model and thinking level the definition pins when its provider has a login here, else the current
   default. It labels the branch `coordinator`. `family` runs the branch coordinator on another family. `branch-work`
@@ -158,8 +163,8 @@ The compaction brief, the `agent_message` memory advice and the memory block of 
 
 `host.need(LineageApi)` (`api.ts`, with the `Branch` and `BranchSettingsDoc` documents):
 
-- `start({ from, text, title?, family?, thinkingLevel?, path?, isolated?, starter?, at?, settings?, deliver?,
-  receipt? }, ctx)` → `{ id, mode? }`: the one branch start ([The branch start](#the-branch-start)).
+- `start({ from, text, images?, title?, family?, thinkingLevel?, path?, isolated?, starter?, at?, settings?,
+  deliver?, receipt? }, ctx)` → `{ id, mode? }`: the one branch start ([The branch start](#the-branch-start)).
 - `branch({ from, prompt, at?, title?, images?, model?, thinkingLevel?, deliver?, receipt?, cwd?, setup? }, ctx)` →
   `{ id }`: the fork alone, for a caller that sets its branch up itself. `cwd` is the folder the branch works in
   (default: the project root). `receipt: { taskId, callId }` makes it replay-safe. `deliver: false` leaves the first
@@ -191,7 +196,11 @@ two sidebar contributions (`sidebar.tsx`): `lineage.in-flight` in `sidebar.main`
 `sidebar.footer`. It also registers the `composer.toolbar` folder picker at order -1 (`branchmode.tsx`). It provides
 `ultimate.composerModes` and the model target point (`models.target`). Branch mode appears in the composer of each
 standing agent whose definition has the `branch` tool, the coordinator included, and not in another conversation or a
-docked composer. Its Branch folder picker shows under the same condition.
+docked composer. Its Branch folder picker shows under the same condition. Branch mode sends the draft's text, folder,
+family and thinking choices, and its uploaded image references in the action call's `images` option (omitted without
+images). An image-only Branch draft sends empty text and the references, and `startBranch` refuses it with
+`Write what the branch should do`, keeping the draft and images. A branch start with images over the branch model's
+image limits fails with the model's limit message and creates no branch.
 
 In flight lists the open branches, with their subagent rows and `conversations.under-row` rows below each. Earlier and
 Concluded list every other top-level conversation that no section claims through `conversations.listed`, except

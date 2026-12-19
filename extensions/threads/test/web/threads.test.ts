@@ -70,6 +70,7 @@ import { MessageActions } from '@/app/message-actions.tsx'
 import { ConversationScope } from '@/sdk/conversation-scope.tsx'
 import { registry, store, uiState } from '@/sdk/client.ts'
 import { ComposerModes, MessageReference, provide } from '@/sdk/types.ts'
+import type { ComposerMode } from '@/sdk/types.ts'
 import { InFlight } from '@ultimate/ext/lineage/root.tsx'
 import { OrdinaryConversations } from '@ultimate/ext/sidebar/ordinary.tsx'
 import { PinnedList } from '@ultimate/ext/sidebar/pinned.tsx'
@@ -222,9 +223,9 @@ const rows = threads.provides!.find((item) => item.point === 'conversations.unde
 
 /** The mode the threads facet offers the composer of `conversation`. */
 const modeOf = (conversation: number | undefined) => {
-  let mode: { id: string; send: (text: string) => Promise<unknown> } | undefined
+  let mode: ComposerMode | undefined
   function Probe() {
-    mode = threadMode.use({ conversation, dock: false } as never) as typeof mode
+    mode = threadMode.use({ conversation, dock: false } as never) as ComposerMode | undefined
     return null
   }
   renderToStaticMarkup(h(Probe))
@@ -382,12 +383,25 @@ it('offers the Thread mode on a conversation and never inside a thread', async (
   expect(modeOf(undefined)).toBeUndefined()
 
   // Its send forks a thread at the source's last finished answer and opens the panel.
-  await mode!.send('A tangent')
+  await mode!.send('A tangent', [])
   expect(actionsFor('/threads/actions/start').map((call) => JSON.parse(call.body))).toEqual([
     { args: { text: 'A tangent' }, conversationId: source },
   ])
   expect(uiState.get('ext.threads.open')).toBe(thread)
   expect(uiState.get('shell.panel')).toBe('threads')
+})
+
+it('sends uploaded image references with the Thread mode action and omits images without any', async () => {
+  state([chat(source)])
+  const mode = modeOf(source)!
+  await mode.send('A tangent', [{ ref: 'r1' }])
+  expect(actionsFor('/threads/actions/start').map((call) => JSON.parse(call.body))).toEqual([
+    { args: { text: 'A tangent' }, conversationId: source, images: [{ ref: 'r1' }] },
+  ])
+  await mode.send('A plain tangent', [])
+  const bodies = actionsFor('/threads/actions/start').map((call) => JSON.parse(call.body))
+  expect(bodies[1]).toEqual({ args: { text: 'A plain tangent' }, conversationId: source })
+  expect(bodies[1]).not.toHaveProperty('images')
 })
 
 it('draws an open thread as a row under its source in the ordinary list and in the pinned list', async () => {

@@ -18,6 +18,8 @@ const harness = vi.hoisted(() => ({
   mode: undefined as ComposerMode | undefined,
   mode2: undefined as ComposerMode | undefined,
   redirect: false,
+  redirectSend: vi.fn<(text: string) => Promise<unknown>>(),
+  form: undefined as ((event: { preventDefault(): void }) => void) | undefined,
 }))
 
 vi.mock('react', async (original) => ({
@@ -52,6 +54,16 @@ vi.mock('@/sdk/client.ts', async () => {
   }
 })
 vi.mock('@/sdk/resume.ts', () => ({ covered: () => false }))
+vi.mock('@/components/ai/prompt-input', async (original) => {
+  const actual = await original<typeof import('@/components/ai/prompt-input')>()
+  return {
+    ...actual,
+    PromptInput: (props: Parameters<typeof actual.PromptInput>[0]) => {
+      harness.form = props.onSubmit as typeof harness.form
+      return actual.PromptInput(props)
+    },
+  }
+})
 
 import { Composer, ComposerRedirect, fillComposer } from '@/app/composer.tsx'
 import { composerModes } from '@/app/composer-modes.ts'
@@ -81,7 +93,7 @@ const facet = {
   composer: ({ core }: { core: ReactNode; dock?: boolean }) =>
     harness.redirect
       ? h(ComposerRedirect, {
-          to: { placeholder: 'Redirected…', send: async () => {} },
+          to: { placeholder: 'Redirected…', send: (text: string) => harness.redirectSend(text) },
           children: core,
         })
       : core,
@@ -120,6 +132,9 @@ beforeEach(async () => {
   harness.mode = undefined
   harness.mode2 = undefined
   harness.redirect = false
+  harness.redirectSend.mockReset()
+  harness.redirectSend.mockResolvedValue(undefined)
+  harness.form = undefined
   store.show(undefined)
   store.start()
   harness.sources[0].open()
@@ -211,6 +226,14 @@ function submit() {
   const form = collect((props) => typeof props.onSubmit === 'function')[0]
   expect(form, 'no composer form').toBeDefined()
   ;(form.props.onSubmit as (event: unknown) => void)({ preventDefault() {} })
+}
+
+/** Submits from a real React render, so context providers such as ComposerRedirect apply to the handler. */
+function submitRendered() {
+  harness.form = undefined
+  render()
+  expect(harness.form, 'no composer form').toBeDefined()
+  harness.form!({ preventDefault() {} })
 }
 
 function pressTab() {
@@ -336,6 +359,10 @@ it('submits a Normal draft when the form is submitted and sends nothing for an e
   ;(filledForm!.props.onSubmit as (event: unknown) => void)({ preventDefault() {} })
   await Promise.resolve()
   expect(submits(`/api/conversations/${filled}/submit`)).toBe(1)
+  const submitted = harness.fetch.mock.calls.find(
+    ([url]) => typeof url === 'string' && url.includes(`/api/conversations/${filled}/submit`),
+  )
+  expect(JSON.parse(submitted?.[1]?.body as string)).toEqual({ text: 'Hello', images: [] })
 
   const empty = 47
   show(empty)
@@ -485,7 +512,9 @@ it('clears a mode refusal of the draft files when the user chooses Normal', () =
 
 it('clears the draft and returns to Normal after a chosen mode send succeeds', async () => {
   const id = 64
-  const chosen = mode({ id: 'test.ok', label: 'OK', order: 10, send: async () => {} })
+  const send = vi.fn<ComposerMode['send']>()
+  send.mockResolvedValue(undefined)
+  const chosen = mode({ id: 'test.ok', label: 'OK', order: 10, send })
   harness.mode = chosen
   show(id)
   fillComposer(id, 'Hello')
@@ -498,6 +527,7 @@ it('clears the draft and returns to Normal after a chosen mode send succeeds', a
   expect(html).toContain('data-composer-mode="normal"')
   const editor = collect((_props, type) => type === 'textarea')[0]
   expect(editor.props.value).toBe('')
+  expect(send).toHaveBeenCalledWith('Hello', [])
 })
 
 /** Wait for the attach and send paths' promises: they settle in microtasks, without a timer. */
@@ -792,4 +822,170 @@ it('uploads again when a retry follows an unknown upload reference', async () =>
   await settled(() => submits.length === 2, 'the retried submit')
   expect(uploads).toHaveLength(2)
   expect(submits[1]).toEqual({ text: 'Look', images: [{ ref: 'ref-2' }] })
+})
+
+it('uploads attached images and gives a chosen mode the text and references, then clears the draft and returns to Normal', async () => {
+  const id = 80
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  const uploads: unknown[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    if (pathOf(url).endsWith('/images')) {
+      uploads.push(JSON.parse(init?.body as string))
+      return Response.json({ ref: `ref-${uploads.length}` })
+    }
+    return Response.json({ rev: 1 })
+  })
+  const send = vi.fn<ComposerMode['send']>()
+  send.mockResolvedValue(undefined)
+  const chosen = mode({ id: 'test.images', label: 'Images', order: 10, send })
+  harness.mode = chosen
+  await attachImages(images(2), 2)
+  fillComposer(id, 'Look')
+  composerModes.offer(id, [chosen])
+  composerModes.select(id, chosen.id)
+  submit()
+  await settled(
+    () => send.mock.calls.length === 1 && render().includes('data-composer-mode="normal"'),
+    'the mode send and Normal mode',
+  )
+  expect(send).toHaveBeenCalledWith('Look', [{ ref: 'ref-1' }, { ref: 'ref-2' }])
+  expect(uploads).toHaveLength(2)
+  expect(editorValue()).toBe('')
+  expect(previews()).toBe(0)
+  expect(render()).toContain('data-composer-mode="normal"')
+})
+
+it('passes an attached file to a mode that accepts files and clears its chip on success', async () => {
+  const id = 85
+  const stored = new Map<string, string>([
+    [
+      `ultimate.draft.${id}.files`,
+      JSON.stringify([
+        {
+          id: 'f1',
+          name: 'notes.txt',
+          size: '1 KB',
+          mimeType: 'text/plain',
+          path: '/tmp/notes.txt',
+        },
+      ]),
+    ],
+  ])
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+    removeItem: (key: string) => void stored.delete(key),
+  })
+  const send = vi.fn<ComposerMode['send']>()
+  send.mockResolvedValue(undefined)
+  const chosen = mode({ id: 'test.files', label: 'Files', order: 10, files: true, send })
+  harness.mode = chosen
+  show(id)
+  fillComposer(id, 'Look')
+  composerModes.offer(id, [chosen])
+  composerModes.select(id, chosen.id)
+  expect(render()).toContain('aria-label="Remove notes.txt"')
+  submit()
+  await settled(
+    () => send.mock.calls.length === 1 && render().includes('data-composer-mode="normal"'),
+    'the mode send and Normal mode',
+  )
+  expect(send.mock.calls[0]?.[0]).toBe(
+    'Look\n\nAttached file: `notes.txt` (1 KB, text/plain) at `/tmp/notes.txt`',
+  )
+  expect(render()).not.toContain('data-ui="file-chip"')
+  expect(render()).not.toContain('aria-label="Remove notes.txt"')
+  expect(editorValue()).toBe('')
+})
+
+it('keeps the mode draft and chosen mode and shows the error when an image upload fails before the mode send', async () => {
+  const id = 81
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  harness.fetch.mockImplementation(async (url) => {
+    if (pathOf(url).endsWith('/images'))
+      return Response.json({ error: 'Upload failed' }, { status: 500 })
+    return Response.json({ rev: 1 })
+  })
+  const send = vi.fn<ComposerMode['send']>()
+  const chosen = mode({ id: 'test.upload-fail', label: 'Upload fail', order: 10, send })
+  harness.mode = chosen
+  await attachImages(images(1), 1)
+  fillComposer(id, 'Look')
+  composerModes.offer(id, [chosen])
+  composerModes.select(id, chosen.id)
+  submit()
+  await settled(() => render().includes('Upload failed'), 'the upload error')
+  expect(render()).toContain('Upload failed')
+  expect(editorValue()).toBe('Look')
+  expect(previews()).toBe(1)
+  expect(render()).toContain('data-composer-mode="test.upload-fail"')
+  expect(send).not.toHaveBeenCalled()
+})
+
+it('keeps the mode draft and uploaded references for a retry after the mode send fails', async () => {
+  const id = 82
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  const uploads: unknown[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    if (pathOf(url).endsWith('/images')) {
+      uploads.push(JSON.parse(init?.body as string))
+      return Response.json({ ref: `ref-${uploads.length}` })
+    }
+    return Response.json({ rev: 1 })
+  })
+  const send = vi.fn<ComposerMode['send']>()
+  send.mockRejectedValueOnce(new Error('Could not send')).mockResolvedValueOnce(undefined)
+  const chosen = mode({ id: 'test.retry', label: 'Retry', order: 10, send })
+  harness.mode = chosen
+  await attachImages(images(2), 2)
+  fillComposer(id, 'Look')
+  composerModes.offer(id, [chosen])
+  composerModes.select(id, chosen.id)
+  submit()
+  await settled(() => render().includes('Could not send'), 'the mode send error')
+  expect(render()).toContain('Could not send')
+  expect(editorValue()).toBe('Look')
+  expect(previews()).toBe(2)
+  expect(render()).toContain('data-composer-mode="test.retry"')
+  expect(uploads).toHaveLength(2)
+  expect(send).toHaveBeenNthCalledWith(1, 'Look', [{ ref: 'ref-1' }, { ref: 'ref-2' }])
+
+  submit()
+  await settled(() => send.mock.calls.length === 2, 'the retried mode send')
+  expect(send).toHaveBeenNthCalledWith(2, 'Look', [{ ref: 'ref-1' }, { ref: 'ref-2' }])
+  expect(uploads).toHaveLength(2)
+})
+
+it('refuses an image draft before a legacy redirect target sends', async () => {
+  const id = 83
+  harness.redirect = true
+  show(id)
+  stubImageReading()
+  statefulStorage()
+  await attachImages(images(1), 1)
+  fillComposer(id, 'Look')
+  submitRendered()
+  await settled(() => render().includes('Images stay here'), 'the redirect refusal')
+  expect(render()).toContain('Images stay here: remove them to send elsewhere')
+  expect(editorValue()).toBe('Look')
+  expect(previews()).toBe(1)
+  expect(harness.redirectSend).not.toHaveBeenCalled()
+})
+
+it('sends a text-only draft to a legacy redirect target and clears it', async () => {
+  const id = 84
+  harness.redirect = true
+  show(id)
+  statefulStorage()
+  fillComposer(id, 'Look')
+  submitRendered()
+  await settled(() => harness.redirectSend.mock.calls.length === 1, 'the redirect send')
+  expect(harness.redirectSend).toHaveBeenCalledWith('Look')
+  expect(editorValue()).toBe('')
 })

@@ -2,7 +2,10 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import type { ModelInputLimits } from '@earendil-works/pi-ai'
+import { fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
+import type { JsonValue } from '@earendil-works/chord/json'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { defineExtension, defineTask } from '@earendil-works/pi-durable'
@@ -12,12 +15,30 @@ import { Subagents } from '@ultimate/ext/subagents/api.ts'
 import { post, temp, until } from '@ultimate/test/helpers.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
-async function start(home: string) {
+const beforeInputProbe = `import { defineExtension, GenerationTask, hook } from '@earendil-works/pi-durable'
+export default function beforeInputProbe() {
+  return defineExtension({
+    name: 'before-input-probe',
+    hooks: [
+      hook(GenerationTask, {
+        beforeInput: async () => ({
+          entries: [{ kind: 'before-input-probe.note', data: {} }],
+        }),
+      }),
+    ],
+  })
+}
+`
+
+async function start(home: string, inputLimits?: ModelInputLimits) {
   const server = await extensionHarness({
     ultimateRoot: resolve('.'),
     projectRoot: join(home, 'project'),
     home: join(home, 'state'),
     userHome: home,
+    ...(inputLimits === undefined
+      ? {}
+      : { faux: fauxProvider({ models: [{ id: 'faux-1', inputLimits }] }) }),
   })
   return { ...server, url: await server.web() }
 }
@@ -33,9 +54,20 @@ const textOf = (content: unknown): string =>
       ? content[0].text
       : JSON.stringify(content)
 
-async function fixture() {
+async function fixture(
+  options: { inputLimits?: ModelInputLimits; beforeInputProbe?: boolean } = {},
+) {
   const home = await temp('ultimate-threads-')
   await mkdir(join(home, 'project/.ultimate'), { recursive: true })
+  if (options.beforeInputProbe) {
+    await mkdir(join(home, 'project/.ultimate/extensions/before-input-probe'), {
+      recursive: true,
+    })
+    await writeFile(
+      join(home, 'project/.ultimate/extensions/before-input-probe/server.ts'),
+      beforeInputProbe,
+    )
+  }
   await mkdir(join(home, '.ultimate'), { recursive: true })
   // No summary model: a thread keeps the title it was forked with, so the test names it by its label.
   await writeFile(
@@ -46,7 +78,7 @@ async function fixture() {
     join(home, '.ultimate/settings.json'),
     JSON.stringify({ extensions: { disable: ['web'] } }),
   )
-  const server = await start(home)
+  const server = await start(home, options.inputLimits)
   servers.push(server)
   const standing = await post(server, '/api/extensions/subagents/actions/standing', {
     args: { name: 'ultimate' },
@@ -91,6 +123,41 @@ async function fixture() {
     ).wait(context)
   const action = (args: unknown, conversationId: number = source) =>
     post(server, '/api/extensions/threads/actions/start', { args, conversationId })
+  /** Starts a thread through the extension manager, with resolved images, as the action route does. */
+  const invoke = (
+    args: unknown,
+    images: { data: string; mimeType: string }[],
+    conversationId: number = source,
+  ) =>
+    server.extensions.invoke(
+      'threads',
+      'start',
+      args as JsonValue,
+      new AbortController().signal,
+      conversationId,
+      'ui',
+      undefined,
+      images,
+    ) as Promise<{ id: number }>
+  const conversationCount = () =>
+    server.harness
+      .commit((tx) => tx.scanConversations({}, 1000), context)
+      .then((page) => page.items.length)
+  const firstUserContent = async (id: number) => {
+    const own = (await entries(id)).filter((entry) => entry.conversationId === id)
+    return own.find((entry) => entry.kind === 'pi.user')?.model?.[0]?.content
+  }
+  const promptTasks = (id: number) =>
+    server.harness
+      .commit(
+        (tx) => tx.scanTasks({ conversationId: id as ConversationId, kind: 'threads.start' }, 20),
+        context,
+      )
+      .then((page) => page.items)
+  const tiny = (n: number) => ({
+    data: Buffer.from([n + 1]).toString('base64'),
+    mimeType: 'image/png',
+  })
   /** Starts a thread and fails the test with the action's error, if it has one. */
   const open = async (args: unknown, conversationId?: number) => {
     const result = await action(args, conversationId)
@@ -140,7 +207,22 @@ async function fixture() {
     })
     return running
   }
-  return { server, source, ask, action, open, entries, summary, parkedCard, park }
+  return {
+    server,
+    source,
+    ask,
+    action,
+    invoke,
+    conversationCount,
+    firstUserContent,
+    promptTasks,
+    tiny,
+    open,
+    entries,
+    summary,
+    parkedCard,
+    park,
+  }
 }
 
 describe('threads', () => {
@@ -258,6 +340,7 @@ describe('threads', () => {
     const own = (await f.entries(thread)).filter((entry) => entry.conversationId === thread)
     const first = own.find((entry) => entry.kind === 'pi.user')
     expect(textOf(first?.model?.[0]?.content)).toBe('A tangent')
+    expect(first?.model?.[0]?.content).toBe('A tangent')
     // The thread knows where it is before the user's words.
     const reminder = own.findIndex((entry) => entry.kind === 'conversations.identity')
     expect(textOf(own[reminder]?.model?.[0]?.content)).toContain(`You are in a thread (#${thread})`)
@@ -394,4 +477,94 @@ describe('threads', () => {
     ).id
     expect((await f.action({ at: reset.id }, elsewhere)).data.error).toMatch(/is not a message/)
   })
+
+  it('stores resolved images with the text as the thread’s first input', async () => {
+    const f = await fixture({ beforeInputProbe: true })
+    await f.ask(f.source, 'Where is the parser?')
+    const image = f.tiny(0)
+    const { id } = await f.invoke({ text: 'Look here' }, [image])
+    await (await f.server.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
+    expect(await f.firstUserContent(id)).toEqual([
+      { type: 'text', text: 'Look here' },
+      { type: 'image', ...image },
+    ])
+    const own = (await f.entries(id)).filter((entry) => entry.conversationId === id)
+    const probe = own.findIndex((entry) => entry.kind === 'before-input-probe.note')
+    expect(probe).toBeGreaterThanOrEqual(0)
+    expect(probe).toBeLessThan(own.findIndex((entry) => entry.kind === 'pi.user'))
+  })
+
+  it('starts an image-only thread whose first input holds the image blocks and no text block', async () => {
+    const f = await fixture()
+    await f.ask(f.source, 'Where is the parser?')
+    const image = f.tiny(1)
+    const { id } = await f.invoke({ text: '' }, [image])
+    await (await f.server.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
+    const content = await f.firstUserContent(id)
+    expect(content).toEqual([{ type: 'image', ...image }])
+    expect((content as { type: string }[]).some((block) => block.type === 'text')).toBe(false)
+  })
+
+  it('starts a thread with resolved images when the fork model is not loaded for limits', async () => {
+    const f = await fixture()
+    const chat = (
+      await f.server.harness.createConversation(
+        {
+          ownership: { kind: 'ownerless' },
+          agent: { model: { provider: 'missing', modelId: 'none' } },
+        },
+        context,
+      )
+    ).id as number
+    const message = await f.server.harness.commit(
+      (tx) =>
+        tx.appendEntry(chat as ConversationId, {
+          kind: 'pi.user',
+          model: [{ role: 'user', content: 'A question', timestamp: Date.now() }],
+        }),
+      context,
+    )
+    const image = f.tiny(0)
+    const { id } = await f.invoke({ at: message.id, text: 'Look here' }, [image], chat)
+    await (await f.server.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
+    expect(await f.firstUserContent(id)).toEqual([
+      { type: 'text', text: 'Look here' },
+      { type: 'image', ...image },
+    ])
+  })
+
+  it('creates no prompt task for a thread started at a message without text or images', async () => {
+    const f = await fixture()
+    await f.ask(f.source, 'Where is the parser?')
+    const answer = (await f.entries(f.source)).findLast((entry) => entry.kind === 'pi.assistant')!
+    const thread = await f.open({ at: answer.id })
+    expect(await f.promptTasks(thread)).toHaveLength(0)
+  })
 })
+
+const limits: { name: string; inputLimits: ModelInputLimits; error: string }[] = [
+  {
+    name: 'maxPerMessage',
+    inputLimits: { images: { maxPerMessage: 2 } },
+    error: 'faux/faux-1 accepts at most 2 images per message (maxPerMessage)',
+  },
+  {
+    name: 'maxPerRequest',
+    inputLimits: { images: { maxPerRequest: 2 } },
+    error: 'faux/faux-1 accepts at most 2 images in one request (maxPerRequest)',
+  },
+  {
+    name: 'maxRequestBytes',
+    inputLimits: { maxRequestBytes: 100 },
+    error: 'faux/faux-1 accepts images up to 100 bytes (maxRequestBytes)',
+  },
+]
+for (const { name, inputLimits, error } of limits)
+  it(`refuses a thread start with images over the conversation model ${name} and creates no thread`, async () => {
+    const f = await fixture({ inputLimits })
+    await f.ask(f.source, 'Where is the parser?')
+    const before = await f.conversationCount()
+    const images = [f.tiny(0), f.tiny(1), f.tiny(2)]
+    await expect(f.invoke({ text: 'Look here' }, images)).rejects.toThrow(error)
+    expect(await f.conversationCount()).toBe(before)
+  })

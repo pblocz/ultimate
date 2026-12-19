@@ -18,8 +18,10 @@ shows for an `agent` conversation and the server decides.
 
 Where Clear conversation applies, the composer's mode switch offers the New pill after Normal and before Thread and
 Branch. It is absent on a branch, a thread, conversation 1 and an old conversation of a standing agent. A click on New
-only selects it. With text in the draft, Send clears the conversation, sends that text as the fresh conversation's first
-message, and opens it. With an empty draft, Send stays enabled as `Start a new conversation`, clears the conversation,
-and opens the empty fresh conversation in Normal without sending input. On a standing agent, the `@name` address moves
-to the fresh conversation; on an ordinary chat, the fresh chat keeps the persona, model and thinking. The old
-conversation keeps its history in the sidebar.
+only selects it. Send uploads attached images first; with text or attached images in the draft, it then clears the
+conversation, submits the text and uploaded image references as the fresh conversation's first message, and opens it.
+An image-only New draft submits empty text with its images; without images the submit call stays unchanged. The fresh
+conversation's model image limits refuse over-limit images with the model's message, as in Normal. With an empty draft,
+Send stays enabled as `Start a new conversation`, clears the conversation, and opens the empty fresh conversation in
+Normal without sending input. On a standing agent, the `@name` address moves to the fresh conversation; on an ordinary
+chat, the fresh chat keeps the persona, model and thinking. The old conversation keeps its history in the sidebar.

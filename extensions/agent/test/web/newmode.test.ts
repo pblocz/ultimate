@@ -169,7 +169,7 @@ it('clears the current conversation, submits the draft to the fresh one, and ope
   state.switchConversation.mockImplementation(() => {
     state.calls.push('switch')
   })
-  await mode.send('Review the ledger layout')
+  await mode.send('Review the ledger layout', [])
   expect(state.action).toHaveBeenCalledWith(
     ClearConversationAction,
     { id: 40 },
@@ -187,9 +187,46 @@ it('does not open the fresh conversation when the user moved away while it clear
     state.requested = 77
     return 99
   })
-  await mode.send('Review the ledger layout')
+  await mode.send('Review the ledger layout', [])
   expect(state.submit).toHaveBeenCalledWith('Review the ledger layout', undefined, 99)
   expect(state.switchConversation).not.toHaveBeenCalled()
+})
+
+it('submits the text with uploaded image references to the fresh conversation and keeps the three-argument call without images', async () => {
+  show(40, [chat(40)])
+  const mode = modeOf(40)!
+  const reset = () => {
+    state.action.mockClear()
+    state.submit.mockClear()
+    state.switchConversation.mockClear()
+    state.calls.length = 0
+    state.action.mockImplementation(async () => {
+      state.calls.push('clear')
+      return 99
+    })
+    state.submit.mockImplementation(async () => {
+      state.calls.push('submit')
+      return { rev: 1 }
+    })
+    state.switchConversation.mockImplementation(() => {
+      state.calls.push('switch')
+    })
+  }
+
+  reset()
+  await mode.send('Review it', [{ ref: 'r1' }])
+  expect(state.submit).toHaveBeenCalledWith('Review it', undefined, 99, [{ ref: 'r1' }])
+  expect(state.calls).toEqual(['clear', 'submit', 'switch'])
+
+  reset()
+  await mode.send('', [{ ref: 'r1' }])
+  expect(state.submit).toHaveBeenCalledWith('', undefined, 99, [{ ref: 'r1' }])
+  expect(state.calls).toEqual(['clear', 'submit', 'switch'])
+
+  reset()
+  await mode.send('Review it', [])
+  expect(state.submit.mock.calls[0]).toEqual(['Review it', undefined, 99])
+  expect(state.calls).toEqual(['clear', 'submit', 'switch'])
 })
 
 it('keeps an empty New Send enabled from a cold start and blocks a New draft without a usable model', () => {
@@ -250,7 +287,7 @@ it('sends an empty New draft through Clear conversation only and opens the fresh
   state.switchConversation.mockImplementation(() => {
     state.calls.push('switch')
   })
-  await mode.send('')
+  await mode.send('', [])
   expect(state.action).toHaveBeenCalledWith(
     ClearConversationAction,
     { id: 40 },
@@ -268,7 +305,7 @@ it('rejects with the clear error and stays on the shown conversation when Clear 
   const mode = modeOf(40)!
   const failure = new Error('Could not clear the conversation')
   state.action.mockRejectedValue(failure)
-  await expect(mode.send('Review the ledger layout')).rejects.toBe(failure)
+  await expect(mode.send('Review the ledger layout', [])).rejects.toBe(failure)
   expect(state.submit).not.toHaveBeenCalled()
   expect(state.switchConversation).not.toHaveBeenCalled()
 })

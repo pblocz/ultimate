@@ -226,8 +226,8 @@ function ThreadPanel() {
 /**
  * The Thread mode of a conversation's composer: Send forks a thread at its last finished answer, or at its newest
  * complete message entry when there is no finished answer (while a card is parked, the message before the card, and the
- * card stays open), posts the draft as the thread's first message and opens the panel. Never in a thread's own
- * composer.
+ * card stays open), posts the draft's text and uploaded images as the thread's first message and opens the panel. Never
+ * in a thread's own composer.
  */
 function useThreadMode({ conversation }: { conversation: number | undefined; dock: boolean }) {
   const conversations = useConversations()
@@ -242,8 +242,12 @@ function useThreadMode({ conversation }: { conversation: number | undefined; doc
     placeholder: 'Ask in a thread (this conversation keeps running)…',
     hint: 'starts a thread',
     files: true,
-    send: async (text: string) => {
-      const started = await api.action(StartAction, { text }, { conversationId: conversation })
+    send: async (text: string, images) => {
+      const started = await api.action(
+        StartAction,
+        { text },
+        { conversationId: conversation, ...(images.length ? { images } : {}) },
+      )
       openIn(started.id)
     },
   } satisfies ComposerMode

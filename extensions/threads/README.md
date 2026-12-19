@@ -27,8 +27,12 @@ The concluded conversations (`ext.conversations.concluded`) say which threads ar
 `StartAction` (`start`, `refs.ts`) is user-only. The caller's conversation is the source; `at` is a message of it, and
 without `at` the action forks at the source's last finished answer, or at its newest complete message entry when there
 is no finished answer. A message entry is complete when each tool call it makes has a tool result after it. While a
-question card is parked, that entry is the message before the card, and the card stays open and unchanged. `text`
-becomes the thread's first input, submitted by the durable `threads.start` task after the fork commits. A thread
+question card is parked, that entry is the message before the card, and the card stays open and unchanged. `text` and
+the resolved images from the action call's `images` option (`ActionContext.images`) become the thread's first input,
+submitted by the durable `threads.start` task after the fork commits: a text block when the text is not empty, then the
+image blocks in order, or only the image blocks for an image-only draft. The task stores the resolved images, not the
+references. Before the fork commits, the thread's model (the source conversation's model that the fork copies) checks
+the images against its `inputLimits`; over a limit fails with the model's limit message and creates no thread. A thread
 refuses to start a thread. The action reads the conversation's metadata label `thread` and refuses it, because a thread
 of a thread would nest without end and its line would stop naming one thread.
 
@@ -46,8 +50,11 @@ of a thread would nest without end and its line would stop naming one thread.
   `ext.threads.open`, so a reload reopens the same thread.
 - **The composer mode** (`ComposerModes`): `Thread` follows `Normal` in a conversation's composer, never in a thread's own
   composer. Its send forks a thread at the source's last finished answer, or at its newest complete message entry when
-  there is no finished answer (while a card is parked, the message before the card; the card stays open). It posts the
-  draft as the thread's first message and opens the panel.
+  there is no finished answer (while a card is parked, the message before the card; the card stays open). It passes the
+  draft's text and uploaded image references to `start` (the action call's `images` option, omitted when there are no
+  images), posts the draft as the thread's first message and opens the panel. An image-only draft starts a thread whose
+  first input holds the image blocks and no text block. A start with images over the thread model's limits fails with
+  the model's limit message and creates no thread.
 - **Sidebar rows** (`conversations.under-row`): an open thread is a row under its source's own row, in the ordinary chat list,
   the pinned list, the header rows and In flight. The two-bubble icon is in the brand colour, then the title, then the age, at most
   three rows and then `+N more`. A concluded thread leaves the list.

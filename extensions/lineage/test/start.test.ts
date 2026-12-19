@@ -7,7 +7,7 @@
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
+import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { FauxResponseFactory } from '@earendil-works/pi-ai/providers/faux'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
@@ -23,10 +23,26 @@ import { removeTemp, temp } from '@ultimate/test/helpers.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
 
 type Server = Awaited<ReturnType<typeof extensionHarness>>
+const beforeInputProbe = `import { defineExtension, GenerationTask, hook } from '@earendil-works/pi-durable'
+export default function beforeInputProbe() {
+  return defineExtension({
+    name: 'before-input-probe',
+    hooks: [
+      hook(GenerationTask, {
+        beforeInput: async () => ({
+          entries: [{ kind: 'before-input-probe.note', data: {} }],
+        }),
+      }),
+    ],
+  })
+}
+`
+
+type Image = { data: string; mimeType: string }
 type Fixture = {
   opened: Server
   /** The action, as the browser calls it: a rejection is the action's own error. */
-  call: (args: Record<string, unknown>) => Promise<{ id: number }>
+  call: (args: Record<string, unknown>, images?: Image[]) => Promise<{ id: number }>
 }
 const servers: Fixture[] = []
 const homes: string[] = []
@@ -48,6 +64,11 @@ async function openHarness(): Promise<Fixture> {
   homes.push(home)
   const projectRoot = join(home, 'project')
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
+  await mkdir(join(projectRoot, '.ultimate/extensions/before-input-probe'), { recursive: true })
+  await writeFile(
+    join(projectRoot, '.ultimate/extensions/before-input-probe/server.ts'),
+    beforeInputProbe,
+  )
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({
@@ -55,10 +76,32 @@ async function openHarness(): Promise<Fixture> {
       // check, and would run Git.
       extensions: { disable: ['web', 'workspaces'] },
       summaryModel: 'unavailable/test',
+      modelFamilies: {
+        families: {
+          'msg-limit': { model: 'faux/faux-msg' },
+          'req-limit': { model: 'faux/faux-req' },
+          'bytes-limit': { model: 'faux/faux-bytes' },
+          'one-image': { model: 'faux/faux-one' },
+        },
+      },
     }),
   )
   const server = await extensionHarness(
-    { ultimateRoot: resolve('.'), projectRoot, userHome: home, home: join(home, 'state') },
+    {
+      ultimateRoot: resolve('.'),
+      projectRoot,
+      userHome: home,
+      home: join(home, 'state'),
+      faux: fauxProvider({
+        models: [
+          { id: 'faux-1' },
+          { id: 'faux-msg', inputLimits: { images: { maxPerMessage: 2 } } },
+          { id: 'faux-req', inputLimits: { images: { maxPerRequest: 2 } } },
+          { id: 'faux-bytes', inputLimits: { maxRequestBytes: 100 } },
+          { id: 'faux-one', inputLimits: { images: { maxPerMessage: 1 } } },
+        ],
+      }),
+    },
     (prepared) => {
       const faux = prepared.faux!
       // Every run answers at once.
@@ -69,13 +112,17 @@ async function openHarness(): Promise<Fixture> {
       faux.setResponses([respond])
     },
   )
-  const call = (args: Record<string, unknown>) =>
+  const call = (args: Record<string, unknown>, images?: Image[]) =>
     server.extensions.invoke(
       'lineage',
       'startBranch',
       args as JsonValue,
       // The fixture stands in for the browser: an action that never aborts.
       new AbortController().signal,
+      undefined,
+      'ui',
+      undefined,
+      images,
     ) as Promise<{ id: number }>
   const openedFixture = { opened: server, call }
   servers.push(openedFixture)
@@ -117,6 +164,20 @@ const textOf = (content: unknown) =>
         .flatMap((part) => (part.type === 'text' ? [part.text!] : []))
         .join('')
 
+const ownEntries = async (server: Server, id: number) => {
+  const page = await server.harness.commit(
+    (tx) => tx.scanEntries({ conversationId: id as ConversationId, order: 'ascending' }, 1000),
+    context,
+  )
+  return page.items.filter((entry: EntryRecord) => entry.conversationId === id)
+}
+const firstUserContent = async (server: Server, id: number) =>
+  (await ownEntries(server, id)).find((entry) => entry.kind === 'pi.user')?.model?.[0]?.content
+const tiny = (n: number) => ({
+  data: Buffer.from([n + 1]).toString('base64'),
+  mimeType: 'image/png',
+})
+
 it('forks the conversation the call names as its starter, and the project root without one', async () => {
   const { opened, call } = await fixture()
   const other = (
@@ -137,6 +198,7 @@ it('forks the conversation the call names as its starter, and the project root w
   ] as const) {
     await (await opened.harness.conversation(id as ConversationId, context))!.waitForIdle(context)
     expect(await inputs(opened, id)).toEqual([text])
+    expect(await firstUserContent(opened, id)).toBe(text)
   }
 })
 
@@ -180,6 +242,79 @@ it('refuses a title and an isolation flag that are not what they say, starting n
   await expect(call({ text: 'Merge the upstream', isolated: 'yes' })).rejects.toThrow(
     'Expected isolated to be true or false',
   )
+  expect(await conversations(opened)).toBe(before)
+})
+
+it('stores resolved images with the prompt as the branch’s first input', async () => {
+  const { opened, call } = await fixture()
+  const image = tiny(0)
+  const branch = await call({ text: 'Look here' }, [image])
+  await (await opened.harness.conversation(branch.id as ConversationId, context))!.waitForIdle(
+    context,
+  )
+  expect(await firstUserContent(opened, branch.id)).toEqual([
+    { type: 'text', text: 'Look here' },
+    { type: 'image', ...image },
+  ])
+  const own = await ownEntries(opened, branch.id)
+  const probe = own.findIndex((entry) => entry.kind === 'before-input-probe.note')
+  expect(probe).toBeGreaterThanOrEqual(0)
+  expect(probe).toBeLessThan(own.findIndex((entry) => entry.kind === 'pi.user'))
+  const admitted = await opened.harness.commit(
+    (tx) => tx.submissionByRequest(branch.id as ConversationId, 'lineage:prompt'),
+    context,
+  )
+  expect(admitted).toMatchObject({ type: 'input' })
+})
+
+const branchLimits = [
+  {
+    name: 'maxPerMessage',
+    family: 'msg-limit',
+    error: 'faux/faux-msg accepts at most 2 images per message (maxPerMessage)',
+  },
+  {
+    name: 'maxPerRequest',
+    family: 'req-limit',
+    error: 'faux/faux-req accepts at most 2 images in one request (maxPerRequest)',
+  },
+  {
+    name: 'maxRequestBytes',
+    family: 'bytes-limit',
+    error: 'faux/faux-bytes accepts images up to 100 bytes (maxRequestBytes)',
+  },
+]
+for (const { name, family, error } of branchLimits)
+  it(`refuses a branch start with images over the branch model ${name} and creates no branch`, async () => {
+    const { opened, call } = await fixture()
+    const before = await conversations(opened)
+    const images = [tiny(0), tiny(1), tiny(2)]
+    await expect(call({ text: 'Look here', family }, images)).rejects.toThrow(error)
+    expect(await conversations(opened)).toBe(before)
+  })
+
+it('checks the branch model rather than the source conversation model for image limits', async () => {
+  const { opened, call } = await fixture()
+  const source = (
+    await opened.harness.createConversation(
+      {
+        ownership: { kind: 'ownerless' },
+        agent: { model: { provider: 'faux', modelId: 'faux-1' } },
+      },
+      context,
+    )
+  ).id as number
+  const before = await conversations(opened)
+  await expect(
+    call({ text: 'Look here', starter: source, family: 'one-image' }, [tiny(0), tiny(1)]),
+  ).rejects.toThrow('faux/faux-one accepts at most 1 images per message (maxPerMessage)')
+  expect(await conversations(opened)).toBe(before)
+})
+
+it('refuses a branch start with images and no text and creates no branch', async () => {
+  const { opened, call } = await fixture()
+  const before = await conversations(opened)
+  await expect(call({ text: '' }, [tiny(0)])).rejects.toThrow('Write what the branch should do')
   expect(await conversations(opened)).toBe(before)
 })
 
