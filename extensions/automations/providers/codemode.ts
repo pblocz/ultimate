@@ -25,7 +25,7 @@ import { RunLabel, text as textOf } from '../types.ts'
 import { firstLine, profileOf, settle } from './run.ts'
 
 /** The task kind of one fire of a codemode action: it owns the conversation this fire made. */
-export const CODEMODE_TASK = 'ultimate.automation-codemode'
+const CODEMODE_TASK = 'ultimate.automation-codemode'
 const owner = {
   ownership: { kind: 'conversation' as const },
   conversationId: ROOT_CONVERSATION_ID,
@@ -158,7 +158,6 @@ export function codemodeAction(host: ExtensionHost) {
             }
           }, context)
         } catch (error) {
-          if (runtime.signal.aborted) throw error
           await runtime.commit(async (tx) => {
             settle(await tx.doc(Automations), task.input.automationId, task.input.runId, {
               outcome: 'failed',

@@ -186,12 +186,17 @@ it('records the first line of the output, else the returned value, cut at 200 ch
   const printed = await fire(f, created.id)
   expect(printed).toMatchObject({ outcome: 'done', output: 'first line' })
   expect(printed.output).not.toBe('Script completed')
+  expect(printed.conversationId).toEqual(expect.any(Number))
 
   await f.action('update', {
     id: created.id,
     action: { kind: 'codemode', script: "return 'returned value'" },
   })
-  expect(await fire(f, created.id)).toMatchObject({ outcome: 'done', output: 'returned value' })
+  const returned = await fire(f, created.id)
+  expect(returned).toMatchObject({ outcome: 'done', output: 'returned value' })
+  expect(returned.conversationId).toEqual(expect.any(Number))
+  expect(returned.conversationId).not.toBe(printed.conversationId)
+  expect((await only(f)).runs[0].conversationId).toBe(printed.conversationId)
 
   await f.action('update', {
     id: created.id,
