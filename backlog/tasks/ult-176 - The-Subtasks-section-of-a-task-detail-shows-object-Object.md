@@ -1,10 +1,10 @@
 ---
 id: ULT-176
 title: The Subtasks section of a task detail shows [object Object]
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T16:01:11Z'
-updated_date: '2026-12-19T16:49:49Z'
+updated_date: '2026-12-19T16:50:13Z'
 labels:
   - ui
   - ledger
