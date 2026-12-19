@@ -4,7 +4,7 @@ title: A URL in inline code looks like a file path in the file preview
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:23:55Z'
-updated_date: '2026-12-19T23:32:00Z'
+updated_date: '2026-12-19T23:36:42Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -151,4 +151,19 @@ Post-landing checks: none. Documentation gap: none; `extensions/files/README.md`
 The user answered the scope question "ok" (message 3280), which accepts the proposal, including that a relative path through a folder name with a dot such as `a.b/c.ts` stops looking clickable.
 
 Approved by the user on 2026-12-19 in #337449. Approved draft: Draft 1 (unapproved), #337449. The approved plan and criteria are the task fields, not the draft notes. Rejected approaches: none; the task proposed one approach. Refinement review outcome for Draft 1: (1) Criterion 2 did not test the dotted-folder trade-off — Fixed: Criterion 2 includes `a.b/c.ts`. (2) Criterion 1 tested only HTTPS — Fixed: Criterion 1 includes `ftp://example.com/a.txt`. (3) Criterion 3 did not check that a click opens the preview — Fixed: new Criterion 4 checks the click on `/repo/src/a.ts` with the existing fast test. (4) Host-like boundary was undefined — settled as a draft choice: labels of letters, digits or hyphens joined by dots, with an optional numeric port, and a leading dot does not match; Criterion 2 checks `example.com:8080/a.html`, Criterion 3 checks `.github/workflows/ci.yml`, `./a/b.ts` and `../a/b.ts`. (5) Approach named the internal rule order and said the renderer is unchanged — Fixed: both removed. Post-landing checks: none. Documentation gap: none; `extensions/files/README.md` is in Files and Criterion 5 checks it. Milestone approved: m-6 Conversation improvements. Follow-up tasks: none.
+
+Implementation, #337856, tip b6f72dc285035c460fd56f265111b482af785ed8
+
+Acceptance evidence:
+1. Fail before: `pnpm test extensions/files/` on the working tree with the new tests and the old `extensions/files/path.ts` failed `leaves a URL code span with a scheme as plain code` in `extensions/files/test/web/path.test.ts`: `renderCode('https://github.com/a/b.md')` contained `data-file-path`. Pass after: the same test passes at tip b6f72dc285035c460fd56f265111b482af785ed8 (`pnpm test extensions/files/`, 23 tests in 3 files). It asserts each of `https://github.com/a/b.md`, `https://docs.example.com/guide.html`, `https://api.example.com/v1/items.json` and `ftp://example.com/a.txt` renders `<code>...</code>` with no `data-file-path` and no `decoration-dotted`.
+2. Fail before: the same pre-change run failed `leaves a host-shaped code span with no scheme as plain code`: `renderCode('example.com/a.html')` contained `data-file-path`. Pass after: the same test passes at tip `b6f72dc285035c460fd56f265111b482af785ed8`. It asserts `example.com/a.html`, `example.com:8080/a.html` and `a.b/c.ts` render `<code>...</code>` with no `data-file-path`.
+3. Pass before and after: `keeps making a file path code span a clickable path` in `extensions/files/test/web/path.test.ts` passed in the pre-change run (new test, old `path.ts`) and at tip b6f72dc285035c460fd56f265111b482af785ed8. It asserts each of `web/src/a.ts`, `/etc/hosts`, `~/notes`, `./a/b.ts`, `../a/b.ts` and `.github/workflows/ci.yml` renders a `<button>` with its `data-file-path` attribute, `decoration-dotted` and the code.
+4. Pass before and after: `opens the preview of the path a code span names, and leaves an unrelated span its code` in `extensions/files/test/web/preview-control.test.ts` passed in the pre-change run and at tip b6f72dc285035c460fd56f265111b482af785ed8. It clicks the control for `/repo/src/a.ts` and asserts the preview asks the read for `{ path: '/repo/src/a.ts' }`.
+5. Observed `extensions/files/README.md` at tip b6f72dc285035c460fd56f265111b482af785ed8: the bullet "A code span names a file" states the URL rule next to the path rule ("A span that starts with a URL is not a file: it starts with a scheme before `://`, or its first part is a host name, as in `example.com/a.html`") and its reason ("A URL stays plain code because the preview reads the span as a path, so it cannot open a URL.").
+6. Review, #338026, range 573bdf7e83f544e9182b16419d63ac0e5c90273f..b6f72dc285035c460fd56f265111b482af785ed8: APPROVED
+- [P3] The commit message calls the new file-path render test an unchanged base test; in fact `keeps making a file path code span a clickable path` is new in this commit, though it passed with the old `path.ts` in the working tree before the change. extensions/files/test/web/path.test.ts:89: no change in the tip: the description is corrected here, and the reviewed tip is kept. The recorded pre-change run covers the new test against the old source.
+Decisions: none
+
+Drift from the approved plan: none.
+Checks: `pnpm test extensions/files/` (23 tests) and `pnpm check` passed. Mutation run killed 6, survived 0, no coverage 0; 14 ignored static mutants on lines 2 and 5 (regex constants) are covered by acceptance criteria 1 and 2 tests.
 <!-- SECTION:NOTES:END -->
