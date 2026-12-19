@@ -112,6 +112,19 @@ Use the name of an existing resident definition, a conversation ID such as `12`,
 }
 ```
 
+`webSearch.providers` lists the web search providers that `web_search` and `web_extract` try in order. `webSearch.searxng.url` sets the SearXNG base URL. Both keys are read on each tool call, with the trusted project value over the user value. An invalid value in a layer is ignored with one notice, and the other layer or default applies. `webSearch.providers` defaults to `["searxng", "readability"]`; both IDs are built in. When `webSearch.searxng.url` is unset in both settings layers, the SearXNG provider reads `SEARXNG_BASE_URL`.
+
+```json
+{
+  "webSearch": {
+    "providers": ["searxng", "readability"],
+    "searxng": { "url": "http://searxng:8080" }
+  }
+}
+```
+
+`extensions/web-search/README.md` describes the tools and the provider registry.
+
 `traceRetention` sets the call trace limits in `<home>/trace.sqlite`: an object with optional `rows` and `days` fields. `rows` limits the number of rows kept (default 200,000), and `days` limits the row age in days (default 7). Both fields must be positive safe integers. Set it in `~/.ultimate/settings.json` or in a trusted project's `.ultimate/settings.json`; a valid trusted project value replaces the user value as a whole, and a field the winning object omits keeps its default. A value that is not an object with only `rows` and `days` is rejected in its layer with one notice, and the other layer or the defaults apply. The harness reads the setting when it prepares the harness, so a change, or a project that becomes trusted, applies at the next start.
 
 ```json
