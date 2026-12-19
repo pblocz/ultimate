@@ -1,10 +1,10 @@
 ---
 id: ULT-181
 title: Fail an Anthropic account limit without pausing the host
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T17:51:13Z'
-updated_date: '2026-12-19T20:46:13Z'
+updated_date: '2026-12-19T20:46:55Z'
 labels: []
 milestone: m-2
 dependencies: []
