@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T19:47:50Z'
+updated_date: '2026-12-19T19:48:21Z'
 labels:
   - ui
   - sidebar
@@ -396,6 +396,23 @@ Landing audit #334998 checked 2b8a0b3: blocked.
 - Criterion 6: unmet. The notes give the preview screenshots only as `/tmp/playwright-cli/` paths and hold no screenshot as a Markdown image link; `backlog/assets/ULT-179/` holds only the approved mock. No evidence source shows the built rows beside the mock.
 - Criterion 7: met. The diff puts the approved sentence after the sentence that lists what `conversations` owns, adds the Seen answers section to the `conversations` README, removes the seen-time claim from the `sidebar` README, and describes the amber corner dot on standing rows in the `subagents` README.
 - Criterion 8: met. The Review follow-up #334334, range `bdd7743a9..2b8a0b3cf`, is APPROVED and ends at the submitted tip; every P0 to P2 finding says `fixed in 2b8a0b3cf`, which is in range from the target to the tip.
+
+---
+
+author: landing-audit
+created: 2026-12-19T19:48:21Z
+
+---
+
+Landing audit #334998 checked e1dd742: passed.
+- Criterion 1: met. My verdict for 2b8a0b3cf: `extensions/subagents/test/web/rows.test.ts` and `standing.test.ts` assert `data-presence="unseen"`, the `New answer` label and the `idle` word; the commit message reports them passing. The diff `2b8a0b3..e1dd742ad` only joins wrapped lines, so the test assertions and the row code are the same.
+- Criterion 2: met. My verdict for 2b8a0b3cf: `extensions/conversations/test/web/marks.test.ts` asserts the amber dot at the presence dot's size and place, the `New answer` label, `role="img"`, and the small-tile size. The formatting diff rewraps one call in that test and changes no assertion.
+- Criterion 3: met. My verdict for 2b8a0b3cf: `seen.test.ts` covers never-seen, seen, busy and shown cases, and `rows.test.ts` asserts shown, seen, never-seen, working and `waits on you` rows keep their presence and words with no `New answer` label. The formatting diff rewraps only.
+- Criterion 4: met. My verdict for 2b8a0b3cf: `seen.test.ts` covers the busy seed on the Agent surface, the idle record, and the child and already-seen cases; `facet.test.ts` asserts the `overlay` slot holds `Seen`. The formatting diff changes only line wrapping in `seen.test.ts` and `seen.tsx`.
+- Criterion 5: met. My verdict for 2b8a0b3cf: the commit message and notes record the pinned, ordinary-row, branch-row and tree tests passing on the base revision and after the change. The formatting diff changes neither those tests nor the mark code.
+- Criterion 6: met. The notes hold the approved mock and the four built screenshots as Markdown image links; the files exist in `backlog/assets/ULT-179/`. I opened them: ULTIMATE and Triage show the solid amber corner dot with the `idle` word at 1280 px and 390 px in both themes. The only change since those screenshots is formatting.
+- Criterion 7: met. My verdict for 2b8a0b3cf: the diff holds the approved sentence, the Seen answers section in the `conversations` README, the corrected `sidebar` README and the amber dot in the `subagents` README. The formatting commit changes no document.
+- Criterion 8: met. The Review follow-up #334334, range `2b8a0b3cf..e1dd742ad`, is APPROVED and covers the whole range from the base to the tip; every P0 to P2 finding says `fixed in 2b8a0b3cf`, in range from the target to the tip.
 
 ---
 <!-- COMMENTS:END -->
