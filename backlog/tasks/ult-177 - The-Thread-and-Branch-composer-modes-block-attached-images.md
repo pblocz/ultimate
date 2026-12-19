@@ -1,10 +1,10 @@
 ---
 id: ULT-177
 title: The Thread and Branch composer modes block attached images
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T16:02:11Z'
-updated_date: '2026-12-19T17:21:35Z'
+updated_date: '2026-12-19T18:57:27Z'
 labels:
   - ui
   - threads
@@ -137,3 +137,9 @@ Rejected: reusing the attachments or messages image paths, because they give hos
 
 Refinement review: skipped for an epic, which has no acceptance criteria; each child gets its own refinement review. Documentation check: `docs/extensions/actions.md` and `docs/extensions/sdk.md` go with ULT-177.1; `docs/extensions/renderers.md`, `web/src/sdk/types.ts` and the threads, lineage and agent READMEs go with ULT-177.2; no pattern rule changes.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by the user's decision on 19 December 2026. Both child tasks landed on ulti-agent-main in #24069: ULT-177.1 "Let an extension action carry staged image references" landed as 3f365cd (commits 9793e9f84 and 80f8f323b), and ULT-177.2 "The composer modes carry attached images" landed as 00cc255 (commit 4a8dda29e). No child remains open. ULT-164, "Close an epic when its last child closes", is not implemented, so the epic closed by hand.
+<!-- SECTION:FINAL_SUMMARY:END -->
