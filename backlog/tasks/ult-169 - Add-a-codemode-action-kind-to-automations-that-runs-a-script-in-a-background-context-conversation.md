@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-18T23:42:45Z'
-updated_date: '2026-12-19T00:37:00Z'
+updated_date: '2026-12-19T00:54:58Z'
 labels:
   - automations
   - codemode
@@ -62,4 +62,6 @@ Actions a script can call today: `automations.run`, `backlog.board`, `backlog.cr
 Open points: one context conversation per run or per automation; how the script gets tools; the duplicate check (for example a task for the release on the board); what happens when the server stops in the middle of a script (codemode does not run it again).
 
 Refinement in progress, #313018: the user chose on 2026-12-18 to refine this task in chat #313018 instead of a separate refinement branch (answer to message 3045). Effects: a lasting decision that needs a document goes in the Files list with a criterion, because this chat cannot land a document; "Approve and implement here" is not offered.
+
+Refinement in progress, #313018: the user decided on 2026-12-18 to split ULT-169 into an epic with two children (answer to message 3047): 1. Run a codemode script as an automation action in a background context conversation; 2. Let an automation script start a branch with a standing agent as its starter, which depends on child 1. Reason for the cut: running the script and the branch start with its user-only decision are separate concerns, and each child lands and works alone.
 <!-- SECTION:NOTES:END -->
