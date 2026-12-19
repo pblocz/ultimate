@@ -470,6 +470,35 @@ describe('Backlog reads', () => {
     expect(cliCalls(fake)).toHaveLength(1)
   })
 
+  it('returns each subtask with its ID and title, as the CLI gives it', async () => {
+    const { ctx } = await fixture()
+    const original = reads['task view WORK-1.2 --json']
+    reads['task view WORK-1.2 --json'] = JSON.stringify({
+      kind: 'task-view',
+      task: {
+        ...detail,
+        path: 'ledger/private-path.md',
+        subtasks: [
+          { id: 'WORK-1.2.1', title: 'Draw the columns' },
+          { id: 'WORK-1.2.2', title: 'Open a card' },
+        ],
+      },
+    })
+    try {
+      await expect(actions.task('WORK-1.2', ctx)).resolves.toMatchObject({
+        state: 'ready',
+        data: {
+          subtasks: [
+            { id: 'WORK-1.2.1', title: 'Draw the columns' },
+            { id: 'WORK-1.2.2', title: 'Open a card' },
+          ],
+        },
+      })
+    } finally {
+      reads['task view WORK-1.2 --json'] = original
+    }
+  })
+
   it('reports where the ledger is from the project setting, absolute or project-relative', async () => {
     const root = await repository()
     const dir = await ledgerIn(root)

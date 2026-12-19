@@ -738,3 +738,42 @@ it('prints each comment of a task, in the shape the Backlog CLI returns', () => 
   expect(html).toContain('Check at phone width.')
   expect(html).not.toContain('[object Object]')
 })
+
+/** A task detail whose subtasks are the objects the Backlog CLI returns. */
+function detailWithSubtasks(subtasks: { id: string; title: string }[]): TaskDetail {
+  return {
+    ...made({ id: 'ULT-1', title: 'Refactor the board filter', status: 'To refine' }),
+    description: null,
+    acceptanceCriteria: [],
+    definitionOfDone: [],
+    implementationPlan: null,
+    implementationNotes: null,
+    comments: [],
+    finalSummary: null,
+    dependencies: [],
+    subtasks,
+  }
+}
+
+it('shows each subtask by its ID through the task ID expansion, in one comma-separated line', () => {
+  state.task = detailWithSubtasks([
+    { id: 'ULT-151.1', title: 'Remove the dead extensions and features' },
+    { id: 'ULT-151.2', title: 'Simplify the browser extension to the drive-browser skill' },
+    { id: 'ULT-151.3', title: 'Remove unused code, exports and dependencies' },
+  ])
+  render()
+  openCard('ULT-1')
+  const html = render()
+  expect(html).toContain('Subtasks')
+  expect(html).toContain('ULT-151.1, ULT-151.2, ULT-151.3')
+  expect(html).not.toContain('[object Object]')
+})
+
+it('shows no Subtasks section for a task with no subtasks', () => {
+  state.task = detailWithSubtasks([])
+  render()
+  openCard('ULT-1')
+  const html = render()
+  expect(html).toContain('Description')
+  expect(html).not.toContain('Subtasks')
+})
