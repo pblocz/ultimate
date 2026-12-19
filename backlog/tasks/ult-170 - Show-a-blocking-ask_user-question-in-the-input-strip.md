@@ -4,7 +4,7 @@ title: Show a blocking ask_user question in the input strip
 status: In progress
 assignee: []
 created_date: '2026-12-19T01:58:15Z'
-updated_date: '2026-12-19T16:26:20Z'
+updated_date: '2026-12-19T16:55:11Z'
 labels:
   - ui
   - conversations
@@ -233,4 +233,29 @@ Rejected: showing the card's message text instead of the first question's text: 
 Refinement review outcome for Draft 1: all 8 evidence findings fixed; 3 gap notes resolved (the card-state rule uses a blocking call whose message is in the log; the point's hook shape is left to the implementer; compact mode works with the core tool call element); 3 documentation notes applied (the three documents are in Files with criterion 11; the row details live in the messages README; the non-goal says stored document); 6 excess-detail items removed. The full criteria and review are in the Draft 1 note.
 The approved mock is attached at ../assets/ULT-170/mock.png with its source at ../assets/ULT-170/mock.html.
 No follow-up tasks. No dependency or milestone change. Size: one branch, two modules (core web and extensions/messages).
+
+Implementation, tip 602a51c1c76fb16373fb003475ba84d7a821d6e8. All changed files are in the task Files list plus their tests.
+
+Acceptance evidence:
+1. test/web/input-strip.test.ts "shows a blocking ask_user question once its card top reaches the reading line": user input above the line and an assistant entry with a blocking ask_user call and its card; card top line+2 shows the user's text, card top at line and line+1 shows "Approve ULT-170?" and not the user's text. Passes at 602a51c1c.
+2. extensions/messages/test/web/input-strip.test.ts "provides a question anchor with the sender, accent, question icon and first question text" and "names a branch question sender as its card does, in the conversation accent": through the messages provision for @ultimate (#7) and branch #14, with and without a question list; asserts labels @ultimate and Fix the flaky test / #14, tint classes equal accentOf (the message card accent fill, edge and tone), lucide-message-circle-question with size-3.5 shrink-0 in the accent name, plain one-line text without Markdown marks, and the first non-blank line of the message text when there are no questions. Passes at 602a51c1c.
+3. "keeps the question row in every state its card renders in": delivered open/stopped call with no result, delivered timed-out call with result, answered and dismissed cases each show the same question row and no extension error. Passes.
+4. "skips a wait: false ask_user question": earlier user input, blocking question card and later wait:false card all above the line shows the blocking question row and neither the wait:false question nor the user's text. Passes.
+5. "skips a refused ask_user call with no card": earlier user input, blocking question card with its message and later blocking ask_user call with an error result and no message, all above the line, shows the blocking question row and neither the refused context nor the user's text. Passes.
+6. "picks a later user input over an earlier question once the input reaches the line": card above the line with the later user input below shows the question; input top at line and line-1 shows You with the input's words. Passes.
+7. "reveals a question card on a click and keeps showing the question": click emits ultimate:reveal-entry with { conversationId: 7, entryId: 2, toolCallId: 'call-q' }; a second render shows the same question. Passes.
+8. Preview observation: scratch branch server running this worktree on 127.0.0.1:4791 with a temporary home (cleaned after the check). Seed: sent @ultimate (#68) the prompt "Call ask_user now with a blocking confirm question whose text is exactly: Approve ULT-170 as ready to implement? Wait for my answer. Do not do anything else." Entry #100 holds the parked ask_user card. Measured strip button: 32 px desktop, 34 px phone at 390 px edge to edge; label @ultimate; classes bg-purple-500/[0.07] and border-purple-500/25; icon class lucide-message-circle-question size-3.5 shrink-0 text-purple-700 dark:text-purple-300; one line "Approve ULT-170 as ready to implement?" cut with truncate; matches ../assets/ULT-170/mock.png. Screenshots: ../assets/ULT-170/preview-desktop.png and ../assets/ULT-170/preview-phone.png.
+9. Preview click: before the click the card top was 144.75 px with strip bottom 154 px; after clicking the strip button (Jump to the input), the strip container bottom was 158 px and the card top 158.25 px (delta 0.25 px, within 0 to 1 px), and the strip kept showing "@ultimate Approve ULT-170 as ready to implement?".
+10. pnpm test --run test/web/input-strip.test.ts extensions/messages/test/web/input-strip.test.ts at 602a51c1c passes 5 files, 40 tests, with every existing input-strip case and assertion unchanged (the harness gained cards, board and snapshot helpers; existing cases keep their assertions). pnpm test --run test/web/input-strip.test.ts extensions/messages extensions/sidebar extensions/questions passes 29 files, 234 tests.
+11. Docs: docs/extensions/contracts.md adds TurnAnchors next to InputSummary and the input strip section states the turn-boundary rule, wait:false and refused exclusion, unchanged look and click, and the core point; docs/extensions/slots.md input strip section states the same rule and unchanged look/click; extensions/messages/README.md states the sender, accent, question icon, text, and which ask_user calls count.
+12. Review below is APPROVED on tip 602a51c1c.
+
+Drift: none. All changed files are in the task Files list or serve the task as tests.
+
+Review, #326768, range 6ca0331ee..602a51c1c: APPROVED
+- [P3] reachedInput is now only used by tests, web/src/app/input-strip.tsx:79: no change: kept exported so the existing direct reading-line regression cases pass with unchanged assertions.
+- [P3] questionInput repeats the accent rule of useAccentOf, extensions/messages/web.tsx:179: no change: the loop needs one hook-free accent choice for several messages, and cards.tsx is outside the task Files list.
+- [P3] useReachedStep measures layout twice per render, web/src/app/input-strip.tsx:178: no change: useSyncExternalStore needs a snapshot and the component needs the selected step; the reads are cheap and the previous hook also measured twice.
+- [P3] messages.find runs per ask_user block, extensions/messages/web.tsx:219: no change: the log is bounded and ask_user calls are few.
+Decisions: none
 <!-- SECTION:NOTES:END -->
