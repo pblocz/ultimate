@@ -1,10 +1,10 @@
 ---
 id: ULT-183
 title: A URL in inline code looks like a file path in the file preview
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T23:23:55Z'
-updated_date: '2026-12-19T23:37:38Z'
+updated_date: '2026-12-19T23:45:41Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -24,12 +24,12 @@ A click on such a URL opens the preview dialog, which reads the text as a relati
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A URL code span with a scheme stays plain code and does not look clickable. Check: one fast render test in `extensions/files/`: `PathInlineCode` renders `https://github.com/a/b.md`, `https://docs.example.com/guide.html`, `https://api.example.com/v1/items.json` and `ftp://example.com/a.txt` as plain code spans, with no `data-file-path` and no dotted underline; this test fails before the change and passes after it.
-- [ ] #2 A URL-shaped code span with no scheme stays plain code and does not look clickable. Check: one fast render test in `extensions/files/`: `PathInlineCode` renders `example.com/a.html`, `example.com:8080/a.html` and `a.b/c.ts` as plain code spans, with no `data-file-path`; this test fails before the change and passes after it.
-- [ ] #3 A file path code span still looks clickable. Check: one fast render test in `extensions/files/` that passes before and after the change on the base revision: `PathInlineCode` renders `web/src/a.ts`, `/etc/hosts`, `~/notes`, `./a/b.ts`, `../a/b.ts` and `.github/workflows/ci.yml` as a button with its `data-file-path` attribute and the dotted underline.
-- [ ] #4 A click on a file path code span opens the preview for that path. Check: the fast test in `extensions/files/` that clicks the code span `/repo/src/a.ts` and asserts the preview asks to read `/repo/src/a.ts`; it passes before and after the change on the base revision.
-- [ ] #5 The extension README states the URL rule next to the path rule and says why a URL is not a file path. Check: the observation of `extensions/files/README.md`: the paragraph that states which code spans name a file includes the URL rule and its reason.
-- [ ] #6 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A URL code span with a scheme stays plain code and does not look clickable. Check: one fast render test in `extensions/files/`: `PathInlineCode` renders `https://github.com/a/b.md`, `https://docs.example.com/guide.html`, `https://api.example.com/v1/items.json` and `ftp://example.com/a.txt` as plain code spans, with no `data-file-path` and no dotted underline; this test fails before the change and passes after it.
+- [x] #2 A URL-shaped code span with no scheme stays plain code and does not look clickable. Check: one fast render test in `extensions/files/`: `PathInlineCode` renders `example.com/a.html`, `example.com:8080/a.html` and `a.b/c.ts` as plain code spans, with no `data-file-path`; this test fails before the change and passes after it.
+- [x] #3 A file path code span still looks clickable. Check: one fast render test in `extensions/files/` that passes before and after the change on the base revision: `PathInlineCode` renders `web/src/a.ts`, `/etc/hosts`, `~/notes`, `./a/b.ts`, `../a/b.ts` and `.github/workflows/ci.yml` as a button with its `data-file-path` attribute and the dotted underline.
+- [x] #4 A click on a file path code span opens the preview for that path. Check: the fast test in `extensions/files/` that clicks the code span `/repo/src/a.ts` and asserts the preview asks to read `/repo/src/a.ts`; it passes before and after the change on the base revision.
+- [x] #5 The extension README states the URL rule next to the path rule and says why a URL is not a file path. Check: the observation of `extensions/files/README.md`: the paragraph that states which code spans name a file includes the URL rule and its reason.
+- [x] #6 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -186,3 +186,11 @@ Landing audit #338120 checked b6f72dc: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 0a40ef91330408556448187aed0dd14ae873d291 on ulti-agent-main (#24069), 2 commits.
+
+The change adds the URL rule to `isFilePath` in `extensions/files/path.ts` and documents it in `extensions/files/README.md`. Fast render tests cover URL code spans with and without a scheme, file path code spans, and a click on a path code span. The recorded runs prove the new URL tests failed before the change and pass after it. The recorded code review is APPROVED for the submitted tip with one P3 finding.
+<!-- SECTION:FINAL_SUMMARY:END -->
