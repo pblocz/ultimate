@@ -1,10 +1,10 @@
 ---
 id: ULT-174
 title: Show the Branch pill in a standing agent that has the branch tool
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T15:14:57Z'
-updated_date: '2026-12-19T16:09:12Z'
+updated_date: '2026-12-19T16:09:27Z'
 labels:
   - ui
   - lineage
