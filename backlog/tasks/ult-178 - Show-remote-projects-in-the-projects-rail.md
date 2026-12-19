@@ -4,7 +4,7 @@ title: Show remote projects in the projects rail
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T18:20:01Z'
+updated_date: '2026-12-19T18:20:30Z'
 labels:
   - ui
 dependencies: []
@@ -382,6 +382,30 @@ Landing audit #332040 checked e45d9da: passed.
 - Criterion 13: met. docs/settings.md lists remoteProjects in the user-only list with the reason, its flat shape, the URL rule, the empty default and live application. extensions/projects/README.md updates the opening line, the host.projects() order sentence and the two-or-more sentence, and describes the flat remote rows, the link rule, the offline row, the status read and the remoteAccess.origins requirement.
 - Criterion 14: met. docs/extensions/actions.md widens the server exception to a remote status read at a URL admitted by remoteAccess.origins. The root README.md replaces the blanket statement with this narrow read and still excludes codemode reads of another project and messages to another project.
 - Criterion 15: met. The Review section is 'Review, #331277, range 0b490f4..e45d9da39: APPROVED' and the follow-up covers e7cf0f635..e45d9da39. Finding 1 has a user decision, finding 2 is fixed in e45d9da39, and finding 3 is fixed in the notes and ledger assets, which exist.
+
+---
+
+author: landing-audit
+created: 2026-12-19T18:20:30Z
+
+---
+
+Landing audit #332040 checked 9e7ebc8: passed.
+- Criterion 1: met. Audit #332040 checked commit e45d9da. The formatter commit 9e7ebc82 changes only whitespace in server.ts and server.test.ts, so the test and setting read that criterion 1 rests on are unchanged.
+- Criterion 2: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 only re-wraps the localRow literal in server.test.ts; the assertions that cover the bad sources, invalid entries and single notice are unchanged.
+- Criterion 3: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 changes only whitespace in the two files, so the duplicate-origin test and source are unchanged.
+- Criterion 4: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 changes only line wrapping in server.ts and server.test.ts; the request assertions and remoteStatus call stay the same.
+- Criterion 5: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 only re-wraps the expected hangs row and the asked filter assertion; the timeout, 403 and unusable-busy cases stay the same.
+- Criterion 6: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch links.ts or links.test.ts.
+- Criterion 7: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch links.ts or links.test.ts.
+- Criterion 8: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch rail.tsx, links.ts or rail.test.ts.
+- Criterion 9: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch rail.tsx, links.ts or rail.test.ts.
+- Criterion 10: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch menu.tsx, links.ts or menu.test.ts.
+- Criterion 11: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch picker.tsx, links.ts or picker.test.ts.
+- Criterion 12: met. Audit #332040 checked commit e45d9da and opened rail-open.png and phone-column-offline.png. Commit 9e7ebc82 changes no style, layout or rendered text, so the screenshots still match the code.
+- Criterion 13: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch docs/settings.md or extensions/projects/README.md.
+- Criterion 14: met. Audit #332040 checked commit e45d9da. Commit 9e7ebc82 does not touch docs/extensions/actions.md or README.md.
+- Criterion 15: met. The task notes add 'Review follow-up, #331277, range e45d9da..9e7ebc82: APPROVED', so the reviewed ranges end at the submitted tip. The three P2 findings keep a user decision, a fix in e45d9da39, and a fix in the notes and ledger assets.
 
 ---
 <!-- COMMENTS:END -->
