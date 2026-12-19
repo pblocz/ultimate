@@ -4,7 +4,7 @@ title: Resolve a previewed file path against all configured project folders
 status: To refine
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-19T23:50:17Z'
+updated_date: '2026-12-19T23:50:35Z'
 labels: []
 dependencies: []
 type: enhancement
@@ -111,4 +111,80 @@ Independent review by the `refinement-review` subagent. Three findings, each res
 1. Criterion 5 did not prove that a listed folder leaves an absolute or `~/` path unchanged. Fixed: criterion 5 now names a fast test with a listed folder that holds same-named files, and asserts that absolute and `~/` paths that exist only in the listed folder answer `missing`. The test passes before and after the change.
 2. Criterion 2 did not require two listed folders in the order test. Fixed: criterion 2 now requires two listed folders with different contents and asserts that the first listed folder wins over the second.
 3. `extensions/files/refs.ts` states the old resolution rule in the `ReadAction` comment. Fixed: the comment is in the `extensions/files` Files area, the Approach says the comment states the same rule, and criterion 6 checks the comment next to the README and `docs/settings.md`.
+
+Draft 2 (unapproved), #338216
+
+### Problem
+
+The file preview resolves a relative path against one folder only: the shown conversation's folder, or the project root when the harness does not list that conversation. A project can configure more folders in its `folders` setting; this project lists `/repo` and `/repo/src`, while most conversations work in `/workspace`. A link such as `extensions/files/server.ts` then shows `No file at extensions/files/server.ts`, although `/repo/src/extensions/files/server.ts` exists.
+
+**Why:** The user's words: "use all configured projects for paths. We have 2 repos here and a lot of the links are not based on the workspace." Success: clicking a relative path that names a file in any configured folder opens its preview.
+
+### Outcome
+
+A relative path that exists in the conversation's folder, the project root, or a folder in the project's `folders` setting opens the file from the first of these that holds it.
+
+### Approach
+
+The `read` action of `extensions/files` keeps an absolute path and a path that starts with `~/` as written. For a relative path it tries candidates in order: the conversation's folder (or the project root when the harness does not list the conversation), the project root, then each folder in the project's `folders` setting in setting order, with duplicate folders tried once. A candidate holds the file when the path opens a regular file to preview. A candidate with no file, or with a folder at the path, passes the read to the next candidate. The first file found is answered as today; when no candidate holds a file, the answer is `missing` with the path as the reader gave it. The folder list comes from the project's settings through the existing `folders` setting reader that branch starts use. The comment on `ReadAction` in `extensions/files/refs.ts` states the same order.
+
+```mermaid
+flowchart LR
+  click["click a path"] --> question{"absolute or ~/ path?"}
+  question -- "yes" --> written["read as written"]
+  question -- "no" --> cwd["conversation folder"]
+  cwd -- "no file" --> root["project root"]
+  root -- "no file" --> listed["folders setting, in order"]
+  listed -- "no file" --> missing["missing"]
+```
+
+### Scope
+
+**Size:** one branch: `extensions/files` and the `folders` paragraph of `docs/settings.md`.
+
+**Non-goals:**
+- Do not change which code spans look clickable as file paths. ULT-183 owns that.
+- Do not add a picker or a choice when several folders hold the same relative path.
+- Do not use `trackedRepos` as a path source.
+- Do not change the dialog, the shape of the read answer, or the open errors that reject.
+- Do not search inside a folder for a matching file name, and do not search folders other than the listed roots.
+
+**Files:**
+- `extensions/files`: server resolution, the read action and its comment, README documentation of the resolution order, tests.
+- `docs/settings.md`: the `folders` paragraph states that the file preview resolves relative paths against the listed folders after the conversation folder and the project root.
+
+**Related tasks:**
+- ULT-183 A URL in inline code looks like a file path in the file preview: changes the clickable-path check and the README of the same extension folder; no order dependency.
+
+### Decisions
+
+1. Resolution order and ties: the conversation's folder, then the project root, then the `folders` entries in setting order; the first folder with a file wins without a picker. [user]
+2. An absolute path and a path that starts with `~/` are read as written. [user]
+
+### Choices I made
+
+- Use the project's `folders` setting, not `trackedRepos`: `folders` is the list that branch starts and workspace settings use, and `trackedRepos` belongs to the Git chip.
+- Read the list with the existing `folders` setting reader of `lib/folders-settings.ts`: listed folders that do not exist are left out, and a folder given as relative or `~/` resolves against the project root as it does for branch starts.
+- Skip a candidate where the path is a folder and try the next candidate: the preview opens files only, and another candidate may hold a file at that path.
+- Pass to the next candidate only when the path opens no file or is not a regular file; any other open error rejects as it does today.
+
+### Acceptance criteria
+
+1. A relative path with no file in the conversation's folder is read from a folder listed in the project's `folders` setting, and the answer keeps the path as the reader gave it. Check: one fast test in `extensions/files/`: the conversation folder lacks `src/a.ts` and a listed folder holds it; `read` answers `state: 'text'` with that file's text and `path: 'src/a.ts'`.
+2. When several candidate folders hold the relative path, the preview reads the first in the order: the conversation's folder, the project root, then the listed folders in setting order. Check: one fast test in `extensions/files/`: a path held by the conversation folder, the project root and two listed folders returns the text of the expected level for each level, and the first listed folder wins over the second.
+3. A relative path that no candidate holds answers `missing` with the path as given. Check: one fast test in `extensions/files/`: the conversation folder and a listed folder hold no `src/gone.ts`; `read` answers `{ state: 'missing', path: 'src/gone.ts' }` (passes before and after the change).
+4. A candidate folder that holds a folder at the relative path passes the read to the next candidate. Check: one fast test in `extensions/files/`: the conversation folder holds a folder at `src/a.ts` and a listed folder holds a file at `src/a.ts`; `read` answers that file's text.
+5. An absolute path and a path that starts with `~/` are read as written, and a folder listed in `folders` does not supply a file for them. Check: one fast test in `extensions/files/`: a listed folder holds `src/a.ts` and `notes.md`; an absolute path and `~/notes.md` read their own files, and an absolute path and a `~/` path that exist only under a listed folder answer `missing` (passes before and after the change).
+6. The documentation and the action comment state the resolution order and its reason. Check: observation of `extensions/files/README.md` and `docs/settings.md`: both state the order (the conversation's folder, the project root, then the folders in the `folders` setting in setting order, first file wins) and that the preview needs it because a message can name paths of configured folders outside the workspace; and the comment on `ReadAction` in `extensions/files/refs.ts` states the same order.
+7. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Independent review by the `refinement-review` subagent of Draft 1:
+
+1. Criterion 5 did not prove that a listed folder leaves an absolute or `~/` path unchanged. **Fixed:** criterion 5 now names a fast test with a listed folder that holds same-named files, and asserts that absolute and `~/` paths that exist only in the listed folder answer `missing`. The test passes before and after the change.
+2. Criterion 2 did not require two listed folders in the order test. **Fixed:** criterion 2 now requires two listed folders with different contents and asserts that the first listed folder wins over the second.
+3. `extensions/files/refs.ts` states the old resolution rule in the `ReadAction` comment. **Fixed:** the comment is in the `extensions/files` Files area, the Approach says the comment states the same rule, and criterion 6 checks the comment next to the README and `docs/settings.md`.
+
+Documentation check: the lasting decisions are the resolution order and the use of the `folders` setting. The behavior and the reason go in `extensions/files/README.md` and `docs/settings.md`, both in the Files list with criterion 6; the behavior does not exist before implementation, so this branch lands no document. No architecture document changes, and no settings key is added or changed.
 <!-- SECTION:NOTES:END -->
