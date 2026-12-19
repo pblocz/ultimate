@@ -6,7 +6,7 @@ import { fauxAssistantMessage, fauxText, fauxToolCall } from '@earendil-works/pi
 import { awaitWithContext } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { afterEach, vi } from 'vitest'
-import { obj } from '@earendil-works/pi-schema'
+import { obj, str } from '@earendil-works/pi-schema'
 import { defineDoc, defineExtension, defineTool } from '@earendil-works/pi-durable'
 import type { OpenHost } from '@ultimate/server/harness.ts'
 import { context, prepareHarness } from '@ultimate/server/harness.ts'
@@ -15,6 +15,9 @@ import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { MessagesService } from '@ultimate/ext/messages/api.ts'
 import { MessagesApi } from '@ultimate/ext/messages/api.ts'
 import messages from '@ultimate/ext/messages/server.ts'
+import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
+import type { ConversationsService } from '@ultimate/ext/conversations/api.ts'
+import codemodeExtension from '@ultimate/ext/codemode/server.ts'
 import { createChild } from '@ultimate/ext/subagents/children.ts'
 import type { SubagentsService } from '@ultimate/ext/subagents/api.ts'
 import { defineEvent } from '@ultimate/shared/events.ts'
@@ -56,6 +59,10 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
     join(root, 'agents/writer.md'),
     '---\nname: writer\ndescription: Writes\ntools: [hold]\nisolate: worktree\n---\nOnly write the report.\n',
   )
+  await writeFile(
+    join(root, 'agents/echoer.md'),
+    '---\nname: echoer\ndescription: Echoes\ntools: [echo]\n---\nEcho the value.\n',
+  )
   const prepared = await prepareHarness({
     ultimateRoot: root,
     userHome,
@@ -68,7 +75,7 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
   let base: ExtensionInfo[] = [
     { name: 'tester', enabled: true, events: ['tester.happened', 'tester.other'] },
   ] as ExtensionInfo[]
-  let release: (() => void) | undefined
+  const waiting = new Set<() => void>()
   const notices: string[] = []
   const resources = new Map<string, unknown>(Object.entries(config.resources ?? {}))
   const events = eventHost(() => opened.harness, 'automations')
@@ -83,14 +90,33 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
           parameters: obj({}),
           replay: 'safe',
           execute: async (_args, _api, ctx) => {
+            let finish = () => {}
             await awaitWithContext(
               new Promise<void>((resolve) => {
-                release = resolve
+                finish = () => {
+                  waiting.delete(finish)
+                  resolve()
+                }
+                waiting.add(finish)
               }),
               ctx,
-            )
+            ).finally(() => waiting.delete(finish))
             return { output: [{ type: 'text', text: 'Released' }] }
           },
+        }),
+        defineTool({
+          name: 'echo',
+          description: 'Echo a value',
+          parameters: obj({ value: str() }),
+          replay: 'safe',
+          execute: async ({ value }) => ({ output: [{ type: 'text', text: value }] }),
+        }),
+        defineTool({
+          name: 'plain',
+          description: 'Returns the main agent value',
+          parameters: obj({}),
+          replay: 'safe',
+          execute: async () => ({ output: [{ type: 'text', text: 'plain value' }] }),
         }),
         defineTool({
           name: 'subagent',
@@ -155,8 +181,15 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
       throw new Error(`Unknown standing agent ${name}`)
     },
   } satisfies Partial<SubagentsService>)
+  provided.set(ConversationsApi.name, {
+    summaryModel: async () => undefined,
+    accountResponse: async () => {},
+  } satisfies Partial<ConversationsService>)
   prepared.registry.install(messages(host as unknown as Parameters<typeof messages>[0]))
   prepared.registry.install(extension)
+  prepared.registry.install(
+    codemodeExtension(host as unknown as Parameters<typeof codemodeExtension>[0]),
+  )
   const route: FauxResponseFactory = (transcript) => {
     prepared.faux!.appendResponses([route])
     const last = transcript.messages.findLast((message) => message.role !== 'system')!
@@ -222,8 +255,10 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
     },
     /** Hold until the reactors handled every event emitted so far. */
     settled: events.settled,
-    held: () => !!release,
-    release: () => release!(),
+    held: () => waiting.size > 0,
+    release: () => {
+      for (const finish of waiting) finish()
+    },
     /** Emit a durable event as another extension would, from `conversation` when given. */
     emit: async (name: string, data: JsonValue) =>
       opened.harness.commit((tx) => host.emit(tx, defineEvent(name), data), context),

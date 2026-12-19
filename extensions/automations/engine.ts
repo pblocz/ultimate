@@ -23,6 +23,7 @@ import {
   wordsFor,
 } from './registry.ts'
 import type { Kinds } from './registry.ts'
+import { CODEMODE_TASK } from './providers/codemode.ts'
 import { CONVERSATION_TASK } from './providers/conversation.ts'
 import type {
   ActionProvider,
@@ -289,11 +290,11 @@ export function engine(host: ExtensionHost) {
       if (!creator) continue
       const task = await tx.task(creator.taskId)
       if (
-        task?.kind !== CONVERSATION_TASK ||
+        (task?.kind !== CONVERSATION_TASK && task?.kind !== CODEMODE_TASK) ||
         (task.input as { automationId?: string }).automationId !== record.id
       )
         continue
-      // The conversation action's run is this automation's own; a command action has no conversation.
+      // A run of the conversation or codemode action is this automation's own; a command action has no conversation.
       return true
     }
     return false

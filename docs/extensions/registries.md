@@ -23,7 +23,7 @@ it](../architecture/core-and-extensions.md#a-feature-contributes-a-kind-the-engi
    empties the list, and each extension registers again in its next `onOpen`. A remover that runs after the release
    does nothing.
 3. **A key is unique.** A second registration of the same key throws. An owner can reserve the names of its own
-   kinds: the six automation kinds that ship are reserved for `automations`.
+   kinds: the seven automation kinds that ship are reserved for `automations`.
 4. **An unknown key fails before anything is written.** A call that names a key that no extension registered fails with
    a message that names the key, and it writes no record.
 5. **Validate outside the transaction, apply inside it.** A contribution checks its input before the write transaction,

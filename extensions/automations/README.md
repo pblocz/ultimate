@@ -35,7 +35,7 @@ automation create {
 
 A record whose trigger, condition or action kind is not registered never fires, and its row names the kind. It fires again as soon as that kind registers: a registration arms every stored record again.
 
-A condition that refuses a fire records the run as `skipped` with the reason, and the action does nothing. A fire whose action is still going is decided by that action: the conversation action skips a fire during its own run, and a command action starts another copy.
+A condition that refuses a fire records the run as `skipped` with the reason, and the action does nothing. A fire whose action is still going is decided by that action: the `conversation` and `codemode` actions skip a fire during their own run, and a command action starts another copy.
 
 ## The kinds that ship
 
@@ -46,17 +46,18 @@ A condition that refuses a fire records the run as `skipped` with the reason, an
 | Condition | `rate`         | `max`, `per`                       | At most `max` fires in `per`. `max: 1` is a debounce.                                               |
 | Action    | `wake`         | `to`, `text?`                      | Sends the fire to existing conversations: `#12` is one conversation, `@name` a standing agent.      |
 | Action    | `conversation` | `prompt`, `agent?`                 | Starts one conversation per fire, labelled `automation` and titled with the name and the fire time. |
+| Action    | `codemode`     | `script`, `agent?`                 | Runs a codemode script in one new conversation per fire, labelled `automation` and titled with the name and the fire time, with the agent's tools and no model turn. Needs the `codemode` extension. |
 | Action    | `script`       | `command`, `secrets?`              | Runs a shell command to completion in the automation's own folder. See [Commands](#commands).       |
 
 `where` compares top-level event data with strict equality. An event cannot fire the automation that emitted it.
 
-An automation run is the conversation that one fire of the `conversation` action starts. It does work that must start without a person, on a schedule or on an event. It starts from the action's `prompt`, runs the `agent` definition when the action names one, and records the outcome of the run at its first answer. It can message the user and any agent. [Kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation) compares it with the other kinds.
+An automation run is the conversation that one fire of the `conversation` or `codemode` action starts. It does work that must start without a person, on a schedule or on an event. A `conversation` run starts from the action's `prompt`, runs the `agent` definition when the action names one, and records the outcome of the run at its first answer. A `codemode` run holds the single `codemode` call of the action's `script`, uses the `agent` definition's tools, and records the outcome of the run when the script ends. It can message the user and any agent. [Kinds of conversation](../../docs/architecture/conversations-and-branches.md#kinds-of-conversation) compares it with the other kinds.
 
-The seven kinds are the first providers of their own contracts. The engine uses the same code path for them as for a kind another extension registers.
+The seven kinds (`schedule`, `event`, `rate`, `wake`, `conversation`, `codemode` and `script`) are the first providers of their own contracts. The engine uses the same code path for them as for a kind another extension registers.
 
 ## Extend it: a provider
 
-The kinds are a [kind registry](../../docs/extensions/registries.md). Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. The six built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `script`) are reserved for this extension in their groups: its open replaces any provider of the same group registered under them, and another extension must use other names.
+The kinds are a [kind registry](../../docs/extensions/registries.md). Register a kind through the service in `api.ts` from `onOpen`, and call the returned function in `onClose`. The registry outlives a reload of this extension. The cleanup permits the next load to register the kind again with the new provider. Without cleanup the old provider stays registered, and the next registration throws. A harness release empties the registry, and each extension registers its kinds again in `onOpen`. The seven built-in kind names (`schedule`, `event`, `rate`, `wake`, `conversation`, `codemode`, `script`) are reserved for this extension in their groups: its open replaces any provider of the same group registered under them, and another extension must use other names.
 
 ```ts
 let remove: (() => void) | undefined

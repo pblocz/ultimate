@@ -28,6 +28,7 @@ import {
   UpdateAction,
 } from './refs.ts'
 import { kindsOf, kindsService, wordsFor } from './registry.ts'
+import { codemodeAction } from './providers/codemode.ts'
 import { conversationAction } from './providers/conversation.ts'
 import { commandAction } from './providers/script.ts'
 import { eventTrigger } from './providers/event.ts'
@@ -121,6 +122,7 @@ export default function automations(host: ExtensionHost) {
   const kinds = kindsOf(host)
   const service = kindsService(host)
   const conversation = conversationAction(host)
+  const codemode = codemodeAction(host)
   const wake = wakeAction(host)
 
   /**
@@ -138,12 +140,14 @@ export default function automations(host: ExtensionHost) {
     kinds.conditions.delete('rate')
     kinds.actions.delete('wake')
     kinds.actions.delete('conversation')
+    kinds.actions.delete('codemode')
     kinds.actions.delete('script')
     added.push(service.registerTrigger('schedule', scheduleTrigger()))
     added.push(service.registerTrigger('event', eventTrigger()))
     added.push(service.registerCondition('rate', rateCondition()))
     added.push(service.registerAction('wake', wake.provider))
     added.push(service.registerAction('conversation', conversation.provider))
+    added.push(service.registerAction('codemode', codemode.provider))
     added.push(service.registerAction('script', commandAction(host)))
   }
 
@@ -179,7 +183,7 @@ export default function automations(host: ExtensionHost) {
 
   return defineExtension({
     name: 'automations',
-    tasks: [api.Scheduler, conversation.RunTask, wake.Deliver],
+    tasks: [api.Scheduler, conversation.RunTask, codemode.RunTask, wake.Deliver],
     sections: [
       // Empty, not undefined, with none enabled: the slot keeps its place, so coming back patches only this section
       // (Pi re-sends every section when one would land out of order).
