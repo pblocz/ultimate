@@ -3,16 +3,16 @@ id: ULT-169
 title: >-
   Add a codemode action kind to automations that runs a script in a background
   context conversation
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-18T23:42:45Z'
-updated_date: '2026-12-19T00:55:14Z'
+updated_date: '2026-12-19T01:00:09Z'
 labels:
   - automations
   - codemode
   - extension
 dependencies: []
-type: feature
+type: epic
 ordinal: 202000
 ---
 
@@ -37,6 +37,47 @@ The first use is the Pi release check of ULT-168, "Receive webhooks as events an
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+An automation today can run a shell command (`script`) or start a model conversation (`conversation`). A check that must act inside Ultimate, such as the Pi release check that creates a ledger task and starts its refinement, needs either a model run on every fire or a path into Ultimate that does not exist.
+
+**Why:** the user's words: "It's a script but it's running inside Ultimate. So it would have all the capabilities of Ultimate", and "the automation could do all that itself in code." Success: one automation checks, creates the task and starts the refinement, with no model run when nothing qualifies.
+
+### Outcome
+
+An automation runs a codemode script in a background context conversation, and the script can create a task and start a branch that reports to a standing agent.
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. ULT-169.1, Run a codemode script as an automation action in a background context conversation: an automation runs a script with the tools of a selected agent definition, makes no model call, and records the result on its run.
+2. ULT-169.2, Let an automation script start a branch with a standing agent as its starter: the Pi check script creates the task and starts its refinement branch, which reports to @ultimate. Waits on: ULT-169.1.
+
+**Why this cut:** the work holds two concerns in different modules. Child 1 is the run mechanism (a context conversation, a `ToolTask` with a `Pi upstream:` marker). Child 2 is the branch start in `lineage` and a decision on the user-only rule of `startBranch`. Child 1 is useful alone: a script can call `backlog.createTask` and `automations.run`.
+
+### Non-goals
+
+- Do not build the webhook receiver; ULT-168 keeps it.
+- Do not add event emission from scripts.
+- Do not change the `script` or `conversation` action kinds.
+- Do not create the Pi release check automation record in this epic; it is configuration after ULT-169.2 lands.
+
+### Decisions
+
+1. Where the script runs: in a shallow background conversation created for the run, with a selected definition, that nobody talks to. Rejected: a standing agent's conversation as the context, because the script's calls would fill its chat and share its `store`. [user]
+2. One automation does the whole job, with no separate event step. [user]
+3. Split into an epic with two children. Rejected: one task, because the two concerns sit in different modules and the user-only decision deserves its own refinement. [user]
+
+### Documentation
+
+- ULT-169.1: a row in "Kinds of conversation" in `docs/architecture/conversations-and-branches.md`, and an entry in `docs/pi-upstream.md` with a `Pi upstream:` marker.
+- ULT-169.2: who may start a branch without the user, and the starter rule, in `extensions/lineage/README.md`.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -107,4 +148,6 @@ In order. Each child can land and work alone.
 - No document is true before the implementation, so this refinement lands none.
 
 Refinement review: skipped, as `references/epics.md` says for an epic, which has no criteria. Each child gets its own review.
+
+Approved by the user on 2026-12-18 in #313018 (answer to message 3049, "Approve and refine the first child here"), draft label "Draft 1 (unapproved), #313018". Rejected: one task instead of an epic: the two concerns sit in different modules. Rejected: a standing agent's conversation as the script's context: its chat and `store` would fill with the script's calls. Children: ULT-169.1, ULT-169.2 (waits on ULT-169.1).
 <!-- SECTION:NOTES:END -->
