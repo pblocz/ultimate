@@ -189,7 +189,9 @@ for the two question events: `messages` calls it with each message it admits, ex
 `lineage` owns the branch rows, In flight, the Earlier and Concluded lists and Branch mode. Its web facet registers
 two sidebar contributions (`sidebar.tsx`): `lineage.in-flight` in `sidebar.main` and `lineage.history` in
 `sidebar.footer`. It also registers the `composer.toolbar` folder picker at order -1 (`branchmode.tsx`). It provides
-`ultimate.composerModes` and the model target point (`models.target`).
+`ultimate.composerModes` and the model target point (`models.target`). Branch mode appears in the composer of each
+standing agent whose definition has the `branch` tool, the coordinator included, and not in another conversation or a
+docked composer. Its Branch folder picker shows under the same condition.
 
 In flight lists the open branches, with their subagent rows and `conversations.under-row` rows below each. Earlier and
 Concluded list every other top-level conversation that no section claims through `conversations.listed`, except

@@ -37,6 +37,8 @@ export type Definition = {
   tools?: string[]
   /** The deferred tools it loads, offered as any other tool (`lib/agents.ts`). */
   deferredTools?: string[]
+  /** Tools overlays added to a definition without a `tools` list: it has every tool already, and deferred ones load. */
+  addTools?: string[]
   denyTools?: string[]
   /** The skills it is given by name; absent, every skill. */
   skills?: string[]
