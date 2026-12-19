@@ -35,7 +35,7 @@ are watched with `useDocOf` (the shown one included), replays their changes, and
 `api` sends commands: `submit(text, whenBusy?, conversationId?, images?)`, `uploadImage({ data, mimeType }, conversationId?)`,
 `abort()`, `configure({ model?, thinkingLevel?, definition?, preset? })`, `compact()`,
 `createConversation({ title?, definition?, preset?, model?, thinkingLevel? })`, `restart()`, and
-`action(extension, name, args?, { conversationId?, images?, signal?, keepalive? })`. `submit` names each image with
+`action(ref, args?, { conversationId?, images?, signal?, keepalive? })`. `submit` names each image with
 the reference returned by `uploadImage`, and the conversation model's `inputLimits` check the uploaded image bytes.
 `api.action` sends its `images` option as staged upload references (at most 20) that the action receives as
 `ActionContext.images`; a successful action consumes the references and a failed action keeps them for a retry. Only
