@@ -4,7 +4,7 @@ title: The Subtasks section of a task detail shows [object Object]
 status: To refine
 assignee: []
 created_date: '2026-12-19T16:01:11Z'
-updated_date: '2026-12-19T16:05:52Z'
+updated_date: '2026-12-19T16:24:10Z'
 labels:
   - ui
   - ledger
@@ -79,4 +79,8 @@ Independent review with the `refinement-review` subagent. The reviewer checked t
 
 - Finding (minor, evidence gap): criteria 2 and 3 pass before the change, so they guard behavior and do not prove the bug; criterion 1 is the proof. Result: no change. The draft states for each guard that it passes before the change, and criterion 3 pins the choice that the `task` action keeps the CLI subtask objects.
 - No other findings: no answer gap, no documentation gap, no excess detail.
+
+Refinement in progress, #322592
+
+Correction from the user (message 3176): the task IDs in a task detail's Description already show as their task chips, by the task ID expansion, as the user's screenshot shows. My earlier message said the expansion does not run in the detail view. That was wrong: the Description, Notes and other Markdown sections render through the message renderer, so task IDs there expand; only the Dependencies and Subtasks lines are plain text. Draft 1 fixed the Subtasks line as plain IDs and left the links to ULT-36. Draft 2 replaces it: the Subtasks line shows the subtask IDs through the same task ID expansion, as chips. The Dependencies line stays out of this task (ULT-36).
 <!-- SECTION:NOTES:END -->
