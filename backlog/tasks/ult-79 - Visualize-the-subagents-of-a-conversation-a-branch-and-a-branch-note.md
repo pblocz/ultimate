@@ -1,10 +1,10 @@
 ---
 id: ULT-79
 title: Visualize the subagents of a conversation, a branch and a branch note
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:43:11Z'
+updated_date: '2026-12-19T13:49:38Z'
 labels:
   - ui
   - lineage
@@ -26,11 +26,11 @@ Today a child conversation shows only where the call that made it sits in the tr
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An ordinary chat row shows the folded `Sub-agents · N` list when the chat has subagents: closed by default, opening it shows the chat's children as rows, and a chat without subagents shows no fold. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar with an unpinned chat that has one child and one chat that has none; it renders the slot directly for the first render before any fold opens. It asserts the first chat has `aria-label="Sub-agents of conversation <chat id>"` and `Sub-agents · 1`; its child's `data-child-conversation` is absent in the first render and appears after opening; the chat without children has no fold. It fails on the base revision, where neither chat has a fold.
-- [ ] #2 A pinned chat row shows its subagents open when the page loads, as an In flight branch row does: one-line child rows inside the pinned group (`data-sidebar-pinned`), with a `Sub-agents · N` fold trigger above them. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar for the first render before any fold opens, with a pinned chat that has two children and a second pinned chat without children. It asserts the first chat's fold trigger (`aria-label="Sub-agents of conversation <pinned id>"` and `Sub-agents · 2`) and both children's `data-child-conversation` one-line rows (with the `└` glyph) appear inside `data-sidebar-pinned` after its pinned row (`data-ui="pinned-row"`), and the second pinned chat has no fold and no child rows in the pinned group. It fails on the base revision, where the pinned chat shows no subagents.
-- [ ] #3 The default-open fold mode shows the one-line rows for every descendant when it starts, hides them when closed, and shows them again when opened. Check: one fast web test in `extensions/subagents/test/web/` renders the default-open fold for a chat with two children and one grandchild, with no stored hidden state; it asserts the trigger reads `Sub-agents · 3` and all three `data-child-conversation` one-line rows appear in the first render. After closing the fold, the rows disappear and a render with the same saved UI state keeps them hidden. After opening it, the rows appear again. It fails on the base revision, where the fold has no default-open mode.
-- [ ] #4 `extensions/sidebar/README.md` states that an ordinary chat row renders the subagent fold closed by default, and a pinned chat row shows its subagents open with a fold that hides them; it names the fold and its open one-line rows as owned by `subagents`, and the sentence that a chat row does not list its subagents is gone. `extensions/subagents/README.md` states the fold's default-open mode, that its `N` is the number of one-line child rows it hides including descendants, and the UI state key under `ext.conversations.*` that records the hidden chats. Check: read the "Ordinary conversations" and "Pinned chats" sections of `extensions/sidebar/README.md` and the sidebar section of `extensions/subagents/README.md`; each states these behavior facts and where the fold state is kept, and neither says a chat row omits its subagents.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 An ordinary chat row shows the folded `Sub-agents · N` list when the chat has subagents: closed by default, opening it shows the chat's children as rows, and a chat without subagents shows no fold. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar with an unpinned chat that has one child and one chat that has none; it renders the slot directly for the first render before any fold opens. It asserts the first chat has `aria-label="Sub-agents of conversation <chat id>"` and `Sub-agents · 1`; its child's `data-child-conversation` is absent in the first render and appears after opening; the chat without children has no fold. It fails on the base revision, where neither chat has a fold.
+- [x] #2 A pinned chat row shows its subagents open when the page loads, as an In flight branch row does: one-line child rows inside the pinned group (`data-sidebar-pinned`), with a `Sub-agents · N` fold trigger above them. Check: one fast web test in `extensions/sidebar/test/web/` renders the composed sidebar for the first render before any fold opens, with a pinned chat that has two children and a second pinned chat without children. It asserts the first chat's fold trigger (`aria-label="Sub-agents of conversation <pinned id>"` and `Sub-agents · 2`) and both children's `data-child-conversation` one-line rows (with the `└` glyph) appear inside `data-sidebar-pinned` after its pinned row (`data-ui="pinned-row"`), and the second pinned chat has no fold and no child rows in the pinned group. It fails on the base revision, where the pinned chat shows no subagents.
+- [x] #3 The default-open fold mode shows the one-line rows for every descendant when it starts, hides them when closed, and shows them again when opened. Check: one fast web test in `extensions/subagents/test/web/` renders the default-open fold for a chat with two children and one grandchild, with no stored hidden state; it asserts the trigger reads `Sub-agents · 3` and all three `data-child-conversation` one-line rows appear in the first render. After closing the fold, the rows disappear and a render with the same saved UI state keeps them hidden. After opening it, the rows appear again. It fails on the base revision, where the fold has no default-open mode.
+- [x] #4 `extensions/sidebar/README.md` states that an ordinary chat row renders the subagent fold closed by default, and a pinned chat row shows its subagents open with a fold that hides them; it names the fold and its open one-line rows as owned by `subagents`, and the sentence that a chat row does not list its subagents is gone. `extensions/subagents/README.md` states the fold's default-open mode, that its `N` is the number of one-line child rows it hides including descendants, and the UI state key under `ext.conversations.*` that records the hidden chats. Check: read the "Ordinary conversations" and "Pinned chats" sections of `extensions/sidebar/README.md` and the sidebar section of `extensions/subagents/README.md`; each states these behavior facts and where the fold state is kept, and neither says a chat row omits its subagents.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -358,3 +358,11 @@ Landing audit #320930 checked 9611ed6: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 493cae28338f5692fc4c8e504d4d07a4acf2a5f7 on ulti-agent-main (#24069), 3 commits.
+
+The branch shows a chat's subagents in the sidebar. An ordinary chat row renders the subagents fold closed by default, and a pinned chat row shows the default-open fold with one-line rows for every descendant and a trigger that hides them. The hidden chats are stored in ext.conversations.subagentsHidden. Commit dd1d2433c records the fast tests for the ordinary chat fold, the pinned chat fold and the default-open fold mode, all failing on base cfcb1c19a and passing after the change. Both READMEs state the new behavior and the state key. Review #320675 covers the tip 9611ed6d3, and its P2 finding is fixed in 9611ed6d3. No limit remains open.
+<!-- SECTION:FINAL_SUMMARY:END -->
