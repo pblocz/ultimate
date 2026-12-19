@@ -4,7 +4,7 @@ title: Show remote projects in the projects rail
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T18:04:09Z'
+updated_date: '2026-12-19T18:10:11Z'
 labels:
   - ui
 dependencies: []
@@ -324,4 +324,12 @@ Criterion 14 - met. `docs/extensions/actions.md` widens the loopback-only server
 Mutation: `pnpm test:mutation --mutate <changed ranges from pnpm test:mutation:ranges 0b490f4 HEAD> --testFiles <five extensions/projects test files> --ignoreStatic` gave 103 mutants, 102 killed, 0 timeouts, 0 no coverage, 1 survived (the host resource key string at server.ts:79:34, checked by hand as equivalent), and 1 ignored static mutant (the `shownPort` arrow at links.ts:12, asserted by the local link test and the local `:port` row tests). Details are in the commit message of e7cf0f635.
 
 Drift from the approved plan: None. Changed files are inside `extensions/projects/`, `docs/settings.md`, `docs/extensions/actions.md` and `README.md`, plus the task assets.
+
+Review round 1 (reviewer #331277, range 0b490f4..e7cf0f635): NEEDS CHANGES with three P2 findings.
+
+1. P2 slow remote delays local rows (server.ts list). No change: the `list` action returns one `RunningProject[]` response. Criteria 1 and 4 require that response to include the configured remote rows with live `busy` and `waiting` from their `status` answers, and criterion 5 requires a failed or timed-out remote in that same response as `offline: true`. Returning before the remote reads settle cannot tell which remote row has live state and which is offline: marking it offline early would fail criterion 4, and omitting remote rows would fail criterion 1. The plan gives each remote read 1.5 s and says all remote reads run concurrently; local and remote reads start together in one Promise.all, so no remote read waits behind another and the local rows are always kept. The added evidence for finding 2 also shows the local read starting before the remote reads.
+
+2. P2 a refused response can appear online (server.ts remoteStatus). Fixed in commit e45d9da39: `if (!response.ok) return undefined` before reading the body. Failing run without it: server.test.ts one failed, 11 passed (the 403 response with `{ result: { busy: 3, questions: { count: 1 } } }` showed the refused row as busy 3, waiting 1 instead of offline). Passing run after: 50 passed. Mutation rerun on the changed ranges: 106 mutants, 105 killed, 1 equivalent survivor (the hand-checked resource key), 0 timeout, 0 no coverage, 0 errors.
+
+3. P2 screenshot evidence missing the picker and a remote waiting row. Fixed: the rig now also has remote `review` (`http://127.0.0.1:4983`, stub status answers `{ busy: 0, questions: { count: 2 } }`), and screenshots were retaken at commit e7cf0f635 (plus the e45d9da39 behavior): the open rail, collapsed rail and 390 px phone Projects column show the remote waiting row with amber ring and count 2, the working remote glow with count, and the offline remote dashed swatch and `offline · 127.0.0.1:4982` prefix; a desktop picker screenshot shows the mixed list with remote addresses in place of `:port` and `offline · ` before the offline address. Assets: ![open rail](../assets/ULT-178/rail-open.png), ![collapsed rail](../assets/ULT-178/rail-collapsed.png), ![picker](../assets/ULT-178/picker.png), ![phone Projects column](../assets/ULT-178/phone-column.png).
 <!-- SECTION:NOTES:END -->
