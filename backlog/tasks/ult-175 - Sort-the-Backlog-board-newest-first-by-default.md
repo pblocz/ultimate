@@ -1,10 +1,10 @@
 ---
 id: ULT-175
 title: Sort the Backlog board newest first by default
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T16:00:15Z'
-updated_date: '2026-12-19T16:24:32Z'
+updated_date: '2026-12-19T16:25:00Z'
 labels:
   - ui
   - ledger
