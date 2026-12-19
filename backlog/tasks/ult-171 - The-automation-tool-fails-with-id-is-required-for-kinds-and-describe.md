@@ -4,7 +4,7 @@ title: The automation tool fails with "id is required" for kinds and describe
 status: To refine
 assignee: []
 created_date: '2026-12-19T11:48:52Z'
-updated_date: '2026-12-19T12:41:14Z'
+updated_date: '2026-12-19T12:45:39Z'
 labels:
   - automations
 milestone: m-7
@@ -150,4 +150,70 @@ Criteria check:
 6. Standard review criterion for a source change.
 
 Documentation check: the fix records no lasting design decision. `extensions/automations/README.md` already documents that the tool takes `kinds` and `describe`, so no document is false after the fix and no document changes.
+
+Refinement review of Draft 2 resolved, #316822: all findings are minor or answered, none is a user decision.
+- Evidence gap (minor): criteria 1 to 4 had no way to run the tool; the fixture exposes only actions. Fixed in Draft 3: the checks name the tool's registered `execute` from the fixture's extension and a tool api over the real harness; criterion 4 asserts the api made no commit and the `Automations` snapshot is unchanged.
+- Weak comparison (minor): comparing the tool output with the action output alone can pass on an empty result. Fixed in Draft 3: criterion 1 also asserts the `schedule` trigger is named; criterion 2 states the frozen clock and asserts the three next times at clock plus 1h, 2h and 3h.
+- Verify and regression criteria (answered): criterion 3 fails on the base revision and rejects a fix that sends `describe` through prepare; criterion 5 passes on the base revision as a guard against a broad fix. No change.
+- Excess detail (minor): the Approach named the call order and the "returns nothing" detail, and the Choices repeated criteria 3 and 4 and the Approach. Fixed in Draft 3: the Approach keeps the shared read path and its observable results; the Choices keeps only the `verify` choice; criterion 4 states the unchanged ledger and receipts.
+- Minor gaps (answered): JSON text output stays, as the tool already encodes an object result; skipping `verify` is the action path's behavior in `engine.ts`. No change.
+- Documentation gap: none. There is no lasting decision, and `extensions/automations/README.md` line 122 already documents the tool's `kinds` and `describe` operations.
+
+Draft 3 (unapproved), #316822
+
+### Problem
+
+The `automation` tool fails with `id is required` when the call uses `operation: 'kinds'` or `operation: 'describe'`. The tool's description names both operations, and the `automations.kinds` and `automations.describe` actions already serve them. An agent cannot list the registered kinds or preview a trigger's next fires through the tool. Reproduced in #316822: `automation { operation: 'kinds' }` and `automation { operation: 'describe', trigger: { kind: 'schedule', every: '1h' } }` both fail with `id is required`.
+
+### Outcome
+
+The `automation` tool accepts `kinds` and `describe` without an `id`, and returns the same result as the matching automations action. Operations that take an `id` still fail with `id is required` when it is missing.
+
+### Approach
+
+The engine owns one shared read path for `kinds` and `describe`, and the extension actions and the tool both call it. A read opens no transaction, writes no receipt and runs no trigger `verify` check. The tool keeps its result memo, so the preview times stay the same on a replay. The tool already turns an object result into JSON text.
+
+### Scope
+
+**Size:** small change.
+
+**Non-goals:**
+- Do not change the result shape of the `automations.kinds` and `automations.describe` actions.
+- Do not change the `id is required` check for `update`, `pause`, `resume`, `run`, `runs` and `delete`.
+- Do not change how `list` stores its receipt. It is a read that commits today; that is outside this bug.
+- Do not run a trigger's optional `verify` check for a preview.
+
+**Files:**
+- `extensions/automations/`: the engine and tool path of the extension, plus fast tests.
+
+### Decisions
+
+1. The fix uses one shared read path in the engine for `kinds` and `describe`, called by the extension actions and the tool. [user]
+
+### Choices I made
+
+- A preview does not run a trigger's optional `verify` check, as the action path does today.
+
+### Acceptance criteria
+
+1. The `automation` tool with `operation: 'kinds'` and no `id` returns the registered kinds, the same result as the `automations.kinds` action. Check: one fast test in `extensions/automations/`: call the tool's registered `execute` from the fixture's extension with a tool api over the real harness and `{ operation: 'kinds' }`; the call succeeds, its output parses to the result of the `automations.kinds` action, and it names the `schedule` trigger.
+2. The `automation` tool with `operation: 'describe'`, a trigger and no `id` returns the trigger's description and its next three fire times, the same result as the `automations.describe` action. Check: one fast test in `extensions/automations/`: with the fixture's frozen clock, call the tool's registered `execute` with `{ operation: 'describe', trigger: { kind: 'schedule', every: '1h' } }`; the call succeeds, its output matches the result of the `automations.describe` action for the same trigger, and the three next times are the clock plus 1h, 2h and 3h.
+3. A `describe` preview through the tool does not run a trigger's optional `verify` check. Check: one fast test in `extensions/automations/`: register a trigger whose `verify` throws; call the tool with `operation: 'describe'` for that trigger; the call succeeds and returns the description and next times.
+4. A `kinds` or `describe` call through the tool leaves the automation ledger and the task's receipts unchanged. Check: one fast test in `extensions/automations/`: call the tool through a tool api over the real harness that records commits; after a `kinds` call and a `describe` call, the api made no commit and the `Automations` snapshot is unchanged.
+5. An operation that takes an `id` still fails with `id is required` when the call has none. Check: one fast regression test in `extensions/automations/`: call the tool with `{ operation: 'pause' }` and no `id`; it fails with `id is required`. The same test passes on the base revision.
+6. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Independent review of Draft 3 skipped: small change in one module (`extensions/automations/`), with the behavior settled from the source and the approach chosen by the user. Draft 2 got the independent refinement review from the `refinement-review` subagent; its findings and results are in the note above.
+
+Criteria check:
+1. Changed behavior: fails on the base revision with `id is required`; direct fast test of the tool's `execute`, also asserting the `schedule` trigger is named.
+2. Changed behavior: fails on the base revision with `id is required`; direct fast test with the fixture's frozen clock, also asserting the three next times.
+3. Changed behavior: fails on the base revision with the trigger's `verify` error, which the prepare step runs there; passes after the fix.
+4. Changed behavior: fails on the base revision because the tool commits a receipt read for every call; passes after the fix.
+5. Preserved behavior: a fast regression test passes on the base revision and after the change.
+6. Standard review criterion for a source change.
+
+No criterion needs a post-landing check. Documentation check: the fix records no lasting design decision, and `extensions/automations/README.md` already documents the tool's `kinds` and `describe` operations, so no document is false after the fix and no document changes.
 <!-- SECTION:NOTES:END -->
