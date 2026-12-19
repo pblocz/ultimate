@@ -1,12 +1,14 @@
 ---
 id: ULT-181
 title: Fail an Anthropic account limit without pausing the host
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-19T17:51:13Z'
-updated_date: '2026-12-19T20:12:23Z'
+updated_date: '2026-12-19T20:46:13Z'
 labels: []
+milestone: m-2
 dependencies: []
+type: bug
 ordinal: 218000
 ---
 
@@ -20,6 +22,19 @@ Today an Anthropic account limit pauses the whole host. The pause records in `st
 The facts and the upstream check are in the notes of ULT-23.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 A 429 whose response headers mark an Anthropic unified status as `rejected` becomes a non-retryable error that keeps the provider message and ends with ` (Anthropic account quota exceeded)`. Check: one fast test in `test/`: guarded streams with a top-level `anthropic-ratelimit-unified-status: rejected` header and with an `anthropic-ratelimit-unified-7d-status: rejected` header each return the exact provider message followed by ` (Anthropic account quota exceeded)`, and Pi's retry check returns false for the final message.
+- [ ] #2 A 429 whose error body has the structured spend-cap error code becomes the same non-retryable error. Check: one fast test in `test/`: a guarded stream with a 429, no rejected header, and `"error_code": "enforced_spend_limit_reached"` in its error body returns the exact provider message followed by ` (Anthropic account quota exceeded)`, and Pi's retry check returns false.
+- [ ] #3 A 429 with neither a rejected Anthropic unified header nor the structured spend-cap error code stays unchanged, and a non-429 error is never rewritten. Check: one fast regression test in `test/`: a 429 with `anthropic-ratelimit-unified-status: allowed`, a 429 from another provider with no Anthropic headers, a 429 whose message only mentions the words `enforced_spend_limit_reached` outside an `error_code` field, and a non-429 error with a rejected unified header all keep the original message and their retryability; the test also passes on the base revision.
+- [ ] #4 The stream guard preserves the caller's `onResponse` callback. Check: one fast regression test in `test/`: a guarded stream with a caller-supplied `onResponse` delivers the response status and headers to that callback; the same test passes on the base revision.
+- [ ] #5 A generation that hits the Anthropic plan-quota 429 fails immediately without pausing the host, with one model request. Check: one fast test in `extensions/pause/`: the model stream sends a 429 with a rejected unified header through the guarded stream; the submission ends `unanswered` with `reason: 'model_error'`, the provider is called once, `pause.state` is not paused, and no `pause.limit` card is written.
+- [ ] #6 A subagent that fails with the Anthropic account-quota 429 produces one failure report for its parent without automatic retry or a rate-limit hint. Check: one fast test in `extensions/watchdog/`: over guarded models with Pi retries enabled, a child run's model stream sends a 429 with a rejected unified header; the parent receives one `watchdog.failure` entry with `retried: false` and no `hint`, no `watchdog-retry:` input is queued, and the provider is called once.
+- [ ] #7 `extensions/pause/README.md` states that an Anthropic plan or spend limit fails the run without pausing. Check: the Rate limits section names the 429 header or the spend-cap code and states the run fails without a pause.
+- [ ] #8 `docs/pi-upstream.md` records the wording coupling and when to remove it. Check: the `server/tool-arguments.ts` entry names the appended `(Anthropic account quota exceeded)` phrase, its trigger, and the condition to drop it.
+- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -27,6 +42,72 @@ The facts and the upstream check are in the notes of ULT-23.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Today a 429 from Anthropic with the message `This request would exceed your account's rate limit. Please try again later.` pauses the whole host. Pi treats that text as a retryable rate limit, so its generation sleeps in a retry, `extensions/pause/server.ts` holds the scheduler, and every conversation stops until Play. Anthropic sends the same 429 text for a short per-minute limit and for an exhausted Claude plan window or spend cap. The pause records keep only the message, so the two cases look the same. An Anthropic account limit therefore blocks every model and branch, unlike an OpenCode Go or Codex account limit, which fails the run and lets the parent switch models.
+
+**Why:** the user's words: "change the behavior to be consistent with what's happening in the others. So for example, in the others it just fails when you get to the account limit. So the parent gets notified, for example, if it's a superagent, and the parent can then decide to start a different branch in a different model. So in that way it doesn't block the work." Success: an Anthropic plan or spend limit fails only that run, does not pause the host, and the parent gets the failure.
+
+### Outcome
+
+An Anthropic account limit ends the generation at once with no retry and no pause, and the watchdog reports the failure to the parent. A plain Anthropic 429 keeps its current retry and pause behavior.
+
+### Approach
+
+Keep the current pause and watchdog behavior and change how the core model stream guard identifies an Anthropic account limit.
+
+- `server/tool-arguments.ts` (`guardToolArguments` and `guardStream`) already wraps every model stream the harness runs. Wrap the stream's `onResponse` callback to keep the latest provider response, including its status and headers. Pi calls `onResponse` with the error response headers on a 429 (`provider-retry.js` calls `onErrorResponse` before throwing).
+- Put the pure classification in `lib/rate-limit.ts`. On a 429 response, an error is an Anthropic account limit when either:
+  - a response header whose lowercased name starts with `anthropic-ratelimit-unified-` and ends with `-status` has the value `rejected`, or
+  - the error body contains the structured field `"error_code": "enforced_spend_limit_reached"`.
+  The first covers a Claude plan window (the top-level `anthropic-ratelimit-unified-status` and a window status such as `anthropic-ratelimit-unified-7d-status`); the second covers the monthly spend cap. A non-429 response is never classified.
+- When a stream ends with an error that is an account limit, append ` (Anthropic account quota exceeded)` to its `errorMessage`. Pi's `isRetryableAssistantError()` checks its non-retryable list first and `quota exceeded` is on that list, so Pi fails the generation at once. `rateLimited()` then returns false, the generation never sleeps, `extensions/pause/server.ts` never holds the scheduler, and `extensions/watchdog/server.ts` reports the failure once to the parent with no rate-limit hint.
+- Keep the provider text at the start of the message. The transcript and the watchdog card keep the provider's status and wording, and the trace still records its leading 429 status.
+- The same error response headers already reach the limits extension through `extensions/limits/claude-replies.ts`, so the caller's `onResponse` callback must still run. No new API call or Admin API key is needed.
+
+### Scope
+
+**Size:** one branch; two source files and two docs. No split.
+
+**Non-goals:**
+- Do not identify an account limit from the error text alone. A 429 with no rejected unified header and no spend-cap error code stays a transient rate limit; its retry and current pause behavior stay until ULT-23 changes the pause to one model.
+- Do not change Pi's provider-level HTTP retry setting (`retry.provider.maxRetries`). It is off by default and affects every provider's 429 the same way. With it on, the provider may make extra attempts before the run fails, without a pause.
+- Do not call Anthropic Admin APIs or add an Admin API key. The OAuth usage endpoint and the 429 headers already provide the data.
+- Do not change the per-model pause or auto-play (ULT-23, ULT-24).
+- Do not add automatic model fallback; the parent decides which model or branch to use (ULT-118).
+- Do not change the limits usage chip or how other providers' account limits fail.
+- Do not add a new pause card, status-line state, or watchdog hint.
+
+**Files:**
+- `lib/rate-limit.ts`: classify an Anthropic account limit from response headers and the spend-cap error code.
+- `server/tool-arguments.ts`: capture response status and headers on the model stream and make an account-limit error non-retryable; keep the Pi wording coupling comment and marker.
+- `extensions/pause/README.md`: state the rule in the Rate limits section.
+- `docs/pi-upstream.md`: record the wording coupling and when to remove it.
+
+**Related tasks:**
+- ULT-23 Pause the limited model only, not the whole host: removes the host-wide hold for transient rate limits; this task handles only the Anthropic account quota.
+- ULT-24 Resume a limited model when its reset time arrives: will use the same unified reset time to resume automatically; this task only fails the run.
+- ULT-118 Fall back to another model family when a family's limit is reached: adds automatic fallback; this task lets the parent decide.
+
+### Decisions
+
+1. Classify an Anthropic account limit by the 429 response headers and error code, not by the message text. The text is also sent for short per-minute limits. [user]
+2. Fail the run without pausing the host on an Anthropic account quota, so the parent gets the failure and can switch models. [user]
+
+### Choices I made
+
+- Match any `anthropic-ratelimit-unified-*-status` header with value `rejected`, not only the top-level one: a real 429 carries the top-level and window statuses, and either identifies the exhausted window.
+- Match the spend-cap code as the structured `"error_code": "enforced_spend_limit_reached"` field, not as loose words: only the provider's error code marks the account limit. The documented response carries that field.
+- Require a 429 response for both signals: a non-429 error never becomes an account limit.
+- Append ` (Anthropic account quota exceeded)` instead of replacing the message: keeps the provider text and its 429 status in the transcript and trace while matching Pi's existing non-retryable `quota exceeded` phrase.
+- Keep the existing watchdog failure card with no extra hint: it already reports a failed run once to the owning parent or the default destination, as for OpenCode Go and Codex.
+- Leave Pi's provider-level HTTP retry setting alone: it is off by default, affects every provider the same way, and does not change the pause behavior.
+- No new API or Admin credential: Pi already passes the 429 response headers to `onResponse`.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -127,4 +208,13 @@ Independent review by `refinement-review` on this draft. No finding requires a p
 6. **The spend-cap check could match loose words.** Fixed: the approach and criterion 2 now require the structured `"error_code": "enforced_spend_limit_reached"` field; criterion 3 has a negative case for the bare words.
 7. **Provider-level HTTP retries could run before the guarded stream ends.** No change: Pi's `retry.provider.maxRetries` is off by default, is not set in this project, and applies the same way to every provider's 429. The draft adds it to Non-goals and Choices; it does not change pause behavior.
 8. **Test file names in the checks were more detail than needed.** Fixed: the checks now name the test areas (`test/`, `extensions/pause/`, `extensions/watchdog/`), not individual test files.
+
+Approved by the user on 2026-12-19 in #330266, as `Draft 1 (unapproved), #330266`. The user clarified that the aim is consistency with the other subscriptions and no host-wide pause for a quota issue.
+
+Rejected: classifying an Anthropic account limit from the error text with a pi-ai retry-list patch: Anthropic sends the same message for short per-minute limits, so it would fail normal throttles; the user chose the 429 response headers and error code.
+Rejected: calling Anthropic Admin APIs (Rate Limits, Usage and Cost Analytics, Spend Limits): they need an Admin API key, and the 429 response already carries the headers and error code.
+Rejected: changing Pi's provider-level HTTP retry setting: it is off by default and affects every provider the same way.
+Rejected: adding automatic model fallback in this task: the parent decides; ULT-118 owns automatic fallback.
+
+Refinement review outcome for this draft: 8 findings, no post-landing check. Fixed 7: criteria 1 and 2 now assert the exact provider message plus suffix; criteria 5 and 6 state the guarded stream, rejected headers and enabled Pi retries; criterion 3 adds negative cases for allowed headers, another provider, bare words and non-429 responses; criterion 4 adds the caller `onResponse` regression; criteria 7 and 8 cover the two docs; the checks name test areas only. The approach no longer claims the trace records the spend-cap code; it only keeps the leading 429 status. No change 1: Pi's provider-level HTTP retry setting is off by default and shared by all providers, so it is a non-goal and Choice. The full criteria and findings stay in the Draft 1 note.
 <!-- SECTION:NOTES:END -->
