@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: In progress
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:42:29Z'
+updated_date: '2026-12-19T13:43:11Z'
 labels:
   - ui
   - lineage
@@ -340,3 +340,21 @@ Decisions: none
 Criterion 5 is now met: the reviews cover the submitted tip 9611ed6d3.
 Mutation run at tip 9611ed6d3: 48 killed, 0 timeout, 1 survived (equivalent rows.tsx:298:64 initial ["Stryker was here"]; applied by hand, 10 tests passed), 0 no coverage.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T13:43:11Z
+
+---
+
+Landing audit #320930 checked 9611ed6: passed.
+- Criterion 1: met. Commit dd1d2433c runs the fast test "shows the subagents of an ordinary chat row as a closed fold, and none for a chat without subagents" in extensions/sidebar/test/web/composed.test.ts. At the tip the test renders the slot directly with unpinned chat 50 (child 51) and chat 60 (no children). It asserts aria-label="Sub-agents of conversation 50" and Sub-agents · 1, child 51 absent in the first render, no fold for chat 60, and child 51 present after opening. It failed on base cfcb1c19a and passed after the change.
+- Criterion 2: met. Commit dd1d2433c runs the fast test "shows the subagents of a pinned chat open in the pinned group, with a fold trigger that hides the lines" in extensions/sidebar/test/web/composed.test.ts. At the tip the test asserts, inside data-sidebar-pinned, the trigger aria-label="Sub-agents of conversation 22" and Sub-agents · 2 after its pinned row, both children's one-line rows with the └ glyph and mx-2 flex h-6 class before the next pinned row, and no fold or child rows for pinned chat 23. It failed on base cfcb1c19a and passed after the change.
+- Criterion 3: met. Commit dd1d2433c runs the fast test "starts a default-open fold open with every descendant, hides its lines when closed, and shows them again" in extensions/subagents/test/web/fold.test.ts. At the tip the test asserts the trigger Sub-agents · 3 and the three rows 2, 3 and 4 (not non-subagent 5) in the first render with no stored hidden state, hidden state [1] and no rows after closing, hidden state [] and rows back after opening, and that other hidden ids stay. It failed on base cfcb1c19a and passed after the change.
+- Criterion 4: met. At tip 9611ed6d3, extensions/sidebar/README.md "Ordinary conversations" states that the subagents extension renders the chat's subagent fold, closed by default, and the old sentence that the row does not list its subagents is gone. "Pinned chats" states that the pinned row shows its subagents open on load with the subagents one-line child rows under a Sub-agents · N fold trigger that hides and shows them. extensions/subagents/README.md "Sidebar and points" states the default-open mode starts open with one-line rows for every descendant, N counts the one-line child rows it hides including descendants, and hidden chats are kept in ext.conversations.subagentsHidden.
+- Criterion 5: met. Review #320675, range cfcb1c19a..dd1d2433c, and its follow-up range dd1d2433c..9611ed6d3 cover the submitted tip. The P2 finding (formatting of the changed files) is fixed in 9611ed6d3. The two P3 findings have no change with reasons, and P3 findings need no result.
+
+---
+<!-- COMMENTS:END -->
