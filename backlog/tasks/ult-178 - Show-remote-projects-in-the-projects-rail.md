@@ -4,7 +4,7 @@ title: Show remote projects in the projects rail
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T18:18:26Z'
+updated_date: '2026-12-19T18:19:43Z'
 labels:
   - ui
 dependencies: []
@@ -352,6 +352,8 @@ Review follow-up, #331277, range e7cf0f635a9d056d4858f99ae98e4a8dc3fbcab6..e45d9
 Criterion 15 - met. The Review section covers the submitted tip e45d9da39, each P0 to P2 finding is fixed or has the user's decision, and the reviewer approved the whole range.
 
 Final tip e45d9da39 checks: `pnpm test --run extensions/projects` 50 passed in 5 files; `pnpm exec vp check --no-fmt extensions/projects` passed (12 files); changed-range mutation run 106 mutants, 105 killed, 1 hand-checked equivalent survivor, 0 timeouts, 0 no coverage, 0 errors, 1 ignored static mutant with named tests. Failing and passing runs, mutation details and the hand check are in the commits e7cf0f635 and e45d9da39.
+
+Lander check reported formatting issues in extensions/projects/server.ts and extensions/projects/test/server.test.ts. `pnpm exec vp check --fix` formatted those two files with no behavior change; commit 9e7ebc82e (new tip). Checks at 9e7ebc82e: `pnpm exec vp fmt --check` on the two files passed; `pnpm exec vp check --no-fmt extensions/projects` passed; `pnpm test --run extensions/projects` 50 passed; changed-range mutation 106 mutants, 105 killed, 1 hand-checked equivalent survivor, 0 timeouts, 0 no coverage, 0 errors, 1 ignored static mutant as before. The earlier review approved e45d9da39..e45d9da39; this formatting commit changes only whitespace and line wrapping.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
