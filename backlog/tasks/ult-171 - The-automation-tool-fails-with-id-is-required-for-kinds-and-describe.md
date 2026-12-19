@@ -4,7 +4,7 @@ title: The automation tool fails with "id is required" for kinds and describe
 status: To refine
 assignee: []
 created_date: '2026-12-19T11:48:52Z'
-updated_date: '2026-12-19T11:54:30Z'
+updated_date: '2026-12-19T12:41:14Z'
 labels:
   - automations
 milestone: m-7
@@ -83,4 +83,71 @@ Criteria check:
 4. Standard review criterion for a source change.
 
 Documentation check: the fix records no lasting design decision. `extensions/automations/README.md` already states that the tool takes `kinds` and `describe`, so no document is false and no document changes.
+
+Refinement in progress, #316822
+
+Decision (user, message 3100): ULT-171 uses one shared read path in the engine. The extension actions and the tool both call it for `kinds` and `describe`. An independent design review in #316822 (subagent reviewer, message 3099) agreed with this path and found no better fourth path.
+Rejected: put all operations through prepare and change, because it commits reads, stores their result as a receipt, and runs a trigger's optional `verify` check for a preview.
+Rejected: add only a branch in the tool, because the list of read operations would live in two files.
+
+Draft 2 (unapproved), #316822
+
+### Problem
+
+The `automation` tool fails with `id is required` when the call uses `operation: 'kinds'` or `operation: 'describe'`. The tool's description names both operations, and the `automations.kinds` and `automations.describe` actions already serve them. An agent cannot list the registered kinds or preview a trigger's next fires through the tool. Reproduced in #316822: `automation { operation: 'kinds' }` and `automation { operation: 'describe', trigger: { kind: 'schedule', every: '1h' } }` both fail with `id is required`.
+
+### Outcome
+
+The `automation` tool accepts `kinds` and `describe` without an `id`, and returns the same result as the matching automations action. Operations that take an `id` still fail with `id is required` when it is missing.
+
+### Approach
+
+The engine owns one read path for `kinds` and `describe`. It returns the result for those two operations and nothing for the other operations. The extension actions and the tool both call it. The tool calls it after its result memo and before the prepare and receipt steps, so a read opens no transaction, writes no receipt and calls no trigger `verify` check. The result memo keeps the `describe` preview times stable on a replay. The tool already turns an object result into JSON text.
+
+### Scope
+
+**Size:** small change.
+
+**Non-goals:**
+- Do not change the result shape of the `automations.kinds` and `automations.describe` actions.
+- Do not change the `id is required` check for `update`, `pause`, `resume`, `run`, `runs` and `delete`.
+- Do not change how `list` stores its receipt. It is a read that commits today; that is outside this bug.
+- Do not run a trigger's optional `verify` check for a preview.
+
+**Files:**
+- `extensions/automations/`: the engine and tool path of the extension, plus fast tests.
+
+### Decisions
+
+1. The fix uses one shared read path in the engine for `kinds` and `describe`, called by the extension actions and the tool. [user]
+
+### Choices I made
+
+- Reads open no transaction and write no receipt: they change no ledger record, and a receipt is for a change that needs deduplication.
+- A preview does not run a trigger's optional `verify` check, as the action path does today.
+- The tool keeps its result memo, so the preview times stay the same on a replay.
+- The tool's text output is JSON, as it already encodes an object result.
+
+### Acceptance criteria
+
+1. The `automation` tool with `operation: 'kinds'` and no `id` returns the registered kinds, the same result as the `automations.kinds` action. Check: one fast test in `extensions/automations/`: call the tool with `{ operation: 'kinds' }`; the call succeeds and its output parses to the result of the `automations.kinds` action.
+2. The `automation` tool with `operation: 'describe'`, a trigger and no `id` returns the trigger's description and its next three fire times, the same result as the `automations.describe` action. Check: one fast test in `extensions/automations/`: call the tool with `{ operation: 'describe', trigger: { kind: 'schedule', every: '1h' } }`; the call succeeds and its output parses to the result of the `automations.describe` action for the same trigger.
+3. A `describe` preview through the tool does not run a trigger's optional `verify` check. Check: one fast test in `extensions/automations/`: register a trigger whose `verify` throws; call the tool with `operation: 'describe'` for that trigger; the call succeeds and returns the description and next times.
+4. A `kinds` or `describe` call through the tool stores no receipt and makes no ledger change. Check: one fast test in `extensions/automations/`: call the tool with `operation: 'kinds'` and with `operation: 'describe'` using a test tool api that records commits; no commit happens.
+5. An operation that takes an `id` still fails with `id is required` when the call has none. Check: one fast regression test in `extensions/automations/`: call the tool with `{ operation: 'pause' }` and no `id`; it fails with `id is required`. The same test passes on the base revision.
+6. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Independent review skipped for the draft: small change in one module (`extensions/automations/`), with the behavior settled from the source and the approach chosen by the user. A separate design review of the approaches in #316822 agreed with the chosen read path.
+
+Criteria check:
+1. Changed behavior: the test fails on the base revision with `id is required`; it calls the tool's `execute` directly in a fast test.
+2. Changed behavior: the test fails on the base revision with `id is required`; it calls the tool's `execute` directly in a fast test. The extension fixture freezes `Date`, so the action and the tool compute the same next times.
+3. Changed behavior: the test fails on the base revision with the trigger's `verify` error, which the prepare step runs there, and passes after the fix.
+4. Changed behavior: the test fails on the base revision because the tool commits a receipt read for every call, and passes after the fix.
+5. Preserved behavior: a fast regression test passes on the base revision and after the change.
+6. Standard review criterion for a source change.
+
+Documentation check: the fix records no lasting design decision. `extensions/automations/README.md` already documents that the tool takes `kinds` and `describe`, so no document is false after the fix and no document changes.
 <!-- SECTION:NOTES:END -->
