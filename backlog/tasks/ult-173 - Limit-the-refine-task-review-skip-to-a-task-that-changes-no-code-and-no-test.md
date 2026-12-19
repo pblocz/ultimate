@@ -1,10 +1,10 @@
 ---
 id: ULT-173
 title: Limit the refine-task review skip to a task that changes no code and no test
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T13:17:38Z'
-updated_date: '2026-12-19T13:26:17Z'
+updated_date: '2026-12-19T13:26:59Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -24,9 +24,9 @@ User decision (message 3130, #318796): skip the independent review only when the
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Step 6 of `extensions/backlog/skills/refine-task/SKILL.md` allows the skip of the independent review only when the task changes no code and no test, and says that every task that changes code or a test runs the review. Check: read Step 6; its first paragraph holds the words "no code and no test", the examples documentation, a skill text and a setting value, and the rule for a task that changes code or a test.
-- [ ] #2 The old condition is gone. Check: `grep -n -e "one module" -e "clear from the discussion" extensions/backlog/skills/refine-task/SKILL.md` prints nothing (on the base revision it prints line 135).
-- [ ] #3 A skipped review still needs its reason in the review report, and the final criteria check and the documentation check still run after a skip. Check: Step 6 still holds "State why in the review report." and "Do the final criteria check and the documentation check even if you skip the independent review." unchanged, as `git diff` against the base shows.
+- [x] #1 Step 6 of `extensions/backlog/skills/refine-task/SKILL.md` allows the skip of the independent review only when the task changes no code and no test, and says that every task that changes code or a test runs the review. Check: read Step 6; its first paragraph holds the words "no code and no test", the examples documentation, a skill text and a setting value, and the rule for a task that changes code or a test.
+- [x] #2 The old condition is gone. Check: `grep -n -e "one module" -e "clear from the discussion" extensions/backlog/skills/refine-task/SKILL.md` prints nothing (on the base revision it prints line 135).
+- [x] #3 A skipped review still needs its reason in the review report, and the final criteria check and the documentation check still run after a skip. Check: Step 6 still holds "State why in the review report." and "Do the final criteria check and the documentation check even if you skip the independent review." unchanged, as `git diff` against the base shows.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -140,3 +140,15 @@ Rejected: always run the review: the user keeps the skip for a task that changes
 Rejected: keep the current rule ("one module"): almost every code change meets it.
 Refinement review outcome for Draft 1: six findings fixed (criteria 1 and 2 merged with observable text; criterion 3 names the unchanged sentences; examples limited to the picked option's text, "agent text" removed; the no code-review criterion reason added under Choices; the ULT-137 choice removed; one grep over the whole file in criterion 2), two with no change (epics: the non-goal covers it; template bullets: the draft holds no such text). The full report is in the Draft 1 note.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as commit fefc0ebb1 on ulti-agent-main in /repo/src, made in #318796 directly in the checkout with the user's permission (message 3144: "make the change yourself"), not through a worktree and the lander. Step 6 of extensions/backlog/skills/refine-task/SKILL.md now says: "Skip the independent review only when the task changes no code and no test, for example a change to documentation, a skill text or a setting value only. Every task that changes code or a test runs the independent review."
+
+Evidence:
+- AC1: Step 6 line 135 holds "no code and no test", the examples documentation, a skill text and a setting value, and the rule for a task that changes code or a test.
+- AC2: `grep -n -e "one module" -e "clear from the discussion" extensions/backlog/skills/refine-task/SKILL.md` prints nothing (exit 1); on the base it printed line 135.
+- AC3: `git diff` of the commit changes only the first two sentences of line 135; "State why in the review report." and "Do the final criteria check and the documentation check even if you skip the independent review." are unchanged.
+Markdown only: no code review and no test suite, as in ULT-146. The /repo src pointer is not recorded in this change.
+<!-- SECTION:FINAL_SUMMARY:END -->
