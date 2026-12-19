@@ -1,10 +1,10 @@
 ---
 id: ULT-173
 title: Limit the refine-task review skip to a task that changes no code and no test
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-19T13:17:38Z'
-updated_date: '2026-12-19T13:26:14Z'
+updated_date: '2026-12-19T13:26:17Z'
 labels: []
 milestone: m-0
 dependencies: []
