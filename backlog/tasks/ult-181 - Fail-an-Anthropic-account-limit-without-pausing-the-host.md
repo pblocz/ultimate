@@ -4,7 +4,7 @@ title: Fail an Anthropic account limit without pausing the host
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:51:13Z'
-updated_date: '2026-12-19T21:10:39Z'
+updated_date: '2026-12-19T21:11:30Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -242,6 +242,10 @@ Drift: None. Extra regression cases stay inside the planned test files: header-s
 
 Review, #336136, range 79f897922..c0266ac73: APPROVED
 - No findings.
+Decisions: none
+
+Review follow-up, #336136, range c0266ac73..68619c419: APPROVED
+- No findings. Formatter-only commit 68619c419 changes three test files; vp check --no-fmt and 99 targeted tests passed on tip. Reviews now cover 79f897922..68619c419.
 Decisions: none
 <!-- SECTION:NOTES:END -->
 
