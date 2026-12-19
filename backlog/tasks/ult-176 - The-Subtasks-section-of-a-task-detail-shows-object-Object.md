@@ -4,7 +4,7 @@ title: The Subtasks section of a task detail shows [object Object]
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:01:11Z'
-updated_date: '2026-12-19T17:01:05Z'
+updated_date: '2026-12-19T17:02:44Z'
 labels:
   - ui
   - ledger
@@ -223,4 +223,9 @@ Approved visuals attached: subtasks.png (desktop, dark) and subtasks-phone.png (
 - Criterion 5: In the same run, selecting the ULT-151.1 chip opened the task detail of ULT-151.1 on the Backlog surface: header ID `ULT-151.1`, title "Remove the dead extensions and features", page title ending in `Backlog`.
 - Criterion 6: `extensions/backlog/README.md` says in "Task IDs in messages" that the Subtasks section of a task detail shows each subtask as the same chip, and in "A card's marks" that the Dependencies section stays plain IDs and the Subtasks section shows each subtask as the task chip.
 - Drift: none.
+
+Review, #327432, range e0cb6dc90..944023f2a: APPROVED
+- [P3] Phone comma wraps onto its own line, extensions/backlog/web.tsx:1218: no change: the wrap comes from the existing chip renderer, the approved phone mock shows the same wrap, and the task has a non-goal of not changing the chip's look.
+- [P3] Desktop screenshot truncates the second chip title, backlog/assets/ULT-176/subtasks-branch.png: no change: the conversation side panel narrowed the card in the screenshot, and the chip truncation is existing chip behavior.
+Decisions: none
 <!-- SECTION:NOTES:END -->
