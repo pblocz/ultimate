@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-19T20:13:50Z'
+updated_date: '2026-12-19T20:46:37Z'
 labels:
   - extension
 dependencies: []
@@ -55,4 +55,8 @@ Refinement review (independent `refinement-review` subagent), findings resolved:
 - The duplicate-notice choice said the diagnostic also raises a notice event, but criterion 6 checks only the diagnostic: fixed; the choice now states that the duplicate notice is a manager diagnostic message, like the package failure messages.
 - Criterion 14 review record against the submitted tip: no change; it is the standard word-for-word criterion from the refine-task template.
 - Documentation gap, a home for the shared-scan boundary in `docs/architecture/core-and-extensions.md`: asked the user as a scope addition.
+
+Refinement in progress, #294702.
+
+Documentation gap resolution (the user's choice): add `docs/architecture/core-and-extensions.md` to the Files list and add a criterion that states the extension folder scan rule lives in `lib/` and serves both the manager and the tools that read extension folders without a server, with the reason, and that the manager stays the one runtime owner of the extension list, settings and watchers.
 <!-- SECTION:NOTES:END -->
