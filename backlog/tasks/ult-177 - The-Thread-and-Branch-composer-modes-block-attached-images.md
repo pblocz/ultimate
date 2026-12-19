@@ -4,6 +4,7 @@ title: The Thread and Branch composer modes block attached images
 status: To refine
 assignee: []
 created_date: '2026-12-19T16:02:11Z'
+updated_date: '2026-12-19T16:15:02Z'
 labels:
   - ui
   - threads
@@ -29,3 +30,9 @@ Cause: in `web/src/app/composer.tsx`, `send()` checks `if (target && images.leng
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #322893. Decision (user, message 3163): Change the composer mode rule so attached images go along with a mode send. The user said: "Change the rule: images go along" and "The rule does not make sense, already agent can use branch tool and start a branch with images". Thread and Branch carry the draft's attached images with the new conversation's first message. `docs/extensions/renderers.md` and the `ComposerMode` contract change from "Inline images never go along" to an opt-in, as `files` already is a flag on the mode.
+<!-- SECTION:NOTES:END -->
