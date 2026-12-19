@@ -4,7 +4,7 @@ title: Show the Branch pill in a standing agent that has the branch tool
 status: In progress
 assignee: []
 created_date: '2026-12-19T15:14:57Z'
-updated_date: '2026-12-19T16:21:49Z'
+updated_date: '2026-12-19T16:22:36Z'
 labels:
   - ui
   - lineage
@@ -269,3 +269,26 @@ Whole range covered by the reviews: 4497a264f3e58d62a3283949e581e6972ed6a750..eb
 
 Final tip checks at eb525aab4: pnpm test --run extensions/lineage/test/web/branchmode.test.ts -> 14 tests passed; vp lint and vp check --no-fmt on the changed test -> 0 warnings, 0 errors; forced mutation rerun with the same source ranges -> 51 mutants, 51 killed, 0 survived, 0 no coverage, 0 ignored. Criterion 10 met.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T16:22:36Z
+
+---
+
+Landing audit #324784 checked eb525aa: passed.
+- Criterion 1: met. Commit 9d0388250 records the test 'offers Branch mode to a standing agent that is not the coordinator when its definition has branch' as failing on base 4497a264f and passing after, and record a 14-test pass at the tip. The test asserts the mode id, label and order.
+- Criterion 2: met. Commit 9d0388250 records the table test 'gives a definition the branch tool only when it names branch and does not deny it' as passing at the tip. I read the test: it checks tools, deferredTools and addTools as true, and denyTools, other names and no lists as false.
+- Criterion 3: met. Commit 9d0388250 records the test 'offers no Branch mode to the coordinator when its definition denies branch or does not name it' as failing on base 4497a264f and passing after. The test covers the coordinator conversation for both the deny case and the none-named case.
+- Criterion 4: met. Commit 9d0388250 records the test 'offers no Branch mode while the definitions read has no result or fails' as passing at the tip. The test covers a pending read and a failed definitions action, and confirms the definitions read was called.
+- Criterion 5: met. Commit 9d0388250 records the test 'does not read definitions for a composer outside the standing agents' as passing at the tip. The test asserts no DefinitionsAction call for an ordinary chat.
+- Criterion 6: met. Commit 9d0388250 records the test 'shows the folder picker and starts the branch for a standing agent that is not the coordinator' as failing on base 4497a264f and passing after. I read the test: the picker renders 'Branch folder: Project root', and the send calls StartBranchAction with starter equal to the conversation and conversationId equal to that conversation.
+- Criterion 7: met. Commit 9d0388250 records the regression test 'keeps Branch mode in @ultimates coordinator conversation when its ultimate definition has branch' as passing on base 4497a264f and after the change. It asserts the mode label and order.
+- Criterion 8: met. Commit 9d0388250 records the regression test 'offers no Branch mode in a docked composer or to a conversation outside the standing index' as passing on base 4497a264f and after the change. The test covers a docked standing agent whose definition names branch and an ordinary chat outside the index whose profile names that definition.
+- Criterion 9: met. I read the diff. The UI section of extensions/lineage/README.md states that Branch mode appears in the composer of each standing agent whose definition has the branch tool, the coordinator included, and not in another conversation or a docked composer. The comments beside the condition in extensions/lineage/branchmode.tsx describe a standing agent whose definition has the branch tool, and no comment still says @ultimate's composer only.
+- Criterion 10: met. The task notes hold two Review sections from #324469 for ranges 4497a264f..9d0388250 and 9d0388250..eb525aab4, which together end at the submitted tip. Both are approved, the only finding is P3, and it is recorded as fixed in eb525aab4.
+
+---
+<!-- COMMENTS:END -->
