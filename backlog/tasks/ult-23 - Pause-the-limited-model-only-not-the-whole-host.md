@@ -4,7 +4,7 @@ title: Pause the limited model only, not the whole host
 status: To refine
 assignee: []
 created_date: '2026-12-06T01:57:48Z'
-updated_date: '2026-12-09T19:38:02Z'
+updated_date: '2026-12-19T17:51:21Z'
 labels:
   - feature
 dependencies: []
@@ -88,4 +88,14 @@ Not checked:
 - An end-to-end repro of one 429 on one model while another model runs: it needs the fixture in `extensions/pause/test/pause.test.ts` and a faux provider that fails one model only.
 - The running host in `/opt/ultimate` was not compared with this checkout.
 - The scope of ULT-24 and ULT-39 beyond the lines that name ULT-23.
+
+## Investigation 2026-12-18 (#285992): why an Anthropic account limit pauses the whole host
+
+- The pause records in `state.sqlite` (`pause.limit` entries) hold this error for `claude-opus-5-5` (4 times) and `claude-sonnet-5-5` (3 times): `429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account's rate limit. Please try again later."}}`. The latest was at 13:14 UTC from conversation 305933.
+- Anthropic sends that same error text for a short throttle and for an exhausted account quota. `rateLimited()` in `lib/rate-limit.ts` accepts it and `isRetryableAssistantError()` in `@earendil-works/pi-ai` is true, so Pi schedules a retry and `extensions/pause/server.ts` holds the whole scheduler.
+- OpenCode Go and Codex report an account limit with distinct codes and texts (`GoUsageLimitError`, `Monthly usage limit reached`, `available balance`, `subscription_sharing_usage_limit_exceeded`). Pi's non-retryable list in `node_modules/@earendil-works/pi-ai/dist/utils/retry.js` catches them. No generation sleeps, so the pause never starts and the run just fails.
+- Upstream check (`upstream-check/main` at `bac21fa0d`, 17 December 2026): `lib/rate-limit.ts` and the pause trigger are the same, and Pi's retry module is the same in 1.9.0 and 1.10.0. There is no upstream change to adopt.
+- Options weighed then: treat Anthropic's `would exceed your account's rate limit` as an account limit; pause on account limits for every provider; or fix the global pause in ULT-23, ULT-24 and ULT-118. The user chose the first: an Anthropic account limit should fail the run without pausing, as the other providers do. That change is captured in a separate task.
+
+Follow-up: the user's chosen behaviour is recorded in ULT-181 "Fail an Anthropic account limit without pausing the host".
 <!-- SECTION:NOTES:END -->
