@@ -40,6 +40,7 @@ An action is `(args, ctx)`; `ctx` has:
 | `exec(command, args, { cwd?, timeout? })` | Runs a program without a shell, in the conversation's freshly admitted workspace/cwd when `conversationId` is supplied, otherwise the project root; explicit `cwd` overrides it. Each conversation-aware execution fails closed on workspace preparation/discard/lifecycle state and reserves execution until exit. Read-only or lifecycle actions that do not call `exec` remain callable. Resolves `{ stdout, stderr }`; rejects on a non-zero exit, after `timeout` (default and maximum 30 s), or past 1 MiB of output. |
 | `signal`                                  | Aborted when the UI stops waiting (a newer call, an unmount, a closed tab); `exec` honours it. Pass it on to your own `fetch`.                                                                                                                                                                                                                                                                                                                                                                                              |
 | `conversationId`                          | The conversation the UI showed when it called.                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `images`                                  | Resolved staged images of a UI call that carried image references, in their order, as `{ data, mimeType }`; absent when the call carried none. Only UI calls carry images: `host.invoke` and codemode calls receive none.                                                                                                                                                                                                                                                                                                   |
 | `host`                                    | The extension host: `projectRoot`, `ultimateRoot`, `system()`, `uiState(context)`, `harness()`, and more (see `AGENTS.md`).                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 The `ActionContext` import is type-only. Its name resolves the same way in every extension folder, built-in, user or
@@ -66,10 +67,13 @@ Call actions from the UI in one of two ways:
   so a remount shows the last answer at once while it asks again. It returns `{ data, error, loading, refetch }`:
   `data` stays while a refetch runs; `refetch()` calls again, also when not `enabled`. A failure shows as a notice
   unless a reader passes `onError`. Pass the signal as `on` rather than calling `refetch()` from an effect.
-- `api.action(ref, args?, { conversationId?, signal?, keepalive? })` acts, once: a click that saves,
-  closes, or labels something; `keepalive` lets a call sent on `pagehide` outlive the page. It returns a promise of
-  the result; afterwards, `refetch()` what changed. A rejection (an `ActionError` with `extension`, `action`,
-  `status`, `message`) that nothing catches shows as a notice; catch it to handle it yourself.
+- `api.action(ref, args?, { conversationId?, images?, signal?, keepalive? })` acts, once: a click that saves,
+  closes, or labels something; `keepalive` lets a call sent on `pagehide` outlive the page. `images` is a list of at
+  most 20 staged upload references from `api.uploadImage`; the action receives the resolved images in the references'
+  order as `ActionContext.images`. The call consumes the references when the action succeeds and keeps them for a
+  retry when it fails. Only UI calls carry images: `host.invoke` and codemode calls receive none. It returns a
+  promise of the result; afterwards, `refetch()` what changed. A rejection (an `ActionError` with `extension`,
+  `action`, `status`, `message`) that nothing catches shows as a notice; catch it to handle it yourself.
 
 ```tsx
 <Button
@@ -84,7 +88,8 @@ Call actions from the UI in one of two ways:
 
 Agents call actions in codemode with `await ultimate.action('todos', 'list', args)`, returning the result directly
 or throwing the action's error. Calls run in-process on behalf of the calling conversation, with the sandbox abort
-signal; omitted args become null. `ultimate.extensions()` lists actions; document their args in your README.
+signal; omitted args become null. Agents' `host.invoke` and codemode calls receive no images and no image references
+(`ActionContext.images` is absent). `ultimate.extensions()` lists actions; document their args in your README.
 
 A server facet may export `userActions: string[]` alongside `actions` to reserve named actions for the UI.
 Every name must refer to a registered action; invalid declarations fail facet installation. Use this for choices

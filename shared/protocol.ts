@@ -89,6 +89,7 @@ export interface CreateConversationResponse {
 export interface ExtensionActionRequest {
   args: JsonValue
   conversationId?: number
+  images?: SubmitImageReference[]
 }
 export interface ExtensionActionResponse {
   result: JsonValue

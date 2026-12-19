@@ -7,6 +7,7 @@ import type {
   HistoryResponse,
   ExtensionActionRequest,
   ExtensionActionResponse,
+  SubmitImageReference,
   SubmitRequest,
   SubmitResponse,
   UiUpdateRequest,
@@ -19,7 +20,13 @@ import { errorMessage } from './format.ts'
 import type { Store } from './store.ts'
 
 /** Per-call options of `api.action`. */
-export type ActionOptions = { conversationId?: number; signal?: AbortSignal; keepalive?: boolean }
+export type ActionOptions = {
+  conversationId?: number
+  /** Staged image references the action receives as `ctx.images`; consumed when the action succeeds. */
+  images?: SubmitImageReference[]
+  signal?: AbortSignal
+  keepalive?: boolean
+}
 
 /** How a call passes an action's arguments: optional when the action takes `null`, required otherwise. */
 export type ActionArgs<Args, Options> = null extends Args
@@ -154,11 +161,12 @@ export function createApi(store: Store, options: { fetch?: typeof fetch } = {}) 
       ...[args, call = {}]: ActionArgs<Args, ActionOptions>
     ): Promise<Result> => {
       const { extension, name } = ref
-      const { conversationId, signal, keepalive } = call
+      const { conversationId, images, signal, keepalive } = call
       const path = `/api/extensions/${encodeURIComponent(extension)}/actions/${encodeURIComponent(name)}`
       const body: ExtensionActionRequest = {
         args: args ?? null,
         conversationId: conversationId ?? shown(),
+        ...(images ? { images } : {}),
       }
       try {
         const { result } = await post<ExtensionActionResponse>(path, body, { signal, keepalive })

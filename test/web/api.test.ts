@@ -107,6 +107,23 @@ describe('extension actions', () => {
     })
   })
 
+  it('sends staged image references with an action call and omits images when the option is absent', async () => {
+    const { api, fetch } = setup(() => json(200, { result: null }))
+    await api.action(ref('notes', 'save'), { folder: 'drafts' }, { images: [{ ref: 'r1' }] })
+    await api.action(ref('notes', 'save'), { folder: 'drafts' })
+    expect(fetch.mock.calls.map(([, init]) => JSON.parse(init?.body as string))).toEqual([
+      {
+        args: { folder: 'drafts' },
+        conversationId: 1,
+        images: [{ ref: 'r1' }],
+      },
+      {
+        args: { folder: 'drafts' },
+        conversationId: 1,
+      },
+    ])
+  })
+
   it('rejects with an ActionError naming the extension, action, status, and message', async () => {
     const { api } = setup(() => json(500, { error: 'Extension action failed' }))
     const error = await api.action(ref('notes', 'save'), 'x').catch((failure: unknown) => failure)

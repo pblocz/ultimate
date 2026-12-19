@@ -7,9 +7,9 @@ import type { InputImage } from '@ultimate/shared/channel-host.ts'
 /**
  * Staged images of the admitted web channel, written to files in a folder of their own under `root` and keyed by an
  * unguessable reference. Only references, paths, MIME types and expiry timers stay in memory. A reference works only
- * through the web route that created it: submit resolves its references, consumes them on success, and keeps them on
- * failure for a retry. `cleanup` clears uploads left by an earlier server open; a fresh store gets its own folder so
- * overlapping facets never remove each other's files. Each upload lives ten minutes on its own timer.
+ * through the web routes that resolve it, submit and the action route: both consume their references on success and
+ * keep them on failure for a retry. `cleanup` clears uploads left by an earlier server open; a fresh store gets its
+ * own folder so overlapping facets never remove each other's files. Each upload lives ten minutes on its own timer.
  */
 export function createUploads(options: {
   root: string
@@ -120,7 +120,7 @@ export function createUploads(options: {
         return ref
       })
     },
-    /** The `InputImage`s of `refs` in order, or the error that refuses the submit. Nothing is consumed. */
+    /** The `InputImage`s of `refs` in order, or the error that refuses the call. Nothing is consumed. */
     resolve(refs: readonly string[]): Promise<{ images: InputImage[] } | { error: string }> {
       return operate(async () => {
         const at = now()

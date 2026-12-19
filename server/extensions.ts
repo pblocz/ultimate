@@ -45,7 +45,7 @@ import type { Api, Catalogue } from '../shared/extension-api.ts'
 import { inExtensionTests } from '../shared/extension-api.ts'
 import type { Device } from '../shared/events.ts'
 import { ChannelError } from '../shared/channel-host.ts'
-import type { ConversationOutput } from '../shared/channel-host.ts'
+import type { ConversationOutput, InputImage } from '../shared/channel-host.ts'
 import type { LocalChannelHost } from './conversation-host.ts'
 import type { WebChannelRuntime } from './web-channel.ts'
 
@@ -709,6 +709,7 @@ export async function loadExtensions(
     conversationId?: number,
     caller = 'ui',
     device?: Device,
+    images?: InputImage[],
   ) {
     const table = actions.get(name)
     const fn = table && Object.hasOwn(table, action) ? table[action] : undefined
@@ -724,6 +725,7 @@ export async function loadExtensions(
       fn(args, {
         host: facetHosts.get(name)!,
         conversationId,
+        ...(images?.length ? { images } : {}),
         ...(device ? { device } : {}),
         signal,
         exec: async (command, commandArgs, options) => {
