@@ -4,7 +4,7 @@ title: A URL in inline code looks like a file path in the file preview
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:23:55Z'
-updated_date: '2026-12-19T23:36:42Z'
+updated_date: '2026-12-19T23:37:38Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -167,3 +167,22 @@ Decisions: none
 Drift from the approved plan: none.
 Checks: `pnpm test extensions/files/` (23 tests) and `pnpm check` passed. Mutation run killed 6, survived 0, no coverage 0; 14 ignored static mutants on lines 2 and 5 (regex constants) are covered by acceptance criteria 1 and 2 tests.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T23:37:38Z
+
+---
+
+Landing audit #338120 checked b6f72dc: passed.
+- Criterion 1: met. Commit b6f72dc and the task notes record that `leaves a URL code span with a scheme as plain code` failed before the change and passes at the tip. The test asserts plain code with no `data-file-path` and no `decoration-dotted` for all four URLs.
+- Criterion 2: met. Commit b6f72dc and the task notes record that `leaves a host-shaped code span with no scheme as plain code` failed before the change and passes at the tip. The test asserts plain code with no `data-file-path` for `example.com/a.html`, `example.com:8080/a.html` and `a.b/c.ts`.
+- Criterion 3: met. The test `keeps making a file path code span a clickable path` asserts a button, `data-file-path` and `decoration-dotted` for all six spans. The recorded pre-change run passed it with the old `path.ts`, and it passes at the tip.
+- Criterion 4: met. The preview-control test is unchanged by the commit. The recorded pre-change and post-change runs passed it, and it asserts the preview asks to read `/repo/src/a.ts`.
+- Criterion 5: met. The diff of `extensions/files/README.md` adds the URL rule and the reason in the bullet `A code span names a file`.
+- Criterion 6: met. The task notes hold `Review, #338026, range 573bdf7e..b6f72dc2: APPROVED`. The range ends at the submitted tip, and the only finding is P3.
+
+---
+<!-- COMMENTS:END -->
