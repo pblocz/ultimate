@@ -1,10 +1,10 @@
 ---
 id: ULT-183
 title: A URL in inline code looks like a file path in the file preview
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T23:23:55Z'
-updated_date: '2026-12-19T23:31:47Z'
+updated_date: '2026-12-19T23:32:00Z'
 labels: []
 milestone: m-6
 dependencies: []
