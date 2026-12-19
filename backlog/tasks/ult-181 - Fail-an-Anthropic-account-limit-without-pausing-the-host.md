@@ -4,7 +4,7 @@ title: Fail an Anthropic account limit without pausing the host
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:51:13Z'
-updated_date: '2026-12-19T20:46:55Z'
+updated_date: '2026-12-19T21:08:30Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -217,4 +217,26 @@ Rejected: changing Pi's provider-level HTTP retry setting: it is off by default 
 Rejected: adding automatic model fallback in this task: the parent decides; ULT-118 owns automatic fallback.
 
 Refinement review outcome for this draft: 8 findings, no post-landing check. Fixed 7: criteria 1 and 2 now assert the exact provider message plus suffix; criteria 5 and 6 state the guarded stream, rejected headers and enabled Pi retries; criterion 3 adds negative cases for allowed headers, another provider, bare words and non-429 responses; criterion 4 adds the caller `onResponse` regression; criteria 7 and 8 cover the two docs; the checks name test areas only. The approach no longer claims the trace records the spend-cap code; it only keeps the leading 429 status. No change 1: Pi's provider-level HTTP retry setting is off by default and shared by all providers, so it is a non-goal and Choice. The full criteria and findings stay in the Draft 1 note.
+
+Implementation evidence, tip c0266ac73 (base 79f897922).
+
+Acceptance criteria:
+1. test/tool-arguments.test.ts "makes a rejected Anthropic unified status a non-retryable account quota error": guarded streams with top-level, 7d, and mixed-case `anthropic-ratelimit-unified-*-status: rejected` headers return the exact provider message followed by ` (Anthropic account quota exceeded)`; `isRetryableAssistantError` is false. Failed on base (suffix missing), passes on tip.
+2. test/tool-arguments.test.ts "makes the spend-cap error code a non-retryable account quota error": 429 with no rejected header and structured spend-cap `error_code` (both `"error_code": "..."` and `"error_code" :"..."`) returns the exact message plus the suffix; retry check false. Failed on base, passes on tip.
+3. test/tool-arguments.test.ts "leaves other 429s and non-429 errors unchanged": 429 with `anthropic-ratelimit-unified-status: allowed`, wrong-suffix/wrong-prefix rejected headers, no Anthropic headers, bare `enforced_spend_limit_reached` words, missing response report, 400 with rejected header, and aborted error with rejected header all keep their message and retryability. Passes on base and tip.
+4. test/tool-arguments.test.ts "passes the provider response to the caller onResponse callback": caller `onResponse` receives the response status and headers through the guarded stream. Passes on base and tip.
+5. extensions/pause/test/pause.test.ts "fails an Anthropic account quota at once without pausing or retrying": 429 with rejected header through the guarded stream ends the submission `unanswered` with `reason: 'model_error'`, provider called once, `pause.state.paused` false, no `pause.limit` card. Failed on base (`f.paused()` true), passes on tip.
+6. extensions/watchdog/test/watchdog.test.ts "reports an Anthropic account quota once without a retry or rate-limit hint": guarded models with Pi retries enabled (maxRetries 3, baseDelayMs 0), child fails with rejected-header 429; parent receives one `watchdog.failure` entry with `retried: false` and no `hint`, no `watchdog-retry:` input, child provider called once. Failed on base (4 calls), passes on tip.
+7. extensions/pause/README.md Rate limits section states an Anthropic plan or spend limit does not pause, names the 429 unified header and spend-cap error code, and says the run fails at once without a retry or pause.
+8. docs/pi-upstream.md `server/tool-arguments.ts` entry names the appended `(Anthropic account quota exceeded)` phrase, its rejected-header/spend-cap trigger, and the drop condition; `node scripts/pi-upstream.ts` reports 18 couplings checked.
+9. Code review recorded in the Review section below.
+
+Checks:
+- `pnpm test --run test/tool-arguments.test.ts extensions/pause/test/pause.test.ts extensions/watchdog/test/watchdog.test.ts test/trace.test.ts` passed (126 tests).
+- `pnpm test --run test/trace.test.ts extensions/limits/test/claude-replies.test.ts` passed (33 tests).
+- `pnpm exec vp check --no-fmt lib/rate-limit.ts server/tool-arguments.ts test/tool-arguments.test.ts extensions/pause/test/pause.test.ts extensions/watchdog/test/watchdog.test.ts` passed.
+- `node scripts/pi-upstream.ts && node scripts/deps.ts` passed.
+- Mutation on changed ranges with those 4 test files: 54 Killed, 1 Timeout, 0 Survived, 0 NoCoverage, 1 Ignored. Timeout at server/tool-arguments.ts:212:7 (drops `!`, keeps account limit retryable) made the pause test's host pause until the 30 s limit; counted as detected. Ignored static mutant at server/tool-arguments.ts:204:40 is the suffix string value asserted by the two account-quota tests.
+
+Drift: None. Extra regression cases stay inside the planned test files: header-shape negatives, missing response report, aborted message, spend-cap whitespace, and a direct guardStream error-event test without a response getter.
 <!-- SECTION:NOTES:END -->
