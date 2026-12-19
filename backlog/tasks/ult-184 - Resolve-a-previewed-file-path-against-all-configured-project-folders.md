@@ -4,7 +4,7 @@ title: Resolve a previewed file path against all configured project folders
 status: To refine
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-19T23:49:11Z'
+updated_date: '2026-12-19T23:50:17Z'
 labels: []
 dependencies: []
 type: enhancement
@@ -103,4 +103,12 @@ flowchart LR
 5. An absolute path and a path that starts with `~/` are read as written, and a folder listed in `folders` does not change their result. Check: the existing fast test in `extensions/files/` for an absolute path and `~/notes.md` passes before and after the change unchanged.
 6. The documentation states the resolution order and its reason. Check: observation of `extensions/files/README.md` and `docs/settings.md`: both state the order (the conversation's folder, the project root, then the folders in the `folders` setting in setting order, first file wins) and that the preview needs it because a message can name paths of configured folders outside the workspace.
 7. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+Refinement review of Draft 1, #338216
+
+Independent review by the `refinement-review` subagent. Three findings, each resolved in Draft 2:
+
+1. Criterion 5 did not prove that a listed folder leaves an absolute or `~/` path unchanged. Fixed: criterion 5 now names a fast test with a listed folder that holds same-named files, and asserts that absolute and `~/` paths that exist only in the listed folder answer `missing`. The test passes before and after the change.
+2. Criterion 2 did not require two listed folders in the order test. Fixed: criterion 2 now requires two listed folders with different contents and asserts that the first listed folder wins over the second.
+3. `extensions/files/refs.ts` states the old resolution rule in the `ReadAction` comment. Fixed: the comment is in the `extensions/files` Files area, the Approach says the comment states the same rule, and criterion 6 checks the comment next to the README and `docs/settings.md`.
 <!-- SECTION:NOTES:END -->
