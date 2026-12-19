@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-19T20:10:20Z'
+updated_date: '2026-12-19T20:13:50Z'
 labels:
   - extension
 dependencies: []
@@ -46,4 +46,13 @@ Refinement in progress, #294702.
 Decision (user): package folder discovery ignores folders inside `node_modules/`. The documentation still shows the package grouping. Reason: a pattern such as `./*/*` at the package root matched `node_modules/<dependency>` on a package with dependencies.
 
 Choice that keeps tested behavior: the ignore applies to pattern matches. An exact path entry can still name a folder inside `node_modules/`, as the template package in `docs/extensions/places.md#packages` and its e2e test rely on (`node_modules/ext-one/extensions/one`).
+
+Refinement in progress, #294702.
+
+Refinement review (independent `refinement-review` subagent), findings resolved:
+- Criterion 3 did not assert that an unloaded extension's action is gone: fixed; the check now asserts that the action of `dropped` is absent.
+- No check proved that a package folder or manifest change does not run the dependency install: fixed; a new criterion mocks the dependency command and asserts that it is not called after a folder add and a `package.json` change.
+- The duplicate-notice choice said the diagnostic also raises a notice event, but criterion 6 checks only the diagnostic: fixed; the choice now states that the duplicate notice is a manager diagnostic message, like the package failure messages.
+- Criterion 14 review record against the submitted tip: no change; it is the standard word-for-word criterion from the refine-task template.
+- Documentation gap, a home for the shared-scan boundary in `docs/architecture/core-and-extensions.md`: asked the user as a scope addition.
 <!-- SECTION:NOTES:END -->
