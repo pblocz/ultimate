@@ -1,10 +1,10 @@
 ---
 id: ULT-149
 title: Add a Codex bridge extension for Pi in Ultimate
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-17T12:29:16Z'
-updated_date: '2026-12-17T15:04:37Z'
+updated_date: '2026-12-19T17:20:11Z'
 labels: []
 dependencies: []
 ordinal: 182000
@@ -177,3 +177,9 @@ Documentation check: no other missing document. Relationships: no dependencies, 
 
 Branch #11160 stopped before work started: its checkout was of the `src` repository, and the task changes files in the parent repository `ulti-agent`. The user chose to start the work themselves. Status set back to To implement.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by the user's decision on 19 December 2026. The pi-codex-bridge extension landed in the parent repository on 17 December 2026: commits 145822df to dad8f994, merged as 311b3781 on main. The extension is disabled in the user settings by the user's decision recorded as finding 26 in ULT-151. The 15 acceptance criteria stay unchecked in this record.
+<!-- SECTION:FINAL_SUMMARY:END -->
