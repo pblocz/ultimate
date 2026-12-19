@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: In progress
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:40:01Z'
+updated_date: '2026-12-19T13:41:07Z'
 labels:
   - ui
   - lineage
@@ -324,4 +324,10 @@ Checks:
 - Mutation run (recorded in commit dd1d2433c): 47 killed, 0 timeout, 1 survived (equivalent: rows.tsx:298:64 initial ["Stryker was here"] on ext.conversations.subagentsHidden; applied by hand, fold.test.ts and composed.test.ts passed with 10 tests).
 
 Drift: none from the approved Files list or behavior.
+
+Review, #320675, range cfcb1c19a..dd1d2433c: NEEDS CHANGES
+- [P2] changed files are not formatted, extensions/subagents/rows.tsx, extensions/sidebar/test/web/composed.test.ts, extensions/subagents/test/web/fold.test.ts: fix in the next commit with vp fmt and a full vp check.
+- [P3] stale ids in ext.conversations.subagentsHidden, extensions/subagents/rows.tsx:298: no change; the task does not ask for pruning.
+- [P3] commit message paraphrases the base-revision failures: no change; the cited fold count failure is exact and the review accepted the evidence.
+Decisions: none
 <!-- SECTION:NOTES:END -->
