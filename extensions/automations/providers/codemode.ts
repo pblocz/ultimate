@@ -142,7 +142,7 @@ export function codemodeAction(host: ExtensionHost) {
               timestamp: runtime.now(),
             }
             const entry = await tx.appendEntry(AssistantEntry, child.id, { model: [message] })
-            // Pi upstream: @earendil-works/pi-durable@1.9.0 src/harness/tool.ts — a ToolTask with a code-written assistant entry (kind "model") runs a tool call without a model turn. Drop when Pi Durable exposes a way to run a tool call in a conversation without a model turn.
+            // Pi upstream: @earendil-works/pi-durable@1.10.0 src/harness/tool.ts — a ToolTask with a code-written assistant entry (kind "model") runs a tool call without a model turn. Drop when Pi Durable exposes a way to run a tool call in a conversation without a model turn.
             const toolTaskId = await tx.createTask(
               ToolTask,
               { kind: 'model', assistant: entry.id, callId },

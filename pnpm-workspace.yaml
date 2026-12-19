@@ -14,15 +14,15 @@ allowBuilds:
   protobufjs: false
   workerd: set this to true or false
 minimumReleaseAgeExclude:
-  - '@earendil-works/chord@1.9.0'
-  - '@earendil-works/pi-agent-core@1.9.0'
-  - '@earendil-works/pi-ai@1.9.0'
-  - '@earendil-works/pi-codemode@1.9.0'
-  - '@earendil-works/pi-coding-agent@1.9.0'
-  - '@earendil-works/pi-durable@1.9.0'
-  - '@earendil-works/pi-mcp@1.9.0'
-  - '@earendil-works/pi-telemetry@1.9.0'
-  - '@earendil-works/pi-tui@1.9.0'
+  - '@earendil-works/chord@1.10.0'
+  - '@earendil-works/pi-agent-core@1.10.0'
+  - '@earendil-works/pi-ai@1.10.0'
+  - '@earendil-works/pi-codemode@1.10.0'
+  - '@earendil-works/pi-coding-agent@1.10.0'
+  - '@earendil-works/pi-durable@1.10.0'
+  - '@earendil-works/pi-mcp@1.10.0'
+  - '@earendil-works/pi-telemetry@1.10.0'
+  - '@earendil-works/pi-tui@1.10.0'
   - '@voidzero-dev/vite-plus-darwin-arm64@1.4.0'
   - '@voidzero-dev/vite-plus-darwin-x64@1.4.0'
   - '@voidzero-dev/vite-plus-linux-arm64-gnu@1.4.0'
@@ -32,14 +32,14 @@ minimumReleaseAgeExclude:
   - '@voidzero-dev/vite-plus-win32-arm64-msvc@1.4.0'
   - '@voidzero-dev/vite-plus-win32-x64-msvc@1.4.0'
   - vite-plus@1.4.0
-  - '@earendil-works/pi-schema@1.9.0'
-# Pi upstream: @earendil-works/chord@1.9.0 dist/output.js — sanitizeOutput keeps numeric SGR colours, which 1.9.0 strips with the other escape sequences. Drop when Pi keeps SGR.
-# Pi upstream: @earendil-works/pi-durable@1.9.0 dist/harness/inbox.js — transactional beforeInput hook places entries before a new run’s first input. Drop when Pi ships input-placement hooks.
-# Pi upstream: @earendil-works/pi-durable@1.9.0 dist/harness/inbox.js, dist/types.d.ts — mark entries placed from input submissions. Drop when Pi ships input provenance.
-# Pi upstream: @earendil-works/pi-durable@1.9.0 dist/harness/scheduler.js, dist/harness/harness.js — Harness.hold()/release() keep the scheduler from starting task runs. Drop when Pi Durable ships a scheduler hold.
-# Pi upstream: @earendil-works/pi-durable@1.9.0 dist/env/node.js — NodeExecutionEnv takes a spawn option (lib/spawn.ts starts processes from a small helper). Drop when Pi Durable lets an environment choose how it starts processes.
-# Pi upstream: @earendil-works/pi-durable@1.9.0 dist/harness/compaction.js: a compaction summary may use the model's output limit, as pi-coding-agent's has since pi #9512, instead of 0.8 × reserveTokens, which reasoning used up. Drop when Pi Durable sizes summaries the same way.
-# patches/@earendil-works__chord@1.9.0.patch and patches/@earendil-works__pi-durable@1.9.0.patch: pnpm errors when a versioned patch no longer matches.
+  - '@earendil-works/pi-schema@1.10.0'
+# Pi upstream: @earendil-works/chord@1.10.0 dist/output.js — sanitizeOutput keeps numeric SGR colours, which 1.10.0 strips with the other escape sequences. Drop when Pi keeps SGR.
+# Pi upstream: @earendil-works/pi-durable@1.10.0 dist/harness/inbox.js — transactional beforeInput hook places entries before a new run’s first input. Drop when Pi ships input-placement hooks.
+# Pi upstream: @earendil-works/pi-durable@1.10.0 dist/harness/inbox.js, dist/types.d.ts — mark entries placed from input submissions. Drop when Pi ships input provenance.
+# Pi upstream: @earendil-works/pi-durable@1.10.0 dist/harness/scheduler.js, dist/harness/harness.js — Harness.hold()/release() keep the scheduler from starting task runs. Drop when Pi Durable ships a scheduler hold.
+# Pi upstream: @earendil-works/pi-durable@1.10.0 dist/env/node.js — NodeExecutionEnv takes a spawn option (lib/spawn.ts starts processes from a small helper). Drop when Pi Durable lets an environment choose how it starts processes.
+# Pi upstream: @earendil-works/pi-durable@1.10.0 dist/harness/compaction.js: a compaction summary may use the model's output limit, as pi-coding-agent's has since pi #9512, instead of 0.8 × reserveTokens, which reasoning used up. Drop when Pi Durable sizes summaries the same way.
+# patches/@earendil-works__chord@1.10.0.patch and patches/@earendil-works__pi-durable@1.10.0.patch: pnpm errors when a versioned patch no longer matches.
 # Dependabot GHSA-587h-7wmj-h5pm and siblings: @tailwindcss/vite and @vitejs/plugin-react resolve vite 8.3.1 on their own. Drop when they peer on >= 8.3.3.
 # The npm proxy of this installation does not mirror these releases yet (403 on the tarball). Drop when the proxy serves them.
 overrides:
@@ -55,5 +55,5 @@ overrides:
   electron-to-chromium@1.5.506: 1.5.505
   node-releases@2.0.69: 2.0.68
 patchedDependencies:
-  '@earendil-works/chord@1.9.0': patches/@earendil-works__chord@1.9.0.patch
-  '@earendil-works/pi-durable@1.9.0': patches/@earendil-works__pi-durable@1.9.0.patch
+  '@earendil-works/chord@1.10.0': patches/@earendil-works__chord@1.10.0.patch
+  '@earendil-works/pi-durable@1.10.0': patches/@earendil-works__pi-durable@1.10.0.patch
