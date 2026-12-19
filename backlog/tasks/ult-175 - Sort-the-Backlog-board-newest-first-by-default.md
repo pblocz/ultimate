@@ -1,10 +1,10 @@
 ---
 id: ULT-175
 title: Sort the Backlog board newest first by default
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-19T16:00:15Z'
-updated_date: '2026-12-19T16:22:09Z'
+updated_date: '2026-12-19T16:25:00Z'
 labels:
   - ui
   - ledger
@@ -22,6 +22,21 @@ User's words: "switch the sort of the board and make it sort by newest by defaul
 The board shows the tasks in the ledger's order, as `backlog task list --json` returns them (`extensions/backlog/server.ts`, the board read; `matchingTasks` in `extensions/backlog/web.tsx`). There is no sort control today. The list runs old to new, so the latest Done tasks sit at the bottom of a growing column.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The filter row has a select labelled `Sort tasks` after the `Milestone filter`, it offers `Newest first` and `Oldest first`, and a first open reads `Newest first`. Check: one fast test in `extensions/backlog/test/web/`: the `Sort tasks` select follows the milestone filter, lists those two options, and starts at `Newest first`.
+- [ ] #2 On a first open, each status column lists its matching tasks by last change date, the most recently changed task first. Check: one fast test in `extensions/backlog/test/web/`: with task dates that differ from the ledger order, the most recently changed card is first in each column.
+- [ ] #3 Choosing `Oldest first` reverses the order in every status column. Check: one fast test in `extensions/backlog/test/web/`: on a board whose task dates differ from the ledger order, after choosing `Oldest first`, each column draws its least recently changed card first.
+- [ ] #4 Changing the sort keeps a column that shows all its cards expanded. Check: one fast test in `extensions/backlog/test/web/`: after `show N more`, choosing `Oldest first` still shows every card of that column.
+- [ ] #5 A task without a last change date sorts by its creation date. Check: one fast test in `extensions/backlog/test/web/`: a task with a null last change date and a creation date between two other tasks' dates sits between them in the chosen order.
+- [ ] #6 The board read gives each board task the creation date and the last change date that the ledger list prints, with a null last change date for a task that never changed. Check: one fast test in `extensions/backlog/test/server.test.ts`: the `board` action returns both dates for a scripted list of two tasks, one changed and one with a null last change date.
+- [ ] #7 The chosen direction stays after the surface closes and opens again. Check: one fast test in `extensions/backlog/test/web/`: after choosing `Oldest first`, a reopen (a new render with the surface's component state empty and its stored UI state kept) reads `Oldest first` and keeps the oldest-first order.
+- [ ] #8 The filter, the six-card limit and `show N more` follow the chosen order. Check: one fast test in `extensions/backlog/test/web/`: with a filter word, a board whose task dates differ from the ledger order, and `Oldest first`, a column shows its first six matching tasks oldest first, and `show N more` reveals the rest in that order.
+- [ ] #9 The built board matches the approved mock at both widths: the `Sort tasks` select sits in the filter row after the milestone choice and before the task count, and at 390 px it wraps beside the milestone choice. Check: a screenshot of the built board at 1280 px and at 390 px, compared with `board-sort-desktop.png` and `board-sort-phone.png`.
+- [ ] #10 The extension README describes the sort in its board section and lists the two dates in its description of a board task: the choice's place in the filter row, `Newest first` on first open, the order by last change date with the creation date for a task without one, that the choice stays after the surface closes, and the creation date and last change date of a board task. Check: read `extensions/backlog/README.md`; the board section and the description of a board task hold those points.
+- [ ] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -29,6 +44,58 @@ The board shows the tasks in the ledger's order, as `backlog task list --json` r
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The Backlog board lists the tasks of each status column in the ledger order, oldest first. The board has no sort control. With 203 tasks in the ledger, the Done column holds 165 tasks and its most recent work sits at the bottom, behind `show N more`.
+
+**Why:** "switch the sort of the board and make it sort by newest by default. Right now it is sorted in old to new and with the backlog growing it is hard to find the latest done tasks." Success: the board opens on the most recently changed tasks, and a choice switches the board to oldest first.
+
+### Outcome
+
+The board opens with a `Sort tasks` choice that lists each column by last change date, the most recently changed task first; `Oldest first` reverses the order, and the choice stays after the surface closes.
+
+### Approach
+
+The board read carries the creation date and the last change date of each task from `backlog task list --json` to the board task. The board view adds a native select to the filter row, after `Milestone filter` and before the task count. The view sorts the matching tasks by last change date; a task with no last change date sorts by its creation date. The chosen direction is kept in the surface's durable UI state, as the chosen tab and the folded columns are.
+
+The approved mock is `board-sort-desktop.png` (1280 px) and `board-sort-phone.png` (390 px).
+
+![The board with the Sort tasks choice, desktop width](../assets/ULT-175/board-sort-desktop.png)
+
+![The board with the Sort tasks choice, phone width](../assets/ULT-175/board-sort-phone.png)
+
+### Scope
+
+**Size:** small change, one module.
+
+**Non-goals:**
+- Do not offer other sort fields such as priority, type, title, milestone or assignee, or another meaning of newest such as the creation date or the ID.
+- Do not change the Milestones section, the task detail view, or the order of the milestone filter's choices.
+- Do not change how a drag moves a card to another status column.
+- Do not change the ledger or add a sort option to `backlog task list`.
+- Do not add manual ordering of cards.
+
+**Files:** `extensions/backlog/` (source, README and tests). No other folder.
+
+**Related tasks:**
+- ULT-27 Add swim lanes to the Backlog board: it changes the same board columns in `extensions/backlog/web.tsx`; either task can go first.
+
+### Decisions
+
+1. The sort order `Newest first` is by last change date: the task changed most recently is first. Rejected: the creation date, because a task created long ago and closed recently stays deep in the Done column; rejected: the task ID number, because the ledger order does not always follow the ID. [user]
+2. The control is a `Sort tasks` select in the filter row, after `Milestone filter` and before the task count, with the options `Newest first` and `Oldest first`, in the style of the milestone select. [user]
+3. The first open reads `Newest first` and the chosen direction stays after the surface closes. [user]
+
+### Choices I made
+
+- A task without a last change date sorts by its creation date: the ledger prints no last change date until the task's first change, so a new task would otherwise sort as the oldest.
+- Tasks with the same date keep the ledger order in both directions, because the sort is stable.
+- Changing the sort keeps an expanded column expanded: the same tasks stay on the board, in another order.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -140,4 +207,10 @@ One independent review ran on this draft (the `refinement-review` subagent, read
 - Too much: equal dates as a choice. **Fixed:** kept as one clause in Choices I made only.
 
 Documentation check: the change makes no lasting design decision: no principle, module boundary or dependency rule changes, and no settings key is added. The one document that describes this behavior, `extensions/backlog/README.md`, is in the Files list with criterion 10. No other document claims the board's order or the fields of a board task.
+
+Approved by the user on 2026-12-19 in #322419. Draft: Draft 1 (unapproved), #322419. The approved mock is attached as `board-sort-desktop.png` and `board-sort-phone.png`, linked from the plan.
+
+Rejected: the creation date as the meaning of newest, because a task created long ago and closed recently stays deep in the Done column. Rejected: the task ID number as the meaning of newest, because the ledger order does not always follow the ID.
+
+Refinement review outcome: one independent review ran on Draft 1 and found no user decision and no post-landing check. Its findings were resolved in the draft: criterion 6 names a scripted list of two tasks, one with a null last change date; criteria 3 and 8 name a board whose task dates differ from the ledger order; criterion 4 checks that an expanded column stays expanded; criterion 7 names what a reopen keeps; the mock names match the attached files; criterion 10 also names the README paragraph on the `board` action and the two dates; call order, class names and the internal layering choice left the draft; the equal-date rule stays as one clause in Choices I made. The full review report is in the Draft 1 note.
 <!-- SECTION:NOTES:END -->
