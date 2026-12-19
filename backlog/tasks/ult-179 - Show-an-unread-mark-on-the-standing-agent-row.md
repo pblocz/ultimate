@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: To refine
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T18:19:55Z'
+updated_date: '2026-12-19T18:20:24Z'
 labels:
   - ui
   - sidebar
@@ -120,4 +120,89 @@ Refinement in progress, #328851. Resolved refinement-review findings (Draft 2):
 - Documentation gap (ownership of the seen record and unseen rule): user decision. The user approved adding the sentence to `docs/architecture/core-and-extensions.md`; the document is in Files and Draft 2 criterion 7 checks it. Only the implementation makes it true.
 - Gap, busy-time seeding location: fixed. The recording overlay takes over the busy seed from the sidebar chat list, keeping the Agent-surface condition.
 - Too much: no findings.
+
+Draft 2 (unapproved), #328851
+
+### Problem
+
+The standing rows in the sidebar header (@ultimate and the other standing agents) show the agent tile with a corner presence dot, the name, and a second line with the state word and the age. When an agent answers the user and goes idle while the user is in another conversation, the dot returns to the muted idle dot and the word says `idle`. Nothing marks the reply as new, so the user does not know the row has something to read.
+
+**Why:** "the standing agent shows either working or idle, but it doesn't have any sign or anything like that for when there is a message or a final reply I haven't read. Which makes it so I do not click it as much." Success: an idle standing row with a new answer shows a solid amber corner dot until the user opens the conversation.
+
+### Outcome
+
+An idle standing row with an unseen answer shows a solid amber dot in the corner of the agent tile instead of the muted idle dot, and its state word stays `idle`. Opening the conversation clears the mark.
+
+### Approach
+
+The sidebar already records the last answer the user has seen for each top-level conversation, and already decides when an answer is unseen. That code lives in `sidebar`, and `subagents` cannot import `sidebar` because `sidebar` imports `subagents`. Move the seen record, the rule that marks an answer unseen, the rule that seeds a busy conversation, and the recording overlay from `sidebar` to `conversations`. The overlay also takes the busy-time seed that the sidebar's chat list makes today, with the same rules: while the shown top-level conversation is busy and the Agent surface is shown, its first seen time is seeded; once it is idle, its latest answer is recorded as seen. `sidebar` and `subagents` already import `conversations`, so this adds no dependency between extensions and follows "The owner of the data owns the feature". The seen record keeps its stored UI state name.
+
+The agent tile gets an unseen presence: a solid amber dot of the same size and place as the presence dot, labelled `New answer` on hover and for assistive technology as the unseen dot of the ordinary rows is. The shared standing row computes it from the conversation it already gets and the seen record: when the row's presence would be the idle dot, the conversation is off show, and its latest answer is newer than the seen record, the dot is solid amber. The @ultimate row and the standing agents group both render this shared row, so both show the mark and `supercoordinator` does not change. The state word stays as it is. A standing agent with no seen record (never shown) shows no mark, as chats and branches do. Working and `waits on you` rows keep their present dot and word.
+
+The approved look is mock option A, attached as `../assets/ULT-179/unseen-corner-dot.png`.
+
+The approved sentence in `docs/architecture/core-and-extensions.md` reads: "`conversations` also owns the record of the answers the user has seen in each top-level conversation and the rule that marks an unseen answer; the ordinary and pinned rows in `sidebar` and the standing rows in `subagents` read it. It lives there because the answer time belongs to the conversation, and `sidebar` imports `subagents`, so `subagents` cannot import `sidebar`."
+
+### Scope
+
+**Size:** one branch, three extensions and one design document.
+
+**Non-goals:**
+- Do not mark the lander rows. Lander conversations run no model and refuse every input, so they have no answer to be unseen; their row keeps its state, queue count, and `Landed` count.
+- Do not add the mark to subagent rows, thread rows, or the Inbox row.
+- Do not change the unseen mark or when seen times are recorded for chats, pinned chats, branches, or any other conversation.
+- Do not add a word or a line for the unseen answer; the state word stays as it is.
+- Do not build one unread list (ULT-40 explores that).
+
+**Files:**
+- `extensions/conversations/`: the seen record and its recording overlay, the unseen rule, the busy-seed rule, the unseen presence of the agent tile, README.
+- `extensions/sidebar/`: read the seen record and the unseen rule from `conversations`, README.
+- `extensions/subagents/`: the shared standing row shows the unseen mark, README.
+- `docs/architecture/core-and-extensions.md`: the approved sentence for the ownership of the seen record and the unseen rule.
+
+**Related tasks:**
+- ULT-40 Explore one place for everything unread: explores one place for unread messages. This task marks the standing rows and builds no list.
+- ULT-81 Move the ordinary chat list into an extension of its own: moves the chat list out of `sidebar`. This task moves the seen rule to `conversations`, where that work then reads it.
+
+### Decisions
+
+1. Look of the unread mark: the presence dot in the tile's corner turns solid amber; the state word stays `idle`. Rejected: a new dot beside the state word, and the word `new reply`, because the user picked the corner dot. [user]
+2. Rows that show the mark: @ultimate and the other standing agents. The lander rows stay out because their conversations have no model answer. [user]
+3. The change records the seen record's new owner in `docs/architecture/core-and-extensions.md`, with the approved sentence. [user]
+
+### Choices I made
+
+- The mark takes the idle dot's place. A working or `waits on you` row keeps its dot and word; a paused or failed row keeps its state word. Reason: the corner dot is the presence, and the word tells the state.
+- A standing agent with no recorded seen time shows no mark. Reason: the same rule as chats and branches, so old replies do not light up when this lands.
+- The mark says `New answer` on hover and to assistive technology. Reason: the agent tile is decorative, so the mark itself must carry the label.
+- The unseen decision lives in the shared standing row, so `supercoordinator` needs no change. Reason: any standing row shows the mark through one path.
+- Branch rows in `lineage` keep their own unseen rule. Reason: they already show the mark and are outside the request.
+- The busy-time seed moves into the recording overlay. Reason: all writes to the seen record stay in one place with one fast test, and it keeps the current rules.
+- The work spans three extensions and stays one task: the move has no behavior of its own and exists only for the mark, and the row change is one shared row. A cut would land an internal move with no visible result, or put the mark on part of the standing rows.
+
+### Acceptance criteria
+
+1. A standing row in the sidebar header (@ultimate and the other standing agents) whose conversation is not working or waiting, is off show, and has a latest answer newer than its seen record shows the solid amber corner dot on the agent tile with the `New answer` label, and its state word stays `idle`. Check: one fast test in `extensions/subagents/test/web/` over the shared standing row: with the conversation idle, off show, and an answer newer than the recorded seen time, the row shows the unseen presence; one fast test over the standing agents group renders a standing agent with that state and asserts the unseen presence and the `idle` word.
+2. The unseen presence draws a solid amber dot of the same size and place as the presence dot, with the `New answer` label for assistive technology. Check: one fast test in `extensions/conversations/test/web/`: the agent tile with the unseen presence has the amber corner dot at the presence dot's size and place, and the `New answer` label.
+3. The mark shows only for an unseen answer off show. A row on show, a row whose latest answer is already seen, a row with no seen record, a `working` row, and a `waits on you` row keep their present dot and word. Check: fast tests of the moved rule in `extensions/conversations/test/web/` for seen, on-show, busy, and never-seen cases, and fast tests in `extensions/subagents/test/web/`: a shown row, a seen row, and a never-seen row keep `idle`, a working row keeps `working`, and a `waits on you` row keeps `waiting` with no `New answer` label.
+4. Seen times keep their rules: while the shown top-level conversation is busy and the Agent surface is shown, its first seen time is seeded; once it is idle, its latest answer is recorded as seen; a child conversation and an answer already recorded write nothing; and the conversations web facet registers the recording overlay in the overlay slot. Check: one fast test in `extensions/conversations/test/web/` over the recording overlay: a busy shown top-level conversation with the Agent surface shown seeds the first seen time, an idle one records its latest answer, and a child or an already seen answer writes nothing; one fast test in `extensions/conversations/test/web/` that the conversations web facet registers the recording overlay in the `overlay` slot.
+5. The unseen mark of ordinary chat rows, pinned chats, and branch rows does not change, and neither do their state words or dots. Check: the existing fast tests for ordinary rows and branch rows, which assert the `New answer` mark, pass unchanged on the base revision and after the change; one fast test for a pinned row with an unseen answer asserts the amber dot and the `idle` word, and passes on the base revision and after the change.
+6. The built standing rows match the approved mock: a solid amber dot in the corner of the agent tile, the same size and place as the presence dot, with the state word `idle` unchanged. Check: a screenshot of the standing rows booted from the branch at desktop width and 390 px, in the dark and light theme, compared with `../assets/ULT-179/unseen-corner-dot.png`.
+7. The documentation records the new owner of the seen record and the unseen rule, and the mark on the standing rows. Check: read `docs/architecture/core-and-extensions.md`, `extensions/conversations/README.md`, `extensions/sidebar/README.md`, and `extensions/subagents/README.md`: the design document holds the approved sentence after the sentence that lists what `conversations` owns; `conversations` describes the seen record, its recording overlay, and the unseen rule; `sidebar` no longer claims to record seen times; and `subagents` describes the amber unseen corner dot on the standing rows.
+8. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Findings on Draft 1 and their results:
+
+- Evidence gap, criterion 3 (lander rows): lander entries carry no assistant answer, so the rule cannot mark a lander row. Result: user decision. The lander rows are out of scope; the criterion is removed and the reason is in Non-goals.
+- Gap, what event makes a lander row unread: same as the finding above. Result: user decision. The lander rows stay as they are; no new event is defined.
+- Evidence gap, criterion 6 (the moved tests pass before and after; they do not prove the overlay is registered or the busy seed stays connected): Result: fixed. Draft 2 moves the busy seed into the recording overlay and criterion 4 checks the busy seed, the idle record, and the overlay registration in the web facet.
+- Evidence gap, criterion 5 (paused, failed, and waiting rows not checked): Result: fixed. Draft 2 criterion 3 checks shown, seen, never-seen, working, and `waits on you` rows. The rule is the idle dot's place, so paused and failed rows keep their word and show the amber dot when the answer is unseen.
+- Evidence gap, criterion 7 (the pinned unseen mark has no test): Result: fixed. Draft 2 criterion 5 adds a fast test of a pinned row with an unseen answer, run on the base revision and after the change.
+- Documentation gap (the seen record's ownership moves, and the design document does not record it): Result: user decision. The user approved the sentence added to `docs/architecture/core-and-extensions.md`; Files and criterion 7 hold it.
+- Gap, where the busy seed runs after the move: Result: fixed. Draft 2 Approach gives the busy seed to the recording overlay and keeps the Agent-surface condition.
+- Too much: no findings.
+
+Reviewer counts on Draft 1: answered 0, minor 4, the user 3, too much 0. The independent review ran before Draft 2; the scope and criteria changed after it, and the changes answer its findings.
 <!-- SECTION:NOTES:END -->
