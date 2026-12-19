@@ -1,10 +1,10 @@
 ---
 id: ULT-171
 title: The automation tool fails with "id is required" for kinds and describe
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T11:48:52Z'
-updated_date: '2026-12-19T12:49:50Z'
+updated_date: '2026-12-19T12:50:15Z'
 labels:
   - automations
 milestone: m-7
