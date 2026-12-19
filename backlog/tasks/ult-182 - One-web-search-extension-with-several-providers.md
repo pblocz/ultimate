@@ -4,7 +4,7 @@ title: One web search extension with several providers
 status: To refine
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-19T22:08:51Z'
+updated_date: '2026-12-19T22:20:10Z'
 labels: []
 dependencies: []
 ordinal: 219000
@@ -32,4 +32,6 @@ A SearXNG service runs in `docker-compose-server.yml` at `http://searxng:8080` (
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #336382. Decision (user): the web search extension is a built-in extension in Ultimate's source (`src/`, repository `/repo/src`), not a user extension. It is a general extension that owns the search tools and a provider contract, so other extensions can supply providers. SearXNG is a built-in provider inside the extension. The current user extension `ddgs-search` in `data/shared/extensions/ddgs-search` (repository `/repo`) changes to register DDGS as a provider instead of supplying its own tools. Reason: the user wants one general extension where other extensions provide other providers. Size check after this answer: the work spans two modules (built-in `extensions/web-search` and user extension `ddgs-search`) and two repositories (`/repo/src` and `/repo`); the implementation branch starts on `/repo`.
+
+Refinement in progress, #336382. Decision (user): the extension tries providers in priority order until one call succeeds. The setting `webSearch.providers` lists provider IDs in order; without the setting the list is `["searxng"]`. A provider ID that is not registered counts as a failure. For extract, the extension skips providers without extract support. When all providers fail, the tool error names each provider and its error. The tools have no provider argument. Decision (user): this task changes only the new built-in extension. It does not change the `ddgs-search` user extension in `ulti-agent`; that change becomes a follow-up task. This replaces the earlier note that the branch starts on `/repo`: the implementation branch starts on `/repo/src` only. Size check after this answer: one module (`extensions/web-search`), one concern; no split is needed.
 <!-- SECTION:NOTES:END -->
