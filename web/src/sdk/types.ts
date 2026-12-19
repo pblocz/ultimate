@@ -1,7 +1,7 @@
 import type { ComponentType, ReactNode } from 'react'
 import type { ImageContent, ToolCall, ToolResultMessage } from '@earendil-works/pi-ai'
 import type { EntryRecord, InboxItem, JsonObject, ToolDiagnostic } from '@earendil-works/pi-durable'
-import type { ConversationSummary } from '../../../shared/protocol.ts'
+import type { ConversationSummary, SubmitImageReference } from '../../../shared/protocol.ts'
 
 /** Named places in the shell that extensions fill with components. */
 export type SlotName =
@@ -371,10 +371,11 @@ export const FileUpload = definePoint<
 /**
  * A place the composer can send to instead of its conversation, such as a new thread (`threads`) or a new branch
  * (`lineage`). Each mode is one segment of the composer's mode switch, after Normal; a bare Tab in the editor
- * cycles Normal and the modes in `order`, and the editor shows the chosen mode's `placeholder`. Send gives `send` the
- * draft's text; on success the draft clears and the composer goes back to Normal. On failure the draft, the mode and
- * the error stay. Choosing another mode clears the error, so a stale error cannot hide the new mode's state. Inline
- * images never go along; uploaded files go along as their paths only with `files`.
+ * cycles Normal and the modes in `order`, and the editor shows the chosen mode's `placeholder`. Send calls
+ * `send(text, images)` with the draft's text and its uploaded image references, so inline images go along; on success
+ * the draft clears and the composer goes back to Normal. On failure the draft, images, the mode and the error stay.
+ * Choosing another mode clears the error, so a stale error cannot hide the new mode's state. Uploaded files go along as
+ * their paths only with `files`. A legacy `ComposerRedirect` target takes text only and refuses a draft with images.
  */
 export interface ComposerMode {
   /** Stable id, starting with the extension's name. */
@@ -393,13 +394,13 @@ export interface ComposerMode {
   /** The mode runs its own model: the conversation's missing model does not stop Send. */
   ownModel?: boolean
   /**
-   * The mode starts something from an empty draft: Send stays enabled and calls `send('')`, and shows `icon` with
+   * The mode starts something from an empty draft: Send stays enabled and calls `send('', [])`, and shows `icon` with
    * `label` as its accessible label and title. A missing conversation model blocks only a draft with text.
    */
   emptySend?: { label: string; icon?: ComponentType<{ className?: string }> }
   /** Why Send is off in this mode. */
   blocked?: string
-  send: (text: string) => Promise<unknown>
+  send: (text: string, images: SubmitImageReference[]) => Promise<unknown>
 }
 /**
  * The modes the composer of `conversation` offers; each extension returns its mode or undefined where it does not

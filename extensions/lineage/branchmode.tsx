@@ -200,7 +200,7 @@ export function useBranchMode({
     hint: 'starts a branch',
     ownModel: true,
     ...(blocked ? { blocked } : {}),
-    send: async (text) => {
+    send: async (text, images) => {
       const { id } = await api.action(
         StartBranchAction,
         {
@@ -210,7 +210,7 @@ export function useBranchMode({
           thinkingLevel: settings.thinkingLevel,
           ...(selected ? { path: selected.path } : {}),
         },
-        { conversationId: conversation },
+        { conversationId: conversation, ...(images.length ? { images } : {}) },
       )
       choose(conversation, {})
       // Open it unless the user went to another conversation while it started.

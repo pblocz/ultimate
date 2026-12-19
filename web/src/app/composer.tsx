@@ -159,7 +159,9 @@ function Inbox({ items }: { items: readonly InboxItem[] }) {
   )
 }
 
-/** Where a composer sends instead of its conversation, such as a new thread: `send` gets the text; images stay. */
+/**
+ * A legacy redirect target: `send` gets the text only. A draft with images stays and shows the refusal.
+ */
 export interface ComposerTarget {
   placeholder: string
   send: (text: string) => Promise<unknown>
@@ -212,6 +214,20 @@ type Draft = {
 const drafts = new Map<number | undefined, ReturnType<typeof createDraft>>()
 /** Staged upload references by draft image object, so a retry reuses them until a reload makes new objects. */
 const stagedReferences = new WeakMap<object, string>()
+
+/** Uploads each draft image once and returns its staged reference in the draft's order, reusing retries. */
+async function uploadReferences(images: Draft['images'], id: number) {
+  const references: { ref: string }[] = []
+  for (const image of images) {
+    let ref = stagedReferences.get(image)
+    if (!ref) {
+      ref = (await api.uploadImage(image, id)).ref
+      stagedReferences.set(image, ref)
+    }
+    references.push({ ref })
+  }
+  return references
+}
 function createDraft(id: number | undefined) {
   const key = id === undefined ? undefined : `ultimate.draft.${id}`
   let value: Draft = {
@@ -537,7 +553,7 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
     )
       return
     const submitted = draft.get()
-    if (target && images.length) {
+    if (legacy && images.length) {
       setError('Images stay here: remove them to send elsewhere')
       return
     }
@@ -546,7 +562,7 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
       return
     }
     // The destination as it is now: a mode changing while it sends never redirects this draft.
-    const destination = legacy ?? (mode ? composerModes.mode(id) : undefined)
+    const modeDestination = legacy ? undefined : mode ? composerModes.mode(id) : undefined
     draft.set({ sending: true, error: undefined })
     // Any send locks the switch, so a click while Normal sends never changes what the composer shows mid-send.
     composerModes.sending(id, true)
@@ -554,28 +570,20 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
     let input = { text: withAttachments(text.trim(), files), images }
     let previous: typeof input | undefined
     try {
-      if (destination) {
-        await destination.send(input.text)
-        if (mode) {
-          composerModes.sending(id, false)
-          composerModes.select(id, undefined)
-        }
+      if (legacy) {
+        await legacy.send(input.text)
+      } else if (modeDestination) {
+        const references = input.images.length ? await uploadReferences(input.images, id) : []
+        await modeDestination.send(input.text, references)
+        composerModes.sending(id, false)
+        composerModes.select(id, undefined)
       } else {
         // A steer queued behind another joins it as one: the run reads a single steer at its next boundary.
         previous = queue === 'steer' ? await withdrawQueuedSteer(api, id, inbox) : undefined
         if (previous) input = mergedSteer(previous, input)
         // Sending means following the run from here, wherever the reader had scrolled to.
         events.emit('ultimate:sent', { conversationId: id })
-        // Each image uploads in its own request once; a retry reuses its staged reference.
-        const references = []
-        for (const image of input.images) {
-          let ref = stagedReferences.get(image)
-          if (!ref) {
-            ref = (await api.uploadImage(image, id)).ref
-            stagedReferences.set(image, ref)
-          }
-          references.push({ ref })
-        }
+        const references = input.images.length ? await uploadReferences(input.images, id) : []
         await api.submit(input.text, queue, id, references)
       }
       clearDraft(draft, submitted)

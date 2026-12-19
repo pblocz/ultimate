@@ -40,6 +40,7 @@ import { UserInputEvent } from '../shared/events.ts'
 import type { Device } from '../shared/events.ts'
 import { emit, EVENT_LOG_LABEL } from './events.ts'
 import { hostDefault } from '../lib/agents.ts'
+import { imageLimitMessage } from '../lib/image-limits.ts'
 import { readFamilies } from '../lib/families-settings.ts'
 import { refOf } from '../lib/families.ts'
 import { Family, Profile } from '../shared/conversation-configuration.ts'
@@ -517,25 +518,8 @@ export async function createConversationHost(
     if (!model || images.length === 0) return
     const limits = host.model(model)?.inputLimits
     if (!limits) return
-    const where = `${model.provider}/${model.modelId}`
-    const maxPerMessage = limits.images?.maxPerMessage ?? Number.POSITIVE_INFINITY
-    if (images.length > maxPerMessage)
-      throw new InputLimitError(
-        `${where} accepts at most ${maxPerMessage} images per message (maxPerMessage)`,
-      )
-    const maxPerRequest = limits.images?.maxPerRequest ?? Number.POSITIVE_INFINITY
-    if (images.length > maxPerRequest)
-      throw new InputLimitError(
-        `${where} accepts at most ${maxPerRequest} images in one request (maxPerRequest)`,
-      )
-    const maxRequestBytes = limits.maxRequestBytes ?? Number.POSITIVE_INFINITY
-    const bytes = Buffer.byteLength(
-      JSON.stringify(images.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }))),
-    )
-    if (bytes > maxRequestBytes)
-      throw new InputLimitError(
-        `${where} accepts images up to ${maxRequestBytes} bytes (maxRequestBytes)`,
-      )
+    const message = imageLimitMessage(model, limits, images)
+    if (message) throw new InputLimitError(message)
   }
 
   function validateImages(value: InputImage[] | undefined): InputImage[] {

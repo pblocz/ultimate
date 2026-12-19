@@ -25,12 +25,22 @@ import {
   PersonaApplication,
   sharedFolderReason,
 } from '@ultimate/shared/persona-application.ts'
-import type { BranchMode } from './api.ts'
+import type { BranchImage, BranchMode } from './api.ts'
 import { LineageApi } from './api.ts'
 import { describeSettings, settingsText } from './settings.ts'
 import type { Settings } from './settings.ts'
 
 const workflowTools = ['conclude', 'agent_message', 'workspace']
+
+/** A branch's first input: the prompt, with its images as blocks. */
+export function promptContent(prompt: string, images: readonly BranchImage[] = []) {
+  return images.length
+    ? [
+        { type: 'text' as const, text: prompt },
+        ...images.map((image) => ({ type: 'image' as const, ...image })),
+      ]
+    : prompt
+}
 
 /**
  * A `branch` call's mode for its result and the card: `in a worktree [of <folder>]`, or

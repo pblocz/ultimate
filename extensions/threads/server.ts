@@ -4,10 +4,12 @@
  * ordinary conclusion, and its title comes from the ordinary summary pipeline.
  */
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
-import { defineExtension, defineTask } from '@earendil-works/pi-durable'
+import { AgentDoc, defineExtension, defineTask } from '@earendil-works/pi-durable'
 import type { ConversationId, Cursor, EntryId, Tx } from '@earendil-works/pi-durable'
 import { implementAction } from '@ultimate/lib/actions.ts'
+import { imageLimitMessage } from '@ultimate/lib/image-limits.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import type { InputImage } from '@ultimate/shared/channel-host.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import { isCompleteMessage, isMessageEntry, resultCalls } from './logic.ts'
 import { StartAction } from './refs.ts'
@@ -92,16 +94,31 @@ async function closingEntry(tx: Tx, source: ConversationId, answer: EntryId): Pr
   throw new Error(`Finished answer #${source}/${answer} is missing its tool results`)
 }
 
+/** A thread's first input: its text block when not empty, then its image blocks. */
+function firstInput(text: string, images: readonly InputImage[] | undefined) {
+  const attached = images ?? []
+  if (!attached.length) return text
+  return [
+    ...(text ? [{ type: 'text' as const, text }] : []),
+    ...attached.map(({ data, mimeType }) => ({ type: 'image' as const, data, mimeType })),
+  ]
+}
+
 /** The thread's first input, submitted after the fork commits so a crash leaves a thread the user can still type in. */
-const Start = defineTask<{ thread: number; text: string }, { phase: 'submit' }, null>({
+const Start = defineTask<
+  { thread: number; text: string; images?: InputImage[] },
+  { phase: 'submit' },
+  null
+>({
   name: 'threads.start',
   version: 1,
   initial: () => ({ phase: 'submit' }),
   phases: {
     submit: async (task, runtime, ctx) => {
-      const id = task.input.thread as ConversationId
+      const { thread, text, images } = task.input
+      const id = thread as ConversationId
       await (await runtime.conversation(id, ctx))!.submit(
-        { type: 'input', content: task.input.text, requestId: `threads:start:${id}` },
+        { type: 'input', content: firstInput(text, images), requestId: `threads:start:${id}` },
         ctx,
       )
       await runtime.commit(() => terminal, ctx)
@@ -112,12 +129,13 @@ const Start = defineTask<{ thread: number; text: string }, { phase: 'submit' }, 
 })
 
 export const actions = {
-  start: implementAction(StartAction, async (args, { host, conversationId }) => {
+  start: implementAction(StartAction, async (args, { host, conversationId, images }) => {
     const input =
       args && typeof args === 'object' && !Array.isArray(args)
         ? args
         : ({} as Record<string, unknown>)
     const text = typeof input.text === 'string' && input.text.trim() ? input.text : undefined
+    const attached = images ?? []
     const message = input.at as EntryId | undefined
     if (
       message !== undefined &&
@@ -143,6 +161,13 @@ export const actions = {
       if (!isMessageEntry(entry)) throw new Error(`#${origin} is not a message of #${source}`)
       const closing = await closingEntry(tx, source, origin)
       const fork = await tx.forkConversation(source, closing, { ownership: { kind: 'ownerless' } })
+      const model = (await tx.doc(AgentDoc, fork.id)).model
+      const refusal = imageLimitMessage(
+        model,
+        model ? host.modelRuntime.getModel(model.provider, model.modelId)?.inputLimits : undefined,
+        attached,
+      )
+      if (refusal) throw new Error(refusal)
       Object.assign(await tx.doc(host.metadata, fork.id), { title: 'Thread', label: 'thread' })
       // The summary pipeline renames it once it has an answer to name it by; until then it is a thread of its source.
       await summaries.generatedTitle(tx, fork.id, 'Thread')
@@ -150,10 +175,14 @@ export const actions = {
         kind: 'conversations.identity',
         model: [{ role: 'user', content: reminder(fork.id, source), timestamp: Date.now() }],
       })
-      if (text !== undefined)
+      if (text !== undefined || attached.length)
         await tx.createTask(
           Start,
-          { thread: fork.id, text },
+          {
+            thread: fork.id,
+            text: text ?? '',
+            ...(attached.length ? { images: attached } : {}),
+          },
           {
             conversationId: fork.id,
             ownership: { kind: 'conversation' },

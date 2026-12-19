@@ -50,7 +50,7 @@ it('sends to the chosen mode and never falls back when it goes away', async () =
   expect(composerModes.view(7).ids).toEqual(['a', 'b'])
   composerModes.select(7, 'b')
   expect(composerModes.view(7).mode?.placeholder).toBe('to b')
-  await composerModes.mode(7)!.send('hello')
+  await composerModes.mode(7)!.send('hello', [])
   expect(sent).toEqual(['b:hello'])
 
   // A provider rendering again with the same mode is no change for the editor.

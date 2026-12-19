@@ -14,6 +14,7 @@ import { eventHost, seedHead, until } from '@ultimate/test/helpers.ts'
 import {
   branchFrom,
   echoFixture,
+  image,
   said,
   section,
   servers,
@@ -82,6 +83,25 @@ it.concurrent('a late branched reaction leaves the title a branch chose since', 
   )
   expect((await server.harness.snapshot(Summaries, id, context))?.generatedTitle).toBeUndefined()
   expect((await server.harness.snapshot(Metadata, id, context))?.title).toBe('Renamed sidebar')
+})
+
+it.concurrent('starts a branch with images when the branch model is not loaded for image limits', async () => {
+  const { server } = await echoFixture()
+  const id = await branchFrom(server, {
+    from: 1,
+    prompt: 'Look here',
+    images: [{ data: image.data, mimeType: image.mimeType }],
+    model: { provider: 'missing', modelId: 'none' },
+  })
+  await settled(server, id)
+  const view = await (await server.harness.conversation(id, context))!.context(context)
+  const first = view.entries.find(
+    (entry) => entry.kind === 'pi.user' && entry.conversationId === id,
+  )!
+  expect(first.model?.[0]?.content).toEqual([
+    { type: 'text', text: 'Look here' },
+    { type: 'image', data: image.data, mimeType: image.mimeType },
+  ])
 })
 
 it.concurrent('keeps the whole prompt in the branch and one intent line in its marker', async () => {

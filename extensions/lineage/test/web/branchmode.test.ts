@@ -342,7 +342,7 @@ it('shows the folder picker and starts the branch for a standing agent that is n
   ]
   expect(await showPicker()).toContain('Branch folder: Project root')
   const { mode } = await offer({ conversation: helper })
-  await mode!.send('draft')
+  await mode!.send('draft', [])
   expect(state.action).toHaveBeenLastCalledWith(
     StartBranchAction,
     expect.objectContaining({ text: 'draft', starter: helper }),
@@ -410,7 +410,7 @@ it('keeps the folder through model changes and a failed send, then clears it on 
   ;(await offer()).target!.chooseThinking('low')
   expect(render()).toContain('Branch folder: src')
   sendFailure = new Error('Could not start')
-  await expect((await offer()).mode!.send('draft')).rejects.toThrow('Could not start')
+  await expect((await offer()).mode!.send('draft', [])).rejects.toThrow('Could not start')
   expect(state.action).toHaveBeenLastCalledWith(
     StartBranchAction,
     {
@@ -429,13 +429,13 @@ it('keeps the folder through model changes and a failed send, then clears it on 
   })
   expect(render()).toContain('Branch folder: src')
   sendFailure = undefined
-  await (await offer()).mode!.send('draft')
+  await (await offer()).mode!.send('draft', [])
   expect(render()).toContain('Branch folder: Project root')
   state.select!(outside.path)
   expect(render()).toContain('Branch folder: /outside/notes')
   state.select!(root.path)
   expect(render()).toContain('Branch folder: Project root')
-  await (await offer()).mode!.send('next draft')
+  await (await offer()).mode!.send('next draft', [])
   expect(state.action.mock.lastCall?.[1]).not.toHaveProperty('path')
 })
 
@@ -467,6 +467,48 @@ it('shows the folder error without a notice and sends to the project root', asyn
   await settled()
   expect(render()).toContain('folders must be an object')
   expect(state.notify).not.toHaveBeenCalled()
-  await (await offer()).mode!.send('use the root')
+  await (await offer()).mode!.send('use the root', [])
   expect(state.action.mock.lastCall?.[1]).not.toHaveProperty('path')
+})
+
+it('passes uploaded image references and the branch choices to startBranch, omits images without references, and refuses empty text with images', async () => {
+  await showPicker()
+  state.select!(inside.path)
+  ;(await offer()).target!.chooseFamily('fast')
+  ;(await offer()).target!.chooseThinking('low')
+  const { mode } = await offer()
+
+  sendFailure = new Error('Write what the branch should do')
+  await expect(mode!.send('', [{ ref: 'r1' }])).rejects.toThrow('Write what the branch should do')
+  expect(state.action).toHaveBeenLastCalledWith(
+    StartBranchAction,
+    {
+      text: '',
+      starter: coordinator,
+      path: inside.path,
+      family: 'fast',
+      thinkingLevel: 'low',
+    },
+    { conversationId: coordinator, images: [{ ref: 'r1' }] },
+  )
+
+  sendFailure = undefined
+  await mode!.send('draft', [{ ref: 'r1' }])
+  expect(state.action).toHaveBeenLastCalledWith(
+    StartBranchAction,
+    {
+      text: 'draft',
+      starter: coordinator,
+      path: inside.path,
+      family: 'fast',
+      thinkingLevel: 'low',
+    },
+    { conversationId: coordinator, images: [{ ref: 'r1' }] },
+  )
+
+  await mode!.send('plain draft', [])
+  const [, args, options] = state.action.mock.lastCall!
+  expect(args).toMatchObject({ text: 'plain draft', starter: coordinator })
+  expect(options).toEqual({ conversationId: coordinator })
+  expect(options).not.toHaveProperty('images')
 })

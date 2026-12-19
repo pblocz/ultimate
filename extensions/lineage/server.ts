@@ -12,6 +12,7 @@ import {
 import type { ConversationId, EntryId, ModelRef, TaskId, Tx } from '@earendil-works/pi-durable'
 
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { imageLimitMessage } from '@ultimate/lib/image-limits.ts'
 import {
   Branch,
   BranchSettingsDoc,
@@ -21,7 +22,7 @@ import {
   Branched,
   LineageApi,
 } from './api.ts'
-import type { BranchMode, BranchStart, BranchStartResult } from './api.ts'
+import type { BranchImage, BranchMode, BranchStart, BranchStartResult } from './api.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import { MessagesPosted } from '@ultimate/ext/messages/api.ts'
@@ -35,6 +36,7 @@ import {
   configureCoordinator,
   coordinatorOf,
   givenSettings,
+  promptContent,
   settingsWrap,
 } from './branch.ts'
 import { concludeTool } from './conclude.ts'
@@ -50,24 +52,12 @@ import {
 
 import { hasLogin, hostDefault } from '@ultimate/lib/agents.ts'
 
-export type BranchImage = { data: string; mimeType: string }
-
 /** The `folders` setting arrives in this facet's install, so a settings save reinstalls it and drops its notices. */
 export const reloadOnSettings = true
 
 export const docs = [Branch, BranchSettingsDoc]
 /** Starting a branch from the Branch pill and the dialogs: only the user decides that. */
 export const userActions = [...branchUserActions]
-
-/** A first input: the prompt, with the images pasted with it. */
-function promptContent(prompt: string, images: readonly BranchImage[] = []) {
-  return images.length
-    ? [
-        { type: 'text' as const, text: prompt },
-        ...images.map((image) => ({ type: 'image' as const, ...image })),
-      ]
-    : prompt
-}
 
 function lineage(host: ExtensionHost) {
   /**
@@ -202,6 +192,15 @@ async function forkIn(host: ExtensionHost, tx: Tx, input: BranchInput) {
   delete agent.modelTools
   ;(await tx.doc(Branch, fork.id)).branch = { from, at, intent: prompt }
   await input.setup?.(tx, fork.id)
+  const branchModel = (await tx.doc(AgentDoc, fork.id)).model
+  const refusal = imageLimitMessage(
+    branchModel,
+    branchModel
+      ? host.modelRuntime.getModel(branchModel.provider, branchModel.modelId)?.inputLimits
+      : undefined,
+    input.images,
+  )
+  if (refusal) throw new Error(refusal)
   // A plain reset: the branch's model context starts at its prompt, and nothing it forked reaches the model.
   await tx.appendEntry(fork.id, { kind: 'pi.reset', head: 'self' })
   // Until the summary names it, a branch is called by the title its starter gave, else its intent, not by the first
@@ -284,6 +283,7 @@ export async function startBranch(
       ...(thinkingLevel ? { thinkingLevel } : {}),
       ...(input.deliver === false ? { deliver: false as const } : {}),
       ...(input.receipt ? { receipt: input.receipt } : {}),
+      ...(input.images?.length ? { images: input.images } : {}),
       cwd,
       // The forking commit makes it a coordinator, gives it its isolation through the persona point, and records its
       // settings. Without `starter`, the branch's starter is the one the optional point names in that commit.

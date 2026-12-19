@@ -184,10 +184,12 @@ started, not whether it is standing now: read the `Standing` document for that.
 
 The composer's New pill offers this clear wherever Clear conversation applies: on the current conversation of a
 standing agent and on an ordinary chat, never on a branch, a thread, conversation 1 or an old conversation of a
-standing agent. With text in the draft, Send clears the standing conversation, moves the `@name` address to the fresh
-conversation, sends that text as its first message, and opens it. On an ordinary chat, the fresh chat keeps the
-persona, model and thinking. With an empty draft, Send clears and opens the empty fresh conversation in Normal. On
-both, the old conversation keeps its history in the sidebar.
+standing agent. Send uploads attached images first; with text or attached images in the draft, it clears the standing
+conversation, moves the `@name` address to the fresh conversation, sends the text and uploaded image references as its
+first message, and opens it. An image-only New draft submits empty text with its images; without images the submit call
+stays unchanged, and the fresh conversation's model image limits refuse over-limit images with the model's message. On
+an ordinary chat, the fresh chat keeps the persona, model and thinking. With an empty draft, Send clears and opens the
+empty fresh conversation in Normal. On both, the old conversation keeps its history in the sidebar.
 
 ## Sidebar and points
 

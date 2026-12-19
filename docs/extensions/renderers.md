@@ -179,15 +179,19 @@ saying what it is.
 To let the user send elsewhere, provide the SDK's `ComposerModes` point: return a `ComposerMode` (`id`, `label`,
 `placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `emptySend`, `blocked`)
 for the composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles
-it with a bare Tab in the editor; while a mode is chosen, Enter and the send button call its `send(text)` with the same
-draft, error and sending states, and a success clears the draft and returns to Normal. A failed mode send keeps its
-draft, its mode and its error; choosing another mode clears the error, so a stale error cannot hide the new mode's
-state. With `emptySend: { label, icon }`
-the mode also sends an empty draft: Send stays enabled, calls `send('')`, and shows `icon` with `label` as its
+it with a bare Tab in the editor; while a mode is chosen, Enter and the send button upload each attached image once
+and call its `send(text, images)` with the draft's text and uploaded image references in the draft's order, with the
+same draft, error and sending states. Inline images go along to every offered mode. A success clears the draft's
+text, images and files and returns to Normal. A failed upload or mode send keeps its draft text, images, mode and
+error; choosing another mode clears the error, so a stale error cannot hide the new mode's state. A destination whose
+model limits refuse the images shows the model's limit message and starts nothing. With `emptySend: { label, icon }`
+the mode also sends an empty draft: Send stays enabled, calls `send('', [])`, and shows `icon` with `label` as its
 accessible label and title; a missing conversation model blocks only a draft with text. A chosen mode no provider
-offers any more blocks Send until the user chooses again; it never falls back to Normal. Inline images never go along;
-uploaded files go as their paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (`lineage.branch`
+offers any more blocks Send until the user chooses again; it never falls back to Normal. Uploaded files go as their
+paths only with `files`. `useComposerMode(conversation)` reads the chosen mode's id (`lineage.branch`
 uses this). A renderer can still wrap `core` in
-`<ComposerRedirect to={{ placeholder, send }}>` to redirect unconditionally; the mode switch hides while it does. Only
+`<ComposerRedirect to={{ placeholder, send }}>` to redirect unconditionally; the mode switch hides while it does. A
+legacy redirect target takes text only and refuses a draft with images with
+`Images stay here: remove them to send elsewhere`. Only
 the shown conversation's composer takes typing shortcuts (Escape, Shift+Tab); a scoped one does not.
 `switchConversation(id, { replace: true })` takes the current history entry instead of adding one, as a redirect does.

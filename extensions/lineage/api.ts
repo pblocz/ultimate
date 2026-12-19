@@ -16,6 +16,8 @@ import type { BranchInput, forkBranch, startBranch } from './server.ts'
 export type BranchMode = ({ isolated: true } | { isolated: false; reason?: string }) & {
   folder?: string
 }
+/** One image block stored in a branch task or message. */
+export type BranchImage = { data: string; mimeType: string }
 
 /**
  * A branch's source and prompt, written in its forking commit; absent on conversations made otherwise. `mode` is where
@@ -60,6 +62,8 @@ export type BranchStart = {
   from: number
   /** What the branch should do: its prompt, its intent, and the fallback for its title. */
   text: string
+  /** The prompt's images, resolved from an action call's staged references; stored with the prompt. */
+  images?: BranchImage[]
   /** One short line naming the branch until its summary renames it; without it, the prompt's first 80 characters. */
   title?: string
   /** A model family the coordinator runs on instead of its own. */

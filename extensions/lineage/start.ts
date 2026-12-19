@@ -8,7 +8,7 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import { definitionFamily } from '@ultimate/lib/agents.ts'
 import { MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { LineageApi } from './api.ts'
-import { branchFolders, coordinatorOf, givenSettings } from './branch.ts'
+import { branchFolders, coordinatorOf, givenSettings, promptContent } from './branch.ts'
 import { BranchDefaultsAction, BranchFoldersAction, StartBranchAction } from './refs.ts'
 import type { BranchChoices } from './refs.ts'
 import type { Settings } from './settings.ts'
@@ -62,7 +62,7 @@ export const actions = {
       return { family: null, error: failure instanceof Error ? failure.message : String(failure) }
     }
   }),
-  startBranch: implementAction(StartBranchAction, async (args, { host }) => {
+  startBranch: implementAction(StartBranchAction, async (args, { host, images }) => {
     const given = args && typeof args === 'object' && !Array.isArray(args) ? args : {}
     const text = typeof given.text === 'string' ? given.text.trim() : ''
     if (!text) throw new Error('Write what the branch should do')
@@ -85,6 +85,7 @@ export const actions = {
       {
         from: starter ?? ROOT_CONVERSATION_ID,
         text,
+        ...(images?.length ? { images } : {}),
         ...(starter === undefined ? {} : { starter }),
         ...(title ? { title } : {}),
         ...(path == null ? {} : { path }),
@@ -97,7 +98,7 @@ export const actions = {
     // Admit that input now, under the request id its delivery uses, so the branch opens with it first.
     try {
       await (await host.harness().conversation(id, context))!.submit(
-        { type: 'input', content: text, requestId: 'lineage:prompt' },
+        { type: 'input', content: promptContent(text, images), requestId: 'lineage:prompt' },
         context,
       )
     } catch (failure) {

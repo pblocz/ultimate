@@ -1,7 +1,8 @@
 /**
- * The New mode of a conversation's composer: Send clears the conversation and starts a fresh one. With text, the
- * fresh conversation opens with that text as its first message; with an empty draft it opens empty in Normal. It shows
- * where Clear conversation applies and shares that rule with the Clear conversation command.
+ * The New mode of a conversation's composer: Send clears the conversation and starts a fresh one. With text or
+ * images, the fresh conversation opens with them as its first message, submitting empty text for an image-only
+ * draft; with an empty draft it opens empty in Normal. It shows where Clear conversation applies and shares that rule
+ * with the Clear conversation command.
  */
 import { PlusIcon } from 'lucide-react'
 import { api, getState, useConversations, useStore, useUltimate } from '@/sdk'
@@ -75,13 +76,14 @@ export function useNewMode({
     placeholder: 'Write a first message, or press ↵ to start empty…',
     hint: 'starts a new conversation',
     emptySend: { label: 'Start a new conversation', icon: PlusIcon },
-    send: async (text) => {
+    send: async (text, images) => {
       const fresh = await api.action(
         ClearConversationAction,
         { id: conversation },
         { conversationId: conversation },
       )
-      if (text) await api.submit(text, undefined, fresh)
+      if (images.length) await api.submit(text, undefined, fresh, images)
+      else if (text) await api.submit(text, undefined, fresh)
       // Open it unless the user went to another conversation while it cleared.
       const state = getState()
       if ((state.view?.conversation.id ?? state.requested) === conversation)
