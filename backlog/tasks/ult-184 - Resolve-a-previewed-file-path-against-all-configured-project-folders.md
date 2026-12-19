@@ -1,10 +1,10 @@
 ---
 id: ULT-184
 title: Resolve a previewed file path against all configured project folders
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-19T23:53:44Z'
+updated_date: '2026-12-19T23:54:18Z'
 labels: []
 milestone: m-6
 dependencies: []
