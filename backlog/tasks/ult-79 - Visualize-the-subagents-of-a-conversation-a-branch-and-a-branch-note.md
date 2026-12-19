@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: In progress
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:28:36Z'
+updated_date: '2026-12-19T13:40:01Z'
 labels:
   - ui
   - lineage
@@ -307,4 +307,21 @@ Refinement review for Draft 4 (independent, refinement-review): no blocker and n
 - The hidden state key was unnamed: fixed; the default-open fold uses a separate UI state key under `ext.conversations.*` for hidden chat ids; criterion 4 requires the subagents README to name it; a non-goal keeps the ordinary and pinned fold states separate.
 - The count and depth of the open list were open: fixed; the pinned open list shows all descendants, and `N` is the number of lines the trigger hides; criterion 3 seeds two children and one grandchild and asserts `Sub-agents · 3` and all three rows.
 Earlier reviews (Draft 1 and the amended pinned draft) also found no blocker and no finding for the user; their minor findings were closed in Draft 2 and the pinned amendment before Draft 4. The full criteria and review reports remain in the Draft 4 note.
+
+Implementation evidence, commit dd1d2433c (branch ultimate/2d418b-319979).
+
+Acceptance criteria:
+1. Ordinary chat row fold. Test: extensions/sidebar/test/web/composed.test.ts "shows the subagents of an ordinary chat row as a closed fold, and none for a chat without subagents". It renders the sidebar slot directly before any fold opens, with unpinned chat 50 that has child 51 and chat 60 without children. It asserts aria-label="Sub-agents of conversation 50" and Sub-agents · 1, child 51 absent in the first render, no fold for chat 60, and child 51 present after opening the fold of chat 50. Base revision cfcb1c19a: failed (fold for conversation 50 missing, expected -1 to be greater than -1). After the change: passed.
+2. Pinned chat row shows its subagents open with a fold trigger. Test: extensions/sidebar/test/web/composed.test.ts "shows the subagents of a pinned chat open in the pinned group, with a fold trigger that hides the lines". It renders the sidebar slot directly with pinned chats 22 (children 61 and 62) and 23 (no children). It asserts inside data-sidebar-pinned: the trigger aria-label="Sub-agents of conversation 22" and Sub-agents · 2 after the pinned row of 22, both children's data-child-conversation one-line rows (mx-2 flex h-6, └ glyph) between row 22 and row 23, and no fold or child rows for chat 23. Base revision cfcb1c19a: failed (trigger for conversation 22 missing). After the change: passed.
+3. Default-open fold mode. Test: extensions/subagents/test/web/fold.test.ts "starts a default-open fold open with every descendant, hides its lines when closed, and shows them again". It renders SubagentFold with defaultOpen for chat 1 (children 2 and 3, grandchild 4, plus non-subagent conversation 5 with parent 1 and no ownerTaskId), with no stored hidden state. It asserts the trigger reads Sub-agents · 3, rows 2, 3 and 4 show in the first render with depth padding, and conversation 5 is not listed. After closing, state.hidden is [1], the rows disappear, and a render with that saved state keeps them hidden; after opening, state.hidden is [] and the rows return; hiding chat 1 with chat 9 already hidden keeps [9, 1] and returns to [9]. Base revision cfcb1c19a: failed (expected Sub-agents · 3, received Sub-agents · 2). After the change: passed.
+4. READMEs. Observed in extensions/sidebar/README.md "Ordinary conversations": the row renders the subagents fold closed by default, owned by subagents, and the sentence that the row does not list the chat's subagents is gone. Observed in "Pinned chats": the pinned row shows its subagents open with the subagents one-line child rows under a Sub-agents · N fold trigger that hides them. Observed in extensions/subagents/README.md "Sidebar and points": the default-open mode starts open with one-line rows for every descendant, N is the number of one-line child rows it hides including descendants, and hidden chats are stored in ext.conversations.subagentsHidden.
+5. Code review: pending.
+
+Checks:
+- pnpm test --run extensions/subagents extensions/sidebar: 25 files, 174 tests passed.
+- pnpm exec vp check --no-fmt (changed ts/tsx files): found no warnings, lint errors, or type errors.
+- pnpm exec vp lint (changed ts/tsx files): 0 warnings, 0 errors.
+- Mutation run (recorded in commit dd1d2433c): 47 killed, 0 timeout, 1 survived (equivalent: rows.tsx:298:64 initial ["Stryker was here"] on ext.conversations.subagentsHidden; applied by hand, fold.test.ts and composed.test.ts passed with 10 tests).
+
+Drift: none from the approved Files list or behavior.
 <!-- SECTION:NOTES:END -->
