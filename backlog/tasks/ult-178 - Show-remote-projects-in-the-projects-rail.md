@@ -4,7 +4,7 @@ title: Show remote projects in the projects rail
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T18:10:11Z'
+updated_date: '2026-12-19T18:15:47Z'
 labels:
   - ui
 dependencies: []
@@ -332,4 +332,12 @@ Review round 1 (reviewer #331277, range 0b490f4..e7cf0f635): NEEDS CHANGES with 
 2. P2 a refused response can appear online (server.ts remoteStatus). Fixed in commit e45d9da39: `if (!response.ok) return undefined` before reading the body. Failing run without it: server.test.ts one failed, 11 passed (the 403 response with `{ result: { busy: 3, questions: { count: 1 } } }` showed the refused row as busy 3, waiting 1 instead of offline). Passing run after: 50 passed. Mutation rerun on the changed ranges: 106 mutants, 105 killed, 1 equivalent survivor (the hand-checked resource key), 0 timeout, 0 no coverage, 0 errors.
 
 3. P2 screenshot evidence missing the picker and a remote waiting row. Fixed: the rig now also has remote `review` (`http://127.0.0.1:4983`, stub status answers `{ busy: 0, questions: { count: 2 } }`), and screenshots were retaken at commit e7cf0f635 (plus the e45d9da39 behavior): the open rail, collapsed rail and 390 px phone Projects column show the remote waiting row with amber ring and count 2, the working remote glow with count, and the offline remote dashed swatch and `offline · 127.0.0.1:4982` prefix; a desktop picker screenshot shows the mixed list with remote addresses in place of `:port` and `offline · ` before the offline address. Assets: ![open rail](../assets/ULT-178/rail-open.png), ![collapsed rail](../assets/ULT-178/rail-collapsed.png), ![picker](../assets/ULT-178/picker.png), ![phone Projects column](../assets/ULT-178/phone-column.png).
+
+Review follow-up round 1 (reviewer #331277, range e7cf0f635..e45d9da39, whole range 0b490f4..e45d9da39): NEEDS CHANGES with finding 1 still open, finding 2 fixed, finding 3 partly fixed.
+
+Finding 1 (P2 slow remote delays local rows): user decision (message 3239, answer 1a): keep the single list answer with a 1.5 s limit. The list reads all local and remote status concurrently and waits at most 1.5 s for each remote; a failed or timed-out remote is returned offline in the same answer, and the local rows are kept. The approved plan and criteria 1, 4 and 5 stay as they are.
+
+Finding 2 (P2 refused response can appear online): fixed in e45d9da39 as recorded above.
+
+Finding 3 (P2 screenshot evidence): fixed. The 5-row phone Projects column scrolls four rows at 176 px, so the top `phone-column.png` stops before the offline row. Added `phone-column-offline.png` taken at 390x844 with the rows scrolled by 44 px, showing `workspace 1 for you · :4796`, `assist 127.0.0.1:4981`, `review 2 for you · 127.0.0.1:4983` and `metrics offline · 127.0.0.1:4982` with the dashed swatch. The top image shows the current `my-app` row, the waiting ring and count and the working glow; the scrolled image shows the remote waiting row and the offline row. Assets: ![phone Projects column top](../assets/ULT-178/phone-column.png), ![phone Projects column offline row](../assets/ULT-178/phone-column-offline.png).
 <!-- SECTION:NOTES:END -->
