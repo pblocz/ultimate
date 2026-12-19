@@ -132,7 +132,7 @@ In the template's criteria line, replace the placeholder with the check that thi
 
 ### 6. Run one review
 
-Skip the independent review for a small change: one module, and the behavior is clear from the discussion. State why in the review report. Do the final criteria check and the documentation check even if you skip the independent review.
+Skip the independent review only when the task changes no code and no test, for example a change to documentation, a skill text or a setting value only. Every task that changes code or a test runs the independent review. State why in the review report. Do the final criteria check and the documentation check even if you skip the independent review.
 
 Otherwise, start the `refinement-review` subagent with `isolate: 'none'`, the draft, the task ID and the paths. In the brief, ask three questions: would each check tell the approved behavior apart from its absence, can the branch obtain the evidence before submission, and is each test a fast test at the smallest boundary that can prove it? Ask the reviewer to flag any criterion that requires or includes a post-landing check, and each documentation gap. Sort each finding:
 
