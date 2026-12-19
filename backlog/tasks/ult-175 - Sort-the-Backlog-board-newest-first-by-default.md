@@ -4,7 +4,7 @@ title: Sort the Backlog board newest first by default
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:00:15Z'
-updated_date: '2026-12-19T16:34:07Z'
+updated_date: '2026-12-19T16:35:10Z'
 labels:
   - ui
   - ledger
@@ -235,4 +235,12 @@ Acceptance criteria:
 9. Met. Built board screenshots from `BACKLOG_SHOTS=/tmp/ult-175-shots pnpm test:e2e extensions/backlog/test/e2e/board-layout.test.ts` attached as ../assets/ULT-175/built-board-desktop.png (1280 px) and ../assets/ULT-175/built-board-phone.png (390 px). Compared with board-sort-desktop.png and board-sort-phone.png: at 1280 px the Sort tasks select sits after the milestone choice and before the task count in the filter row; at 390 px it wraps beside the milestone choice, with the count on the next line. Passed at b4f8f2f.
 10. Met. extensions/backlog/README.md board section has a Sort bullet: place of Sort tasks after the milestone choice and before the task count, Newest first on first open, order by last change date with creation date for a task without one, Oldest first reversal, stable ledger order for equal dates. Kept state names the sort choice staying after the surface closes. Reading from an agent says a board task carries its creation date and its last change date, or null for a task that never changed.
 11. Pending review.
+
+Review, #325819, range 90075af4602c15417e109c8765d5e4fb7f7d9a96..b4f8f2f4bb0b87c4ebedf1fc8d9b29d7d80f9610: APPROVED
+- [P3] Criterion 9 screenshot evidence, task notes: fixed: the task notes name the attached screenshots ../assets/ULT-175/built-board-desktop.png and ../assets/ULT-175/built-board-phone.png, and record the comparison with board-sort-desktop.png and board-sort-phone.png.
+- [P3] Criterion 11 Review section missing, task notes: fixed: this Review section records the verdict for tip b4f8f2f.
+- [P3] Unparsable date would make Date.parse return NaN, extensions/backlog/web.tsx:367: no change: the ledger list prints ISO 8601 dates, so an unparsable date does not occur; a fallback for it would be speculative.
+Decisions: none
+
+Criterion 11: Met. Review #325819 covers tip b4f8f2f4bb0b87c4ebedf1fc8d9b29d7d80f9610 and is APPROVED. It found no P0 to P2 findings. The three P3 findings have their dispositions above.
 <!-- SECTION:NOTES:END -->
