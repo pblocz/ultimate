@@ -73,9 +73,7 @@ function remoteUrl(value: unknown) {
  * its value, once while the server runs; valid entries remain.
  */
 async function remoteEntries(host: ExtensionHost): Promise<RemoteEntry[]> {
-  const settings = await readSettings(userSettingsPath(host.userHome)).catch(
-    (): JsonObject => ({}),
-  )
+  const settings = await readSettings(userSettingsPath(host.userHome)).catch((): JsonObject => ({}))
   const raw = settings.remoteProjects
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return []
   const reported = host.resource('projects.remoteProjects', () => new Set<string>())

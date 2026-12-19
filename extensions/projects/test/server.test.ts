@@ -223,7 +223,13 @@ it('adds only valid user remoteProjects entries, reports each invalid entry once
     },
   })
   const rows = () => list(host, signal, { fetch })
-  const localRow = { name: 'here', url: 'http://127.0.0.1:4747', current: true, busy: 1, waiting: 0 }
+  const localRow = {
+    name: 'here',
+    url: 'http://127.0.0.1:4747',
+    current: true,
+    busy: 1,
+    waiting: 0,
+  }
   // Missing settings file, unparseable file, and a remoteProjects value that is not an object add no row.
   expect(await rows()).toEqual([localRow])
   await mkdir(join(userHome, '.ultimate'), { recursive: true })
@@ -360,7 +366,13 @@ it('lists a remote whose status read fails as offline, keeps the local rows, and
   const host = fakeHost([here], { userHome })
   const expected = [
     { name: 'here', url: 'http://127.0.0.1:4747', current: true, busy: 1, waiting: 0 },
-    { name: 'hangs', url: 'https://hangs.tailnet:8443', current: false, remote: true, offline: true },
+    {
+      name: 'hangs',
+      url: 'https://hangs.tailnet:8443',
+      current: false,
+      remote: true,
+      offline: true,
+    },
     {
       name: 'refused',
       url: 'https://refused.tailnet:8443',
@@ -378,7 +390,9 @@ it('lists a remote whose status read fails as offline, keeps the local rows, and
     'https://refused.tailnet:8443',
     'https://junk.tailnet:8443',
   ])
-    expect(asked.filter((url) => url === `${origin}/api/extensions/status/actions/status`)).toHaveLength(2)
+    expect(
+      asked.filter((url) => url === `${origin}/api/extensions/status/actions/status`),
+    ).toHaveLength(2)
 })
 
 it('shares the pin between the instances on one machine, and refuses a pin that is not a boolean', async () => {
