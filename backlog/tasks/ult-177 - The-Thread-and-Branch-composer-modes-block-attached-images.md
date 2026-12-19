@@ -4,7 +4,7 @@ title: The Thread and Branch composer modes block attached images
 status: To refine
 assignee: []
 created_date: '2026-12-19T16:02:11Z'
-updated_date: '2026-12-19T16:20:04Z'
+updated_date: '2026-12-19T16:50:50Z'
 labels:
   - ui
   - threads
@@ -37,4 +37,6 @@ Cause: in `web/src/app/composer.tsx`, `send()` checks `if (target && images.leng
 Refinement in progress, #322893. Decision (user, message 3163): Change the composer mode rule so attached images go along with a mode send. The user said: "Change the rule: images go along" and "The rule does not make sense, already agent can use branch tool and start a branch with images". Thread and Branch carry the draft's attached images with the new conversation's first message. `docs/extensions/renderers.md` and the `ComposerMode` contract change from "Inline images never go along" to an opt-in, as `files` already is a flag on the mode.
 
 Refinement in progress, #322893. Decision (user, message 3174): New mode also carries attached images into the fresh conversation's first message, after it clears the current conversation. The user asked: "Why would we not just enable to all? Is there any reason to keep the exception?" No reason to keep a per-mode exception exists: all three offered modes (New, Thread, Branch) carry images, so the `ComposerMode` contract always gives `send` the draft's images as a second argument, with no per-mode opt-in flag. The only target that stays text-only is a legacy `ComposerRedirect` (`ComposerTarget`), which takes `send(text)` and has no user in the repository today; draft fix [agent, not a user decision]: its refusal of images stays as a non-goal.
+
+Refinement in progress, #322893. Decision (user, message 3188): A Thread or Branch send uploads each attached image first and passes references, as Normal does, so all modes carry up to 20 images. The composer uploads each attached image in its own request once (reusing the staged reference on a retry, as Normal does) and gives the chosen mode's send the returned references. New submits the references to the fresh conversation. The Thread and Branch actions receive the references; the web action route resolves them with the existing staged upload store and consumes them on success (keeping them on failure), as the submit route does. This replaces the earlier draft approach of base64 image bytes in the action arguments. The action request and action context gain the image references.
 <!-- SECTION:NOTES:END -->
