@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: To refine
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-18T13:12:41Z'
+updated_date: '2026-12-19T20:10:20Z'
 labels:
   - extension
 dependencies: []
@@ -40,4 +40,10 @@ Items the user chose in #293265:
 Refinement in progress, #294702.
 
 The user confirmed the playback of the scope: the manager watches each local package folder and its `package.json`; a folder added or removed, or a change to `package.json`, runs discovery again, without reading `node_modules/`; a duplicate extension name in packages of one scope keeps the later folder as the winner and adds a notice naming both folders; `docs/extensions/places.md` documents package grouping outside `~/.ultimate/extensions/`; one flat folder scan in `lib/` serves the manager and the tools.
+
+Refinement in progress, #294702.
+
+Decision (user): package folder discovery ignores folders inside `node_modules/`. The documentation still shows the package grouping. Reason: a pattern such as `./*/*` at the package root matched `node_modules/<dependency>` on a package with dependencies.
+
+Choice that keeps tested behavior: the ignore applies to pattern matches. An exact path entry can still name a folder inside `node_modules/`, as the template package in `docs/extensions/places.md#packages` and its e2e test rely on (`node_modules/ext-one/extensions/one`).
 <!-- SECTION:NOTES:END -->
