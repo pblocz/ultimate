@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: To refine
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:02:51Z'
+updated_date: '2026-12-19T13:12:09Z'
 labels:
   - ui
   - lineage
@@ -165,4 +165,6 @@ The three review questions, answered by the review and confirmed here:
 Final criteria check: each criterion names its evidence; criteria 1 and 2 are fast tests that fail before and pass after; criterion 3 is a document observation; criterion 4 is the standard review criterion. No criterion mixes evidence types or includes a post-landing check.
 
 Documentation check: the only lasting statement this change makes false is `extensions/sidebar/README.md` ("The row does not list the chat's subagents."). It is in Files and criterion 3; the behavioral change needs implementation, so no document lands from this refinement branch. No follow-up task.
+
+Refinement in progress, #313796. User decision (message 3118): the pinned chat row at the top shows its subagents open as a branch row does, not folded. In the ordinary chat list at the bottom, the chat row keeps the fold closed by default. This changes Draft 2 criterion 2 and the Outcome: the ordinary chat row uses the closed folded list; the pinned chat row uses the always-open one-line child rows that an In flight branch row shows. The scope stays sidebar rows only.
 <!-- SECTION:NOTES:END -->
