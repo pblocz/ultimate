@@ -4,6 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: To refine
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
+updated_date: '2026-12-19T12:32:00Z'
 labels:
   - ui
   - lineage
@@ -30,3 +31,9 @@ Today a child conversation shows only where the call that made it sits in the tr
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #313796. User answer (message 3065): ordinary chats run subagents but show none, so they are confusing. Recorded as a user decision: an ordinary chat row shows its subagents. The user did not yet decide the note cards ("branch note") part of the task.
+<!-- SECTION:NOTES:END -->
