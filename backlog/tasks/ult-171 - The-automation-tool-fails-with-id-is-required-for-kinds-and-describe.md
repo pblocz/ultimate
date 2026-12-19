@@ -1,10 +1,10 @@
 ---
 id: ULT-171
 title: The automation tool fails with "id is required" for kinds and describe
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T11:48:52Z'
-updated_date: '2026-12-19T12:57:18Z'
+updated_date: '2026-12-19T13:02:35Z'
 labels:
   - automations
 milestone: m-7
@@ -30,12 +30,12 @@ Facts found, not decisions:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The `automation` tool with `operation: 'kinds'` and no `id` returns the registered kinds, the same result as the `automations.kinds` action. Check: one fast test in `extensions/automations/`: call the tool's registered `execute` from the fixture's extension with a tool api over the real harness and `{ operation: 'kinds' }`; the call succeeds, its output parses to the result of the `automations.kinds` action, and it names the `schedule` trigger.
-- [ ] #2 The `automation` tool with `operation: 'describe'`, a trigger and no `id` returns the trigger's description and its next three fire times, the same result as the `automations.describe` action. Check: one fast test in `extensions/automations/`: with the fixture's frozen clock, call the tool's registered `execute` with `{ operation: 'describe', trigger: { kind: 'schedule', every: '1h' } }`; the call succeeds, its output matches the result of the `automations.describe` action for the same trigger, and the three next times are the clock plus 1h, 2h and 3h.
-- [ ] #3 A `describe` preview through the tool does not run a trigger's optional `verify` check. Check: one fast test in `extensions/automations/`: register a trigger whose `verify` throws; call the tool with `operation: 'describe'` for that trigger; the call succeeds and returns the description and next times.
-- [ ] #4 A `kinds` or `describe` call through the tool leaves the automation ledger and the task's receipts unchanged. Check: one fast test in `extensions/automations/`: call the tool through a tool api over the real harness that records commits; after a `kinds` call and a `describe` call, the api made no commit and the `Automations` snapshot is unchanged.
-- [ ] #5 An operation that takes an `id` still fails with `id is required` when the call has none. Check: one fast regression test in `extensions/automations/`: call the tool with `{ operation: 'pause' }` and no `id`; it fails with `id is required`. The same test passes on the base revision.
-- [ ] #6 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The `automation` tool with `operation: 'kinds'` and no `id` returns the registered kinds, the same result as the `automations.kinds` action. Check: one fast test in `extensions/automations/`: call the tool's registered `execute` from the fixture's extension with a tool api over the real harness and `{ operation: 'kinds' }`; the call succeeds, its output parses to the result of the `automations.kinds` action, and it names the `schedule` trigger.
+- [x] #2 The `automation` tool with `operation: 'describe'`, a trigger and no `id` returns the trigger's description and its next three fire times, the same result as the `automations.describe` action. Check: one fast test in `extensions/automations/`: with the fixture's frozen clock, call the tool's registered `execute` with `{ operation: 'describe', trigger: { kind: 'schedule', every: '1h' } }`; the call succeeds, its output matches the result of the `automations.describe` action for the same trigger, and the three next times are the clock plus 1h, 2h and 3h.
+- [x] #3 A `describe` preview through the tool does not run a trigger's optional `verify` check. Check: one fast test in `extensions/automations/`: register a trigger whose `verify` throws; call the tool with `operation: 'describe'` for that trigger; the call succeeds and returns the description and next times.
+- [x] #4 A `kinds` or `describe` call through the tool leaves the automation ledger and the task's receipts unchanged. Check: one fast test in `extensions/automations/`: call the tool through a tool api over the real harness that records commits; after a `kinds` call and a `describe` call, the api made no commit and the `Automations` snapshot is unchanged.
+- [x] #5 An operation that takes an `id` still fails with `id is required` when the call has none. Check: one fast regression test in `extensions/automations/`: call the tool with `{ operation: 'pause' }` and no `id`; it fails with `id is required`. The same test passes on the base revision.
+- [x] #6 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -316,3 +316,11 @@ Landing audit #318725 checked ffb3588: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as a0bb6cac689293d58acf43748a25391507299e71 on ulti-agent-main (#24069), 3 commits.
+
+The automation tool now accepts the read operations kinds and describe without an id, through one shared read path in the engine that the extension actions and the tool both call. A read opens no transaction, writes no receipt, runs no trigger verify check and keeps the result memo. The task notes show the new fast tests in extensions/automations/test/tool.test.ts failed on the base revision and passed on the tip, the mutation run killed all 10 mutants, and the recorded review covers the submitted tip with no P0 to P2 findings. The branch has not landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
