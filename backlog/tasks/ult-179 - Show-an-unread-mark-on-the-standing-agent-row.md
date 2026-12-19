@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T19:45:52Z'
+updated_date: '2026-12-19T19:47:50Z'
 labels:
   - ui
   - sidebar
@@ -375,6 +375,8 @@ Phone 390x844, dark theme (sidebar drawer open):
 Phone 390x844, light theme (sidebar drawer open):
 
 ![Built standing rows at 390x844, light theme: ULTIMATE and Triage idle with solid amber corner dot](../assets/ULT-179/unseen-light-phone.png)
+
+Review follow-up, #334334, range 2b8a0b3cfd5cfe156c9d7e553ad15a08bb2a31ce..e1dd742add2f03cea97b68f7eb85c09f10fb98ce: APPROVED. Whole range covered b68f105f33c90e9018542c4aa32404cea104a00a..e1dd742add2f03cea97b68f7eb85c09f10fb98ce. This tip is the round-4 approved code formatted with vp fmt on the six files reported by the lander's check; the only diff is formatting (no behavior change). Earlier findings remain fixed; no new findings, decisions or files outside approved areas. Final checks at e1dd742ad: 46 files / 195 tests passed, `pnpm exec vp check --no-fmt extensions/conversations extensions/sidebar extensions/subagents` 101 files clean, mutation 149 killed / 0 timeout / 0 no coverage / 1 equivalent survivor (`seen.tsx:28:10`, applied by hand, 8 seen tests passed) / 4 ignored static.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
