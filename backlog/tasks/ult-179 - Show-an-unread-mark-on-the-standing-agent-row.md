@@ -1,10 +1,10 @@
 ---
 id: ULT-179
 title: Show an unread mark on the standing agent row
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T19:48:21Z'
+updated_date: '2026-12-19T19:53:31Z'
 labels:
   - ui
   - sidebar
@@ -27,14 +27,14 @@ The check the user asked for: the upstream repository has the same gap. Upstream
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A standing row in the sidebar header (@ultimate and the other standing agents) whose conversation is not working or waiting, is off show, and has a latest answer newer than its seen record shows the solid amber corner dot on the agent tile with the `New answer` label, and its state word stays `idle`. Check: one fast test in `extensions/subagents/test/web/` over the shared standing row: with the conversation idle, off show, and an answer newer than the recorded seen time, the row shows the unseen presence; one fast test over the standing agents group renders a standing agent with that state and asserts the unseen presence and the `idle` word.
-- [ ] #2 The unseen presence draws a solid amber dot of the same size and place as the presence dot, with the `New answer` label for assistive technology. Check: one fast test in `extensions/conversations/test/web/`: the agent tile with the unseen presence has the amber corner dot at the presence dot's size and place, and the `New answer` label.
-- [ ] #3 The mark shows only for an unseen answer off show. A row on show, a row whose latest answer is already seen, a row with no seen record, a `working` row, and a `waits on you` row keep their present dot and word. Check: fast tests of the moved rule in `extensions/conversations/test/web/` for seen, on-show, busy, and never-seen cases, and fast tests in `extensions/subagents/test/web/`: a shown row, a seen row, and a never-seen row keep `idle`, a working row keeps `working`, and a `waits on you` row keeps `waiting` with no `New answer` label.
-- [ ] #4 Seen times keep their rules: while the shown top-level conversation is busy and the Agent surface is shown, its first seen time is seeded; once it is idle, its latest answer is recorded as seen; a child conversation and an answer already recorded write nothing; and the conversations web facet registers the recording overlay in the overlay slot. Check: one fast test in `extensions/conversations/test/web/` over the recording overlay: a busy shown top-level conversation with the Agent surface shown seeds the first seen time, an idle one records its latest answer, and a child or an already seen answer writes nothing; one fast test in `extensions/conversations/test/web/` that the conversations web facet registers the recording overlay in the `overlay` slot.
-- [ ] #5 The unseen mark of ordinary chat rows, pinned chats, and branch rows does not change, and neither do their state words or dots. Check: the existing fast tests for ordinary rows and branch rows, which assert the `New answer` mark, pass unchanged on the base revision and after the change; one fast test for a pinned row with an unseen answer asserts the amber dot and the `idle` word, and passes on the base revision and after the change.
-- [ ] #6 The built standing rows match the approved mock: a solid amber dot in the corner of the agent tile, the same size and place as the presence dot, with the state word `idle` unchanged. Check: a screenshot of the standing rows booted from the branch at desktop width and 390 px, in the dark and light theme, compared with `../assets/ULT-179/unseen-corner-dot.png`.
-- [ ] #7 The documentation records the new owner of the seen record and the unseen rule, and the mark on the standing rows. Check: read `docs/architecture/core-and-extensions.md`, `extensions/conversations/README.md`, `extensions/sidebar/README.md`, and `extensions/subagents/README.md`: the design document holds the approved sentence after the sentence that lists what `conversations` owns; `conversations` describes the seen record, its recording overlay, and the unseen rule; `sidebar` no longer claims to record seen times; and `subagents` describes the amber unseen corner dot on the standing rows.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A standing row in the sidebar header (@ultimate and the other standing agents) whose conversation is not working or waiting, is off show, and has a latest answer newer than its seen record shows the solid amber corner dot on the agent tile with the `New answer` label, and its state word stays `idle`. Check: one fast test in `extensions/subagents/test/web/` over the shared standing row: with the conversation idle, off show, and an answer newer than the recorded seen time, the row shows the unseen presence; one fast test over the standing agents group renders a standing agent with that state and asserts the unseen presence and the `idle` word.
+- [x] #2 The unseen presence draws a solid amber dot of the same size and place as the presence dot, with the `New answer` label for assistive technology. Check: one fast test in `extensions/conversations/test/web/`: the agent tile with the unseen presence has the amber corner dot at the presence dot's size and place, and the `New answer` label.
+- [x] #3 The mark shows only for an unseen answer off show. A row on show, a row whose latest answer is already seen, a row with no seen record, a `working` row, and a `waits on you` row keep their present dot and word. Check: fast tests of the moved rule in `extensions/conversations/test/web/` for seen, on-show, busy, and never-seen cases, and fast tests in `extensions/subagents/test/web/`: a shown row, a seen row, and a never-seen row keep `idle`, a working row keeps `working`, and a `waits on you` row keeps `waiting` with no `New answer` label.
+- [x] #4 Seen times keep their rules: while the shown top-level conversation is busy and the Agent surface is shown, its first seen time is seeded; once it is idle, its latest answer is recorded as seen; a child conversation and an answer already recorded write nothing; and the conversations web facet registers the recording overlay in the overlay slot. Check: one fast test in `extensions/conversations/test/web/` over the recording overlay: a busy shown top-level conversation with the Agent surface shown seeds the first seen time, an idle one records its latest answer, and a child or an already seen answer writes nothing; one fast test in `extensions/conversations/test/web/` that the conversations web facet registers the recording overlay in the `overlay` slot.
+- [x] #5 The unseen mark of ordinary chat rows, pinned chats, and branch rows does not change, and neither do their state words or dots. Check: the existing fast tests for ordinary rows and branch rows, which assert the `New answer` mark, pass unchanged on the base revision and after the change; one fast test for a pinned row with an unseen answer asserts the amber dot and the `idle` word, and passes on the base revision and after the change.
+- [x] #6 The built standing rows match the approved mock: a solid amber dot in the corner of the agent tile, the same size and place as the presence dot, with the state word `idle` unchanged. Check: a screenshot of the standing rows booted from the branch at desktop width and 390 px, in the dark and light theme, compared with `../assets/ULT-179/unseen-corner-dot.png`.
+- [x] #7 The documentation records the new owner of the seen record and the unseen rule, and the mark on the standing rows. Check: read `docs/architecture/core-and-extensions.md`, `extensions/conversations/README.md`, `extensions/sidebar/README.md`, and `extensions/subagents/README.md`: the design document holds the approved sentence after the sentence that lists what `conversations` owns; `conversations` describes the seen record, its recording overlay, and the unseen rule; `sidebar` no longer claims to record seen times; and `subagents` describes the amber unseen corner dot on the standing rows.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -416,3 +416,11 @@ Landing audit #334998 checked e1dd742: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 2f5febc0e4ebbb201694bb14a3e692baa374ab7f on ulti-agent-main (#24069), 2 commits.
+
+The change moves the seen record, the unseen rule, the busy-time seed and the Seen recording overlay to `conversations`, and the shared standing row shows an idle off-show conversation's unseen answer as a solid amber corner dot with the `New answer` label while the state word stays `idle`. The fast tests prove criteria 1 to 5, the four documents prove criterion 7, the notes hold the built-row screenshots beside the approved mock for criterion 6, and the recorded review covers the formatted tip for criterion 8. The submitted tip differs from the reviewed code only in formatting.
+<!-- SECTION:FINAL_SUMMARY:END -->
