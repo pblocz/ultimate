@@ -21,7 +21,9 @@ vi.mock('@/sdk', async () => ({
     children(point?.id === 'conversations.phase' ? { word: 'writing', waiting: false } : undefined),
   AllProvided: ({ children }: { children: (values: readonly unknown[]) => ReactNode }) =>
     children([]),
-  useUiState: () => [state.pins, () => {}],
+  ParkedRuns: { point: 'ultimate.parked' },
+  useConversations: () => chats,
+  useUiState: (key: string) => [key === 'ext.conversations.pinned' ? state.pins : [], () => {}],
   useUltimate: () => ({ showSurface: () => {}, switchConversation: () => {} }),
 }))
 const chats = [

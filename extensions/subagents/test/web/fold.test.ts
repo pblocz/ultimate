@@ -1,6 +1,7 @@
 /**
  * The subagent fold of a conversation row: it shows the child count, unfolds the children, and draws a child's
- * isolated-checkout icon through the `subagents.child-isolated` provider.
+ * isolated-checkout icon through the `subagents.child-isolated` provider. Its default-open mode shows one-line rows for
+ * every descendant and records each chat the user hides.
  */
 import { createElement as h } from 'react'
 import type { ReactNode } from 'react'
@@ -13,6 +14,8 @@ const state = vi.hoisted(() => ({
   isolated: null as ReactNode,
   overview: {} as Record<number, Record<string, unknown>>,
   expanded: [] as number[],
+  hidden: [] as number[],
+  toggles: [] as ((open: boolean) => void)[],
 }))
 
 type Point = { point?: string }
@@ -36,8 +39,20 @@ vi.mock('@/sdk', async () => {
       children(point?.point === 'subagents.child-isolated' ? state.isolated : undefined),
     useConversations: () => state.conversations,
     useDocOf: () => undefined,
-    useUiState: (key: string, initial: unknown) =>
-      key === 'ext.conversations.expanded' ? [state.expanded, () => {}] : [initial, () => {}],
+    useUiState: (key: string, initial: unknown) => {
+      const current =
+        key === 'ext.conversations.expanded'
+          ? state.expanded
+          : key === 'ext.conversations.subagentsHidden'
+            ? state.hidden
+            : initial
+      const set = (next: unknown) => {
+        const value = typeof next === 'function' ? next(current) : next
+        if (key === 'ext.conversations.expanded') state.expanded = value as number[]
+        if (key === 'ext.conversations.subagentsHidden') state.hidden = value as number[]
+      }
+      return [current, set]
+    },
     useUltimate: () => ({
       switchConversation: () => {},
       showSurface: () => {},
@@ -46,9 +61,24 @@ vi.mock('@/sdk', async () => {
 })
 vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
 vi.mock('@/components/ui/collapsible', () => ({
-  Collapsible: pass,
+  Collapsible: ({
+    children,
+    onOpenChange,
+    open,
+    ...props
+  }: {
+    children?: ReactNode
+    onOpenChange?: (open: boolean) => void
+    open?: boolean
+  } & Record<string, unknown>) => {
+    if (onOpenChange) state.toggles.push(onOpenChange)
+    return h('div', { ...props, 'data-open': String(Boolean(open)) }, children)
+  },
   CollapsibleContent: pass,
-  CollapsibleTrigger: pass,
+  CollapsibleTrigger: ({
+    children,
+    ...props
+  }: { children?: ReactNode } & Record<string, unknown>) => h('button', props, children),
 }))
 vi.mock('@/components/ui/dropdown-menu', () => ({
   DropdownMenu: pass,
@@ -91,6 +121,8 @@ beforeEach(() => {
   state.isolated = null
   state.overview = {}
   state.expanded = [1]
+  state.hidden = []
+  state.toggles = []
 })
 
 it('shows the fold for a conversation with one child and draws the checkout icon only with its provider', () => {
@@ -107,4 +139,79 @@ it('shows the fold for a conversation with one child and draws the checkout icon
   expect(withProvider).toContain('aria-label="Isolated checkout"')
   // A conversation with no children draws no fold.
   expect(renderToStaticMarkup(h(SubagentFold, { conversation: 2 }))).toBe('')
+})
+
+it('starts a default-open fold open with every descendant, hides its lines when closed, and shows them again', () => {
+  state.conversations = [
+    { id: 1, label: 'chat', title: 'Parent', busy: false },
+    {
+      id: 2,
+      label: 'worker',
+      title: 'A child',
+      busy: false,
+      parentConversationId: 1,
+      ownerTaskId: 5,
+    },
+    {
+      id: 3,
+      label: 'worker',
+      title: 'Another child',
+      busy: false,
+      parentConversationId: 1,
+      ownerTaskId: 6,
+    },
+    {
+      id: 4,
+      label: 'scout',
+      title: 'A grandchild',
+      busy: false,
+      parentConversationId: 2,
+      ownerTaskId: 7,
+    },
+    // A conversation that names the chat as its parent but is not a subagent, such as a thread.
+    { id: 5, label: 'thread', title: 'Not a subagent', busy: false, parentConversationId: 1 },
+  ]
+  state.expanded = []
+  state.hidden = []
+  state.toggles = []
+  const first = renderToStaticMarkup(h(SubagentFold, { conversation: 1, defaultOpen: true }))
+  const trigger = first.slice(
+    first.indexOf('aria-label="Sub-agents of conversation 1"'),
+    first.indexOf('</button>'),
+  )
+  expect(trigger).toContain('Sub-agents · 3')
+  expect(first).toContain('data-child-conversation="2"')
+  expect(first).toContain('data-child-conversation="3"')
+  expect(first).toContain('data-child-conversation="4"')
+  expect(first).not.toContain('data-child-conversation="5"')
+  expect(first).toContain('└')
+  expect(first).toContain('padding-left:20px')
+  expect(first).toContain('padding-left:32px')
+
+  // Closing the fold records the chat as hidden and the next render with that saved state keeps it hidden.
+  state.toggles.at(-1)!(false)
+  expect(state.hidden).toEqual([1])
+  state.toggles = []
+  const closed = renderToStaticMarkup(h(SubagentFold, { conversation: 1, defaultOpen: true }))
+  expect(closed).toContain('Sub-agents · 3')
+  expect(closed).not.toContain('data-child-conversation')
+
+  // Opening it again removes the chat from the hidden list and shows the lines.
+  state.toggles.at(-1)!(true)
+  expect(state.hidden).toEqual([])
+  const open = renderToStaticMarkup(h(SubagentFold, { conversation: 1, defaultOpen: true }))
+  expect(open).toContain('data-child-conversation="2"')
+  expect(open).toContain('data-child-conversation="3"')
+  expect(open).toContain('data-child-conversation="4"')
+
+  // Hiding this chat keeps the chats already hidden.
+  state.hidden = [9]
+  state.toggles = []
+  renderToStaticMarkup(h(SubagentFold, { conversation: 1, defaultOpen: true }))
+  state.toggles.at(-1)!(false)
+  expect(state.hidden).toEqual([9, 1])
+  state.toggles = []
+  renderToStaticMarkup(h(SubagentFold, { conversation: 1, defaultOpen: true }))
+  state.toggles.at(-1)!(true)
+  expect(state.hidden).toEqual([9])
 })

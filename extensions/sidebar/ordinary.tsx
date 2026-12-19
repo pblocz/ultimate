@@ -17,7 +17,7 @@ import {
 import type { ConversationSummary } from '@/sdk'
 import { useOverview } from '@ultimate/ext/conversations/ui.tsx'
 import { emptyMessages, MessagesDoc } from '@ultimate/ext/messages/ui.tsx'
-import { useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
+import { SubagentFold, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import {
   chatBusy,
   chats,
@@ -90,6 +90,7 @@ function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
         shown={conversation.id === shownId}
         unseen={isUnseen(conversation, seen, shownId)}
       />
+      <SubagentFold conversation={conversation.id} />
       <UnderRow id={conversation.id} />
     </div>
   )
