@@ -1,10 +1,10 @@
 ---
 id: ULT-175
 title: Sort the Backlog board newest first by default
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T16:00:15Z'
-updated_date: '2026-12-19T16:36:08Z'
+updated_date: '2026-12-19T16:42:45Z'
 labels:
   - ui
   - ledger
@@ -24,17 +24,17 @@ The board shows the tasks in the ledger's order, as `backlog task list --json` r
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The filter row has a select labelled `Sort tasks` after the `Milestone filter`, it offers `Newest first` and `Oldest first`, and a first open reads `Newest first`. Check: one fast test in `extensions/backlog/test/web/`: the `Sort tasks` select follows the milestone filter, lists those two options, and starts at `Newest first`.
-- [ ] #2 On a first open, each status column lists its matching tasks by last change date, the most recently changed task first. Check: one fast test in `extensions/backlog/test/web/`: with task dates that differ from the ledger order, the most recently changed card is first in each column.
-- [ ] #3 Choosing `Oldest first` reverses the order in every status column. Check: one fast test in `extensions/backlog/test/web/`: on a board whose task dates differ from the ledger order, after choosing `Oldest first`, each column draws its least recently changed card first.
-- [ ] #4 Changing the sort keeps a column that shows all its cards expanded. Check: one fast test in `extensions/backlog/test/web/`: after `show N more`, choosing `Oldest first` still shows every card of that column.
-- [ ] #5 A task without a last change date sorts by its creation date. Check: one fast test in `extensions/backlog/test/web/`: a task with a null last change date and a creation date between two other tasks' dates sits between them in the chosen order.
-- [ ] #6 The board read gives each board task the creation date and the last change date that the ledger list prints, with a null last change date for a task that never changed. Check: one fast test in `extensions/backlog/test/server.test.ts`: the `board` action returns both dates for a scripted list of two tasks, one changed and one with a null last change date.
-- [ ] #7 The chosen direction stays after the surface closes and opens again. Check: one fast test in `extensions/backlog/test/web/`: after choosing `Oldest first`, a reopen (a new render with the surface's component state empty and its stored UI state kept) reads `Oldest first` and keeps the oldest-first order.
-- [ ] #8 The filter, the six-card limit and `show N more` follow the chosen order. Check: one fast test in `extensions/backlog/test/web/`: with a filter word, a board whose task dates differ from the ledger order, and `Oldest first`, a column shows its first six matching tasks oldest first, and `show N more` reveals the rest in that order.
-- [ ] #9 The built board matches the approved mock at both widths: the `Sort tasks` select sits in the filter row after the milestone choice and before the task count, and at 390 px it wraps beside the milestone choice. Check: a screenshot of the built board at 1280 px and at 390 px, compared with `board-sort-desktop.png` and `board-sort-phone.png`.
-- [ ] #10 The extension README describes the sort in its board section and lists the two dates in its description of a board task: the choice's place in the filter row, `Newest first` on first open, the order by last change date with the creation date for a task without one, that the choice stays after the surface closes, and the creation date and last change date of a board task. Check: read `extensions/backlog/README.md`; the board section and the description of a board task hold those points.
-- [ ] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The filter row has a select labelled `Sort tasks` after the `Milestone filter`, it offers `Newest first` and `Oldest first`, and a first open reads `Newest first`. Check: one fast test in `extensions/backlog/test/web/`: the `Sort tasks` select follows the milestone filter, lists those two options, and starts at `Newest first`.
+- [x] #2 On a first open, each status column lists its matching tasks by last change date, the most recently changed task first. Check: one fast test in `extensions/backlog/test/web/`: with task dates that differ from the ledger order, the most recently changed card is first in each column.
+- [x] #3 Choosing `Oldest first` reverses the order in every status column. Check: one fast test in `extensions/backlog/test/web/`: on a board whose task dates differ from the ledger order, after choosing `Oldest first`, each column draws its least recently changed card first.
+- [x] #4 Changing the sort keeps a column that shows all its cards expanded. Check: one fast test in `extensions/backlog/test/web/`: after `show N more`, choosing `Oldest first` still shows every card of that column.
+- [x] #5 A task without a last change date sorts by its creation date. Check: one fast test in `extensions/backlog/test/web/`: a task with a null last change date and a creation date between two other tasks' dates sits between them in the chosen order.
+- [x] #6 The board read gives each board task the creation date and the last change date that the ledger list prints, with a null last change date for a task that never changed. Check: one fast test in `extensions/backlog/test/server.test.ts`: the `board` action returns both dates for a scripted list of two tasks, one changed and one with a null last change date.
+- [x] #7 The chosen direction stays after the surface closes and opens again. Check: one fast test in `extensions/backlog/test/web/`: after choosing `Oldest first`, a reopen (a new render with the surface's component state empty and its stored UI state kept) reads `Oldest first` and keeps the oldest-first order.
+- [x] #8 The filter, the six-card limit and `show N more` follow the chosen order. Check: one fast test in `extensions/backlog/test/web/`: with a filter word, a board whose task dates differ from the ledger order, and `Oldest first`, a column shows its first six matching tasks oldest first, and `show N more` reveals the rest in that order.
+- [x] #9 The built board matches the approved mock at both widths: the `Sort tasks` select sits in the filter row after the milestone choice and before the task count, and at 390 px it wraps beside the milestone choice. Check: a screenshot of the built board at 1280 px and at 390 px, compared with `board-sort-desktop.png` and `board-sort-phone.png`.
+- [x] #10 The extension README describes the sort in its board section and lists the two dates in its description of a board task: the choice's place in the filter row, `Newest first` on first open, the order by last change date with the creation date for a task without one, that the choice stays after the surface closes, and the creation date and last change date of a board task. Check: read `extensions/backlog/README.md`; the board section and the description of a board task hold those points.
+- [x] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -268,3 +268,11 @@ Landing audit #325916 checked b4f8f2f: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 5588989269b5dfc7d27175c068a8c7cecae40d15 on ulti-agent-main (#24069), 2 commits.
+
+The Backlog board now has a Sort tasks select after the milestone filter, on Newest first by default, with Oldest first as the other choice. The board read returns each task's creation date and last change date, the columns sort by last change date with the creation date as the fallback, and the choice stays in the surface UI state. Fast tests in the backlog extension prove criteria 1 to 8, the README documents the sort and the two dates, and the built board screenshots at 1280 px and 390 px match the approved mock. The recorded review covers the submitted tip and found no P0 to P2 findings. The lander runs the full checks after submission; no landing or push has happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
