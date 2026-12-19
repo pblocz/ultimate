@@ -4,7 +4,7 @@ title: Show the Branch pill in a standing agent that has the branch tool
 status: To refine
 assignee: []
 created_date: '2026-12-19T15:14:57Z'
-updated_date: '2026-12-19T16:04:47Z'
+updated_date: '2026-12-19T16:05:21Z'
 labels:
   - ui
   - lineage
@@ -44,4 +44,93 @@ Refinement in progress, #321919. Independent refinement review (`refinement-revi
 - Minor gap: the draft did not say how "standing agent" and "its definition" are decided. Fixed: the Approach names the standing index for standing status and the agent profile for the definition; a conversation outside the index or with no profile definition gets no Branch mode.
 - Minor documentation gap: stale comments in `extensions/lineage/branchmode.tsx` that say "@ultimate's composer only" were not checked. Fixed: criterion 8 checks the README UI section and the comments beside the Branch mode condition.
 - Minor note: the folder picker test mocks the shown conversation to the coordinator. No change: criterion 5 requires the picker to show for a non-coordinator conversation, so the implementer varies the shown conversation in the test mock.
+
+Draft 1 (unapproved), #321919
+
+### Problem
+
+The Branch pill appears only in @ultimate's standing conversation. A different standing agent whose definition has the `branch` tool can start branches with the tool, but its composer offers no Branch mode and no Branch folder picker.
+
+**Why:** "Show the pill where the agent has the branch tool." Success: the Branch pill shows in the composer of every standing agent whose definition includes the `branch` tool, as it does for @ultimate, and stays absent where the agent has no such tool.
+
+### Outcome
+
+Each standing agent whose definition includes the `branch` tool offers Branch mode in its composer, and a branch started there has that agent as its starter.
+
+### Approach
+
+`lineage` owns Branch mode and its folder picker. Today both appear only when the composer's conversation is the active coordinator's conversation. The change replaces that condition with whether the conversation is a standing agent whose definition has the `branch` tool.
+
+A conversation is a standing agent when its ID is a value in the standing index, the record on conversation 1 that maps each standing name to its conversation. Its definition is the name in the conversation's agent profile, which the server records when it opens the standing agent. A conversation outside the standing index, or whose profile names no definition, gets no Branch mode.
+
+The browser already has the facts the condition needs: the standing index, the conversation's profile and the reading of every definition with its tool lists, all from `subagents`. The check reads those and stays in `lineage`. A definition has the `branch` tool when it names `branch` in `tools`, in `deferredTools` or in the tool additions an overlay adds, and does not list `branch` in `denyTools`. A definition with no `tools` list still has no `branch` tool unless it names it, because `branch` is a deferred tool.
+
+```mermaid
+flowchart LR
+  facts["standing index, agent profile and definitions in subagents"] -- "the standing agent's definition names branch" --> check["Branch mode condition in lineage"]
+  check --> pill["Branch pill and folder picker in that standing agent's composer"]
+  check -- "not a standing agent, or its definition lacks branch" --> none["no Branch mode"]
+```
+
+The definitions read is asynchronous. While it has no data or fails, a standing agent offers no Branch mode, and the read runs only while the composer's conversation is a standing agent.
+
+The user start (`startBranch`) already accepts any top-level conversation as the branch's `starter` and forks that conversation, so no server behavior changes. The Branch pill and folder picker keep their current look, labels, hint, folder list and blocked messages. The folder picker appears under the same condition as the pill.
+
+### Scope
+
+**Size:** one branch, `extensions/lineage` and one type declaration in `extensions/subagents`.
+
+**Non-goals:**
+- Do not show Branch mode in an ordinary chat, even when its persona is a definition with the `branch` tool.
+- Do not show Branch mode in a docked composer.
+- Do not change who may start a branch, how a start resolves its coordinator, folder, model or settings, or what the `branch` tool accepts.
+- Do not change the look, label, hint or blocked messages of the Branch pill or the folder picker.
+
+**Files:**
+- `extensions/lineage/`: the Branch mode condition, the folder picker condition, their comments and tests, and `README.md` (the UI section).
+- `extensions/subagents/refs.ts`: the browser `Definition` type gains `addTools`, the overlay tool additions that the definitions read already returns.
+
+**Related tasks:**
+- ULT-58 Promote a conversation into a branch: another possible action on a branch start, which can land before or after this change without changing when the Branch pill appears.
+
+### Decisions
+
+1. Who gets Branch mode: each standing agent whose definition includes the `branch` tool, in place of only the active coordinator's conversation. [user]
+
+### Choices I made
+
+- The check applies to standing agents only. An ordinary chat whose persona is a definition with the `branch` tool, and a branch conversation, get no Branch mode; the approved rule names standing agents.
+- The active coordinator follows the same rule as any other standing agent. @ultimate keeps the pill because its `ultimate` definition names `branch`; a coordinator definition without `branch` does not get the pill, because the rule is the agent's tool list.
+- "Has the branch tool" means the definition names `branch` in `tools`, `deferredTools` or an overlay's tool additions, and does not list it in `denyTools`. This is the rule the agent configuration already uses, and `branch` is a deferred tool, so a definition with no `tools` list does not get it unless it names it.
+- While the definitions read has no data or fails, no Branch mode is offered, so the composer never offers a mode that cannot decide whether the agent has the tool. The read runs only for a standing agent's composer.
+- The browser type for a definition adds `addTools`, so the existing definitions read carries overlay additions without a new action or server behavior.
+- The folder picker uses the same condition as the pill, since it only applies in Branch mode and was gated the same way before.
+- The look does not change, so no mock or approved look values are needed; the existing Branch pill and folder picker are the look.
+
+### Acceptance criteria
+
+1. A standing agent conversation other than the active coordinator's gets Branch mode in its composer when its definition names `branch`. Check: one fast test in `extensions/lineage/test/web/`: with the standing index holding a conversation that is not the coordinator's, its profile naming a definition with `deferredTools: ['branch']`, the offered mode is Branch mode with its label and order.
+2. A definition has the `branch` tool when it names `branch` in `tools`, in `deferredTools` or in an overlay's tool additions, and does not list it in `denyTools`. Check: one fast test in `extensions/lineage/test/web/` of the tool check over a table of definitions: each of the three naming forms yields yes, and a definition that denies `branch` or names it in none of the lists yields no.
+3. A standing agent whose definition denies `branch`, or names it in none of those lists, gets no Branch mode, also when its conversation is the active coordinator's. Check: one fast test in `extensions/lineage/test/web/`: the coordinator's conversation whose definition denies `branch`, and one whose definition names none, get no Branch mode.
+4. A standing agent offers no Branch mode while the definitions read has no data or fails. Check: one fast test in `extensions/lineage/test/web/`: with no action result yet and with a failed read, a standing agent yields no Branch mode.
+5. The definitions read is not called for a composer whose conversation is not a standing agent. Check: one fast test in `extensions/lineage/test/web/`: an ordinary chat's composer makes no definitions-read call.
+6. In that standing agent's composer, the Branch folder picker shows in Branch mode under the same condition as the pill, and the start names that conversation as the branch's `starter`. Check: one fast test in `extensions/lineage/test/web/`: with the shown conversation set to the standing agent conversation in Branch mode, the rendered folder picker shows, and the mode's send calls `startBranch` with `starter` equal to that conversation and its ID as the call's conversation.
+7. The @ultimate coordinator keeps Branch mode once the definition read returns its `ultimate` definition, which names `branch`. Check: a fast regression test in `extensions/lineage/test/web/` that passes after the change: the coordinator's conversation, with the standing index, profile and definition fixtures, gets Branch mode.
+8. A docked composer and a conversation that is not a standing agent get no Branch mode. Check: a fast regression test in `extensions/lineage/test/web/` that passes after the change: a standing agent whose definition names `branch` in a docked composer, and an ordinary chat outside the standing index whose profile names a definition with `branch`, both yield no mode.
+9. The documentation states when Branch mode appears: the UI section of `extensions/lineage/README.md` says it appears in the composer of each standing agent whose definition has the `branch` tool, the coordinator included, and not in another conversation or a docked composer; the comments beside the mode in `extensions/lineage/branchmode.tsx` no longer say it is @ultimate's composer only. Check: read the UI section of `extensions/lineage/README.md` and the comments beside the Branch mode condition in `extensions/lineage/branchmode.tsx`; both hold their statements.
+10. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review report for Draft 1
+
+Independent review by `refinement-review` (claude-sonnet-5-5). Answers to the three questions in the brief: criteria 1 to 4 and 7 tell the new behavior apart from its absence before the fixes below; the branch can obtain all evidence before submission; all tests are fast tests. No criterion requires or includes a post-landing check. The reviewer found no other documentation gap than the stale comments below.
+
+- Blocking evidence gap: the docked and non-standing criterion fixtures did not show Branch mode if the guards were removed. Fixed: criterion 8 uses a standing agent whose definition names `branch` in a docked composer, and an ordinary chat whose profile names a definition with `branch`.
+- Evidence gap: the draft claimed that two of the new tests pass on the base revision, but the test file's mocks change with the change. Fixed: criteria 7 and 8 are regression tests that pass after the change; criterion 1, which fails on the base, proves the change.
+- Gap: loading and failure of the asynchronous definitions read were not stated. Fixed: a Choice states that no Branch mode is offered without data; criteria 4 and 5 check it and check that the read runs only for a standing agent.
+- Too much and boundary: the draft rendered the hook for each naming form and each deny case. Fixed: criterion 2 tests the tool check over a table of definitions; criterion 3 stays a hook-level check for a denied or unnamed `branch`.
+- Gap: the draft did not say how "standing agent" and "its definition" are decided. Fixed: the Approach names the standing index for standing status and the agent profile for the definition; a conversation outside the index or with no profile definition gets no Branch mode.
+- Documentation gap: the stale comments in `extensions/lineage/branchmode.tsx` that say "@ultimate's composer only" were not checked. Fixed: criterion 9 checks the README UI section and the comments beside the Branch mode condition.
+- Minor note: the folder picker test mocks the shown conversation to the coordinator. No change: criterion 6 requires the picker to show for a non-coordinator conversation, so the implementer varies the shown conversation in the test mock.
+
+Documentation check: the lasting decision is that Branch mode follows the standing agent's tool list, not the coordinator role. It is owned by `extensions/lineage/README.md` (UI section) and the comments in `extensions/lineage/branchmode.tsx`; both are in the Files list and covered by criterion 9. No design or architecture page states that Branch mode is @ultimate-only; `docs/architecture/conversations-and-branches.md` and `docs/architecture/core-and-extensions.md` only state that `lineage` owns Branch mode, which stays true.
 <!-- SECTION:NOTES:END -->
