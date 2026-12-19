@@ -4,7 +4,7 @@ title: Sort the Backlog board newest first by default
 status: In progress
 assignee: []
 created_date: '2026-12-19T16:00:15Z'
-updated_date: '2026-12-19T16:25:00Z'
+updated_date: '2026-12-19T16:34:07Z'
 labels:
   - ui
   - ledger
@@ -213,4 +213,26 @@ Approved by the user on 2026-12-19 in #322419. Draft: Draft 1 (unapproved), #322
 Rejected: the creation date as the meaning of newest, because a task created long ago and closed recently stays deep in the Done column. Rejected: the task ID number as the meaning of newest, because the ledger order does not always follow the ID.
 
 Refinement review outcome: one independent review ran on Draft 1 and found no user decision and no post-landing check. Its findings were resolved in the draft: criterion 6 names a scripted list of two tasks, one with a null last change date; criteria 3 and 8 name a board whose task dates differ from the ledger order; criterion 4 checks that an expanded column stays expanded; criterion 7 names what a reopen keeps; the mock names match the attached files; criterion 10 also names the README paragraph on the `board` action and the two dates; call order, class names and the internal layering choice left the draft; the equal-date rule stays as one clause in Choices I made. The full review report is in the Draft 1 note.
+
+## Implementation, commit b4f8f2f
+
+Files changed: extensions/backlog/refs.ts, extensions/backlog/server.ts, extensions/backlog/web.tsx, extensions/backlog/README.md, and their tests in extensions/backlog/test/ (server.test.ts, web/board.test.ts, web/branch-start.test.ts, web/edit.test.ts, e2e/board-layout.test.ts). Drift from the approved plan: none.
+
+Checks:
+- Failing run before the change: `pnpm test --run extensions/backlog/test/web/board.test.ts extensions/backlog/test/server.test.ts` failed 8 of 122 tests: 7 new web tests (no Sort tasks control, ledger order instead of date order) and the board dates test (dates missing from the task).
+- Passing run after the change: same command passed 122 tests; `pnpm test --run extensions/backlog/` passed 217 tests; `pnpm exec vp check --no-fmt extensions/backlog` passed; `pnpm test:e2e extensions/backlog/test/e2e/board-layout.test.ts` passed 4 tests.
+- Mutation: `pnpm test:mutation --mutate <changed ranges from pnpm test:mutation:ranges 90075af46 HEAD> --testFiles extensions/backlog/test/web/board.test.ts,extensions/backlog/test/server.test.ts,extensions/backlog/test/web/branch-start.test.ts,extensions/backlog/test/web/edit.test.ts`. First run: 18 mutants, 16 killed, 2 survived (web.tsx sort UI state key and sort select className). Added assertions to board.test.ts and reran with --force: 18 killed, 0 survived, 0 no coverage, 0 timeout, 100%. Changed refs.ts and server.ts lines are type declarations and field pass-through with no generated mutants.
+
+Acceptance criteria:
+1. Met. Fast test "offers a Sort tasks choice after the milestone filter, starting on Newest first" in extensions/backlog/test/web/board.test.ts asserts the Sort tasks select starts at "newest", its options are Newest first and Oldest first, its class keeps the milestone select style, and the rendered order is Milestone filter, Sort tasks, task count. Passed at b4f8f2f.
+2. Met. Fast test "lists each column by last change date on a first open, the most recently changed task first" in extensions/backlog/test/web/board.test.ts, with dates that differ from ledger order; asserts each column draws its most recently changed card first. Passed at b4f8f2f.
+3. Met. Fast test "reverses every column when Oldest first is chosen" in extensions/backlog/test/web/board.test.ts, on the same dated board; asserts each column draws its least recently changed card first. Passed at b4f8f2f.
+4. Met. Fast test "keeps a column that shows all its cards expanded when the sort changes" in extensions/backlog/test/web/board.test.ts: after show 2 more, choosing Oldest first still shows all 8 cards and no show N more button. Passed at b4f8f2f.
+5. Met. Fast test "sorts a task without a last change date by its creation date" in extensions/backlog/test/web/board.test.ts: a task with updatedAt null and createdAt between two tasks' dates sits between them in both directions. Passed at b4f8f2f.
+6. Met. Fast test "returns the creation date and the last change date of each task, null for a task that never changed" in extensions/backlog/test/server.test.ts: the board action returns createdAt and updatedAt for a scripted list of two tasks, one changed and one with updatedAt null. Passed at b4f8f2f.
+7. Met. Fast test "keeps the chosen sort after the surface closes and opens again" in extensions/backlog/test/web/board.test.ts: after choosing Oldest first it clears component state and refs while keeping the stored UI state, then asserts the new render reads Oldest first and keeps the oldest-first order. Passed at b4f8f2f.
+8. Met. Fast test "applies the filter, the six-card limit and show N more after the chosen order" in extensions/backlog/test/web/board.test.ts: with a filter word, dates that differ from ledger order, and Oldest first, the column shows its first six matching tasks oldest first and show 2 more reveals the rest in that order. Passed at b4f8f2f.
+9. Met. Built board screenshots from `BACKLOG_SHOTS=/tmp/ult-175-shots pnpm test:e2e extensions/backlog/test/e2e/board-layout.test.ts` attached as ../assets/ULT-175/built-board-desktop.png (1280 px) and ../assets/ULT-175/built-board-phone.png (390 px). Compared with board-sort-desktop.png and board-sort-phone.png: at 1280 px the Sort tasks select sits after the milestone choice and before the task count in the filter row; at 390 px it wraps beside the milestone choice, with the count on the next line. Passed at b4f8f2f.
+10. Met. extensions/backlog/README.md board section has a Sort bullet: place of Sort tasks after the milestone choice and before the task count, Newest first on first open, order by last change date with creation date for a task without one, Oldest first reversal, stable ledger order for equal dates. Kept state names the sort choice staying after the surface closes. Reading from an agent says a board task carries its creation date and its last change date, or null for a task that never changed.
+11. Pending review.
 <!-- SECTION:NOTES:END -->
