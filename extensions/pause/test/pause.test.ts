@@ -55,8 +55,34 @@ const streamTask = (released: Promise<void>) =>
       runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
   })
 
+/** A faux handle whose provider reports `response` through `onResponse`, as an HTTP reply does. */
+function reportedFaux(response: { status: number; headers: Record<string, string> }) {
+  const plain = fauxProvider()
+  return {
+    ...plain,
+    provider: {
+      ...plain.provider,
+      streamSimple: (
+        model: Parameters<typeof plain.provider.streamSimple>[0],
+        transcript: Parameters<typeof plain.provider.streamSimple>[1],
+        options: Parameters<typeof plain.provider.streamSimple>[2],
+      ) =>
+        plain.provider.streamSimple(model, transcript, {
+          ...options,
+          onResponse: async (_received, responseModel) => {
+            await options?.onResponse?.(response, responseModel)
+          },
+        }),
+    },
+  } satisfies ReturnType<typeof fauxProvider>
+}
+
 /** A faux harness with the pause extension and a `work` tool that runs until the test releases it, as bash would. */
-async function fixture(home?: string, retry: { maxRetries?: number } = {}) {
+async function fixture(
+  home?: string,
+  retry: { maxRetries?: number } = {},
+  faux = fauxProvider(),
+) {
   home ??= await temp('ultimate-pause-')
   // Pi's retry backoff in 1 ms, so a retry the pause held runs at once after Play.
   await mkdir(join(home, '.pi'), { recursive: true })
@@ -68,7 +94,7 @@ async function fixture(home?: string, retry: { maxRetries?: number } = {}) {
     ultimateRoot: home,
     userHome: home,
     home,
-    faux: fauxProvider(),
+    faux,
   })
   let finish: (() => void) | undefined
   let finished = 0
@@ -525,6 +551,43 @@ it('lets a quota error fail its run without pausing: Pi never retries it, so Pla
     reason: 'model_error',
   })
   expect(f.paused()).toBe(false)
+})
+
+it('fails an Anthropic account quota at once without pausing or retrying', async () => {
+  const providerMessage =
+    '429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."}}'
+  const f = await fixture(
+    undefined,
+    {},
+    reportedFaux({
+      status: 429,
+      headers: { 'anthropic-ratelimit-unified-status': 'rejected' },
+    }),
+  )
+  f.prepared.faux!.setResponses([
+    () => fauxAssistantMessage('', { stopReason: 'error', errorMessage: providerMessage }),
+  ])
+  const { root, harness } = await f.open()
+  const ultimate = await harness.createConversation({ ownership: { kind: 'ownerless' } }, context)
+  await harness.commit(async (tx) => {
+    ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = ultimate.id
+  }, context)
+  const submission = await root.submit({ type: 'input', content: 'go' }, context)
+  await until(
+    async () => f.paused() || (await submission.status(context)).status === 'unanswered',
+  )
+  expect(f.paused()).toBe(false)
+  expect(await submission.wait(context)).toMatchObject({
+    status: 'unanswered',
+    reason: 'model_error',
+  })
+  expect(f.prepared.faux!.state.callCount).toBe(1)
+  expect(await f.action('state')).toMatchObject({ paused: false })
+  expect(f.paused()).toBe(false)
+  const cards = (await ultimate.context(context)).entries.filter(
+    (entry) => entry.kind === 'pause.limit',
+  )
+  expect(cards).toEqual([])
 })
 
 it('records a limit into a pause the user started, so it still shows', async () => {
