@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T19:41:59Z'
+updated_date: '2026-12-19T19:43:29Z'
 labels:
   - ui
   - sidebar
@@ -349,4 +349,6 @@ Final acceptance evidence at 2b8a0b3cf:
 Final checks: `pnpm test --run extensions/conversations/test/web extensions/sidebar/test extensions/subagents/test/web extensions/supercoordinator/test/web extensions/workspaces/test/web extensions/lineage/test/web` 46 files / 195 passed; `pnpm exec vp check --no-fmt extensions/conversations extensions/sidebar extensions/subagents` 101 files, no warnings/lint/type errors. Final mutation on the changed line ranges (commit message of 2b8a0b3cf): 149 killed, 0 timeout, 0 no coverage, 1 survived (equivalent `seen.tsx:36:10`, applied by hand and 8 seen tests passed), 4 ignored static, 0 errors.
 
 Drift from approved plan: none in files or scope; the live busy/ordinary chat check now lives in `extensions/conversations/seen.tsx` (a small 6-line helper), with no file outside the approved areas.
+
+Final-tip preview at 2b8a0b3cf (#332950): a scratch server booted from the branch worktree with a scripted model showed ULTIMATE and Triage standing rows; both reached the unseen mark in the real flow (open each row, send a prompt, switch away before the delayed reply). DOM at 1280x720: ULTIMATE row innerText `U / ULTIMATE / @ultimate / idle / now`, presence `unseen`, aria-label `New answer`, role `img`, dot class `absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-sidebar size-2 bg-amber-400`; console 0 errors / 0 warnings. Screenshots overwritten at `/tmp/playwright-cli/c332950-dark-desktop.png`, `c332950-light-desktop.png` (1280x720), `c332950-dark-phone.png`, `c332950-light-phone.png` (390x844, sidebar drawer open); both themes show the solid amber corner dot on both standing rows with the `idle` word. Compared with `backlog/assets/ULT-179/unseen-corner-dot.png` (approved corner dot mock).
 <!-- SECTION:NOTES:END -->
