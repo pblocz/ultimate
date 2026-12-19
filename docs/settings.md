@@ -120,6 +120,8 @@ Use the name of an existing resident definition, a conversation ID such as `12`,
 }
 ```
 
+`remoteProjects` adds remote projects to the projects rail, the phone's Projects column and the picker. It is a flat object from project name to URL, for example `{"assist": "https://host:8443"}`, and is empty by default. Each value must be an `http:` or `https:` URL and is normalized to its origin; an entry with a blank name or another value is skipped with one notice naming its value. The `projects` extension reads the user settings file on each poll, so a change applies without restart. Only `~/.ultimate/settings.json` is read: a repository must not choose network destinations. [Projects](../extensions/projects/README.md) describes the remote rows.
+
 Compaction thresholds come from Pi's settings (`~/.pi/agent/settings.json`, then `<project>/.pi/settings.json`,
 key `compaction`: `enabled`, `reserveTokens`, `keepRecentTokens`) over Pi Durable's defaults (reserve 16k, keep 20k,
 background compaction 32k below the blocking threshold), which suit a ~200k window. `server/harness.ts`
@@ -194,7 +196,7 @@ Most settings that both the user and a project can set use the layered read in `
 Other settings patterns in use today:
 
 - Merge the layers by a rule: `extensions.enable` and `extensions.disable` with `packages`, `mcpServers`, and `modelFamilies` combine the layers with their own rules.
-- Read one layer only: user only: `onboarding`, `watchdog`, `cloud`, `telegram.allow`; project only: `app`, `backlog`, `isolates`, `lander`, `folders`, `trackedRepos`.
+- Read one layer only: user only: `onboarding`, `watchdog`, `cloud`, `telegram.allow`, `remoteProjects` (a repository must not choose network destinations); project only: `app`, `backlog`, `isolates`, `lander`, `folders`, `trackedRepos`.
 - Keep the setting in another file: Pi's `compaction` settings in `~/.pi/agent/settings.json` and `<project>/.pi/settings.json`, and `~/.ultimate/model-families.json` for `modelFamilies`.
 
 ## Project identity

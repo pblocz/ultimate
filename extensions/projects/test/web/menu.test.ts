@@ -252,6 +252,89 @@ it('shows one row per project in list order, with its colour, name, port and liv
   expect(secondWaiting.html).not.toContain('data-glow')
 })
 
+it('shows local and remote rows in one flat list, with remote addresses, state and links', () => {
+  const local: RunningProject = {
+    name: 'ulti-agent',
+    url: 'http://127.0.0.1:4747',
+    current: true,
+    busy: 0,
+    waiting: 0,
+  }
+  const working: RunningProject = {
+    name: 'builds',
+    url: 'https://builds.tailnet:9443',
+    current: false,
+    remote: true,
+    busy: 1,
+    waiting: 0,
+  }
+  const waiting: RunningProject = {
+    name: 'assist',
+    url: 'https://laptop.tailnet:8443',
+    current: false,
+    remote: true,
+    busy: 0,
+    waiting: 2,
+  }
+  const offline: RunningProject = {
+    name: 'metrics',
+    url: 'https://metrics.example.com',
+    current: false,
+    remote: true,
+    offline: true,
+  }
+  shell.list = [local, working]
+  const two = render()
+  expect(two).toContain('Projects')
+  expect(rows(two).map((each) => each.name)).toEqual(['ulti-agent', 'builds'])
+  const other: RunningProject = {
+    name: 'workspace',
+    url: 'http://127.0.0.1:4748',
+    current: false,
+    busy: 0,
+    waiting: 0,
+  }
+  shell.list = [local, other, working, waiting, offline]
+  const html = render()
+  expect(rows(html).map((each) => each.name)).toEqual([
+    'ulti-agent',
+    'workspace',
+    'builds',
+    'assist',
+    'metrics',
+  ])
+  const current = row(html, 'ulti-agent')
+  expect(current.html).toContain('aria-current="page"')
+  expect(text(current.html)).toContain('ulti-agent this tab · :4747')
+  expect(current.html).not.toContain('href=')
+  for (const name of ['workspace', 'builds', 'assist', 'metrics']) {
+    expect(row(html, name).html).not.toContain('aria-current')
+  }
+  expect(text(row(html, 'workspace').html)).toContain('workspace :4748')
+  expect(row(html, 'workspace').html).toContain('href="http://127.0.0.1:4748/"')
+  expect(text(row(html, 'builds').html)).toContain('builds builds.tailnet:9443')
+  expect(row(html, 'builds').html).toContain('data-glow')
+  expect(row(html, 'builds').html).toContain('href="https://builds.tailnet:9443/"')
+  expect(swatchClasses(row(html, 'builds').html)).toEqual(
+    expect.arrayContaining(['h-4', 'w-1.5', 'rounded-[2px]']),
+  )
+  expect(swatchClasses(row(html, 'builds').html)).not.toContain('border-dashed')
+  const waitingHtml = row(html, 'assist').html
+  expect(waitingHtml).toContain('var(--color-warning)')
+  expect(text(waitingHtml)).toContain('assist 2 for you · laptop.tailnet:8443')
+  expect(waitingHtml).toContain('text-amber-700 dark:text-amber-300')
+  expect(waitingHtml).toContain('href="https://laptop.tailnet:8443/"')
+  const offlineHtml = row(html, 'metrics').html
+  expect(text(offlineHtml)).toContain('metrics offline · metrics.example.com')
+  expect(swatchClasses(offlineHtml)).toEqual(
+    expect.arrayContaining(['border-dashed', 'bg-transparent']),
+  )
+  expect(offlineHtml).toContain('background-color:transparent')
+  expect(offlineHtml).not.toContain('data-glow')
+  expect(offlineHtml).not.toContain('var(--color-warning)')
+  expect(offlineHtml).toContain('href="https://metrics.example.com/"')
+})
+
 it('renders nothing with zero or one project, and both rows with two', () => {
   shell.list = []
   expect(render()).toBe('')

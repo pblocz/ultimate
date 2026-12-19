@@ -127,6 +127,61 @@ it('offers one entry per running project, by its name, with its state', () => {
   expect(text(render())).toContain('↵ go ⌘ ↵ new tab esc close')
 })
 
+it('lists remote projects with their addresses and opens them in this tab or a new tab', () => {
+  const working: RunningProject = {
+    name: 'assist',
+    url: 'https://laptop.tailnet:8443',
+    current: false,
+    remote: true,
+    busy: 2,
+    waiting: 0,
+  }
+  const offline: RunningProject = {
+    name: 'metrics',
+    url: 'https://metrics.example.com',
+    current: false,
+    remote: true,
+    offline: true,
+  }
+  shell.answer = { data: [projects[0], projects[1], working, offline] }
+  expect(entries(render())).toEqual([
+    { name: 'ulti-agent', disabled: true, busyDot: true, words: 'ulti-agent this tab' },
+    { name: 'workspace', disabled: false, busyDot: false, words: 'workspace 1 for you :4748' },
+    { name: 'assist', disabled: false, busyDot: true, words: 'assist laptop.tailnet:8443' },
+    {
+      name: 'metrics',
+      disabled: false,
+      busyDot: false,
+      words: 'metrics offline · metrics.example.com',
+    },
+  ])
+  visited.length = 0
+  shell.closed = []
+  render()
+  shell.select.get('assist')?.()
+  expect({ visited, closed: shell.closed, opening: opening() }).toEqual({
+    visited: ['https://laptop.tailnet:8443/'],
+    closed: [false],
+    opening: 'https://laptop.tailnet:8443',
+  })
+  const assigned: string[] = []
+  const tabs: unknown[][] = []
+  const page = {
+    location: {
+      protocol: 'http:',
+      hostname: '192.0.2.10',
+      assign: (url: string) => assigned.push(url),
+    },
+    open: (...args: unknown[]) => tabs.push(args),
+  }
+  expect(go(offline, 'here', page)).toBe(true)
+  expect(go(working, 'new-tab', page)).toBe(true)
+  expect({ assigned, tabs }).toEqual({
+    assigned: ['https://metrics.example.com/'],
+    tabs: [['https://laptop.tailnet:8443/', '_blank', 'noopener']],
+  })
+})
+
 it('renders no entry while closed', () => {
   shell.open = false
   expect(entries(render())).toEqual([])

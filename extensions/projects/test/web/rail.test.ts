@@ -170,6 +170,108 @@ it('shows the header, each name and port, the waiting count and the footer sum w
   expect(html).not.toContain('href="http://127.0.0.1:4747/"')
 })
 
+it('shows local and remote rows in one flat list, local first, with the remote address on the second line', () => {
+  shell.pin = { pinned: true }
+  const local: RunningProject = {
+    name: 'ulti-agent',
+    url: 'http://127.0.0.1:4747',
+    current: true,
+    busy: 0,
+    waiting: 0,
+  }
+  const remote: RunningProject = {
+    name: 'assist',
+    url: 'https://laptop.tailnet:8443',
+    current: false,
+    remote: true,
+    busy: 0,
+    waiting: 0,
+  }
+  shell.list = [local, remote]
+  const two = render()
+  expect(rows(two).map((each) => each.name)).toEqual(['ulti-agent', 'assist'])
+  expect(text(row(two, 'ulti-agent').html)).toContain('ulti-agent :4747')
+  expect(text(row(two, 'assist').html)).toContain('assist laptop.tailnet:8443')
+  expect(row(two, 'assist').title).toBe('assist · laptop.tailnet:8443')
+  const other: RunningProject = {
+    name: 'workspace',
+    url: 'http://127.0.0.1:4748',
+    current: false,
+    busy: 0,
+    waiting: 0,
+  }
+  shell.list = [local, other, remote]
+  const mixed = render()
+  expect(rows(mixed).map((each) => each.name)).toEqual(['ulti-agent', 'workspace', 'assist'])
+  shell.list = [local, { ...remote, name: 'metrics', url: 'https://metrics.example.com' }]
+  expect(text(render())).toContain('metrics metrics.example.com')
+  expect(row(mixed, 'ulti-agent').html).toContain('aria-current="page"')
+  expect(edge(row(mixed, 'ulti-agent').html)).toEqual(expect.arrayContaining(['h-6', 'bg-brand']))
+  for (const name of ['workspace', 'assist']) {
+    expect(row(mixed, name).html).not.toContain('aria-current')
+    expect(edge(row(mixed, name).html)).not.toContain('bg-brand')
+  }
+})
+
+it('shows remote waiting, working and offline state in the rail and includes remote rows in the footer totals', () => {
+  shell.pin = { pinned: true }
+  const local: RunningProject = {
+    name: 'ulti-agent',
+    url: 'http://127.0.0.1:4747',
+    current: true,
+    busy: 0,
+    waiting: 0,
+  }
+  shell.list = [
+    local,
+    {
+      name: 'assist',
+      url: 'https://laptop.tailnet:8443',
+      current: false,
+      remote: true,
+      busy: 0,
+      waiting: 2,
+    },
+    {
+      name: 'builds',
+      url: 'https://builds.tailnet:9443',
+      current: false,
+      remote: true,
+      busy: 1,
+      waiting: 0,
+    },
+    {
+      name: 'metrics',
+      url: 'https://metrics.example.com',
+      current: false,
+      remote: true,
+      offline: true,
+    },
+  ]
+  const html = render()
+  const waiting = row(html, 'assist')
+  expect(waiting.html).toContain('var(--color-warning)')
+  expect(waiting.html).toMatch(/text-amber-700[^"]*dark:text-amber-300">2/)
+  expect(text(waiting.html)).toContain('assist laptop.tailnet:8443 2')
+  const working = row(html, 'builds')
+  expect(working.html).toContain('data-glow')
+  expect(swatch(working.html)).not.toContain('border-dashed')
+  const offline = row(html, 'metrics')
+  expect(swatch(offline.html)).toEqual(expect.arrayContaining(['border-dashed', 'bg-transparent']))
+  expect(offline.html).toContain('background-color:transparent')
+  expect(offline.html).toContain('href="https://metrics.example.com/"')
+  expect(text(offline.html)).toContain('offline · metrics.example.com')
+  expect(offline.title).toBe('metrics · offline · metrics.example.com')
+  expect(text(html)).toContain('2 for you · 1 working')
+  expect(row(html, 'ulti-agent').html).toContain('aria-current="page"')
+  for (const name of ['assist', 'builds', 'metrics']) {
+    expect(row(html, name).html).not.toContain('aria-current')
+    expect(swatch(row(html, name).html)).not.toContain('outline-1')
+  }
+  expect(offline.html).not.toContain('data-glow')
+  expect(offline.html).not.toContain('var(--color-warning)')
+})
+
 it('stays collapsed until the shared pin is read', () => {
   shell.pin = undefined
   expect(render()).not.toContain('data-wide')

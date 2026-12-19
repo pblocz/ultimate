@@ -176,7 +176,10 @@ browsers or channels can attach to the same runtime.
 - **Reaching other machines:** the web listener has no authentication. Put a proxy or a tailnet in front of it as
   the authentication boundary; see [SECURITY.md](SECURITY.md).
 
-Ultimate does not read or message another running instance. A future optional extension can add that.
+Ultimate reads another running instance only in one narrow case: the `projects` rail's server reads an instance's
+`status` action to show live state, over loopback for another local instance or at a configured remote URL that the
+instance admits in its `remoteAccess.origins`. It does not read another project's conversations or memory in codemode,
+and it does not send messages to another project. A future optional extension can add that.
 
 ## Building blocks
 

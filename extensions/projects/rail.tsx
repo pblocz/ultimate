@@ -2,7 +2,7 @@ import { PinIcon, PinOffIcon } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { MouseEvent } from 'react'
 import { api, cn, useAction, useViewport } from '@/sdk'
-import { shownPort, target } from './links.ts'
+import { shownAddress, target } from './links.ts'
 import { ListAction, PinAction } from './refs.ts'
 import type { RunningProject } from './refs.ts'
 
@@ -232,13 +232,14 @@ function Row({
   pending: boolean
 }) {
   const here = project.current
+  const offline = project.offline === true
   const href = target(project, location)
   const waiting = project.waiting ?? 0
   // Waiting outranks working: the two never show together.
   const state = waiting > 0 ? 'waiting' : (project.busy ?? 0) > 0 ? 'working' : undefined
   const title = [
     project.name,
-    shownPort(project),
+    shownAddress(project),
     waiting > 0 && `${waiting} for you`,
     state === 'working' && 'working',
     here && 'this tab',
@@ -265,12 +266,13 @@ function Row({
             'relative h-full rounded-md transition-[width,opacity,box-shadow] duration-150',
             here || pending ? 'w-5' : 'w-3 opacity-70 group-hover:w-4 group-hover:opacity-100',
             here && 'outline-1 outline-offset-2 outline-foreground/45',
+            offline && 'border border-dashed border-muted-foreground/40 bg-transparent',
             state && 'opacity-100',
             state === 'waiting' && waitingRing,
             pending && 'animate-pulse-dot',
           )}
           data-swatch
-          style={{ backgroundColor: projectSwatch(project.name) }}
+          style={{ backgroundColor: offline ? 'transparent' : projectSwatch(project.name) }}
         >
           {state === 'working' && (
             <span
@@ -294,7 +296,7 @@ function Row({
               {project.name}
             </span>
             <span className="truncate font-mono text-[10px] leading-4 text-muted-foreground/60">
-              {pending ? <span className="text-brand">opening…</span> : shownPort(project)}
+              {pending ? <span className="text-brand">opening…</span> : shownAddress(project)}
             </span>
           </span>
           {waiting > 0 && (
