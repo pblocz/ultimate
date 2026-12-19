@@ -1,10 +1,10 @@
 ---
 id: ULT-182
 title: One web search extension with several providers
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-19T23:16:30Z'
+updated_date: '2026-12-19T23:16:48Z'
 labels: []
 milestone: m-4
 dependencies: []
