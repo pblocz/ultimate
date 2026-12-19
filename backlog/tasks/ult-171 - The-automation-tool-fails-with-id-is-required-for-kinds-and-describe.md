@@ -4,7 +4,7 @@ title: The automation tool fails with "id is required" for kinds and describe
 status: In progress
 assignee: []
 created_date: '2026-12-19T11:48:52Z'
-updated_date: '2026-12-19T12:50:15Z'
+updated_date: '2026-12-19T12:55:28Z'
 labels:
   - automations
 milestone: m-7
@@ -270,4 +270,22 @@ Rejected: put all operations through prepare and change, because it commits read
 Rejected: add only a branch in the tool, because the list of read operations would live in two files.
 
 Refinement review outcome for Draft 2 (the draft approved as Draft 3 after fixes): all findings were minor or answered. Fixed: the checks name the tool's registered `execute` and a tool api over the real harness; criteria 1 and 2 assert the `schedule` trigger and the next times; the Approach and Choices drop excess detail; criterion 4 states the unchanged ledger and receipts. Answered and kept: criterion 3's `verify` behavior, criterion 5's regression guard, JSON text output, and skipping `verify` as the action path does. Documentation gap: none; no lasting decision and `extensions/automations/README.md` already documents the tool's `kinds` and `describe` operations.
+
+Implementation, #318372, commit 37565f346
+
+Failing run (base 4ede484ac with extensions/automations/test/tool.test.ts copied in): pnpm test --run extensions/automations/test/tool.test.ts -> 6 tests, 5 failed, 1 passed. kinds, describe, one-shot describe and no-receipt failed with "id is required"; the verify preview failed with "verify must not run"; the pause regression passed.
+
+Passing run (tip 37565f346): pnpm test --run extensions/automations/ -> 11 files, 95 passed (tool.test.ts 7 passed); pnpm exec vp lint and pnpm exec vp check --no-fmt on extensions/automations/engine.ts, server.ts and test/tool.test.ts -> pass; node scripts/deps.ts -> 54 extensions, 108 edges, no cycles.
+
+Mutation (tip 37565f346): pnpm test:mutation --force --mutate extensions/automations/engine.ts:525-526,extensions/automations/engine.ts:542-547,extensions/automations/engine.ts:583-583,extensions/automations/server.ts:229-235 --testFiles extensions/automations/test/tool.test.ts,extensions/automations/test/automations.test.ts,extensions/automations/test/codemode.test.ts --ignoreStatic -> 10 killed, 0 timeout, 0 survived, 0 no coverage, 0 errors. --force because the covering test file changed after the recorded run.
+
+Acceptance criteria:
+1. Met: tool.test.ts "lists the registered kinds through the tool, as the kinds action does" calls the registered execute over the real harness with { operation: 'kinds' }, parses the output, equals the automations.kinds action result, and asserts the schedule trigger is named. Fails on base with "id is required", passes on tip.
+2. Met: tool.test.ts "describes a trigger through the tool with its next three fires, as the describe action does" uses the frozen clock, compares with the automations.describe action for { kind: 'schedule', every: '1h' }, and asserts next at clock + 1h, 2h, 3h. Fails on base with "id is required", passes on tip.
+3. Met: tool.test.ts "previews a trigger through the tool without running its verify check" registers a trigger whose verify throws and asserts the preview returns its description and next times. Fails on base with "verify must not run", passes on tip.
+4. Met: tool.test.ts "writes no receipt and changes no automation for a kinds or describe call" uses a tool api over the real harness that records commits, asserts no commit and the Automations snapshot unchanged after both calls. Fails on base with "id is required", passes on tip.
+5. Met: tool.test.ts "still fails with id is required for an operation that takes an id and has none" calls { operation: 'pause' } and asserts the rejection. Passed on base and tip.
+6. Pending code review.
+
+Files changed: extensions/automations/engine.ts, extensions/automations/server.ts, extensions/automations/test/tool.test.ts. Drift from the plan: none.
 <!-- SECTION:NOTES:END -->
