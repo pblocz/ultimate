@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.10.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-19T12:24:40Z'
-updated_date: '2026-12-19T14:03:39Z'
+updated_date: '2026-12-19T14:05:16Z'
 labels:
   - dependencies
   - pi
@@ -510,3 +510,32 @@ Review, #321514, range 86de82de05614b1841f7901c60297780c1adb920..9e878251e681dda
 - [P3] Pause test failure on the unpatched install is overstated in the notes and commit message, task notes criterion 8: no change: the log has one `TypeError: harness.hold is not a function` and the other failures are timeouts and assertions that follow from the missing hold; 14 of 19 tests fail without the patch, so the criterion holds.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T14:05:16Z
+
+---
+
+Landing audit #321618 checked 9e87825: passed.
+- Criterion 1: met. A grep of package.json in the worktree prints 1.10.0 on all seven @earendil-works lines, and no other package.json names these packages.
+- Criterion 2: met. pnpm-lock.yaml resolves the packages at 1.10.0 with the patch hashes for chord and pi-durable. The notes and the commit message record that CI=true pnpm install --frozen-lockfile exited 0 and CI=true pnpm list --depth 0 lists the seven packages at 1.10.0.
+- Criterion 3: met. ls patches prints @earendil-works__chord@1.10.0.patch and @earendil-works__pi-durable@1.10.0.patch, and no @1.9.0 patch.
+- Criterion 4: met. A grep for 1\.9\.0 outside node_modules, backlog and pnpm-lock.yaml prints only lines 45, 48 and 51 of docs/pi-upstream.md, all in the Pi Durable 1.9.0 storage check section.
+- Criterion 5: met. The notes and the commit message record that test/ansi-output.test.ts passes (13 tests) on the patched 1.10.0 install and fails 7 tests on the scratch unpatched 1.10.0 install.
+- Criterion 6: met. The notes record that test/pi-durable-input.test.ts (4 tests) and the named conversations test pass on patched 1.10.0, and both fail on the scratch unpatched 1.10.0 install (2 failures and a title assertion failure).
+- Criterion 7: met. The notes record that test/compaction-summary.test.ts passes on patched 1.10.0 and fails on the scratch unpatched 1.10.0 install with 13107 against 16384.
+- Criterion 8: met. The notes record that extensions/pause/test/pause.test.ts passes (19 tests) on patched 1.10.0 and fails 14 of 19 on the scratch unpatched 1.10.0 install with harness.hold is not a function. The P3 finding of review #321514 on the wording needs no result.
+- Criterion 9: met. The notes record that test/node-execution-env-spawn.test.ts passes on patched 1.10.0 and fails on the scratch unpatched 1.10.0 install with an empty array of length 0.
+- Criterion 10: met. A grep of the worktree shows every Pi upstream marker names 1.10.0. The notes record that node scripts/pi-upstream.ts prints its checkmark line for 18 couplings and exits 0.
+- Criterion 11: met. The Upstream comparison section covers both patch files and all 19 Borrowed from Pi entries for the 18 files that the marker check lists. It names the v1.9.0..v1.10.0 changes, gives each result (chord kept, pi-durable rebased for line numbers only, each entry kept), and records no upstream patch files, both patches kept, and no main pi-ai or pi-coding-agent patches added.
+- Criterion 12: met. The Storage check section of the notes records the scratch 1.9.0 and 1.10.0 installs, diff -r of dist/storage/ with no differences, the pi.tool version 5 in dist/harness/tool.js, the three stages with their commands, entries and task state matching, the single completion of the pending work, PRAGMA quick_check ok at each stage, and task_too_old under patched 1.9.0.
+- Criterion 13: met. docs/pi-upstream.md names the @1.10.0 patches, holds no @1.9.0.patch name, holds the two rule sentences from aab95bf98, and holds a Pi Durable 1.10.0 storage check section that records the schema at version 3 and the three-stage result.
+- Criterion 14: met. The task notes and the commit message record pnpm check with exit 0. The command is the one in the lander checks of /workspace/.ultimate/settings.json.
+- Criterion 15: met. The task notes and the commit message record pnpm test --maxWorkers 2 --hookTimeout 15000 with exit 0, 364 files and 2524 tests passed. This is the fast-suite command in /workspace/.ultimate/settings.json.
+- Criterion 16: met. Review #321514 covers range 86de82de05614b1841f7901c60297780c1adb920..9e878251e681ddac6334281c8d65580e771d2749, which ends at the submitted tip. It holds one P3 finding with a no change result and no P0 to P2 finding.
+
+---
+<!-- COMMENTS:END -->
