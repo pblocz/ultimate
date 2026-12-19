@@ -4,7 +4,7 @@ title: Show remote projects in the projects rail
 status: To refine
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T17:20:44Z'
+updated_date: '2026-12-19T17:35:24Z'
 labels:
   - ui
 dependencies: []
@@ -38,4 +38,15 @@ Refinement in progress, #324186. Investigation of upstream's other cross-machine
 Refinement in progress, #324186. Scope decision of the user (message 3200): ULT-178 keeps the existing list of all running projects on this machine and adds configured remote projects; both work at the same time. Remote projects are configured one by one, each with its own name. For now the project list stays flat, one name per project, with no machine groups or labels; that grouping can expand later. Draft direction proposed in the playback, not yet confirmed: the same flat list feeds the rail, the phone's Projects column and the Go to project picker; local projects stay first in their current order and configured remote projects follow; each remote row shows its configured name, opens its configured URL, and takes live state from the remote `status` action; a remote that does not answer stays listed with an offline mark. Open points: how remote projects are configured (user setting only or a UI control), the setting key and shape, and offline behavior.
 
 Refinement in progress, #324186. Configuration decision of the user (message 3202): use a flat user setting in `~/.ultimate/settings.json`; each key is a project name and each value is its URL. The user asked for an explicit setting name, not `remotes`, because other settings already use remote names. Draft key: `remoteProjects`, a flat object `{ "<project name>": "<url>" }`. No UI control adds or removes entries. Local projects stay first, and configured remote projects follow in a flat list without machine groups. Draft details not yet confirmed by the user: a `remoteProjects` value that is not an object is treated as unset; entries without a non-empty name and an `http:` or `https:` URL are skipped; the URL is normalized to its origin; user settings only, never project settings. Open point: whether remote rows read the remote `status` action for live state, which conflicts with the README statement and the deferred cross-instance plan, or have no live state.
+
+Refinement in progress, #324186. Review findings resolved on Draft 1 (unapproved). User decision (message 3216): an invalid `remoteProjects` entry is skipped with one notice naming the invalid value, once while the server runs, and valid entries remain; draft Decisions 5, Approach and criterion 2.
+- Two-or-more threshold: Fixed. Approach says the count includes local and remote rows and one local plus one remote shows the rail and phone column; criteria 8 and 10 test it; criterion 13 names the projects README sentence. This follows the user's two-stack case and the existing list-length check.
+- Row markers: Fixed. Approach names `RunningProject` fields `remote?: true` and `offline?: true`; criteria 1 and 5 assert them.
+- Status failure cases: Fixed. Approach and criterion 5 cover a timeout, a 403 refusal and a 200 answer without a usable `busy`.
+- Settings file and invalid entry cases: Fixed. Approach and criterion 2 cover missing or unparseable settings files and invalid entries.
+- Duplicate origins: Fixed. Choices and criterion 3 skip a remote entry whose origin repeats a running local project or an earlier remote entry.
+- Settings changes without restart: Fixed. Criterion 1 rewrites settings.json and calls list again.
+- Screenshot rig and location: Fixed. Criterion 12 names a stub HTTP server for a remote that answers status and one that does not, and records screenshots in task notes before submission.
+- Docs: Fixed in draft criterion 13 (docs/settings.md user-only list with the reason; projects README opening line, host.projects order sentence and two-or-more sentence; remote rows, link rule, offline row, status read and remoteAccess requirement) and criterion 14 (actions.md loopback-only exception widened to the admitted remote origin; root README blanket statement replaced and still excludes codemode reads and project messages). No change: `extensions/status/README.md` line 39 already states the remote status call and the remoteAccess.origins requirement.
+- Too much: Fixed. Criterion 6 stays only as the local link regression guard; duplicate Choices bullets were removed (colour rule, footer totals, opacity, brand bar); criterion 9 names existing classes; no machine-label assertions remain in the render criteria and the visual criterion compares with the mock.
 <!-- SECTION:NOTES:END -->
