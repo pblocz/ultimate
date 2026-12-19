@@ -4,7 +4,7 @@ title: Limit the refine-task review skip to a task that changes no code and no t
 status: To refine
 assignee: []
 created_date: '2026-12-19T13:17:38Z'
-updated_date: '2026-12-19T13:24:29Z'
+updated_date: '2026-12-19T13:26:14Z'
 labels: []
 milestone: m-0
 dependencies: []
@@ -22,6 +22,13 @@ Origin: ULT-83 (#96219, 2026-12-10) took the skip from the obra/superpowers `bra
 User decision (message 3130, #318796): skip the independent review only when the task changes no code and no test. Every task that changes code or tests runs the review.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Step 6 of `extensions/backlog/skills/refine-task/SKILL.md` allows the skip of the independent review only when the task changes no code and no test, and says that every task that changes code or a test runs the review. Check: read Step 6; its first paragraph holds the words "no code and no test", the examples documentation, a skill text and a setting value, and the rule for a task that changes code or a test.
+- [ ] #2 The old condition is gone. Check: `grep -n -e "one module" -e "clear from the discussion" extensions/backlog/skills/refine-task/SKILL.md` prints nothing (on the base revision it prints line 135).
+- [ ] #3 A skipped review still needs its reason in the review report, and the final criteria check and the documentation check still run after a skip. Check: Step 6 still holds "State why in the review report." and "Do the final criteria check and the documentation check even if you skip the independent review." unchanged, as `git diff` against the base shows.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -29,6 +36,42 @@ User decision (message 3130, #318796): skip the independent review only when the
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Step 6 of the `refine-task` skill lets a refinement skip the independent review for "a small change: one module, and the behavior is clear from the discussion". Almost every bug fix changes one module, so refinements skip the review on code changes. On 2026-12-19, #316822 (ULT-171) and #313796 (ULT-79) skipped it; when the user asked for the review, it found gaps in the checks of both drafts.
+
+**Why:** The user meant the skip for a really simple task, such as a change to documentation only, that does not need the full process. The agent wrote the "one module" definition in ULT-83; the user did not give it.
+
+### Outcome
+
+A refinement skips the independent review only when the task changes no code and no test; every other refinement runs it.
+
+### Scope
+
+**Size:** small change
+
+**Non-goals:**
+- Do not change the epic rule in `references/epics.md`: an epic has no criteria, and each child gets its own review.
+- Do not change the final criteria check or the documentation check: they run with or without the independent review.
+- Do not change the `refinement-review` agent or the standard code-review criterion.
+
+**Files:**
+- `extensions/backlog/skills/refine-task/SKILL.md`: the skip sentence at the start of Step 6.
+
+### Decisions
+
+1. When may a refinement skip the independent review?: only when the task changes no code and no test, for example a change to documentation, a skill text or a setting value only (the examples are the text of the option that the user picked). Rejected: always run the review, and keep the current rule. [user, message 3130]
+
+### Choices I made
+
+- Remove "the behavior is clear from the discussion" from the condition: the kind of file now decides the skip, and the final criteria check still runs.
+- No code-review criterion and no fast test: the task changes only Markdown, as ULT-146 did ("Review: not run, the branch changes no source file"). The checks are readings of the text.
+- Keep "State why in the review report": a skipped review stays visible to the user and the landing audit.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -91,4 +134,9 @@ Independent review by the `refinement-review` subagent (#318796 child) on the fi
 Final criteria check: each criterion is an observation of the Markdown text with the value that shows it; criterion 2 fails on the base revision; criterion 3 passes before and after the change. No criterion needs a post-landing check, an e2e test or a fast test.
 
 Documentation check: the rule lives in the skill itself, which the Files list holds. `extensions/backlog/README.md` (the `refinement-review` paragraph) and `references/epics.md` stay true. No other document states the skip rule.
+
+Approved by the user on 2026-12-19 in #318796 (message 3144, Approve and implement here), Draft 1 (unapproved), #318796.
+Rejected: always run the review: the user keeps the skip for a task that changes no code and no test.
+Rejected: keep the current rule ("one module"): almost every code change meets it.
+Refinement review outcome for Draft 1: six findings fixed (criteria 1 and 2 merged with observable text; criterion 3 names the unchanged sentences; examples limited to the picked option's text, "agent text" removed; the no code-review criterion reason added under Choices; the ULT-137 choice removed; one grep over the whole file in criterion 2), two with no change (epics: the non-goal covers it; template bullets: the draft holds no such text). The full report is in the Draft 1 note.
 <!-- SECTION:NOTES:END -->
