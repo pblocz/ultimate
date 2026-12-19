@@ -6,9 +6,11 @@ import type {
   AssistantMessageEventStream,
   Model,
   Models,
+  ProviderResponse,
 } from '@earendil-works/pi-ai'
 import { defineExtension, GenerationTask, hook, ProviderDoc } from '@earendil-works/pi-durable'
 import type { HookApi } from '@earendil-works/pi-durable'
+import { anthropicAccountLimit } from '../lib/rate-limit.ts'
 import { traceContext } from './trace.ts'
 import type { CallTrace } from './trace.ts'
 
@@ -66,11 +68,22 @@ export function modelTrace(trace: Pick<CallTrace, 'begin'>) {
  */
 export function guardToolArguments<T extends Models>(models: T, trace?: ModelTrace): T {
   const streamSimple: Models['streamSimple'] = (model, context, options) => {
+    let response: ProviderResponse | undefined
+    const onResponse = options?.onResponse
     const stream = guardStream(
-      (signal) => models.streamSimple(model, context, { ...options, signal }),
+      (signal) =>
+        models.streamSimple(model, context, {
+          ...options,
+          signal,
+          onResponse: async (received, responseModel) => {
+            response = received
+            await onResponse?.(received, responseModel)
+          },
+        }),
       model,
       options?.signal,
       options?.timeoutMs,
+      () => response,
     )
     // An isolated call can use the session ID for routing without being part of agent generation.
     const isolated = options?.disableContinuation === true && options.cacheRetention === 'none'
@@ -183,12 +196,30 @@ export function classify(stopReason: string, message = '') {
   return parts.join(' ')
 }
 
+/**
+ * Pi upstream: @earendil-works/pi-ai@1.10.0 src/utils/retry.ts —
+ * NON_RETRYABLE_PROVIDER_LIMIT_ERROR_PATTERN decides which errors a generation does not retry; `quota exceeded` is on
+ * that list. Drop when Pi Durable lets a stream mark its error non-retryable.
+ */
+const ANTHROPIC_ACCOUNT_QUOTA_SUFFIX = ' (Anthropic account quota exceeded)'
+
+/** Appends Pi's non-retryable quota wording to an Anthropic account-limit error, keeping the provider message. */
+function accountLimitError(
+  message: AssistantMessage,
+  response: ProviderResponse | undefined,
+): AssistantMessage {
+  if (message.stopReason !== 'error' || !message.errorMessage) return message
+  if (!anthropicAccountLimit(response, message.errorMessage)) return message
+  return { ...message, errorMessage: `${message.errorMessage}${ANTHROPIC_ACCOUNT_QUOTA_SUFFIX}` }
+}
+
 /** The stream `open` returns, ended with an error and aborted once a tool call's arguments degenerate. */
 export function guardStream(
   open: (signal: AbortSignal) => AssistantMessageEventStream,
   model: Pick<Model<Api>, 'api' | 'provider' | 'id'>,
   signal?: AbortSignal,
   silenceMs?: number,
+  providerResponse?: () => ProviderResponse | undefined,
 ): AssistantMessageEventStream {
   const controller = new AbortController()
   const source = open(signal ? AbortSignal.any([signal, controller.signal]) : controller.signal)
@@ -255,12 +286,15 @@ export function guardStream(
           return
         }
       }
+      if (event.type === 'error') {
+        guarded.push({ ...event, error: accountLimitError(event.error, providerResponse?.()) })
+        return guarded.end()
+      }
       guarded.push(event)
-      if (event.type === 'done' || event.type === 'error') return guarded.end()
     }
     // A source may also settle by its result alone, without a terminal event.
     const result = await source.result()
-    if (!stalled) guarded.end(result)
+    guarded.end(accountLimitError(result, providerResponse?.()))
   })()
     .catch((error: unknown) => {
       if (stalled) return

@@ -52,6 +52,7 @@ import { Workspaces } from '@ultimate/ext/workspaces/workspaces.ts'
 import { concludedIn } from '@ultimate/ext/conversations/server.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { UiState } from '@ultimate/server/ui-state.ts'
+import { guardToolArguments } from '@ultimate/server/tool-arguments.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 
 const cleanups: (() => Promise<void>)[] = []
@@ -60,6 +61,28 @@ afterEach(async () => {
 })
 const error = (text = 'invalid model configuration') =>
   fauxAssistantMessage('', { stopReason: 'error', errorMessage: text })
+
+/** A faux handle whose provider reports `response` through `onResponse`, as an HTTP reply does. */
+function reportedFaux(response: { status: number; headers: Record<string, string> }) {
+  const plain = fauxProvider()
+  return {
+    ...plain,
+    provider: {
+      ...plain.provider,
+      streamSimple: (
+        model: Parameters<typeof plain.provider.streamSimple>[0],
+        transcript: Parameters<typeof plain.provider.streamSimple>[1],
+        options: Parameters<typeof plain.provider.streamSimple>[2],
+      ) =>
+        plain.provider.streamSimple(model, transcript, {
+          ...options,
+          onResponse: async (_received, responseModel) => {
+            await options?.onResponse?.(response, responseModel)
+          },
+        }),
+    },
+  } satisfies ReturnType<typeof fauxProvider>
+}
 const overloaded = 'Our servers are currently overloaded. Please try again later.'
 const rateHint =
   'Still rate limited after Pi’s retries; once the limit resets (or the agent has another model), resume this conversation with a message'
@@ -87,13 +110,19 @@ async function fixture(
     promise: Promise<void>
     before?: boolean
   },
+  overrides: {
+    guarded?: boolean
+    maxRetries?: number
+    faux?: ReturnType<typeof fauxProvider>
+  } = {},
 ) {
   const userHome = await temp()
   let now = 1_000_000
   const registry = createRegistry()
-  const models = createModels()
-  const faux = fauxProvider()
-  models.setProvider(faux.provider)
+  const collection = createModels()
+  const faux = overrides.faux ?? fauxProvider()
+  collection.setProvider(faux.provider)
+  const models = overrides.guarded ? guardToolArguments(collection) : collection
   const route: FauxResponseFactory = (...args) => {
     faux.appendResponses([route])
     return respond?.(...args) ?? fauxAssistantMessage('ok')
@@ -101,7 +130,12 @@ async function fixture(
   faux.setResponses([route])
   const storage = new MemoryStorage()
   storage.close = async () => {}
-  const options = { models, registry, now: () => now, settings: { retry: { maxRetries: 0 } } }
+  const options = {
+    models,
+    registry,
+    now: () => now,
+    settings: { retry: { maxRetries: overrides.maxRetries ?? 0, baseDelayMs: 0 } },
+  }
   let harness = await Harness.open(storage, options, context)
   const root = await harness.root(context, { agent: { model } })
   const onOpen: (() => Promise<void>)[] = []
@@ -1056,6 +1090,43 @@ it('reports a broken login at once, with a hint to log in again and no retry', a
     hint: 'Log in to anthropic again: ⌘K → Log in to a provider',
   })
   const inputs = (await f.host.scanSubmissions({ conversationId: branch }, 100, undefined, context))
+    .items
+  expect(inputs.some((input) => input.requestId?.startsWith('watchdog-retry:'))).toBe(false)
+})
+
+it('reports an Anthropic account quota once without a retry or rate-limit hint', async () => {
+  const providerMessage =
+    '429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."}}'
+  let childCalls = 0
+  const f = await fixture(
+    (transcript) => {
+      if (inputText(transcript) !== 'go') return fauxAssistantMessage('ok')
+      childCalls++
+      return error(providerMessage)
+    },
+    true,
+    undefined,
+    {
+      guarded: true,
+      maxRetries: 3,
+      faux: reportedFaux({
+        status: 429,
+        headers: { 'anthropic-ratelimit-unified-7d-status': 'rejected' },
+      }),
+    },
+  )
+  const parent = await f.conversation('Coordinator')
+  const child = await f.conversation('Scout', parent)
+  expect(await (await f.submit(child, 'go')).wait(context)).toMatchObject({
+    status: 'unanswered',
+    reason: 'model_error',
+  })
+  await until(async () => (await f.entries(parent)).length === 1)
+  const [report] = await f.entries(parent)
+  expect(childCalls).toBe(1)
+  expect(report.data).toMatchObject({ conversation: child, retried: false })
+  expect(report.data).not.toHaveProperty('hint')
+  const inputs = (await f.host.scanSubmissions({ conversationId: child }, 100, undefined, context))
     .items
   expect(inputs.some((input) => input.requestId?.startsWith('watchdog-retry:'))).toBe(false)
 })
