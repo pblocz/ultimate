@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.10.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-19T12:24:40Z'
-updated_date: '2026-12-19T13:40:02Z'
+updated_date: '2026-12-19T14:02:06Z'
 labels:
   - dependencies
   - pi
@@ -430,4 +430,79 @@ Rejected: leave the two docs/pi-upstream.md rules out; the user agreed to both.
 Refinement review outcome (Draft 1 review, resolved in Draft 2): 5 evidence-gap findings, all minor and fixed: (1) criterion 12 records diff -r of dist/storage between the 1.9.0 and 1.10.0 packages and the pi.tool version 5; (2) criterion 4 greps for 1.9.0 and allows only the Pi Durable 1.9.0 storage check section, and Choices name all @earendil-works/*@1.9.0 minimumReleaseAgeExclude entries; (3) Approach step 2 and Choices use one scratch unpatched 1.10.0 install for criteria 5 to 9; (4) criteria 14 and 15 record the command, exit code and test counts in the notes and commit message; (5) the Post-landing checks were removed and Approach step 6 states the host restart. Documentation gaps, both resolved by user decision: the patch rule and the storage-check rule were added to docs/pi-upstream.md. Gap 1, the storage and rollback check, resolved by user decision for a short check (criteria 12 and 13). Gap 2, which minimumReleaseAgeExclude entries move, settled in Choices: all @earendil-works/*@1.9.0 entries move to 1.10.0. Three too-much findings fixed: removed the patch offset detail, the unverified stack details and the duplicate marker grep.
 
 Documentation landed from this refinement branch: docs/pi-upstream.md, commit aab95bf98 (only that file), recording the patch rule and the Pi Durable storage-check rule agreed in #317354. pnpm check exits 0 on that commit.
+
+Implementation evidence, #320597 — commit 9e878251e681ddac6334281c8d65580e771d2749 on `ultimate/2d418b-320597`.
+
+### Upstream comparison
+
+Compared `github.com/earendil-works/pi` tags `v1.9.0..v1.10.0` (release commit `23b38e60d`; 340 commits; includes 1.9.1 on 2026-12-10 and 1.10.0 on 2026-12-11) against every file in `patches/` and every entry under **Borrowed from Pi** in `docs/pi-upstream.md`, and against the installed 1.9.0 and 1.10.0 packages.
+
+Upstream has no patch files: neither tag has a `patches/` folder or a `.patch` file, and `package.json` has no `patchedDependencies` (the refinement check also found none in the repository's full history of 341 tags). Both our patches remain. The original `main` branch's `@earendil-works__pi-ai` and `@earendil-works__pi-coding-agent` patches were not added because our line lacks the four features they serve (Pi Durable's grammar codemode tool, audio attachments to Codex Astra, pi-opentelemetry telemetry, and provider keys stored in Secrets).
+
+Upstream changes in this range:
+- pi-durable 1.9.1: optional `FileSystem.openFileSearch` (`FileSearch`); a tool may declare its own `ToolRegistration.namespace`; untagged prompt section keys may be any non-empty text.
+- pi-durable 1.10.0: pending tool namespaces (`ToolNamespace.pending`, `Extension.namespaces`, `NestedCallOptions.namespace`, `NestedToolExecutionResult.structured`); `pi.tool` moves to version 5 and its `migrate` reads older records; `CODEMODE_MODULE_VERSION` moves from 2 to 3; no storage file changes (`dist/storage/` is identical and the SQLite schema stays version 3).
+- pi-coding-agent 1.9.1: the system prompt adds a `model` section naming the current model; Radius memberships; fixes (export header usage, resize/redraw cost on long transcripts, `pi update` Bun shebang, stdio MCP hang on exit, Windows MCP process-tree cleanup).
+- pi-coding-agent 1.10.0: GPT-6.3 Astra; llama.cpp thinking levels from the chat template; faster long-transcript rendering; the `codemode` tool's `reachesTools` returns no tools; `pi.registerPendingNamespace()` / `pi.getPendingNamespaces()` and MCP pending namespaces; the Pi to Radius intro no longer plays; fixes (model section after a model switch, llama.cpp thinking levels, cache miss notice, duplicate `AGENTS.md`, Qwen Token Plan thinking toggle).
+- chord 1.9.1: page base bundle is an ES module, lazy page modules, dynamic `import()` build errors and `BaseBundle.preload`; 1.10.0: a build refuses another path of a host package than the kind lists, and adds published API files (`AppApi.files`); `src/output.ts` is unchanged.
+- pi-ai 1.10.0: `claudeCodeToolNames` option, GPT-6.3 Astra, Qwen Token Plan thinking fix; 1.9.1 changes version only; `src/utils/retry.ts` is unchanged.
+- pi-codemode 1.10.0: pending namespaces (`CodemodeExecuteOptions.pendingNamespaces`, `findToolNamed()`, `pendingNamespaceOf()`, `toCodemodeIdentifier()`, the `names` entry) and comparable `__`-separated member names.
+- pi-mcp 1.9.1: `StdioTransport.close()` finishes at its deadline when a process holds output open, and on Windows kills server process trees on exit; pi-schema and pi-telemetry change version only; pi-tui has rendering performance fixes only.
+
+Patches:
+- `patches/@earendil-works__chord@1.10.0.patch` (renamed from `@1.9.0`): **kept**. Upstream did not change `packages/chord/src/output.ts` (`dist/output.js`) between `v1.9.0` and `v1.10.0`, and 1.10.0 does not keep numeric SGR colours. The patch content is unchanged and applies to the published chord 1.10.0 package (`git apply --check` exits 0).
+- `patches/@earendil-works__pi-durable@1.10.0.patch` (renamed from `@1.9.0`): **regenerated for the new line numbers only**. Upstream changed none of the source files that the patch's hunks change (`packages/durable/src/env/node.ts`, `harness/compaction.ts`, `harness/generation.ts`, `harness/harness.ts`, `harness/inbox.ts`, `harness/scheduler.ts`, `harness/submissions.ts`, `session/session.ts`, `session/transaction.ts`, `types.ts` are identical between tags); `packages/durable/src/harness/types.ts` changed for the pending-namespace types, which shifts two hunks in `dist/harness/types.d.ts` by 26 lines. Running `pnpm install` with the renamed patch failed because pnpm's patcher refused the offset, so those two hunk headers changed to `@@ -949,6 +949,9 @@` and `@@ -1030,6 +1033,8 @@`; the hunk content is unchanged. Every hunk's behavior remains ours: 1.10.0 ships none of transactional input-placement hooks, input provenance, `Harness.hold()/release()`, the `NodeExecutionEnv` `spawn` option, or the model output limit for compaction summaries.
+
+Borrowed entries:
+- `server/http.ts`: upstream `pi-coding-agent/src/core/http-dispatcher.ts` is unchanged; **kept**, marker 1.10.0.
+- `pnpm-workspace.yaml`: **kept**, with patch names, keys, two comment paths and six markers updated to 1.10.0, and the pi-durable patch rebased as above; upstream has no patches.
+- `extensions/messages/server.ts`: beforeInput hook from the pi-durable patch; 1.9.1 and 1.10.0 changes (`openFileSearch`, namespaces, `pi.tool` version 5) do not add transactional input-placement hooks; **kept**, marker 1.10.0.
+- `extensions/prompt/server.ts` (hook): same; **kept**, marker 1.10.0.
+- `extensions/conversations/server.ts`: same; **kept**, marker 1.10.0.
+- `extensions/setup/server.ts`: same; **kept**, marker 1.10.0.
+- `extensions/models/server.ts`: same; `packages/durable/src/harness/generation.ts` is unchanged, so the failed-run "continue" boundary still needs the patched hook; **kept**, marker 1.10.0.
+- `extensions/pause/server.ts`: `packages/durable/src/harness/scheduler.ts` and `harness.ts` are unchanged, and 1.10.0 ships no scheduler hold; **kept**, marker 1.10.0.
+- `extensions/coding-tools/diff.tsx`: upstream `pi-durable/src/tools/edit.ts` and `edit-diff.ts` are unchanged; **kept**, marker 1.10.0.
+- `extensions/prompt/server.ts` (tool guidance): upstream `pi-coding-agent/src/core/system-prompt.ts` adds the `model` section and `SystemPromptModel` handling after the copied tool-guidance sections; `src/core/tools/*.ts` changes only `file-mutation-queue.ts` (Windows casing queue), not the copied guidance; the copied guidance text and per-tool prompt contributions remain unexported; **kept**, marker 1.10.0.
+- `web/src/app/model.ts`: `pi-durable/src/harness/tool.ts` changes for pending namespaces, `NestedToolExecutionResult.structured` and `pi.tool` version 5; the trailing `<harness>` text block and tool-result content shape are unchanged; **kept**, marker 1.10.0.
+- `web/src/sdk/format.ts`: upstream `pi-coding-agent/src/modes/interactive/components/footer.ts` is unchanged and `formatTokens` is still not exported; **kept**, marker 1.10.0.
+- `web/src/sdk/events.ts`: upstream `pi-coding-agent/src/core/event-bus.ts` is unchanged and no browser-safe bus is exported; **kept**, marker 1.10.0.
+- `extensions/coding-tools/web.tsx`: upstream `pi-durable/src/tools/bash.ts` and `edit.ts` are unchanged; **kept**, marker 1.10.0.
+- `server/tool-arguments.ts`: upstream `pi-ai/src/utils/retry.ts` is unchanged, so `RETRYABLE_PROVIDER_ERROR_PATTERN` wording and retry behavior are unchanged; **kept**, marker 1.10.0.
+- `.ultimate/skills/measure-switch/copy-paused.ts`: `pi-durable/src/storage/sqlite/migrations.ts` is unchanged and `packages/durable/src/storage/` is identical between tags; the SQLite schema stays version 3, so the `pause.state` delta and `document_revisions` / `durable_metadata.next_seq` format still applies; **kept**, marker 1.10.0.
+- `extensions/subagents/server.ts`: the `pi-durable/src/harness/tool.ts` changes do not alter `ToolTaskInput.assistant` (input `kind: "model"`, `assistant: EntryId`); **kept**, marker 1.10.0.
+- `extensions/automations/providers/codemode.ts`: same `src/harness/tool.ts` change; starting a `ToolTask` with a code-written `kind: "model"` assistant entry still works, and 1.10.0 adds no public API for it; **kept**, marker 1.10.0.
+- `lib/skills.ts`: upstream `pi-coding-agent/src/core/agent-session.ts` changes the system-prompt model handling and `getSystemPromptOptions()`; `_expandSkillCommand` and its block format are unchanged and still unexported; **kept**, marker 1.10.0.
+
+### Storage check (criterion 12)
+
+Scratch installs: `/home/node/tmpx/ult172/scratch-1.9-patched` (seven packages at 1.9.0 with `patches/@earendil-works__chord@1.9.0.patch` and `patches/@earendil-works__pi-durable@1.9.0.patch`) and `/home/node/tmpx/ult172/scratch-1.10-patched` (seven packages at 1.10.0 with the renamed `@1.10.0` patches). `pnpm install` exited 0 in both and the patches applied (`private spawn` present in `dist/env/node.d.ts`). `diff -r` of `dist/storage/` between the 1.9.0 and 1.10.0 packages printed nothing and exited 0. `dist/harness/tool.js` declares `name: "pi.tool", version: 5` in 1.10.0 (version 4 in 1.9.0); `CODEMODE_MODULE_VERSION` is 3 in 1.10.0 (2 in 1.9.0).
+
+Commands and results:
+- Stage 1 `cd /home/node/tmpx/ult172/scratch-1.9-patched && node step1-write.mjs`: completed one turn (entry `pi.assistant` "first answer"), then submitted a second input whose faux tool call `wait_for_reply` parked on the `check.reply` signal. Closed with submission 13 pending; 5 entries; `pi.generation` task 14 was `waiting` and `pi.tool` task 16 was `sleeping` with record `version: 4`; live tool slot was `{status:"sleeping",taskId:16}`; `PRAGMA quick_check` returned `ok`; `durable_schema` version 3.
+- Stage 2 `cd /home/node/tmpx/ult172/scratch-1.10-patched && node step2-upgrade.mjs`: opened the same database with patched 1.10.0. On open, all 5 entries matched (`entriesMatch: true`), task 14 `waiting` and task 16 `sleeping` matched. Delivering signal `{text:"resumed"}` returned `"delivered"`; pending submission 13 settled `"done"`; the pending work completed once: one new `pi.tool-result` entry (id 17, "got resumed"), one new `pi.assistant` entry (id 19, "second answer"), one faux model call, and no live tasks remained. The completed `pi.tool` record is now `version: 5` and `terminal`. `PRAGMA quick_check` returned `ok`; schema stayed version 3. Then submitted a third input under 1.10.0; a new `pi.tool` task 24 parked as `sleeping` with record `version: 5`. Closed and wrote `upgraded-copy.sqlite`.
+- Stage 3 `cd /home/node/tmpx/ult172/scratch-1.9-patched && node step3-rollback.mjs`: opened `upgraded-copy.sqlite` with patched 1.9.0. The copy has pi.tool record 16 (terminal, version 5) and record 24 (sleeping, version 5). The 1.9.0 task graph reported task 24 `{status:"sleeping", blocked:"task_too_old"}`; `task_too_old` is the observed result for the version 5 record. `PRAGMA quick_check` returned `ok`.
+
+### Acceptance evidence
+
+1. Manifests: `grep -rn '"@earendil-works/\(chord\|pi-ai\|pi-codemode\|pi-coding-agent\|pi-durable\|pi-mcp\|pi-schema\)":' --include=package.json --exclude-dir=node_modules .` prints 7 lines, all `package.json` with 1.10.0; no 1.9.0.
+2. Lock/patches: `CI=true pnpm install --frozen-lockfile` exited 0; `CI=true pnpm list --depth 0` lists the seven packages at 1.10.0.
+3. Patches: `ls patches` lists `@earendil-works__chord@1.10.0.patch` and `@earendil-works__pi-durable@1.10.0.patch`; no `@1.9.0.patch`.
+4. No 1.9.0 outside the history: `grep -rn "1\.9\.0" --exclude-dir=node_modules --exclude-dir=backlog --exclude=pnpm-lock.yaml .` prints only the three lines of the `Pi Durable 1.9.0 storage check` section in `docs/pi-upstream.md`.
+5. Chord patch: `test/ansi-output.test.ts` passes (13 tests) on the patched 1.10.0 install; on the scratch unpatched 1.10.0 install it fails 7 tests, e.g. `expected 'Heading\n\t[brackets] reset' to be '\u001b[1m\u001b[94mHeading\u001b[22;3…'`.
+6. Pi-durable input placement/provenance: `test/pi-durable-input.test.ts` passes (4 tests) and the test `projects arbitrary typed inputs, ignores user-role writes, and preserves activity across heads and reopen` in `extensions/conversations/test/conversations.test.ts` passes on patched 1.10.0 (all 16 conversations tests pass). On scratch unpatched 1.10.0, `test/pi-durable-input.test.ts` fails 2 tests (`expected +0 to be 1`) and the conversations test fails at its title assertion (`expected undefined to be ' Typed request '`).
+7. Compaction summary limit: `test/compaction-summary.test.ts` passes (1 test) on patched 1.10.0; on scratch unpatched 1.10.0 it fails `expected 13107 to be 16384`.
+8. Pause hold: `extensions/pause/test/pause.test.ts` passes (19 tests) on patched 1.10.0; on scratch unpatched 1.10.0 it fails 14 of 19 tests, with `TypeError: harness.hold is not a function`.
+9. NodeExecutionEnv spawn: `test/node-execution-env-spawn.test.ts` passes (1 test) on patched 1.10.0; on scratch unpatched 1.10.0 it fails `expected [] to have a length of 1 but got +0`.
+10. Markers: `node scripts/pi-upstream.ts` prints `✓ 18 Pi couplings listed in docs/pi-upstream.md, each present and marked.` and exits 0; grep for `Pi upstream: @earendil-works/<pkg>@1.9.0` prints nothing.
+11. Upstream comparison: the section above covers both patch files and every Borrowed entry, names upstream changes in `v1.9.0..v1.10.0`, records no upstream patch files, both patches kept, and no `main` pi-ai/pi-coding-agent patches added.
+12. Storage check: the section above records `diff -r dist/storage/` (no differences), the `pi.tool` version (5), and the commands and results of stages 1 to 3, including `PRAGMA quick_check` `ok` at each stage and `task_too_old` under patched 1.9.0.
+13. Docs: `docs/pi-upstream.md` names `@1.10.0` patches, has no `@1.9.0.patch` name, keeps the two rule sentences from `aab95bf98` (lines 24 and 26), and holds the `Pi Durable 1.10.0 storage check` section with the recorded result.
+14. `pnpm check` exited 0 (whole-repository lint/type/format check, dependency graph, and 18 Pi couplings); log at `/home/node/tmpx/ult172/check.log`.
+15. Fast suite `pnpm test --maxWorkers 2 --hookTimeout 15000` exited 0: 364 files, 2524 tests passed in 338.12s; log at `/home/node/tmpx/ult172/full-test.log`.
+16. Code review: see the Review section below.
+
+Mutation: `pnpm test:mutation:ranges 86de82de05614b1841f7901c60297780c1adb920 HEAD` printed 18 comment-only ranges; `pnpm test:mutation --mutate ... --testFiles test/layers.test.ts,test/skills.test.ts,test/ansi-output.test.ts,test/pi-durable-input.test.ts,test/compaction-summary.test.ts,test/node-execution-env-spawn.test.ts,extensions/conversations/test/conversations.test.ts,extensions/pause/test/pause.test.ts --force` instrumented 17 files with 0 mutants (0 killed, 0 survived, 0 no coverage; 80-test dry run passed).
+
+Drift/divergence: None from the approved plan. The pi-durable patch is rebased for the two shifted hunks because pnpm refused the offset; no hunk was dropped or changed.
 <!-- SECTION:NOTES:END -->
