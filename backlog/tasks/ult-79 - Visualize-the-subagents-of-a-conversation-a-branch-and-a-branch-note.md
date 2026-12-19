@@ -1,10 +1,10 @@
 ---
 id: ULT-79
 title: Visualize the subagents of a conversation, a branch and a branch note
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:27:55Z'
+updated_date: '2026-12-19T13:28:36Z'
 labels:
   - ui
   - lineage
