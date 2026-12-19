@@ -1,10 +1,10 @@
 ---
 id: ULT-176
 title: The Subtasks section of a task detail shows [object Object]
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T16:01:11Z'
-updated_date: '2026-12-19T17:07:26Z'
+updated_date: '2026-12-19T17:13:54Z'
 labels:
   - ui
   - ledger
@@ -24,13 +24,13 @@ Cause: `backlog task view --json` returns each subtask as an object `{id, title}
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The Subtasks section of a task detail view shows the ID of each subtask, with no `[object Object]`. Check: one fast test in `extensions/backlog/test/web/` renders the detail view of a task whose subtasks are `{ id: 'ULT-151.1', title: '...' }`, `{ id: 'ULT-151.2', ... }` and `{ id: 'ULT-151.3', ... }`; the Subtasks section reads `ULT-151.1, ULT-151.2, ULT-151.3` and the view holds no `[object Object]`. This test fails before the change and passes after it.
-- [ ] #2 A task with no subtasks shows no Subtasks section. Check: one fast test in `extensions/backlog/test/web/` renders a task detail with an empty subtask list; the view holds no `Subtasks` heading. This test passes before the change and after it.
-- [ ] #3 The `task` action returns each subtask with its ID and title, as the CLI gives it. Check: one fast test in `extensions/backlog/test/server.test.ts` with a scripted CLI that returns a task with subtask objects; the action result holds each subtask with its ID and title. This test passes before the change and after it.
-- [ ] #4 In the running app, the Subtasks section of ULT-151's task detail matches the approved mock: its three subtasks show as the task chips, each with its label, title and ID, in one line separated by commas. Check: a screenshot of ULT-151's task detail on the branch, next to the approved mock `backlog/assets/ULT-176/subtasks.png`.
-- [ ] #5 Selecting a subtask chip in the Subtasks section opens that subtask on the Backlog surface. Check: in the same running-app check, select the ULT-151.1 chip; the task detail of ULT-151.1 opens on the Backlog surface.
-- [ ] #6 The Backlog extension's README says that the Subtasks section of a task detail shows each subtask as the task chip, and that the Dependencies section stays plain IDs. Check: read the README's "Task IDs in messages" text and the card marks text; both name the Subtasks section and its chip.
-- [ ] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The Subtasks section of a task detail view shows the ID of each subtask, with no `[object Object]`. Check: one fast test in `extensions/backlog/test/web/` renders the detail view of a task whose subtasks are `{ id: 'ULT-151.1', title: '...' }`, `{ id: 'ULT-151.2', ... }` and `{ id: 'ULT-151.3', ... }`; the Subtasks section reads `ULT-151.1, ULT-151.2, ULT-151.3` and the view holds no `[object Object]`. This test fails before the change and passes after it.
+- [x] #2 A task with no subtasks shows no Subtasks section. Check: one fast test in `extensions/backlog/test/web/` renders a task detail with an empty subtask list; the view holds no `Subtasks` heading. This test passes before the change and after it.
+- [x] #3 The `task` action returns each subtask with its ID and title, as the CLI gives it. Check: one fast test in `extensions/backlog/test/server.test.ts` with a scripted CLI that returns a task with subtask objects; the action result holds each subtask with its ID and title. This test passes before the change and after it.
+- [x] #4 In the running app, the Subtasks section of ULT-151's task detail matches the approved mock: its three subtasks show as the task chips, each with its label, title and ID, in one line separated by commas. Check: a screenshot of ULT-151's task detail on the branch, next to the approved mock `backlog/assets/ULT-176/subtasks.png`.
+- [x] #5 Selecting a subtask chip in the Subtasks section opens that subtask on the Backlog surface. Check: in the same running-app check, select the ULT-151.1 chip; the task detail of ULT-151.1 opens on the Backlog surface.
+- [x] #6 The Backlog extension's README says that the Subtasks section of a task detail shows each subtask as the task chip, and that the Dependencies section stays plain IDs. Check: read the README's "Task IDs in messages" text and the card marks text; both name the Subtasks section and its chip.
+- [x] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -249,3 +249,11 @@ Landing audit #327708 checked 944023f: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 6750d89adb0d91a7c8af37243919ffe5065f5a9e on ulti-agent-main (#24069), 2 commits.
+
+The Subtasks section of a task detail now renders each subtask through the task ID expansion, so each known subtask shows as its task chip and selects that task. The task detail contract takes the subtasks as the CLI returns them, with an ID and a title. Fast tests prove the subtask line, the absent section for an empty list and the server subtask shape. The README describes the chip and keeps Dependencies as plain IDs. The running-app check showed the chips on ULT-151 and opened ULT-151.1 from its chip. A code review approved the tip with only P3 findings.
+<!-- SECTION:FINAL_SUMMARY:END -->
