@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: In progress
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:41:07Z'
+updated_date: '2026-12-19T13:42:29Z'
 labels:
   - ui
   - lineage
@@ -330,4 +330,13 @@ Review, #320675, range cfcb1c19a..dd1d2433c: NEEDS CHANGES
 - [P3] stale ids in ext.conversations.subagentsHidden, extensions/subagents/rows.tsx:298: no change; the task does not ask for pruning.
 - [P3] commit message paraphrases the base-revision failures: no change; the cited fold count failure is exact and the review accepted the evidence.
 Decisions: none
+
+Review follow-up, #320675, range dd1d2433c..9611ed6d3: APPROVED. Whole range covered: cfcb1c19a..9611ed6d3.
+- [P2] changed files are not formatted: fixed in 9611ed6d3.
+- [P3] stale ids in ext.conversations.subagentsHidden: no change; non-blocking and not in task scope.
+- [P3] commit message paraphrases base-revision failures: no change; evidence accepted.
+Decisions: none
+
+Criterion 5 is now met: the reviews cover the submitted tip 9611ed6d3.
+Mutation run at tip 9611ed6d3: 48 killed, 0 timeout, 1 survived (equivalent rows.tsx:298:64 initial ["Stryker was here"]; applied by hand, 10 tests passed), 0 no coverage.
 <!-- SECTION:NOTES:END -->
