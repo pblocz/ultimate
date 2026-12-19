@@ -18,6 +18,7 @@ import { Family } from '@ultimate/ext/models/api.ts'
 import { readFamilies } from '@ultimate/lib/families-settings.ts'
 import { isWithin, readFolders, resolveFolder } from '@ultimate/lib/folders-settings.ts'
 import { MessagesApi, Started } from '@ultimate/ext/messages/api.ts'
+import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { imagesParameter } from '@ultimate/lib/entries.ts'
 import {
   checkPersonaRequirement,
@@ -223,6 +224,19 @@ export async function configureCoordinator(
 export const givenSettings = (settings: Settings | undefined) =>
   settings && Object.keys(settings).length ? settings : undefined
 
+/** An `@name` address of a standing agent, as the `starter` parameter of `branch` takes it. */
+const standingAddress = /^@[A-Za-z0-9_-]+$/
+
+/**
+ * The conversation of the standing agent that `@name` addresses, as a branch's starter: it is opened when it is not
+ * open yet. A value that is not an `@name` address is refused before any branch starts.
+ */
+async function standingStarter(host: ExtensionHost, value: string, ctx: Context) {
+  if (!standingAddress.test(value))
+    throw new Error(`Expected starter to be the @name of a standing agent, not ${value}`)
+  return host.need(SubagentsApi).standing(value.slice(1), ctx)
+}
+
 /** The `branch` tool's parameters, with `settings` described by `settingsDescription`. */
 const branchParameters = (settingsDescription: string) =>
   obj({
@@ -231,6 +245,7 @@ const branchParameters = (settingsDescription: string) =>
     family: opt(str({ minLength: 1 })),
     path: opt(str({ minLength: 1 })),
     isolated: opt(bool()),
+    starter: opt(str({ pattern: standingAddress.source })),
     images: opt(imagesParameter),
     settings: opt(obj({}, { open: true, description: settingsDescription })),
   })
@@ -240,21 +255,23 @@ export const branchTool = (host: ExtensionHost) =>
     name: 'branch',
     deferred: true,
     description:
-      "Start a lineage branch: a new conversation that forks this one, starts from your prompt and works until it concludes with a result. The branch asks the user its decisions in its own conversation. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder. settings: optional values, by key, that extensions record on the branch; its description lists them.",
+      "Start a lineage branch: a new conversation that forks this one, starts from your prompt and works until it concludes with a result. The branch asks the user its decisions in its own conversation. To follow up on a branch's work, also after it concluded, message it instead: a message resumes it with its context. Give it a title: one short line naming the work (at most 60 characters), shown in the sidebar until its summary renames it; without one, the prompt's first 80 characters name it. family names a model family the coordinator runs on instead of its own. path names the folder the branch works in, relative to the project root; isolation uses that folder's repository. isolated: omit it to isolate the branch when the folder can be isolated, as the coordinator definition asks; true requires a worktree and fails without one; false gives the shared folder. starter: the @name of a standing agent that becomes the branch's starter, which gets its questions, notes and landing report instead of you; without it, you are the starter. settings: optional values, by key, that extensions record on the branch; its description lists them.",
     parameters: branchParameters('No branch settings are available.'),
     // The start records the call that made the branch, and the message's own receipt deduplicates the first one.
     replay: 'safe',
     async execute(input, api, ctx) {
       const from = api.conversationId
       const given = givenSettings(input.settings as Settings | undefined)
+      const starter =
+        input.starter === undefined ? from : await standingStarter(host, input.starter, ctx)
       // The branch starts where the caller's history stands, less this message: it stores not its own start.
       const at = await forkPoint(host, from, ctx)
       const branch = await host.need(LineageApi).start(
         {
           from,
           text: input.prompt,
-          // The caller is the branch's starter: it hears its questions and its landing.
-          starter: from,
+          // The caller is the branch's starter unless `starter` names a standing agent: it hears its questions and landing.
+          starter,
           ...(input.title ? { title: input.title } : {}),
           ...(input.family ? { family: input.family } : {}),
           ...(input.path ? { path: input.path } : {}),

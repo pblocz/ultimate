@@ -56,7 +56,9 @@ The word "coordinator" has two meanings. Use the full name each time.
 
 A branch forks the conversation it is started from. The `branch` tool forks the conversation of its caller at the
 entry before the assistant message whose tool call starts it. The branch therefore does not store its own start: the
-entry that holds the tool call, and its answer, stay in the source conversation. The user-only `startBranch` action
+entry that holds the tool call, and its answer, stay in the source conversation. The `branch` tool records its caller
+as the branch's starter unless `starter` names a standing agent by its `@name`; only a standing agent can be named. The
+user-only `startBranch` action
 forks the conversation that it names as its `starter`, else conversation 1.
 
 The tool and the action call one method, `LineageApi.start`. That start selects the coordinator, resolves the folder

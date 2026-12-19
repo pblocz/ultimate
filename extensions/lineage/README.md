@@ -39,9 +39,10 @@ dialog and the Git dialog, and `LineageApi.start` for another extension. The sta
 and the settings before the fork, and writes the branch, its branch coordinator, its isolation and its settings in one
 transaction.
 
-- **The tool.** `branch {prompt, title?, family?, path?, isolated?, images?, settings?}` forks the caller's conversation
-  at the entry before the assistant message whose tool call starts it, so the branch does not store its own start. It
-  records the caller as the branch's starter, and sends the prompt as the caller's `reply: false` message. Its result is
+- **The tool.** `branch {prompt, title?, family?, path?, isolated?, images?, starter?, settings?}` forks the caller's
+  conversation at the entry before the assistant message whose tool call starts it, so the branch does not store its own
+  start. It records the caller as the branch's starter, unless `starter` names a standing agent by its `@name`; only a
+  standing agent can be named. It sends the prompt as the caller's `reply: false` message. Its result is
   `Branch #12 started in a worktree; message 5 sent.`, without a mode when the branch records none.
 - **The user action.** `startBranch {text, starter?, path?, title?, isolated?, family?, thinkingLevel?, settings?}` is
   user-only. It forks the conversation `starter` names, else conversation 1, records `Started.by`, and admits the text as
