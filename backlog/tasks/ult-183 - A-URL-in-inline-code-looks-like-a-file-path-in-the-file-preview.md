@@ -4,6 +4,7 @@ title: A URL in inline code looks like a file path in the file preview
 status: To refine
 assignee: []
 created_date: '2026-12-19T23:23:55Z'
+updated_date: '2026-12-19T23:28:16Z'
 labels: []
 dependencies: []
 type: bug
@@ -27,3 +28,9 @@ A click on such a URL opens the preview dialog, which reads the text as a relati
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #337449 — The user accepted the proposed scope with "ok" (question 1, message 3280). A code span whose start is a URL stays plain code: it starts with a URL scheme such as `https://` or its first part looks like a host name such as `example.com` in `example.com/a.html`. A file path span keeps the dotted underline and opens the preview as today. URL code spans do not open in the browser. The user accepted the trade-off that a relative path through a folder name with a dot, such as `a.b/c.ts`, stops looking clickable. The change stays in `extensions/files/` (the check, the README and the fast tests) and is a small change on one branch.
+<!-- SECTION:NOTES:END -->
