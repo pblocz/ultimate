@@ -1,10 +1,10 @@
 ---
 id: ULT-172
 title: Upgrade the Pi packages to 1.10.0, a version more than seven days old
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-19T12:24:40Z'
-updated_date: '2026-12-19T13:27:21Z'
+updated_date: '2026-12-19T13:29:30Z'
 labels:
   - dependencies
   - pi
@@ -35,6 +35,26 @@ The task must compare the upstream changes between the pinned version and `1.10.
 Earlier upgrade: ULT-148 "Upgrade Pi Durable to 1.9.0, a version more than seven days old".
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 Every `@earendil-works` package dependency in the repository manifests names 1.10.0. Check: `grep -rn '"@earendil-works/\(chord\|pi-ai\|pi-codemode\|pi-coding-agent\|pi-durable\|pi-mcp\|pi-schema\)":' --include=package.json --exclude-dir=node_modules .` prints 1.10.0 on every line and no 1.9.0.
+- [ ] #2 The lock file resolves the Pi packages at 1.10.0 and a frozen install applies both patches. Check: `CI=true pnpm install --frozen-lockfile` exits 0, and `CI=true pnpm list --depth 0` lists the seven packages at 1.10.0.
+- [ ] #3 Both versioned patches are renamed to `@1.10.0` and no `@1.9.0` patch remains. Check: `ls patches` lists `@earendil-works__chord@1.10.0.patch` and `@earendil-works__pi-durable@1.10.0.patch`, and no `@1.9.0.patch`.
+- [ ] #4 No `1.9.0` version string remains except the history of the `Pi Durable 1.9.0 storage check` section. Check: `grep -rn "1\.9\.0" --exclude-dir=node_modules --exclude-dir=backlog --exclude=pnpm-lock.yaml .` prints only the lines of the `Pi Durable 1.9.0 storage check` section in `docs/pi-upstream.md`.
+- [ ] #5 The chord patch keeps numeric SGR colours in output. Check: `test/ansi-output.test.ts` passes on the 1.10.0 install with the renamed patches, and fails on the scratch 1.10.0 install without the patches.
+- [ ] #6 The pi-durable patch keeps transactional input placement and the input provenance marker. Check: `test/pi-durable-input.test.ts` and the test `projects arbitrary typed inputs, ignores user-role writes, and preserves activity across heads and reopen` in `extensions/conversations/test/conversations.test.ts` pass on the 1.10.0 install with the patches, and fail on the scratch 1.10.0 install without the patches.
+- [ ] #7 The pi-durable patch keeps the compaction summary output limit. Check: `test/compaction-summary.test.ts` passes on the 1.10.0 install with the patches, and fails on the scratch 1.10.0 install without the patches.
+- [ ] #8 The pi-durable patch keeps `Harness.hold()` and `Harness.release()` for pause. Check: `extensions/pause/test/pause.test.ts` passes on the 1.10.0 install with the patches, and fails on the scratch 1.10.0 install without the patches.
+- [ ] #9 The pi-durable patch keeps the `NodeExecutionEnv` `spawn` option. Check: `test/node-execution-env-spawn.test.ts` passes on the 1.10.0 install with the patches, and fails on the scratch 1.10.0 install without the patches.
+- [ ] #10 Every `Pi upstream:` marker names 1.10.0 and the marker check passes. Check: `node scripts/pi-upstream.ts` prints its checkmark line and exits 0.
+- [ ] #11 The upstream comparison is recorded. Check: read the Upstream comparison section in the task notes; it covers every file in `patches/` and every entry under **Borrowed from Pi** in `docs/pi-upstream.md`, names the upstream change between `v1.9.0` and `v1.10.0`, and gives each one's result: kept, regenerated, dropped because 1.10.0 ships it, or a new patch with the behavior it fixes. It records that upstream has no patch files, that both patches remain, and that the original `main` branch's `pi-ai` and `pi-coding-agent` patches were not added.
+- [ ] #12 A database written by patched 1.9.0 with a pending `pi.tool` task opens under patched 1.10.0 with its entries and task state intact, and the result under 1.9.0 is recorded. Check: with a scratch patched 1.9.0 install, the patched 1.10.0 harness, a faux model and a disposable SQLite database: complete a turn, leave a `pi.tool` task pending, and close; open under 1.10.0, compare the entries and task state, complete the pending work once, and close; open a copy under patched 1.9.0 and record the observed result for the version 5 `pi.tool` record (expect `task_too_old`). `PRAGMA quick_check` returns `ok` at each stage. Record the commands and results in the task notes, with `diff -r` of `dist/storage/` between the 1.9.0 and 1.10.0 packages (no differences) and the `pi.tool` version in `dist/harness/tool.js` (5).
+- [ ] #13 `docs/pi-upstream.md` is current. Check: read the file; the patch names read `@1.10.0`, no `@1.9.0.patch` name remains, the upgrade instructions hold the two rule sentences from `aab95bf98`, and the file holds a `Pi Durable 1.10.0 storage check` section with the recorded result of criterion 12.
+- [ ] #14 `pnpm check` exits 0 on the new packages. Check: run `pnpm check`; it exits 0; record the command and exit code in the task notes and the commit message. The branch runs the whole-repository check because the new package types are imported across `extensions/`, `lib/`, `server/`, `shared/`, `web/` and `test/`, and a file-level check misses a caller that the upgrade breaks.
+- [ ] #15 The fast suite passes on the new packages. Check: run the fast-suite command from the lander settings in `/workspace/.ultimate/settings.json`; it exits 0; record the command, exit code and test counts in the task notes and the commit message. The branch needs the full fast suite because the upgrade changes shared harness types and behavior that tests across the repository exercise; use the worker and hook limits from that command so the host does not time out.
+- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -42,6 +62,96 @@ Earlier upgrade: ULT-148 "Upgrade Pi Durable to 1.9.0, a version more than seven
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Ultimate pins the `@earendil-works` Pi packages at 1.9.0. `docs/pi-upstream.md` says to use the newest release of the Pi packages that was published more than seven days ago. The task's registry check on 2026-12-19T12:24Z finds 1.10.0 (published 2026-12-11T22:20Z) as the newest such release for all seven packages: `chord`, `pi-ai`, `pi-codemode`, `pi-coding-agent`, `pi-durable`, `pi-mcp` and `pi-schema`.
+
+The move from 1.9.0 to 1.10.0 carries one release, with these changes that touch this repository:
+
+- Pending tool namespaces: `pi.tool` moves to version 5, with a `migrate` that reads older records; `ToolNamespace.pending`, `Extension.namespaces`, `NestedCallOptions.namespace` and `NestedToolExecutionResult.structured` are added. `CODEMODE_MODULE_VERSION` moves from 2 to 3, so a rerun of a code mode script that a restart interrupts ends with an error.
+- `pi-coding-agent` adds the GPT-6.3 Astra models, a `model` section in its own system prompt, and its `codemode` tool's `reachesTools` returns no tools.
+- `chord` changes its plugin build: lazy page modules, published API files, and a refusal of another path of a host package.
+- `pi-mcp` fixes the stdio transport close path. `pi-schema` and `pi-telemetry` change version only.
+
+Our fork line pins 1.9.0 in `package.json` and `pnpm-workspace.yaml` (`minimumReleaseAgeExclude` and the two `@1.9.0` patches in `patchedDependencies`). 18 files are listed under **Borrowed from Pi** in `docs/pi-upstream.md` and carry `Pi upstream:` markers. The patches and the document describe 1.9.0. The original `main` branch at origin (tracked as `upstream-check/main`) moved to 1.10.0 on 2026-12-12 (`a7b6688d8`), with two extra patches of its own for features that only that branch has.
+
+**Why:** the user's rule: "I need to use a version that is more than seven days old... create a task to update all installations to use it. The task should contain that it should check the upstream repository to see how they have made the changes or what patches they have done, to see if they apply to our installations and what other patches we would need to add." Success: every installation runs the Pi packages at 1.10.0, with each patch and coupling rechecked against upstream and the checks current.
+
+### Outcome
+
+Ultimate runs on the seven `@earendil-works` Pi packages at 1.10.0. The two patches are renamed to `@1.10.0`, every marker and Borrowed entry is rechecked against 1.10.0, `docs/pi-upstream.md` is current with a recorded `Pi Durable 1.10.0 storage check`, and `pnpm check` and `pnpm test` pass. The manifests and the lock file carry the 1.10.0 pins.
+
+### Approach
+
+```mermaid
+flowchart LR
+  manifests["package.json, pnpm-workspace.yaml"] --> install["pnpm install (pnpm-lock.yaml)"]
+  install --> packages["@earendil-works at 1.10.0"]
+  upstream["upstream v1.9.0..v1.10.0"] --> compare["compare each patch and Borrowed entry"]
+  compare --> kept["patches @1.10.0, markers, docs"]
+  packages --> check["pnpm check and pnpm test"]
+  packages --> storage["a 1.9.0 database opens under 1.10.0"]
+```
+
+1. Change the family version from 1.9.0 to 1.10.0 in `package.json` and in the Pi entries of `pnpm-workspace.yaml` (`minimumReleaseAgeExclude` and `patchedDependencies`). Run `pnpm install` to update `pnpm-lock.yaml`.
+2. Compare upstream tag `v1.10.0` (release commit `23b38e60d`; 340 commits from `v1.9.0`) in `github.com/earendil-works/pi` with the two patches and every Borrowed entry in `docs/pi-upstream.md`. Upstream has no patch files in its full history. In 1.10.0, the source files both patches change are unchanged; the files our copied code names are unchanged except `coding-agent/src/core/system-prompt.ts` and `agent-session.ts`, whose changes add the `model` prompt section and name the current model to prompt extensions without changing our copied text or `_expandSkillCommand`. Rename the `chord` and `pi-durable` patches to `@1.10.0`. Regenerate the pi-durable patch with `pnpm patch` and `pnpm patch-commit` only if `pnpm install` reports that it no longer applies, keeping each hunk's behavior. Drop a patch or hunk only if 1.10.0 ships its behavior. Record the result in the task notes as an Upstream comparison section. Create one scratch install of the published 1.10.0 packages with neither patch applied; the five patch tests in criteria 5 to 9 must fail there.
+3. Update every `Pi upstream:` marker for the moved packages to 1.10.0: the six comments in `pnpm-workspace.yaml` and the markers in the source files listed under **Borrowed from Pi** in `docs/pi-upstream.md`. Keep each marker's description accurate. `scripts/pi-upstream.ts`, part of `pnpm check`, checks that each marker names the installed version and that its file is listed. Update the `@1.9.0` patch path in `test/layers.test.ts`.
+4. Update `docs/pi-upstream.md`: the `@1.10.0` patch names, the prose that names 1.9.0, and a new `Pi Durable 1.10.0 storage check` section with the recorded result. Keep the two rules added in `aab95bf98`. Run the storage check: Pi Durable 1.10.0 changes no storage file (`dist/storage/` is identical to 1.9.0; the SQLite schema stays at version 3) but moves `pi.tool` records to version 5. With a scratch patched 1.9.0 install, a patched 1.10.0 harness, a faux model and a disposable SQLite database, complete a turn, leave a `pi.tool` task pending, and close. Open the database under 1.10.0, compare the entries and task state, complete the pending work once, and close. Open a copy under patched 1.9.0 and record how it treats the version 5 `pi.tool` record (expect `task_too_old`). `PRAGMA quick_check` returns `ok` at each stage. Record the commands and results in the task notes.
+5. Keep the 1.10.0 defaults. Do not adopt pending namespaces or other new features. Do not add the original `main` branch's `pi-ai` or `pi-coding-agent` patches: they serve four features that our line lacks (Pi Durable's grammar codemode tool, audio attachments to Codex Astra, pi-opentelemetry telemetry, and provider keys stored in Secrets). Do not change our own `codemode` tool.
+6. Run the checks in the acceptance criteria. After the landing, restart the host so the running process loads the 1.10.0 packages.
+
+### Scope
+
+**Size:** one branch in `/repo/src`. Wide in the marker files and `pnpm-lock.yaml`; hand-written in a few files.
+
+**Non-goals:**
+
+- Do not move to another release. 1.10.0 is the newest release more than seven days old on 2026-12-19.
+- Do not adopt new features of 1.10.0, such as pending tool namespaces, GPT-6.3 Astra or the MCP pending namespaces. Do not restore 1.9.0 behavior that 1.10.0 changes by default.
+- Do not add the original `main` branch's `@earendil-works__pi-ai` or `@earendil-works__pi-coding-agent` patches for its grammar codemode, audio attachments, pi-opentelemetry or provider-keys-from-Secrets features.
+- Do not change our own `codemode` tool to Pi Durable's `createCodemodeExtension`.
+- Do not add a permanent test for the SQLite schema migration or the `pi.tool` version 5 migration. One-off migrations get no test; the storage check is a one-off procedure recorded in `docs/pi-upstream.md` and the task notes.
+- Do not change `pi-claude-code`, which this line no longer depends on (removed with the Claude Code extension in ULT-151.1).
+
+**Files:**
+
+- `package.json`: the seven `@earendil-works` pins.
+- `pnpm-workspace.yaml`: the Pi entries in `minimumReleaseAgeExclude`, the `patchedDependencies` keys, and the `Pi upstream:` comments.
+- `pnpm-lock.yaml`: the 1.10.0 resolution and patch hashes.
+- `patches/`: the `chord` and `pi-durable` patches renamed to `@1.10.0`, regenerated only if needed.
+- `docs/pi-upstream.md`: the patch names, the prose that names 1.9.0, the markers, and the `Pi Durable 1.10.0 storage check` section.
+- `extensions/`, `lib/`, `server/`, `shared/`, `web/src/`, `.ultimate/skills/measure-switch/copy-paused.ts`: the `Pi upstream:` markers, and any source or test that a 1.10.0 type or behavior change breaks.
+
+**Related tasks:**
+
+- ULT-148 "Upgrade Pi Durable to 1.9.0, a version more than seven days old" (Done): the previous upgrade, whose scope, patch checks and checks this task follows.
+
+### Decisions
+
+1. The target release is 1.10.0, the newest `@earendil-works` Pi release published more than seven days ago on 2026-12-19: the task description and its registry check. [task]
+2. The scope is the same as the last upgrade (ULT-148). [user]
+3. Keep only our two patches, the `chord` and `pi-durable` patches, renamed to `@1.10.0`; do not add the original `main` branch's `pi-ai` and `pi-coding-agent` patches. [user]
+4. Keep our own `codemode` tool and do not adopt the new 1.10.0 features. [user]
+5. Run a short storage and rollback check for Pi Durable 1.10.0 and record a `Pi Durable 1.10.0 storage check` section in `docs/pi-upstream.md` and the task notes. [user]
+6. Add the patch rule and the storage-check rule to `docs/pi-upstream.md`; landed from this refinement branch in `aab95bf98`. [user]
+
+### Choices I made
+
+- Move all seven `@earendil-works` packages together: the family releases on the same date, and `pi-durable` 1.10.0 depends on `chord`, `pi-ai`, `pi-codemode`, `pi-schema` and `pi-telemetry` at exactly 1.10.0.
+- Update every `@earendil-works/*@1.9.0` entry in `minimumReleaseAgeExclude` to 1.10.0, including the transitive packages `pi-agent-core`, `pi-telemetry` and `pi-tui` and the `pi-schema` entry: they list the pinned versions like the other pinned packages. Remove an entry only if the lock file no longer holds that package.
+- Keep each behavior that the two patches add, and regenerate a hunk only if it no longer applies: 1.10.0 ships none of those behaviors, and the patched upstream source files are unchanged.
+- Use one scratch 1.10.0 install without the patches to prove that all five patch tests fail without them: one install covers criteria 5 to 9.
+- Keep the 1.10.0 defaults for the prompt, `pi.tool` and code mode. Do not set anything to restore 1.9.0 behavior.
+- Read "all installations" as the repository manifests and lock file from which every stack installs.
+- Do not add a permanent test for the 1.10.0 shapes or the migration: the upgrade adds no Ultimate behavior of its own, `pnpm check` and the fast suite cover the shapes Ultimate reads, and one-off migrations get no test.
+- Keep the upstream change for an in-flight code mode script: `CODEMODE_MODULE_VERSION` 2 to 3 makes a rerun end with an error. Add no workaround.
+- The upstream comparison records that `github.com/earendil-works/pi` has no patch files in its history, and that the original `main` branch's extra patches were not added because our line has none of the features they serve.
+- Restart the host after the landing so the running process loads 1.10.0: the upgrade changes the packages the process imports.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -309,4 +419,15 @@ Too much (all fixed):
 **Final criteria check:** all 16 criteria name one check: a command's printed value, a fast test with its failing run on the unpatched 1.10.0 install, a recorded observation with the value or state to inspect, or the standard review criterion. Criteria 5 to 9 name fast tests at the smallest boundary that proves each patch behavior and their failing run on one scratch unpatched install. Criteria 12 and 13 are observations with the values to inspect. Criteria 14 and 15 record whole-repository checks with the reason they are needed. Criterion 16 is the standard review criterion, word for word. No criterion requires or includes a post-landing check; the restart is in the plan. Every check can be obtained before submission.
 
 **Documentation check:** the two lasting rules are landed in `docs/pi-upstream.md` (aab95bf98). `docs/pi-upstream.md` is in the Files list with criterion 13 for the patch names, prose and `Pi Durable 1.10.0 storage check` section. No other document is made false by the change.
+
+Approved by the user on 2026-12-19 in #317354 (Approve and request implementation), for the draft labeled 'Draft 2 (unapproved), #317354'. The approved plan and criteria are the task fields, not the draft notes.
+
+Rejected: add the original main branch's pi-ai and pi-coding-agent patches, because our line lacks the four features they serve (Pi Durable grammar codemode, audio attachments, pi-opentelemetry telemetry, provider keys from Secrets).
+Rejected: adopt Pi Durable's codemode tool and the new 1.10.0 features (pending namespaces, GPT-6.3 Astra, MCP pending namespaces).
+Rejected: skip the storage check (options B and C of the review question); the user chose the short storage and rollback check.
+Rejected: leave the two docs/pi-upstream.md rules out; the user agreed to both.
+
+Refinement review outcome (Draft 1 review, resolved in Draft 2): 5 evidence-gap findings, all minor and fixed: (1) criterion 12 records diff -r of dist/storage between the 1.9.0 and 1.10.0 packages and the pi.tool version 5; (2) criterion 4 greps for 1.9.0 and allows only the Pi Durable 1.9.0 storage check section, and Choices name all @earendil-works/*@1.9.0 minimumReleaseAgeExclude entries; (3) Approach step 2 and Choices use one scratch unpatched 1.10.0 install for criteria 5 to 9; (4) criteria 14 and 15 record the command, exit code and test counts in the notes and commit message; (5) the Post-landing checks were removed and Approach step 6 states the host restart. Documentation gaps, both resolved by user decision: the patch rule and the storage-check rule were added to docs/pi-upstream.md. Gap 1, the storage and rollback check, resolved by user decision for a short check (criteria 12 and 13). Gap 2, which minimumReleaseAgeExclude entries move, settled in Choices: all @earendil-works/*@1.9.0 entries move to 1.10.0. Three too-much findings fixed: removed the patch offset detail, the unverified stack details and the duplicate marker grep.
+
+Documentation landed from this refinement branch: docs/pi-upstream.md, commit aab95bf98 (only that file), recording the patch rule and the Pi Durable storage-check rule agreed in #317354. pnpm check exits 0 on that commit.
 <!-- SECTION:NOTES:END -->
