@@ -1,10 +1,10 @@
 ---
 id: ULT-178
 title: Show remote projects in the projects rail
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T16:07:57Z'
-updated_date: '2026-12-19T17:38:37Z'
+updated_date: '2026-12-19T17:39:40Z'
 labels:
   - ui
 dependencies: []
