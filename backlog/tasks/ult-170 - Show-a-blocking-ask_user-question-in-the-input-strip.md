@@ -4,7 +4,7 @@ title: Show a blocking ask_user question in the input strip
 status: In progress
 assignee: []
 created_date: '2026-12-19T01:58:15Z'
-updated_date: '2026-12-19T16:55:11Z'
+updated_date: '2026-12-19T16:59:01Z'
 labels:
   - ui
   - conversations
@@ -259,3 +259,28 @@ Review, #326768, range 6ca0331ee..602a51c1c: APPROVED
 - [P3] messages.find runs per ask_user block, extensions/messages/web.tsx:219: no change: the log is bounded and ask_user calls are few.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T16:59:00Z
+
+---
+
+Landing audit #327151 checked 602a51c: passed.
+- Criterion 1: met. Commit 602a51c1c adds the core test 'shows a blocking ask_user question once its card top reaches the reading line': with the card top at line+2 the strip shows the user's text, and at line and line+1 it shows 'Approve ULT-170?' and not the user's text. The task notes record it passing.
+- Criterion 2: met. The messages tests 'provides a question anchor with the sender, accent, question icon and first question text' and 'names a branch question sender as its card does, in the conversation accent' assert the labels @ultimate and 'Fix the flaky test' / #14, the accentOf fill, edge and name, the MessageCircleQuestionIcon with size-3.5 in the accent, and the plain one-line text without marks, with and without a question list. The task notes record them passing.
+- Criterion 3: met. The core test 'keeps the question row in every state its card renders in' covers delivered with no result, delivered with a timed-out result, answered and dismissed, and each shows the same question row with no extension error. The task notes record it passing.
+- Criterion 4: met. The core test 'skips a wait: false ask_user question' places an earlier user input, a blocking card and a later wait: false card above the line and shows only the blocking question row. The task notes record it passing.
+- Criterion 5: met. The core test 'skips a refused ask_user call with no card' places a blocking card with its message and a later call with an error result and no message, and shows only the blocking question row. The task notes record it passing.
+- Criterion 6: met. The core test 'picks a later user input over an earlier question once the input reaches the line' shows the question while the input is below the line, then You with the input's words at the line and 1 px above it. The task notes record it passing.
+- Criterion 7: met. The core test 'reveals a question card on a click and keeps showing the question' fires the click, asserts ultimate:reveal-entry with { conversationId: 7, entryId: 2, toolCallId: 'call-q' }, and renders the same question again. The task notes record it passing.
+- Criterion 8: met. The task notes record the preview observation on the branch worktree server for a parked blocking question at desktop and 390 px widths, with the label, 32 px and 34 px heights, accent fill and edge, question icon and one-line cut text, compared with mock.png. The screenshots preview-desktop.png and preview-phone.png are in the ledger assets folder.
+- Criterion 9: met. The task notes record the preview click measurement: after clicking the strip the card top was 158.25 px against a strip bottom of 158 px, and the strip kept showing the question.
+- Criterion 10: met. The task notes record the passing runs of test/web/input-strip.test.ts and extensions/messages/test/web/input-strip.test.ts plus sidebar and questions at commit 602a51c1c. The diff removes no existing assertion from either input-strip test file.
+- Criterion 11: met. The diff to docs/extensions/contracts.md, docs/extensions/slots.md and extensions/messages/README.md states that a blocking ask_user card is a turn boundary, that wait: false and refused calls are not, the unchanged look and click, the TurnAnchors point next to InputSummary, and the row's sender, accent, icon and text.
+- Criterion 12: met. The notes hold 'Review, #326768, range 6ca0331ee..602a51c1c: APPROVED', which ends at the submitted tip 602a51c1c; the review holds four P3 findings and no P0 to P2 finding.
+
+---
+<!-- COMMENTS:END -->
