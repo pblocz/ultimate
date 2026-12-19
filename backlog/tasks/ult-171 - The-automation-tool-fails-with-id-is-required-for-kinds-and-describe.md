@@ -4,7 +4,7 @@ title: The automation tool fails with "id is required" for kinds and describe
 status: In progress
 assignee: []
 created_date: '2026-12-19T11:48:52Z'
-updated_date: '2026-12-19T12:56:45Z'
+updated_date: '2026-12-19T12:57:18Z'
 labels:
   - automations
 milestone: m-7
@@ -297,3 +297,22 @@ Review follow-up, #318611, range 37565f346..ffb35888b: APPROVED
 - Formatting only (vp fmt on extensions/automations/test/tool.test.ts); no token changes and no P0 to P2 finding. The whole reviewed range is 4ede484ac7dc21ead6e28d5763d129295d2b4e65..ffb35888b.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T12:57:18Z
+
+---
+
+Landing audit #318725 checked ffb3588: passed.
+- Criterion 1: met. Commit 37565f346 adds the test "lists the registered kinds through the tool, as the kinds action does" in extensions/automations/test/tool.test.ts. It calls the registered execute with { operation: 'kinds' }, compares the parsed output with the automations.kinds action result and asserts the schedule trigger is named. The commit message records that it failed on the base revision with "id is required" and passed on the tip.
+- Criterion 2: met. Commit 37565f346 adds the test "describes a trigger through the tool with its next three fires, as the describe action does", with the frozen clock, the trigger { kind: 'schedule', every: '1h' }, a comparison with the automations.describe action and the assertion next equal to clock plus 1h, 2h and 3h. The commit message records that it failed on the base revision with "id is required" and passed on the tip.
+- Criterion 3: met. Commit 37565f346 adds the test "previews a trigger through the tool without running its verify check", which registers a trigger whose verify throws and asserts the returned description and next times. The commit message records that it failed on the base revision with "verify must not run" and passed on the tip.
+- Criterion 4: met. Commit 37565f346 adds the test "writes no receipt and changes no automation for a kinds or describe call". Its tool api records commits over the real harness, and the test asserts both commit lists are empty and the Automations snapshot is unchanged. The commit message records that it failed on the base revision and passed on the tip.
+- Criterion 5: met. Commit 37565f346 adds the regression test "still fails with id is required for an operation that takes an id and has none", which calls { operation: 'pause' } and expects the rejection. The commit message records that it passed on the base revision and on the tip.
+- Criterion 6: met. The task notes hold the Review from #318611 for range 4ede484ac..37565f346 (APPROVED) and the Review follow-up for range 37565f346..ffb35888b (APPROVED). Together they end at the submitted tip ffb35888b, and they name no P0 to P2 finding. The commit ffb35888b is formatting only.
+
+---
+<!-- COMMENTS:END -->
