@@ -4,7 +4,7 @@ title: The Thread and Branch composer modes block attached images
 status: To refine
 assignee: []
 created_date: '2026-12-19T16:02:11Z'
-updated_date: '2026-12-19T16:15:02Z'
+updated_date: '2026-12-19T16:20:04Z'
 labels:
   - ui
   - threads
@@ -35,4 +35,6 @@ Cause: in `web/src/app/composer.tsx`, `send()` checks `if (target && images.leng
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #322893. Decision (user, message 3163): Change the composer mode rule so attached images go along with a mode send. The user said: "Change the rule: images go along" and "The rule does not make sense, already agent can use branch tool and start a branch with images". Thread and Branch carry the draft's attached images with the new conversation's first message. `docs/extensions/renderers.md` and the `ComposerMode` contract change from "Inline images never go along" to an opt-in, as `files` already is a flag on the mode.
+
+Refinement in progress, #322893. Decision (user, message 3174): New mode also carries attached images into the fresh conversation's first message, after it clears the current conversation. The user asked: "Why would we not just enable to all? Is there any reason to keep the exception?" No reason to keep a per-mode exception exists: all three offered modes (New, Thread, Branch) carry images, so the `ComposerMode` contract always gives `send` the draft's images as a second argument, with no per-mode opt-in flag. The only target that stays text-only is a legacy `ComposerRedirect` (`ComposerTarget`), which takes `send(text)` and has no user in the repository today; draft fix [agent, not a user decision]: its refusal of images stays as a non-goal.
 <!-- SECTION:NOTES:END -->
