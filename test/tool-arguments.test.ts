@@ -1,5 +1,9 @@
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai'
-import type { AssistantMessage, AssistantMessageEvent, ProviderResponse } from '@earendil-works/pi-ai'
+import type {
+  AssistantMessage,
+  AssistantMessageEvent,
+  ProviderResponse,
+} from '@earendil-works/pi-ai'
 import { createModels } from '@earendil-works/pi-ai/models'
 import {
   fauxAssistantMessage,
@@ -271,10 +275,16 @@ it('leaves other 429s and non-429 errors unchanged', async () => {
       message: errorMessage(accountLimitMessage),
       retryable: true,
     },
-    { response: { status: 429, headers: {} }, message: errorMessage('429 Too Many Requests'), retryable: true },
     {
       response: { status: 429, headers: {} },
-      message: errorMessage('429 {"type":"error","error":{"message":"enforced_spend_limit_reached"}}'),
+      message: errorMessage('429 Too Many Requests'),
+      retryable: true,
+    },
+    {
+      response: { status: 429, headers: {} },
+      message: errorMessage(
+        '429 {"type":"error","error":{"message":"enforced_spend_limit_reached"}}',
+      ),
       retryable: true,
     },
     { response: undefined, message: errorMessage(accountLimitMessage), retryable: true },

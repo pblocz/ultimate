@@ -1126,9 +1126,8 @@ it('reports an Anthropic account quota once without a retry or rate-limit hint',
   expect(childCalls).toBe(1)
   expect(report.data).toMatchObject({ conversation: child, retried: false })
   expect(report.data).not.toHaveProperty('hint')
-  const inputs = (
-    await f.host.scanSubmissions({ conversationId: child }, 100, undefined, context)
-  ).items
+  const inputs = (await f.host.scanSubmissions({ conversationId: child }, 100, undefined, context))
+    .items
   expect(inputs.some((input) => input.requestId?.startsWith('watchdog-retry:'))).toBe(false)
 })
 

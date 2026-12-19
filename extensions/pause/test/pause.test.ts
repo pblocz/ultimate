@@ -78,11 +78,7 @@ function reportedFaux(response: { status: number; headers: Record<string, string
 }
 
 /** A faux harness with the pause extension and a `work` tool that runs until the test releases it, as bash would. */
-async function fixture(
-  home?: string,
-  retry: { maxRetries?: number } = {},
-  faux = fauxProvider(),
-) {
+async function fixture(home?: string, retry: { maxRetries?: number } = {}, faux = fauxProvider()) {
   home ??= await temp('ultimate-pause-')
   // Pi's retry backoff in 1 ms, so a retry the pause held runs at once after Play.
   await mkdir(join(home, '.pi'), { recursive: true })
@@ -573,9 +569,7 @@ it('fails an Anthropic account quota at once without pausing or retrying', async
     ;(await tx.doc(Standing, ROOT_CONVERSATION_ID)).ultimate = ultimate.id
   }, context)
   const submission = await root.submit({ type: 'input', content: 'go' }, context)
-  await until(
-    async () => f.paused() || (await submission.status(context)).status === 'unanswered',
-  )
+  await until(async () => f.paused() || (await submission.status(context)).status === 'unanswered')
   expect(f.paused()).toBe(false)
   expect(await submission.wait(context)).toMatchObject({
     status: 'unanswered',
