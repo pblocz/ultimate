@@ -4,6 +4,7 @@ title: Sort the Backlog board newest first by default
 status: To refine
 assignee: []
 created_date: '2026-12-19T16:00:15Z'
+updated_date: '2026-12-19T16:13:07Z'
 labels:
   - ui
   - ledger
@@ -28,3 +29,11 @@ The board shows the tasks in the ledger's order, as `backlog task list --json` r
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #322419
+
+Decision 1 (user, answered message 3159): a task's "newest" order is its last change date (`updatedAt` in `backlog task list --json`), with the most recently changed task first. The user chose this over the creation date and over the task ID. So the task changed or closed most recently sits at the top of its column, Done included. The board read passes the last change date through to the board task; a task whose ledger has no last change date falls back to its creation date. The creation date stays out of the order, except as that fallback.
+<!-- SECTION:NOTES:END -->
