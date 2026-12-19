@@ -1,10 +1,10 @@
 ---
 id: ULT-181
 title: Fail an Anthropic account limit without pausing the host
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T17:51:13Z'
-updated_date: '2026-12-19T21:11:47Z'
+updated_date: '2026-12-19T21:17:06Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -24,15 +24,15 @@ The facts and the upstream check are in the notes of ULT-23.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A 429 whose response headers mark an Anthropic unified status as `rejected` becomes a non-retryable error that keeps the provider message and ends with ` (Anthropic account quota exceeded)`. Check: one fast test in `test/`: guarded streams with a top-level `anthropic-ratelimit-unified-status: rejected` header and with an `anthropic-ratelimit-unified-7d-status: rejected` header each return the exact provider message followed by ` (Anthropic account quota exceeded)`, and Pi's retry check returns false for the final message.
-- [ ] #2 A 429 whose error body has the structured spend-cap error code becomes the same non-retryable error. Check: one fast test in `test/`: a guarded stream with a 429, no rejected header, and `"error_code": "enforced_spend_limit_reached"` in its error body returns the exact provider message followed by ` (Anthropic account quota exceeded)`, and Pi's retry check returns false.
-- [ ] #3 A 429 with neither a rejected Anthropic unified header nor the structured spend-cap error code stays unchanged, and a non-429 error is never rewritten. Check: one fast regression test in `test/`: a 429 with `anthropic-ratelimit-unified-status: allowed`, a 429 from another provider with no Anthropic headers, a 429 whose message only mentions the words `enforced_spend_limit_reached` outside an `error_code` field, and a non-429 error with a rejected unified header all keep the original message and their retryability; the test also passes on the base revision.
-- [ ] #4 The stream guard preserves the caller's `onResponse` callback. Check: one fast regression test in `test/`: a guarded stream with a caller-supplied `onResponse` delivers the response status and headers to that callback; the same test passes on the base revision.
-- [ ] #5 A generation that hits the Anthropic plan-quota 429 fails immediately without pausing the host, with one model request. Check: one fast test in `extensions/pause/`: the model stream sends a 429 with a rejected unified header through the guarded stream; the submission ends `unanswered` with `reason: 'model_error'`, the provider is called once, `pause.state` is not paused, and no `pause.limit` card is written.
-- [ ] #6 A subagent that fails with the Anthropic account-quota 429 produces one failure report for its parent without automatic retry or a rate-limit hint. Check: one fast test in `extensions/watchdog/`: over guarded models with Pi retries enabled, a child run's model stream sends a 429 with a rejected unified header; the parent receives one `watchdog.failure` entry with `retried: false` and no `hint`, no `watchdog-retry:` input is queued, and the provider is called once.
-- [ ] #7 `extensions/pause/README.md` states that an Anthropic plan or spend limit fails the run without pausing. Check: the Rate limits section names the 429 header or the spend-cap code and states the run fails without a pause.
-- [ ] #8 `docs/pi-upstream.md` records the wording coupling and when to remove it. Check: the `server/tool-arguments.ts` entry names the appended `(Anthropic account quota exceeded)` phrase, its trigger, and the condition to drop it.
-- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A 429 whose response headers mark an Anthropic unified status as `rejected` becomes a non-retryable error that keeps the provider message and ends with ` (Anthropic account quota exceeded)`. Check: one fast test in `test/`: guarded streams with a top-level `anthropic-ratelimit-unified-status: rejected` header and with an `anthropic-ratelimit-unified-7d-status: rejected` header each return the exact provider message followed by ` (Anthropic account quota exceeded)`, and Pi's retry check returns false for the final message.
+- [x] #2 A 429 whose error body has the structured spend-cap error code becomes the same non-retryable error. Check: one fast test in `test/`: a guarded stream with a 429, no rejected header, and `"error_code": "enforced_spend_limit_reached"` in its error body returns the exact provider message followed by ` (Anthropic account quota exceeded)`, and Pi's retry check returns false.
+- [x] #3 A 429 with neither a rejected Anthropic unified header nor the structured spend-cap error code stays unchanged, and a non-429 error is never rewritten. Check: one fast regression test in `test/`: a 429 with `anthropic-ratelimit-unified-status: allowed`, a 429 from another provider with no Anthropic headers, a 429 whose message only mentions the words `enforced_spend_limit_reached` outside an `error_code` field, and a non-429 error with a rejected unified header all keep the original message and their retryability; the test also passes on the base revision.
+- [x] #4 The stream guard preserves the caller's `onResponse` callback. Check: one fast regression test in `test/`: a guarded stream with a caller-supplied `onResponse` delivers the response status and headers to that callback; the same test passes on the base revision.
+- [x] #5 A generation that hits the Anthropic plan-quota 429 fails immediately without pausing the host, with one model request. Check: one fast test in `extensions/pause/`: the model stream sends a 429 with a rejected unified header through the guarded stream; the submission ends `unanswered` with `reason: 'model_error'`, the provider is called once, `pause.state` is not paused, and no `pause.limit` card is written.
+- [x] #6 A subagent that fails with the Anthropic account-quota 429 produces one failure report for its parent without automatic retry or a rate-limit hint. Check: one fast test in `extensions/watchdog/`: over guarded models with Pi retries enabled, a child run's model stream sends a 429 with a rejected unified header; the parent receives one `watchdog.failure` entry with `retried: false` and no `hint`, no `watchdog-retry:` input is queued, and the provider is called once.
+- [x] #7 `extensions/pause/README.md` states that an Anthropic plan or spend limit fails the run without pausing. Check: the Rate limits section names the 429 header or the spend-cap code and states the run fails without a pause.
+- [x] #8 `docs/pi-upstream.md` records the wording coupling and when to remove it. Check: the `server/tool-arguments.ts` entry names the appended `(Anthropic account quota exceeded)` phrase, its trigger, and the condition to drop it.
+- [x] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -288,3 +288,11 @@ Landing audit #336223 checked 68619c4: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as d7de3bf7e3755f486403688057e61def4df967bf on ulti-agent-main (#24069), 3 commits.
+
+Commit 68619c419 only reformats three test files of the ULT-181 change; the tests, the two docs and the source files are unchanged from c0266ac73. The earlier evidence for criteria 1 to 8 still holds, and the commit states the targeted tests passed on the new tip. A review follow-up covers c0266ac73..68619c419, so the recorded review now ends at the submitted tip with no findings. The work has not landed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
