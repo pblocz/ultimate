@@ -15,24 +15,14 @@ import {
   useViewport,
 } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
-import { useOverview } from '@ultimate/ext/conversations/ui.tsx'
+import { isUnseen, UnderRow, useOverview, useSeenRecord } from '@ultimate/ext/conversations/ui.tsx'
 import { emptyMessages, MessagesDoc } from '@ultimate/ext/messages/ui.tsx'
 import { SubagentFold, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
-import {
-  chatBusy,
-  chats,
-  DEFAULT_RECENT,
-  isUnseen,
-  landing,
-  nextSeenAt,
-  splitChats,
-  splitPinned,
-} from './chats.ts'
+import { chatBusy, chats, DEFAULT_RECENT, landing, splitChats, splitPinned } from './chats.ts'
 import { ConfigAction } from './refs.ts'
 import { OrdinaryRow } from './row.tsx'
 import { Section } from './section.tsx'
-import { usePins, useShell, useSidebarState } from './state.tsx'
-import { UnderRow } from '@ultimate/ext/conversations/ui.tsx'
+import { usePins, useShell } from './state.tsx'
 
 /**
  * The ordinary conversation list at the sidebar's bottom: New conversation, the most recent chats directly below it
@@ -48,25 +38,11 @@ export function OrdinaryConversations() {
 }
 
 function ChatList({ parked }: { parked?: ReadonlySet<number> }) {
-  const { conversations, docked, list, log, now, overview, primary, seen, setSeen, shownId } =
-    useChatRows(parked)
+  const { docked, list, log, now, overview, primary, seen, shownId } = useChatRows(parked)
   const [pins] = usePins()
   // A pinned chat leaves the ordinary list, where it would show a second time.
   const { rest } = splitPinned(list, pins)
   const actions = useShell()
-  const shownSummary =
-    shownId === undefined
-      ? undefined
-      : (list.find((item) => item.id === shownId) ??
-        conversations.find((item) => item.id === shownId))
-  const seenUpdate = shownId === undefined ? undefined : nextSeenAt(shownSummary, seen[shownId])
-  useEffect(() => {
-    if (shownId === undefined || seenUpdate === undefined) return
-    setSeen((previous) => {
-      const next = nextSeenAt(shownSummary, previous[shownId])
-      return next === undefined ? previous : { ...previous, [shownId]: next }
-    })
-  }, [shownId, shownSummary, seenUpdate, setSeen])
   const loadedAt = useSystem()?.extensions.find((extension) => extension.name === 'sidebar')?.server
     ?.loadedAt
   const config = useAction(ConfigAction, null, { on: [loadedAt] })
@@ -162,9 +138,9 @@ export function useChatRows(parked?: ReadonlySet<number>) {
   // Beside another surface (Memory) no conversation shows, so no row is highlighted.
   const shownConversation = useStore((state) => state.view?.conversation.id ?? state.requested)
   const shownId = useUltimate().surface === 'agent' ? shownConversation : undefined
-  const [seen, setSeen] = useSidebarState<Record<string, number>>('seen', {})
+  const [seen] = useSeenRecord()
   const now = useNow(60_000)
-  return { conversations, docked, list, log, now, overview, primary, seen, setSeen, shownId }
+  return { conversations, docked, list, log, now, overview, primary, seen, shownId }
 }
 
 /** The ordinary chats this list claims for its rows (`conversations.listed`). */

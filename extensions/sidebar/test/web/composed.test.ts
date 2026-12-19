@@ -380,6 +380,7 @@ vi.mock('@ultimate/ext/workspaces/landing.tsx', () => ({
 vi.mock('@ultimate/ext/workspaces/project-label.ts', () => ({ worktreeLabel: () => undefined }))
 
 import { Slot } from '@/sdk'
+import { OpenLatest } from '@ultimate/ext/sidebar/ordinary.tsx'
 import sidebarFacet from '@ultimate/ext/sidebar/web.tsx'
 import lineageFacet from '@ultimate/ext/lineage/web.tsx'
 import supercoordinatorFacet from '@ultimate/ext/supercoordinator/web.tsx'
@@ -561,6 +562,8 @@ it('places each owner’s contribution with its agreed id and slot, and renders 
   expectContribution('conversations', 'sidebar.main', 'conversations.summary')
   expectContribution('lineage', 'sidebar.footer', 'lineage.history')
   expectContribution('sidebar', 'sidebar.footer', 'sidebar.chats')
+  // The recording overlay lives in conversations, so the sidebar keeps only its landing overlay.
+  expect((sidebarFacet as { slots?: Record<string, unknown> }).slots?.overlay).toEqual([OpenLatest])
 
   const html = renderSidebar()
   expect(state.slotOrder['sidebar.header']).toEqual([

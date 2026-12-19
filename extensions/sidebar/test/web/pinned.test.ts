@@ -72,6 +72,13 @@ it('starts with the pin, the state dot and the title, then shows the label tag, 
   expect(html).toContain('2h')
 })
 
+it('keeps an idle pinned chat’s word and turns its dot amber for an unseen answer', () => {
+  const html = render({ unseen: true })
+  expect(html).toContain('data-status="waiting"')
+  expect(html).toContain('bg-amber-400')
+  expect(html).toContain('>idle<')
+})
+
 it('always says where a pinned chat stands, also while it only waits', () => {
   const working = render({
     conversation: { id: 10, busy: true, title: 'Plan a trip' },

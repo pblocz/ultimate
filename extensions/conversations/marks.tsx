@@ -1,5 +1,6 @@
 import { BotIcon, BrainIcon, GitMergeIcon, icons, ScrollTextIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { cn, useDocOf } from '@/sdk'
 import type { MarkTint } from '@ultimate/lib/marks.ts'
 import { MarksDoc } from './refs.ts'
@@ -93,9 +94,9 @@ function definedTile(style: AgentMarkStyle | undefined) {
 
 /**
  * The presence dot in a mark's corner: pulsing brand while it works, pulsing green while it lands, amber while it waits
- * on you, else muted.
+ * on you or has an unseen answer off show, else muted.
  */
-export type Presence = 'working' | 'landing' | 'waiting' | 'idle'
+export type Presence = 'working' | 'landing' | 'waiting' | 'unseen' | 'idle'
 
 /**
  * An agent's avatar: a small rounded tile in its colour with its glyph, the same in the sidebar, the title bar and
@@ -122,9 +123,21 @@ export function AgentMark({
         : style?.title
           ? initialGlyph(Array.from(style.title)[0])
           : tile.glyph
+  const unseen = presence === 'unseen'
+  const dotClassName = cn(
+    'absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-sidebar',
+    size === 'md' ? 'size-2' : 'size-1.5 ring-[1.5px]',
+    presence === 'working'
+      ? 'animate-pulse-dot bg-brand'
+      : presence === 'landing'
+        ? 'animate-pulse-dot bg-success'
+        : presence === 'waiting' || unseen
+          ? 'bg-amber-400'
+          : 'bg-muted-foreground/60',
+  )
   return (
     <span
-      aria-hidden
+      aria-hidden={unseen ? undefined : true}
       className={cn(
         'relative inline-flex shrink-0 items-center justify-center rounded-[5px] ring-1 ring-inset',
         tile.tint,
@@ -134,23 +147,29 @@ export function AgentMark({
       )}
       data-agent-mark={name}
     >
-      {glyph}
-      {presence && (
-        <span
-          className={cn(
-            'absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-sidebar',
-            size === 'md' ? 'size-2' : 'size-1.5 ring-[1.5px]',
-            presence === 'working'
-              ? 'animate-pulse-dot bg-brand'
-              : presence === 'landing'
-                ? 'animate-pulse-dot bg-success'
-                : presence === 'waiting'
-                  ? 'bg-amber-400'
-                  : 'bg-muted-foreground/60',
-          )}
-          data-presence={presence}
-        />
+      {unseen ? (
+        <span aria-hidden="true" className="contents">
+          {glyph}
+        </span>
+      ) : (
+        glyph
       )}
+      {presence &&
+        (unseen ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                aria-label="New answer"
+                className={dotClassName}
+                data-presence={presence}
+                role="img"
+              />
+            </TooltipTrigger>
+            <TooltipContent side="right">New answer</TooltipContent>
+          </Tooltip>
+        ) : (
+          <span className={dotClassName} data-presence={presence} />
+        ))}
     </span>
   )
 }

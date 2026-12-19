@@ -48,6 +48,19 @@ The `conversations.summary` contribution to `sidebar.main` (`sidebar.tsx`) shows
 summary and its pending and error status; it shows nothing for a standing agent, a lander or a concluded conversation.
 `state.tsx` and `@ultimate/lib/message-state.ts` hold the conversation state and `StateMark` rows share.
 
+## Seen answers
+
+`conversations` owns the record of the answers the user has seen in each top-level conversation: UI state
+`ext.conversations.seen`, which maps a conversation id to the time of the answer the user has seen. `seen.tsx` holds
+the rules and the `Seen` recording overlay, which the web facet registers in the `overlay` slot. While the shown
+top-level conversation is busy on the Agent surface, the overlay seeds its first seen time (`answerAt ?? 0`); once it
+is idle, the overlay records its latest answer (`answerAt ?? 0`). A child conversation and an already recorded answer
+write nothing. `nextSeenAt` gives the time to record.
+
+`isUnseen` marks an idle conversation that is not shown and whose latest answer is newer than its seen time; it
+returns false when the conversation has no seen record. The ordinary and pinned rows in `sidebar` and the standing
+rows in `subagents` read `useSeenRecord` and `isUnseen` through `ui.tsx`.
+
 ## Server facet
 
 `context.ts` keeps `conversations.context` (`ContextUsageDoc` in `api.ts`, `ContextDoc` in `refs.ts`) on each
