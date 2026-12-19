@@ -4,6 +4,7 @@ title: Show a blocking ask_user question in the input strip
 status: To refine
 assignee: []
 created_date: '2026-12-19T01:58:15Z'
+updated_date: '2026-12-19T16:11:49Z'
 labels:
   - ui
   - conversations
@@ -36,3 +37,10 @@ Related: ULT-147 (Done) "Show the last input the agent is replying to in the top
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #322022. Decision (user, message 3164; approves the mock and proposal): a blocking ask_user question shows in the input strip from its card's top at the reading line onward, in the source card's style (sender as its card names it, card accent fill and hairline edge, 14 px question icon) with the first question's text on one line (the message text when the card asks no questions). The row stays while the reader reads the answer and the agent's continuation. A click jumps to the question card. A wait: false ask_user question and a call refused before any card shows stay skipped. The strip's look, place and the offscreen-question marks stay unchanged. The mock is saved at /home/node/refine/ULT-170/mock.png with source /home/node/refine/ULT-170/mock.html.
+Refinement in progress, #322022. Answer to the user's note on message 3164 (a wait: false card replied to puts a follow-up message): that follow-up is a board.message from the user with input: true, so the strip already shows it under You when its row reaches the reading line (from ULT-158). This task does not change that; only the wait: false question card itself stays skipped.
+<!-- SECTION:NOTES:END -->
