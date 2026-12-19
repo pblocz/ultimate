@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T19:45:31Z'
+updated_date: '2026-12-19T19:45:52Z'
 labels:
   - ui
   - sidebar
@@ -351,6 +351,30 @@ Final checks: `pnpm test --run extensions/conversations/test/web extensions/side
 Drift from approved plan: none in files or scope; the live busy/ordinary chat check now lives in `extensions/conversations/seen.tsx` (a small 6-line helper), with no file outside the approved areas.
 
 Final-tip preview at 2b8a0b3cf (#332950): a scratch server booted from the branch worktree with a scripted model showed ULTIMATE and Triage standing rows; both reached the unseen mark in the real flow (open each row, send a prompt, switch away before the delayed reply). DOM at 1280x720: ULTIMATE row innerText `U / ULTIMATE / @ultimate / idle / now`, presence `unseen`, aria-label `New answer`, role `img`, dot class `absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-sidebar size-2 bg-amber-400`; console 0 errors / 0 warnings. Screenshots overwritten at `/tmp/playwright-cli/c332950-dark-desktop.png`, `c332950-light-desktop.png` (1280x720), `c332950-dark-phone.png`, `c332950-light-phone.png` (390x844, sidebar drawer open); both themes show the solid amber corner dot on both standing rows with the `idle` word. Compared with `backlog/assets/ULT-179/unseen-corner-dot.png` (approved corner dot mock).
+
+Criterion 6 visual evidence at final tip 2b8a0b3cf, compared with the approved mock.
+
+Approved mock:
+
+![Approved mock: solid amber corner dot on the agent tile with the idle word unchanged](../assets/ULT-179/unseen-corner-dot.png)
+
+Built standing rows at final tip 2b8a0b3cf (scratch server booted from the branch worktree; both ULTIMATE and Triage rows show the solid amber 8 px corner dot at the bottom-right of the 24 px agent tile, the same size and place as the presence dot, and keep the `idle` word; console 0 errors, 0 warnings; DOM reports presence `unseen`, aria-label `New answer`, role `img`, dot class `absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-sidebar size-2 bg-amber-400`):
+
+Desktop 1280x720, dark theme:
+
+![Built standing rows at 1280x720, dark theme: ULTIMATE and Triage idle with solid amber corner dot](../assets/ULT-179/unseen-dark-desktop.png)
+
+Desktop 1280x720, light theme:
+
+![Built standing rows at 1280x720, light theme: ULTIMATE and Triage idle with solid amber corner dot](../assets/ULT-179/unseen-light-desktop.png)
+
+Phone 390x844, dark theme (sidebar drawer open):
+
+![Built standing rows at 390x844, dark theme: ULTIMATE and Triage idle with solid amber corner dot](../assets/ULT-179/unseen-dark-phone.png)
+
+Phone 390x844, light theme (sidebar drawer open):
+
+![Built standing rows at 390x844, light theme: ULTIMATE and Triage idle with solid amber corner dot](../assets/ULT-179/unseen-light-phone.png)
 <!-- SECTION:NOTES:END -->
 
 ## Comments
