@@ -522,7 +522,8 @@ export function engine(host: ExtensionHost) {
     for (const work of receipt.after ?? []) await work()
   }
 
-  async function operate(args: Args, caller?: number): Promise<JsonValue> {
+  /** The read operations: the registered kinds, or a trigger preview. No transaction, no receipt, no `verify`. */
+  async function read(args: Args): Promise<JsonValue | undefined> {
     if (args.operation === 'kinds') return json(summaries(host, kinds))
     if (args.operation === 'describe') {
       const { spec } = kindOf('trigger', kinds.triggers, (args as { trigger?: unknown }).trigger)
@@ -538,6 +539,12 @@ export function engine(host: ExtensionHost) {
       }
       return { description, next }
     }
+    return undefined
+  }
+
+  async function operate(args: Args, caller?: number): Promise<JsonValue> {
+    const result = await read(args)
+    if (result !== undefined) return result
     const prepared = await prepare(args)
     const after: (() => Promise<void>)[] = []
     const receipt = await host
@@ -573,6 +580,7 @@ export function engine(host: ExtensionHost) {
     apply,
     prepare,
     change,
+    read,
     operate,
     status,
     tail,
