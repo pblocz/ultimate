@@ -46,11 +46,15 @@ async function openTool(f: Fixture, callId = 'call-1') {
   releases.set(hold, release)
   const task = await f.opened.harness.commit(
     (tx) =>
-      tx.createTask(Hold, { hold }, {
-        conversationId: f.opened.root.id,
-        ownership: { kind: 'conversation' },
-        background: true,
-      }),
+      tx.createTask(
+        Hold,
+        { hold },
+        {
+          conversationId: f.opened.root.id,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
+      ),
     context,
   )
   const commits: unknown[] = []
@@ -183,7 +187,5 @@ it('returns the memoized describe output on a replay of the same call', async ()
 
 it('still fails with id is required for an operation that takes an id and has none', async () => {
   const f = await fixture()
-  await expect(callTool(f, { operation: 'pause' }, 'call-pause')).rejects.toThrow(
-    'id is required',
-  )
+  await expect(callTool(f, { operation: 'pause' }, 'call-pause')).rejects.toThrow('id is required')
 })
