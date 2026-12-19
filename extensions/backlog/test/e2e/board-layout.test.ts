@@ -196,7 +196,7 @@ async function openBoard(viewport: { width: number; height: number }) {
   await open(page, rest.server.url!)
   await showSurface(page, 'backlog')
   await page.getByRole('heading', { name: 'Task board' }).waitFor()
-  await page.getByText('Board seed one').waitFor()
+  await page.locator('[data-open-task]').first().waitFor()
   return { page, ...rest }
 }
 

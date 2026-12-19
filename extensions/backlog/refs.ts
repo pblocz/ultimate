@@ -52,7 +52,13 @@ export type TaskRelations = {
   dependenciesDone: number
 }
 
-export type BoardTask = TaskSummary & { relations: TaskRelations }
+export type BoardTask = TaskSummary & {
+  relations: TaskRelations
+  /** The creation date the ledger list prints for the task, in ISO 8601. */
+  createdAt: string
+  /** The last change date the ledger list prints for the task, in ISO 8601; null until the task's first change. */
+  updatedAt: string | null
+}
 
 export type Milestone = { id: string; title: string; done: number; total: number }
 

@@ -368,8 +368,13 @@ async function revisionOf(root: string) {
     .digest('hex')
 }
 
-/** A task as `backlog task list --json` prints it: its summary, its parent and the tasks it waits on. */
-type ListedTask = TaskSummary & { parentTaskId?: string | null; dependencies?: string[] }
+/** A task as `backlog task list --json` prints it: its summary, its dates, its parent and the tasks it waits on. */
+type ListedTask = TaskSummary & {
+  parentTaskId?: string | null
+  dependencies?: string[]
+  createdAt: string
+  updatedAt: string | null
+}
 
 function taskSummary(task: TaskSummary): TaskSummary {
   const {
@@ -424,6 +429,8 @@ function boardTasks(listed: ListedTask[], done: string): BoardTask[] {
     const dependencies = Array.isArray(task.dependencies) ? task.dependencies : []
     return {
       ...summary,
+      createdAt: task.createdAt,
+      updatedAt: task.updatedAt,
       relations: {
         subtasks: children.get(summary.id.toLowerCase()) ?? 0,
         dependencies: dependencies.length,

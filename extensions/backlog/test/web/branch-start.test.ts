@@ -270,6 +270,8 @@ const refine: BoardTask = {
   milestone: null,
   acceptanceCriteriaCompleted: 0,
   acceptanceCriteriaCount: 2,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
   relations,
 }
 const implement: BoardTask = {
