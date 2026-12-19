@@ -7,7 +7,7 @@ import { awaitWithContext } from '@earendil-works/chord/context'
 import type { JsonValue } from '@earendil-works/chord/json'
 import { afterEach, vi } from 'vitest'
 import { obj, str } from '@earendil-works/pi-schema'
-import { defineDoc, defineExtension, defineTool } from '@earendil-works/pi-durable'
+import { defineDoc, defineExtension, defineTask, defineTool } from '@earendil-works/pi-durable'
 import type { OpenHost } from '@ultimate/server/harness.ts'
 import { context, prepareHarness } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
@@ -50,6 +50,22 @@ export const fakeClock = {
   sleep: (ms: number) => new Promise<void>((resolve) => void setTimeout(resolve, ms)),
 }
 
+/** A task with no input: a conversation owned by it has an owner task without an automation field. */
+export const NullAnchor = defineTask<null, { phase: 'done' }, null>({
+  name: 'tester.null-anchor',
+  version: 1,
+  initial: () => ({ phase: 'done' }),
+  phases: {
+    done: (_task, runtime, ctx) =>
+      runtime.commit(
+        () => ({ status: 'terminal', outcome: { status: 'completed', result: null } }),
+        ctx,
+      ),
+  },
+  abort: (_task, runtime, ctx) =>
+    runtime.commit(() => ({ status: 'terminal', outcome: { status: 'aborted' } }), ctx),
+})
+
 export async function fixture(config: { resources?: Record<string, unknown> } = {}) {
   const provided = new Map<string, unknown>()
   const root = await temp('ultimate-automations-')
@@ -91,6 +107,7 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
   prepared.registry.install(
     defineExtension({
       name: 'subagents',
+      tasks: [NullAnchor],
       tools: [
         defineTool({
           name: 'hold',

@@ -39,15 +39,15 @@ A condition that refuses a fire records the run as `skipped` with the reason, an
 
 ## The kinds that ship
 
-| Group     | Kind           | Arguments                          | What it does                                                                                        |
-| --------- | -------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------- |
-| Trigger   | `schedule`     | `cron` + `tz`, or `at`, or `every` | Fires on a clock. Cron takes five fields; `at` takes an ISO time or `in 30m`; `every` takes `15m`.  |
-| Trigger   | `event`        | `name`, `where?`                   | Fires on an event an enabled extension declares, with an optional filter on its top-level data.     |
-| Condition | `rate`         | `max`, `per`                       | At most `max` fires in `per`. `max: 1` is a debounce.                                               |
-| Action    | `wake`         | `to`, `text?`                      | Sends the fire to existing conversations: `#12` is one conversation, `@name` a standing agent.      |
-| Action    | `conversation` | `prompt`, `agent?`                 | Starts one conversation per fire, labelled `automation` and titled with the name and the fire time. |
+| Group     | Kind           | Arguments                          | What it does                                                                                                                                                                                         |
+| --------- | -------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Trigger   | `schedule`     | `cron` + `tz`, or `at`, or `every` | Fires on a clock. Cron takes five fields; `at` takes an ISO time or `in 30m`; `every` takes `15m`.                                                                                                   |
+| Trigger   | `event`        | `name`, `where?`                   | Fires on an event an enabled extension declares, with an optional filter on its top-level data.                                                                                                      |
+| Condition | `rate`         | `max`, `per`                       | At most `max` fires in `per`. `max: 1` is a debounce.                                                                                                                                                |
+| Action    | `wake`         | `to`, `text?`                      | Sends the fire to existing conversations: `#12` is one conversation, `@name` a standing agent.                                                                                                       |
+| Action    | `conversation` | `prompt`, `agent?`                 | Starts one conversation per fire, labelled `automation` and titled with the name and the fire time.                                                                                                  |
 | Action    | `codemode`     | `script`, `agent?`                 | Runs a codemode script in one new conversation per fire, labelled `automation` and titled with the name and the fire time, with the agent's tools and no model turn. Needs the `codemode` extension. |
-| Action    | `script`       | `command`, `secrets?`              | Runs a shell command to completion in the automation's own folder. See [Commands](#commands).       |
+| Action    | `script`       | `command`, `secrets?`              | Runs a shell command to completion in the automation's own folder. See [Commands](#commands).                                                                                                        |
 
 `where` compares top-level event data with strict equality. An event cannot fire the automation that emitted it.
 

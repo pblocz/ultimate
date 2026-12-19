@@ -287,7 +287,8 @@ export function engine(host: ExtensionHost) {
       const creator = (await tx.conversation(id as ConversationId))?.owner
       if (!creator) continue
       const task = (await tx.task(creator.taskId))!
-      if ((task.input as { automationId?: string }).automationId !== record.id) continue
+      const input = task.input as { automationId?: string } | null
+      if (input?.automationId !== record.id) continue
       // A run task's input names its automation: the conversation is this automation's own.
       return true
     }

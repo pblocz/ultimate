@@ -73,9 +73,7 @@ function patchOf(message: ToolResultMessage, entry: ResultEntry): RunPatch {
   const value = details.value
   const printed = outputText(value === undefined ? blocks : blocks.slice(0, -1))
   const returned =
-    value === undefined
-      ? ''
-      : firstLine(typeof value === 'string' ? value : JSON.stringify(value))
+    value === undefined ? '' : firstLine(typeof value === 'string' ? value : JSON.stringify(value))
   const output = firstLine(printed) || returned
   return { outcome: 'done', ...(output ? { output } : {}) }
 }

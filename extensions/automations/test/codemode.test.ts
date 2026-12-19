@@ -113,9 +113,7 @@ it('runs a script in a new automation conversation with no model request', async
       totalTokens: 0,
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     },
-    content: [
-      { type: 'toolCall', name: 'codemode', arguments: { code: "text('script output')" } },
-    ],
+    content: [{ type: 'toolCall', name: 'codemode', arguments: { code: "text('script output')" } }],
   })
   expect(assistant?.content[0]).toMatchObject({
     id: expect.stringMatching(/^automation-codemode:\d+$/),
