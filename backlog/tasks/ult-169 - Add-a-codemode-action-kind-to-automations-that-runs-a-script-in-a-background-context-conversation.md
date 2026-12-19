@@ -6,7 +6,7 @@ title: >-
 status: To refine
 assignee: []
 created_date: '2026-12-18T23:42:45Z'
-updated_date: '2026-12-18T23:42:55Z'
+updated_date: '2026-12-19T00:37:00Z'
 labels:
   - automations
   - codemode
@@ -60,4 +60,6 @@ Branch start (`extensions/lineage/branch.ts`, `api.ts`):
 Actions a script can call today: `automations.run`, `backlog.board`, `backlog.createTask`. `lineage.startBranch` and `threads.start` are user-only. No action emits an event.
 
 Open points: one context conversation per run or per automation; how the script gets tools; the duplicate check (for example a task for the release on the board); what happens when the server stops in the middle of a script (codemode does not run it again).
+
+Refinement in progress, #313018: the user chose on 2026-12-18 to refine this task in chat #313018 instead of a separate refinement branch (answer to message 3045). Effects: a lasting decision that needs a document goes in the Files list with a criterion, because this chat cannot land a document; "Approve and implement here" is not offered.
 <!-- SECTION:NOTES:END -->
