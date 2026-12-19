@@ -4,7 +4,7 @@ title: Visualize the subagents of a conversation, a branch and a branch note
 status: To refine
 assignee: []
 created_date: '2026-12-09T21:12:52Z'
-updated_date: '2026-12-19T13:14:57Z'
+updated_date: '2026-12-19T13:21:13Z'
 labels:
   - ui
   - lineage
@@ -174,4 +174,6 @@ Refinement in progress, #313796. Independent review (refinement-review) of Draft
 - Criterion 1 must do its own first render before opening folds; `renderSidebar()` opens every fold before returning.
 - The pinned lines can render in `PinnedList`'s map or inside `PinnedRow`; if inside `PinnedRow`, the existing `pinned.test.ts` mock gains `useConversations` and `ParkedRuns`. Lines go before `UnderRow`.
 Base-revision failure claims are true; no criterion needs a post-landing check; the only false document is `extensions/sidebar/README.md`; the `SubagentLine` code comment saying "under an In flight branch" becomes slightly stale but is outside the Files list.
+
+Refinement in progress, #313796. User decision (messages 3131 and 3135): a pinned chat row has a fold for its subagents that starts open. It shows all its subagent lines when the page loads, as an In flight branch row does, and the fold trigger hides them when clicked; clicking again shows them. There is no cap on the list and no hiding of settled children: the fold is the control. This supersedes the Draft 2 and Draft 3 reading that the pinned row shows the open lines with no fold. The ordinary chat row in the lower list keeps the fold closed by default.
 <!-- SECTION:NOTES:END -->
