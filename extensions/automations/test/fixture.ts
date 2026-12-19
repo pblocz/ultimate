@@ -63,6 +63,14 @@ export async function fixture(config: { resources?: Record<string, unknown> } = 
     join(root, 'agents/echoer.md'),
     '---\nname: echoer\ndescription: Echoes\ntools: [echo]\n---\nEcho the value.\n',
   )
+  await writeFile(
+    join(root, 'agents/helper.md'),
+    '---\nname: helper\ndescription: Helps\ntools: [subagent]\n---\nStart subagents.\n',
+  )
+  await writeFile(
+    join(root, 'agents/all.md'),
+    '---\nname: all\ndescription: All tools\n---\nUses every tool.\n',
+  )
   const prepared = await prepareHarness({
     ultimateRoot: root,
     userHome,

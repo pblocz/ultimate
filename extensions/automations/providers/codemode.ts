@@ -9,6 +9,7 @@ import {
   ToolTask,
 } from '@earendil-works/pi-durable'
 import type {
+  EntryId,
   TaskId,
   TaskOutcome,
   ToolDiagnostic,
@@ -46,28 +47,36 @@ const emptyUsage: Usage = {
 
 type ResultEntry = TypedEntry<{ diagnostics: ToolDiagnostic[] }>
 
+/** The text blocks of a tool result, each on its own line. */
+function outputText(blocks: ToolResultMessage['content']) {
+  let text = ''
+  for (const block of blocks) {
+    if (block.type === 'text') text += `${block.text}\n`
+  }
+  return text
+}
+
 /**
  * What a codemode tool result records on its run: `done` with the first line of the script's output or returned value,
  * or `failed` with its error. The script's full output stays in the tool result entry.
  */
 function patchOf(message: ToolResultMessage, entry: ResultEntry): RunPatch {
-  const details = message.details as { value?: unknown; error?: unknown } | undefined
   if (message.isError) {
+    const details = message.details as { error?: unknown } | undefined
     const error = typeof details?.error === 'string' ? details.error : undefined
-    const diagnostic = entry.data.diagnostics.find((item) => item.severity === 'error')?.message
-    return { outcome: 'failed', reason: firstLine(error ?? diagnostic ?? '') }
+    const diagnostic = entry.data.diagnostics[0]?.message
+    return { outcome: 'failed', reason: firstLine(error ?? diagnostic) }
   }
   // The codemode tool writes the header, then the printed output blocks, then the returned value as its last block.
+  const details = message.details as { value?: unknown }
   const blocks = message.content.slice(1)
-  const value = details?.value
-  const printed = (value === undefined ? blocks : blocks.slice(0, -1))
-    .flatMap((block) => (block.type === 'text' ? [block.text] : []))
-    .join('\n')
-  const output = printed.trim()
-    ? firstLine(printed)
-    : value === undefined
+  const value = details.value
+  const printed = outputText(value === undefined ? blocks : blocks.slice(0, -1))
+  const returned =
+    value === undefined
       ? ''
       : firstLine(typeof value === 'string' ? value : JSON.stringify(value))
+  const output = firstLine(printed) || returned
   return { outcome: 'done', ...(output ? { output } : {}) }
 }
 
@@ -77,7 +86,7 @@ export function codemodeAction(host: ExtensionHost) {
       automationId: string
       runId: string
       name: string
-      agent?: string
+      agent: string
       script: string
       firedAt: number
     },
@@ -112,10 +121,10 @@ export function codemodeAction(host: ExtensionHost) {
               grantTools: ['codemode'],
               cwd,
             })
-            const run = state.automations[input.automationId]?.runs.find(
+            const run = state.automations[input.automationId].runs.find(
               (item) => item.id === input.runId,
-            )
-            if (run) run.conversationId = child.id
+            )!
+            run.conversationId = child.id
             const callId = `automation-codemode:${task.id}`
             const message: AssistantMessage = {
               role: 'assistant',
@@ -139,7 +148,7 @@ export function codemodeAction(host: ExtensionHost) {
             const toolTaskId = await tx.createTask(
               ToolTask,
               { kind: 'model', assistant: entry.id, callId },
-              { ownership: { kind: 'conversation' }, conversationId: child.id },
+              { ownership: owner.ownership, conversationId: child.id },
             )
             return {
               status: 'waiting',
@@ -161,16 +170,19 @@ export function codemodeAction(host: ExtensionHost) {
       },
       settle: async (task, runtime, context) => {
         const [outcome] = await runtime.outcomes([task.state.checkpoint.toolTaskId], context)
+        const result = (outcome as TaskOutcome<ToolTaskResult>).result as {
+          kind: 'model'
+          entryId: EntryId
+        }
         await runtime.commit(async (tx) => {
-          const result = (outcome as TaskOutcome<ToolTaskResult>).result
-          const entry =
-            result?.kind === 'model' ? await tx.entry(ToolResultEntry, result.entryId) : undefined
-          const message = entry?.model?.[0]
-          const patch =
-            entry && message?.role === 'toolResult'
-              ? patchOf(message, entry)
-              : { outcome: 'failed' as const, reason: 'the script did not run' }
-          settle(await tx.doc(Automations), task.input.automationId, task.input.runId, patch)
+          const entry = (await tx.entry(ToolResultEntry, result.entryId))!
+          const message = entry.model![0] as ToolResultMessage
+          settle(
+            await tx.doc(Automations),
+            task.input.automationId,
+            task.input.runId,
+            patchOf(message, entry),
+          )
           return terminal
         }, context)
       },
@@ -218,9 +230,7 @@ export function codemodeAction(host: ExtensionHost) {
           automationId: automation.id,
           runId: run.id,
           name: automation.name,
-          ...(typeof automation.action.agent === 'string'
-            ? { agent: automation.action.agent }
-            : {}),
+          agent: textOf(automation.action.agent),
           script: textOf(automation.action.script),
           firedAt: run.firedAt,
         },

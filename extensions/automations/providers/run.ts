@@ -13,7 +13,7 @@ export function settle(
   const run = state.automations[id]?.runs.find((item) => item.id === runId)
   if (!run) return
   Object.assign(run, patch)
-  if (run.outcome !== 'running') run.finishedAt = Date.now()
+  run.finishedAt = Date.now()
 }
 
 /** The definition a run starts with, or undefined for a copy of the root agent. */

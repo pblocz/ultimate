@@ -288,9 +288,9 @@ export function engine(host: ExtensionHost) {
     for (const id of ids) {
       const creator = (await tx.conversation(id as ConversationId))?.owner
       if (!creator) continue
-      const task = await tx.task(creator.taskId)
+      const task = (await tx.task(creator.taskId))!
       if (
-        (task?.kind !== CONVERSATION_TASK && task?.kind !== CODEMODE_TASK) ||
+        (task.kind !== CONVERSATION_TASK && task.kind !== CODEMODE_TASK) ||
         (task.input as { automationId?: string }).automationId !== record.id
       )
         continue
