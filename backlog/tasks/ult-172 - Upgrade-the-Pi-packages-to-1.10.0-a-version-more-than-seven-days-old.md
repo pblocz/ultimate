@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.10.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-19T12:24:40Z'
-updated_date: '2026-12-19T14:02:06Z'
+updated_date: '2026-12-19T14:03:39Z'
 labels:
   - dependencies
   - pi
@@ -505,4 +505,8 @@ Commands and results:
 Mutation: `pnpm test:mutation:ranges 86de82de05614b1841f7901c60297780c1adb920 HEAD` printed 18 comment-only ranges; `pnpm test:mutation --mutate ... --testFiles test/layers.test.ts,test/skills.test.ts,test/ansi-output.test.ts,test/pi-durable-input.test.ts,test/compaction-summary.test.ts,test/node-execution-env-spawn.test.ts,extensions/conversations/test/conversations.test.ts,extensions/pause/test/pause.test.ts --force` instrumented 17 files with 0 mutants (0 killed, 0 survived, 0 no coverage; 80-test dry run passed).
 
 Drift/divergence: None from the approved plan. The pi-durable patch is rebased for the two shifted hunks because pnpm refused the offset; no hunk was dropped or changed.
+
+Review, #321514, range 86de82de05614b1841f7901c60297780c1adb920..9e878251e681ddac6334281c8d65580e771d2749: APPROVED
+- [P3] Pause test failure on the unpatched install is overstated in the notes and commit message, task notes criterion 8: no change: the log has one `TypeError: harness.hold is not a function` and the other failures are timeouts and assertions that follow from the missing hold; 14 of 19 tests fail without the patch, so the criterion holds.
+Decisions: none
 <!-- SECTION:NOTES:END -->
