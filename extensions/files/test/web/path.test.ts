@@ -64,6 +64,45 @@ it('makes a path-shaped code span a file path, and leaves every other span its c
   expect(renderCode('ULT-19', chip)).toBe(renderToStaticMarkup(chip))
 })
 
+it('leaves a URL code span with a scheme as plain code', () => {
+  for (const code of [
+    'https://github.com/a/b.md',
+    'https://docs.example.com/guide.html',
+    'https://api.example.com/v1/items.json',
+    'ftp://example.com/a.txt',
+  ]) {
+    const html = renderCode(code)
+    expect(html).toContain(`<code>${code}</code>`)
+    expect(html).not.toContain('data-file-path')
+    expect(html).not.toContain('decoration-dotted')
+  }
+})
+
+it('leaves a host-shaped code span with no scheme as plain code', () => {
+  for (const code of ['example.com/a.html', 'example.com:8080/a.html', 'a.b/c.ts']) {
+    const html = renderCode(code)
+    expect(html).toContain(`<code>${code}</code>`)
+    expect(html).not.toContain('data-file-path')
+  }
+})
+
+it('keeps making a file path code span a clickable path', () => {
+  for (const code of [
+    'web/src/a.ts',
+    '/etc/hosts',
+    '~/notes',
+    './a/b.ts',
+    '../a/b.ts',
+    '.github/workflows/ci.yml',
+  ]) {
+    const html = renderCode(code)
+    expect(html).toContain('<button')
+    expect(html).toContain(`data-file-path="${code}"`)
+    expect(html).toContain('decoration-dotted')
+    expect(html).toContain(`<code>${code}</code>`)
+  }
+})
+
 it('fills the coding-tools point with the control of a card, and renders paths in messages', () => {
   expect(files.inlineCode).toBe(PathInlineCode)
   const [provision] = files.provides ?? []

@@ -29,7 +29,9 @@ File previews: a path in a message, or the path of a read, write or edit tool ca
   its copy control copies that first 256 KB, named `Copy the preview`; text within the cap copies whole. A click
   outside the dialog and Escape close it, and the control that opened it takes the focus again.
 - **A code span names a file** (`path.ts`) when it holds no space, a `/`, and a last segment with a `.`, or when it
-  starts with `/` or `~/`. Every such span looks clickable, so the reader learns on the click whether the file is
-  there and is text.
+  starts with `/` or `~/`. A span that starts with a URL is not a file: it starts with a scheme before `://`, or its
+  first part is a host name, as in `example.com/a.html`. A URL stays plain code because the preview reads the span as
+  a path, so it cannot open a URL. This also keeps a relative path through a folder with a dot, such as `a.b/c.ts`,
+  plain. Every file span looks clickable, so the reader learns on the click whether the file is there and is text.
 
 Images, PDFs and other files that are not text get the one line and nothing more; rendering them is a later iteration.
