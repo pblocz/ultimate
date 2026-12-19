@@ -3,10 +3,10 @@ id: ULT-169
 title: >-
   Add a codemode action kind to automations that runs a script in a background
   context conversation
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-18T23:42:45Z'
-updated_date: '2026-12-19T01:00:09Z'
+updated_date: '2026-12-19T11:39:06Z'
 labels:
   - automations
   - codemode
@@ -32,10 +32,10 @@ The first use is the Pi release check of ULT-168, "Receive webhooks as events an
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -151,3 +151,14 @@ Refinement review: skipped, as `references/epics.md` says for an epic, which has
 
 Approved by the user on 2026-12-18 in #313018 (answer to message 3049, "Approve and refine the first child here"), draft label "Draft 1 (unapproved), #313018". Rejected: one task instead of an epic: the two concerns sit in different modules. Rejected: a standing agent's conversation as the script's context: its chat and `store` would fill with the script's calls. Children: ULT-169.1, ULT-169.2 (waits on ULT-169.1).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed after both children reached Done.
+
+- ULT-169.1, "Run a codemode script as an automation action in a background context conversation", landed as d9649f8 on ulti-agent-main (#24069) and added the built-in `codemode` automation action kind, its tests, and its documentation.
+- ULT-169.2, "Let an automation script start a branch with a standing agent as its starter", landed as 376835f on ulti-agent-main (#24069). The `branch` tool now takes an optional `starter` field with the `@name` of a standing agent.
+
+The epic has no branch of its own. The Pi release check automation is configuration after this epic and is not part of it.
+<!-- SECTION:FINAL_SUMMARY:END -->
