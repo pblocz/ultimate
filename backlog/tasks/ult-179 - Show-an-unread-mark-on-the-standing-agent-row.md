@@ -4,7 +4,7 @@ title: Show an unread mark on the standing agent row
 status: In progress
 assignee: []
 created_date: '2026-12-19T17:31:47Z'
-updated_date: '2026-12-19T19:43:29Z'
+updated_date: '2026-12-19T19:45:31Z'
 labels:
   - ui
   - sidebar
@@ -352,3 +352,24 @@ Drift from approved plan: none in files or scope; the live busy/ordinary chat ch
 
 Final-tip preview at 2b8a0b3cf (#332950): a scratch server booted from the branch worktree with a scripted model showed ULTIMATE and Triage standing rows; both reached the unseen mark in the real flow (open each row, send a prompt, switch away before the delayed reply). DOM at 1280x720: ULTIMATE row innerText `U / ULTIMATE / @ultimate / idle / now`, presence `unseen`, aria-label `New answer`, role `img`, dot class `absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-sidebar size-2 bg-amber-400`; console 0 errors / 0 warnings. Screenshots overwritten at `/tmp/playwright-cli/c332950-dark-desktop.png`, `c332950-light-desktop.png` (1280x720), `c332950-dark-phone.png`, `c332950-light-phone.png` (390x844, sidebar drawer open); both themes show the solid amber corner dot on both standing rows with the `idle` word. Compared with `backlog/assets/ULT-179/unseen-corner-dot.png` (approved corner dot mock).
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-19T19:45:31Z
+
+---
+
+Landing audit #334998 checked 2b8a0b3: blocked.
+- Criterion 1: met. `extensions/subagents/test/web/rows.test.ts` and `standing.test.ts` assert `data-presence="unseen"`, the `New answer` label and the `idle` word for an off-show idle row with an unseen answer; the commit message reports them passing at the tip.
+- Criterion 2: met. `extensions/conversations/test/web/marks.test.ts` asserts the amber dot with the same position and size classes as the idle presence dot, the `New answer` label, `role="img"`, and the small-tile size.
+- Criterion 3: met. `seen.test.ts` covers never-seen, seen, busy and shown cases; `rows.test.ts` asserts shown, seen, never-seen, working and `waits on you` rows keep their presence and their `idle`, `working` and `waits on you` words with no `New answer` label.
+- Criterion 4: met. `seen.test.ts` covers the busy seed on the Agent surface, the idle answer record, and the child and already-seen cases; `facet.test.ts` asserts the `overlay` slot holds `Seen`. The commit message reports the passing run.
+- Criterion 5: met. The commit message and notes record the pinned, ordinary-row, branch-row and tree tests passing on the base revision and after the change, including the new pinned unseen-answer test that asserts the amber dot and the `idle` word.
+- Criterion 6: unmet. The notes give the preview screenshots only as `/tmp/playwright-cli/` paths and hold no screenshot as a Markdown image link; `backlog/assets/ULT-179/` holds only the approved mock. No evidence source shows the built rows beside the mock.
+- Criterion 7: met. The diff puts the approved sentence after the sentence that lists what `conversations` owns, adds the Seen answers section to the `conversations` README, removes the seen-time claim from the `sidebar` README, and describes the amber corner dot on standing rows in the `subagents` README.
+- Criterion 8: met. The Review follow-up #334334, range `bdd7743a9..2b8a0b3cf`, is APPROVED and ends at the submitted tip; every P0 to P2 finding says `fixed in 2b8a0b3cf`, which is in range from the target to the tip.
+
+---
+<!-- COMMENTS:END -->
