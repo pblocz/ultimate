@@ -1,11 +1,12 @@
 ---
 id: ULT-182
 title: One web search extension with several providers
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-19T23:10:59Z'
+updated_date: '2026-12-19T23:16:30Z'
 labels: []
+milestone: m-4
 dependencies: []
 ordinal: 219000
 ---
@@ -20,6 +21,29 @@ Today web search comes from two tools, `ddgs_search` and `ddgs_extract`. The use
 A SearXNG service runs in `docker-compose-server.yml` at `http://searxng:8080` (`SEARXNG_BASE_URL`), with its settings in `data/agents/server/workspace/searxng/settings.yml`. No Ultimate extension calls it today.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The extension registers the tools `web_search` and `web_extract`. Check: fast test in `extensions/web-search/`: load the extension facet and assert its registered tools are `web_search` and `web_extract`.
+- [ ] #2 `web_search` calls `GET <base>/search?q=<query>&format=json` on the `searxng` provider, maps `title`, `url` and `content` to `{ title, url, snippet }`, and returns at most `maxResults` items (default 5). Check: fast test with a fake fetch: the request path is `/search` with `q` and `format=json`; seven results with default arguments return five mapped items; `maxResults: 3` returns three.
+- [ ] #3 `webSearch.searxng.url` selects the SearXNG base URL, a project value overrides a user value, and `SEARXNG_BASE_URL` applies when the setting is unset. Check: fast test: with both set, the request goes to the project URL; with only the env var, it goes to the env URL.
+- [ ] #4 With no SearXNG URL in the setting or the env, `web_search` fails with an error that names `webSearch.searxng.url` and `SEARXNG_BASE_URL`. Check: fast test: the call rejects with an error that names both.
+- [ ] #5 Another extension can register a provider through `WebSearchApi`, the tools use it, a duplicate ID throws, and the returned function removes it; a reload of the web-search facet keeps the provider registered. Check: fast test with the extension harness and a fake provider extension: a tool call uses the provider, a second registration with the same ID throws, a reload of web-search keeps the provider, and the remover makes a later call not find it.
+- [ ] #6 Providers run in the order of `webSearch.providers`; the first success ends the walk; a provider that throws hands the call to the next provider; an empty result list is a success and stops the walk. Check: fast test with fake providers: with two successful providers only the first runs; with the first throwing the second returns its result; reversed order returns the other result; an empty result from the first stops the second from running.
+- [ ] #7 An unregistered provider ID counts as a failed attempt. Check: fast test: `["missing", "ok"]` returns the result of `ok`, and `["missing"]` rejects with an error that names `missing` as not registered.
+- [ ] #8 When tried providers fail, the tool error names each tried provider ID and its error. Check: fast test with two failing providers: the error includes both IDs and both messages.
+- [ ] #9 A registered provider without the operation is skipped, and when no configured provider supports the operation the error says so. Check: fast test: `["readability", "ok"]` for `web_search` skips `readability` and returns the result of `ok`; `["searxng"]` for `web_extract` rejects with the no-provider error.
+- [ ] #10 With the default provider list, `web_extract` skips `searxng` and returns Markdown from the built-in `readability` provider for an HTML page. Check: fast test with a fake fetch returning a sample HTML page: the result starts with `# <title>`, contains the article text, and omits a script and a navigation block.
+- [ ] #11 `web_extract` rejects a URL that is not `http` or `https` with an error that names its scheme, and no fetch runs. Check: fast test with a fake fetch that records calls: `file:///tmp/x` rejects and the fake fetch records no call.
+- [ ] #12 A response with a non-HTML content type fails with an error that names the content type. Check: fast test with a fake fetch: a `text/plain` response rejects with an error that names `text/plain`.
+- [ ] #13 An HTML page where Readability finds no article fails with a clear error. Check: fast test with a fake fetch: an HTML page with an empty body rejects with an error that says no article was found.
+- [ ] #14 A page fetch response over 5 MB fails with a clear error. Check: fast test with a fake fetch returning a 6 MB body: the call rejects with an error that names the limit.
+- [ ] #15 A fetch that gets no answer by its deadline fails with a clear error. Check: fast test with a fake fetch that waits on the abort signal and a short injected timeout: the call rejects with a timeout error.
+- [ ] #16 Extract output over 50,000 characters is cut and ends with a truncation note. Check: fast test with a fake fetch returning a long HTML page: the result has the cut length and ends with the note.
+- [ ] #17 Settings are layered and defaulted: without settings `webSearch.providers` is `["searxng", "readability"]`; a project value overrides a user value; an invalid value in a layer gives one notice, falls through to the other layer or default, and the effective value applies; a change between two calls applies to the later call. Check: fast test with a fake host: default values, project override, one notice per invalid value with the user value or default applied, and a changed provider list used by the next call.
+- [ ] #18 The documentation lists the tools, both settings keys with defaults, the two built-in provider IDs and the registration call; `docs/settings.md` documents both keys and the env fallback, and `docs/extensions/registries.md` has the web search provider row. Check: read the README, settings page and registry table; each named item is present.
+- [ ] #19 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -27,6 +51,100 @@ A SearXNG service runs in `docker-compose-server.yml` at `http://searxng:8080` (
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Ultimate's web search comes from the user extension `ddgs-search` in `data/shared/extensions/ddgs-search`. It supplies two DDGS-specific tools, `ddgs_search` and `ddgs_extract`, and it needs a Python environment with the DDGS library. No extension can add another search backend to those tools. The server stack also runs SearXNG at `http://searxng:8080`, and no extension calls it.
+
+**Why:** "I want to create a single web search plugin where we can potentially have multiple providers to power it, for example searxng, the ddgs, etc." Success: one built-in web search extension supplies `web_search` and `web_extract`, uses SearXNG for search and a built-in extractor for pages, and lets another extension add a provider such as DDGS.
+
+### Outcome
+
+Ultimate ships a built-in `web-search` extension. Its tools call providers in a configured order. SearXNG is built in for search, and Readability with linkedom and Turndown is built in for page extraction. Another extension can register a provider through the extension's service.
+
+### Approach
+
+The new built-in extension `extensions/web-search` owns the two tools and one provider registry. It follows the kind registry pattern: the owner runs the named contributions, and each provider supplies the operation. The extension publishes `WebSearchApi` in `api.ts`. A provider extension gets the service with `host.need`, calls `register(id, provider)` in `host.onOpen`, and calls the returned remover in `host.onClose`. The registry lives in a host resource, so it survives a reload of the web-search facet. A duplicate ID throws.
+
+```mermaid
+flowchart LR
+  agent["agent"] -- "web_search / web_extract" --> ws["web-search extension"]
+  ws -- "webSearch.providers order" --> reg["provider registry"]
+  reg --> sx["searxng: search (built in)"]
+  reg --> rd["readability: extract (built in)"]
+  ext["provider extension"] -- "register(id, provider)" --> reg
+```
+
+A provider has an optional `search` operation and an optional `extract` operation. `search` takes `{ query, maxResults }` and returns items `{ title, url, snippet }`. `extract` takes `{ url }` and returns Markdown text.
+
+The extension reads its settings on each call through `readLayeredSetting` in `lib/settings.ts`, so a settings change applies without a restart:
+- `webSearch.providers`: provider IDs in priority order. Default: `["searxng", "readability"]`.
+- `webSearch.searxng.url`: the SearXNG base URL. When it is unset, the SearXNG provider reads `SEARXNG_BASE_URL`.
+
+The extension includes two built-in providers:
+- `searxng` supports search. It sends `GET <base>/search?q=<query>&format=json` with a 30 s deadline, maps `title`, `url` and `content` to the result fields, and returns at most `maxResults` items.
+- `readability` supports extract. It fetches any `http` or `https` URL with Node `fetch` (30 s deadline, 5 MB response limit), extracts the article with `@mozilla/readability` through linkedom, and converts it to Markdown with Turndown. When Readability finds a title, the output starts with `# <title>`. Output over 50,000 characters is cut and ends with a truncation note. A non-HTML response or a page with no article fails with a clear error. It does not check destination hosts or redirects; the destination policy follow-up owns that.
+
+For one call, the extension walks `webSearch.providers` in order and skips registered providers that lack the operation. An unregistered ID is a failed attempt. A provider that throws is a failure, and the next provider runs. The first success ends the walk; an empty search result list is a success. If at least one configured ID was attempted and failed, the tool error names each tried provider ID and its error. If none was attempted because every configured ID lacks the operation, the error says that no configured provider supports the operation. The tools have no provider argument.
+
+The extension adds `@mozilla/readability`, `linkedom` and `turndown` to its own `package.json`, and `pnpm-workspace.yaml` lists the package like the other extension packages. The `ddgs-search` extension does not change in this task.
+
+### Scope
+
+**Size:** one branch, `extensions/web-search` in `src`. One module.
+
+**Tests:** fast tests in `extensions/web-search/` prove each criterion with an injected `fetch` and fake providers; no real network or server start. No e2e test is planned; the real SearXNG call is a post-landing check.
+
+**Follow-up tasks (not filed in the ledger; user decision: not public work):**
+- Make `ddgs-search` a provider of `web-search`: in `data/shared/extensions/ddgs-search` (parent repository `ulti-agent`), register DDGS as a provider with search and extract, remove its own `ddgs_search` and `ddgs_extract` tools, and update its README, skill and tests. This task stays with the new extension.
+- Add destination policies to the web search extension: add a policy extension or extension policies that restrict the hosts and addresses the web tools and providers may reach (loopback, private, link-local and cloud metadata addresses) and check redirects. The user chose any `http` or `https` URL for this task.
+
+**Non-goals:**
+- Do not change `ddgs-search`, its tools or the `ddgs-web-search` skill.
+- Do not restrict destination hosts or redirects in this task. The destination policy follow-up owns it.
+- Do not add a settings page section, a status-line item or a command. Use settings files.
+- Do not add a cache, retries or a remote extraction service such as Jina or Firecrawl.
+- Do not add search providers other than SearXNG.
+- Do not add search parameters beyond `query` and `maxResults`, and no extraction parameter beyond `url`.
+- Do not run page JavaScript or extract PDFs and images.
+- Do not add a provider argument to either tool.
+
+**Files:**
+- `extensions/web-search/`: the new extension, its `package.json`, `api.ts`, README and tests.
+- `docs/settings.md`: document `webSearch.providers` and `webSearch.searxng.url`.
+- `docs/extensions/registries.md`: add the web search provider registry row.
+- `pnpm-workspace.yaml`: add `extensions/web-search`.
+- `pnpm-lock.yaml`: update for the new dependencies.
+
+### Decisions
+
+1. The extension is a built-in general extension in Ultimate's source; other extensions can add providers; SearXNG is built in. [user]
+2. The extension supplies `web_search` and `web_extract`, and extraction is an optional provider operation. [user]
+3. Providers are tried in the order of `webSearch.providers` until one call succeeds; an unregistered ID is a failure; a provider without the operation is skipped; if all fail, the error names each provider and its error; the tools have no provider argument. [user]
+4. The default provider list is `["searxng", "readability"]`. [user]
+5. The built-in extract provider `readability` uses `@mozilla/readability`, `linkedom` and `turndown`. Rejected: `defuddle`, because it is younger and adds more dependencies; `ddg-kit`, because it is archived. [user]
+6. This task changes only the new extension; the change to `ddgs-search` is a follow-up. [user]
+7. The built-in extractor allows any `http` or `https` URL, with no host or redirect restriction; destination policies are a follow-up. [user]
+
+### Choices I made
+
+- Tool parameters and output: `web_search` takes `query` and optional `maxResults` (default 5) and returns a JSON array of `{ title, url, snippet }`; `web_extract` takes `url` and returns Markdown. The general names replace the provider-specific DDGS names.
+- Names: extension `web-search`, service `WebSearchApi`, settings `webSearch.providers` and `webSearch.searxng.url`, provider IDs `searxng` and `readability`.
+- An empty search result list is a success and stops the provider order, because the provider answered without an error.
+- When a call has failed attempts and the rest of the configured IDs lack the operation, the error lists the failed attempts; the no-provider error applies only when no attempt ran.
+- Invalid settings follow the layered setting rule: the value is ignored in its layer with one notice, and the other layer or the default applies.
+- Settings are read on each call, so a change applies without a restart and without a reload of the extension.
+- Built-in provider limits: SearXNG and page fetch deadline 30 s; page fetch response limit 5 MB; extract output cap 50,000 characters.
+- The extension needs no credential or separate service, so it stays on by default with no `defaultOff` entry.
+- No UI, cache, JavaScript rendering or remote extractor in this task.
+
+### Post-landing check
+
+After the landing, on the running host with `SEARXNG_BASE_URL=http://searxng:8080`, run one `web_search` call and one `web_extract` call on one result URL. Expected result: `web_search` returns results from SearXNG, and `web_extract` returns the article Markdown.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -173,4 +291,20 @@ Independent `refinement-review` run on Draft 1:
 - Documentation gap. None found.
 
 Documentation check: `docs/settings.md` (in Files, criterion 18) holds both new settings keys with defaults and the env fallback. `docs/extensions/registries.md` (in Files, criterion 18) holds the new registry row. The extension README (in Files, criterion 18) holds the provider contract. No other document becomes false.
+
+Approved by the user on 2026-12-19 in #336382. Approved draft: Draft 1 (unapproved), #336382. The approved plan and criteria are the task fields, not the draft notes.
+
+Rejected approaches:
+- User extension in `data/shared/extensions`: the user chose a built-in general extension in Ultimate's source.
+- One active provider, with or without a per-call provider argument: the user chose an ordered list with fallback and no provider argument.
+- No built-in extractor, or a separate built-in `web_fetch` tool: the user chose provider `web_extract` with a built-in `readability` provider.
+- `defuddle` with `linkedom`: younger project and more dependencies; `ddg-kit`: archived.
+- Host restrictions (public addresses only, or a setting to allow private hosts): the user chose any `http` or `https` URL, with destination policies as a follow-up.
+- Changing `ddgs-search` in this task: the user moved it to a follow-up.
+
+Follow-ups: the user agreed that `ddgs-search` becomes a provider and that destination policies follow. The user directed that no task for them goes into the public ledger, because they are not public work.
+
+Refinement review outcome: 8 minor check gaps fixed in criteria 1 to 17; the "one fast test" wording was cut (criteria now say "fast test"); the network destination point was the user's decision (Decision 7); the unregistered-ID and no-capable-provider error precedence was fixed in Approach and Choices; the post-landing check finding needed no change because the refine-task rule puts it in the plan, not a criterion; documentation gap none.
+
+Milestone: m-4 Improvements to tools (approved proposal).
 <!-- SECTION:NOTES:END -->
