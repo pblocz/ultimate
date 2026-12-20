@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:09:39Z'
+updated_date: '2026-12-20T02:32:27Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -303,4 +303,49 @@ Refinement review outcome for Draft 2 (independent review of Draft 1 by `refinem
 3. (answered by the code and README) Whether a PDF whose bytes are valid UTF-8 text is text or binary. `extensions/files/README.md` says the bytes decide, not the name. Fixed: criterion 4 names files whose bytes are not text (a NUL byte and bytes that are not UTF-8) instead of PDFs, and the Approach states the content rule stays.
 
 Documentation check: the only document that becomes false is `extensions/files/README.md` ("Images, PDFs and other files that are not text get the one line and nothing more; rendering them is a later iteration"), which is in the Files list with criterion 11. No pattern, boundary, dependency rule or setting changes. Nothing landed from the refinement branch. No follow-up tasks.
+
+## Implementation, #340837
+
+Branch `ultimate/2d418b-340837` on `/repo/src`, commits:
+- `c09a250a5` Show image files in the preview dialog
+- `87c3b2c58` Read image bytes in one read and cover the image dialog width
+- `53983d273` Make the files README wording cover images in the preview
+
+### What changed
+
+- `extensions/files/limits.ts`: `MAX_IMAGE_BYTES = 32 * 1024 * 1024`.
+- `extensions/files/refs.ts`: `FileRead` adds `{ state: 'image', path, data, mimeType, size }` and `{ state: 'image-large', path, size }`.
+- `extensions/files/server.ts`: `imageMimeType` decides PNG, JPEG, WebP, GIF87a and GIF89a by signature after the text check, so a UTF-8 text file still answers text; `answer` answers `image` with base64 data up to 32 MiB, `image-large` with size above it, and keeps `binary` otherwise.
+- `extensions/files/preview.tsx`: `PreviewBody` draws `<img src="data:<mime>;base64,<data>">` for `image`, the line `Image larger than 32 MB` for `image-large`, and an `Open the image in a new tab` header control (blob of its own type and bytes) for `image`; `PreviewDialog` reads once and gives an image dialog `w-max max-w-[94vw] max-h-[94vh]` so it hugs the image.
+- `extensions/files/README.md`: documents the image answer, four types decided by content, 32 MiB cap and `Image larger than 32 MB`, open-in-a-new-tab control, only the clickable path opens an image and Markdown links/images stay out, and PDFs/archives/other files keep `Not a text file`.
+- Tests in `extensions/files/test/files.test.ts`, `extensions/files/test/web/path.test.ts`, `extensions/files/test/web/preview-control.test.ts`.
+
+Decision made in implementation: the over-cap state is named `image-large`; the plan named the answer's data and size but not the state name.
+
+No drift from the approved scope or Files list: only files under `extensions/files/` changed.
+
+### Acceptance criteria evidence
+
+1. `files.test.ts` "answers an image by content with its base64 data, MIME type, size and path": temporary PNG, JPEG, WebP and GIF files (plus GIF87a) answer `state: 'image'` with exact bytes base64, own MIME type, size and path. Failed before implementation at c012bde9c with scaffold limits/refs and passed at c09a250a5; passes at 53983d273.
+2. `files.test.ts` "decides an image by its bytes, not its name": PNG bytes in `picture.txt` answer image data; `plain text\n` in `notes.png` answers `state: 'text'`. Failed before implementation, passes after.
+3. `files.test.ts` "answers an image of exactly 32 MiB, and an image one byte more with no data": asserts `MAX_IMAGE_BYTES === 32 * 1024 * 1024`; 32 MiB PNG answers image data; 32 MiB + 1 PNG answers `{ state: 'image-large', path, size }` with no data. Failed before implementation, passes after.
+4. `files.test.ts` "answers bytes that are neither text nor an image with their size and no image data": NUL bytes, non-UTF-8 bytes and near-miss signatures answer `{ state: 'binary', path, size }` with no data. This regression passed in the pre-implementation run at c012bde9c and after the change.
+5. `path.test.ts` "draws an image with its path, its size and a control to open it in a new tab": markup has `src="data:image/png;base64,..."`, the path, `482.0 KB`, `aria-label="Open the image in a new tab"`, no `Not a text file`, no `<pre`, no copy control. Failed before, passes after.
+6. `path.test.ts` "says an image above the cap is too large, without drawing it or a new-tab control": `Image larger than 32 MB`, path, `32.0 MB`, no `<img`, no open-in-a-new-tab control. Failed before, passes after.
+7. `preview-control.test.ts` "opens the dialog with the image for an inline-code path and for a card path": with the fake hooks `preview-control.test.ts` uses, pressing the inline-code path and the card path with an image answer renders the dialog with an `<img>` carrying the data URL. Failed before, passes after.
+8. `path.test.ts` text and binary panel tests: at c012bde9c before changes, `pnpm test --run extensions/files/test/web/path.test.ts extensions/files/test/files.test.ts` passed 27 tests (13 path + 14 files); after the change `path.test.ts` passes 15 tests with the text test "shows a file with line numbers, its path, its line count, its size and a copy control" and the binary assertion `Not a text file · 482.0 KB` in "shows one line instead of text when the read has none" unchanged.
+9. `preview-control.test.ts` "opens a blob of the image in a new tab from the header control": pressing the control with `URL.createObjectURL` spied and `window.open` stubbed calls `window.open('blob:the-image', '_blank', 'noopener')` and creates a Blob of type `image/png` with the image's bytes. Failed before, passes after.
+10. Preview observation in a scratch server running this worktree (`node server/main.ts`, port 4791, fresh home, `/tmp/ult185-preview/project` with `screenshots/scrollback.png` 800x480 and `screenshots/full-page.png` 33 MiB + 1, model openai-codex/gpt-6.1-sol, conversation #35): clicked the inline-code path `screenshots/scrollback.png` in the agent's message and the read card path; both opened the dialog with `<img>` (data URL) at desktop 1280x720 (dialog 802x523, image 800x480, header 41px) matching the mock (attached `preview-image-desktop.png`). At phone width 390x844 the dialog is 367x262 with the image 365x219 and the header names the path, size, open-in-a-new-tab icon and close control (attached `preview-image-phone.png`). Clicking the inline-code path to `screenshots/full-page.png` shows `Image larger than 32 MB` with the path and `33.0 MB` in the header, no `<img>` and only the close control (attached `preview-over-cap-desktop.png`). Escape closed the inline-code dialog and document.activeElement was the button with data-file-path `screenshots/scrollback.png`; a mouse click at 20,20 closed the card dialog and document.activeElement was the button with title `Preview screenshots/scrollback.png`. The page console had `Total messages: 0 (Errors: 0, Warnings: 0)` after all steps. A first preview at desktop showed the dialog capped at 640px because `w-auto` on a centered fixed dialog is limited to half the window; changed to `w-max` and rechecked the numbers above.
+11. `extensions/files/README.md`: observation of the changed bullets records the read's `image` and `image-large` answers with base64 data and MIME type size/no data above 32 MiB; four image types PNG/JPEG/WebP/GIF decided by signature and not name; cap 32 MiB with `Image larger than 32 MB`; `Open the image in a new tab` control with its blob; and that only the clickable path (inline code in a message or the read/write/edit card path) opens an image while Markdown links `[text](path)` and `![alt](path)` stay Markdown; the last paragraph says PDFs, archives and other files keep `Not a text file`.
+12. Review: recorded below.
+
+### Checks
+
+- `pnpm exec vp lint extensions/files`: 0 warnings, 0 errors.
+- `pnpm exec vp check --no-fmt extensions/files`: 0 errors.
+- `pnpm test --run extensions/files/test/files.test.ts extensions/files/test/web/path.test.ts extensions/files/test/web/preview-control.test.ts extensions/files/test/candidates.test.ts`: 40 passed (4 files) at 53983d273.
+- Base run at c012bde9c: `pnpm test --run extensions/files/test/web/path.test.ts extensions/files/test/files.test.ts`: 27 passed.
+- Failing run before implementation: 7 failed as named in commit c09a250a5.
+- Mutation round 1 (base c012bde9c..c09a250a5): 22 survived, 1 timeout, 0 errors; fixed in 87c3b2c58 (length-guard mutants equivalent removed, read loop replaced by one read, image dialog width test added).
+- Mutation round 2 (base c012bde9c..87c3b2c58, ranges `limits.ts:3-5, preview.tsx:2-2,11-11,25-26,28-39,42-43,48-49,57-57,91-101,125-132,153-176,193-195,204-208,217-223, refs.ts:6-9,15-16, server.ts:8-8,41-65,94-102`, test files the four fast test files): 100% mutation score, 96 killed, 0 survived, 0 no coverage, 0 timeout, done in 10s. Ignored static mutant `limits.ts:5` (`32 * 1024 / 1024`) is covered by `expect(MAX_IMAGE_BYTES).toBe(32 * 1024 * 1024)` in "answers an image of exactly 32 MiB, and an image one byte more with no data". Report at `reports/mutation.json`.
 <!-- SECTION:NOTES:END -->
