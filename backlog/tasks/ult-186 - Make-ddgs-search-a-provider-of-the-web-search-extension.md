@@ -4,7 +4,7 @@ title: Make ddgs-search a provider of the web-search extension
 status: To refine
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T03:11:32Z'
+updated_date: '2026-12-20T03:16:41Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -37,4 +37,111 @@ The follow-up recorded in the notes of ULT-182: register DDGS as a provider of `
 Refinement in progress, #341910. Decision (user): the `ddgs` provider enters the order only in this container, before `readability`: `data/agents/server/ultimate/settings.json` sets `webSearch.providers` to `["searxng", "ddgs", "readability"]`. The built-in default stays `["searxng", "readability"]`. Reason: the default of the built-in extension names only built-in providers; this installation opts in to the user extension. Size check after this answer: the work spans two modules in `/repo` (the user extension `data/shared/extensions/ddgs-search` and the container settings and overlay under `data/agents/server/ultimate/`) and one doc line in `/repo/src/extensions/browser/skills/drive-browser/SKILL.md`. All parts serve one concern: move DDGS from its own tools to a provider of `web-search`. There is no valid cut: the settings entry and the doc corrections depend on the provider registration and the tool removal that must land together. One task, one branch on `/repo`.
 
 Refinement in progress, #341910. Decision (user): this task updates both files outside `ddgs-search` that the tool removal makes false. It deletes `data/agents/server/ultimate/agents/ultimate.md`, because `@ultimate` inherits every tool since ULT-124 and the overlay's `addTools` names and text become false. It changes `ddgs_extract` to `web_extract` in `/repo/src/extensions/browser/skills/drive-browser/SKILL.md`. The branch stays on `/repo`, which includes `/repo/src` as a submodule and can land both. Recorded choices: provider ID `ddgs`; the extension keeps the Python bridge, the `ddgsSearch.python` setting, the status-line item and the `ddgs-web-search` skill; it gets `WebSearchApi` with `host.need` and registers the provider in `host.onOpen`, removes it in `host.onClose`; the provider registers even while `ddgs` is missing, and a call then throws the existing clear error so the provider walk tries the next provider; search maps DDGS `title`, `href` and `body` to `{ title, url, snippet }`; extract calls DDGS with `text_markdown`.
+
+Draft 1 (unapproved), #341910
+
+### Problem
+
+Web search has two owners today. The built-in extension `extensions/web-search` supplies the `web_search` and `web_extract` tools and the provider registry `WebSearchApi`. The user extension `ddgs-search` in `data/shared/extensions/ddgs-search` still supplies its own tools `ddgs_search` and `ddgs_extract`, which call the DDGS Python library through pythonia. An agent must choose between two tools for the same action, and the DDGS search backend cannot serve as a fallback in the `web-search` provider order.
+
+**Why:** ULT-182 ("One web search extension with several providers") made `web-search` the one web search extension and recorded this change as its follow-up: register DDGS as a provider with search and extract, remove `ddgs_search` and `ddgs_extract`, and update its README, skill and tests. Success: agents use only `web_search` and `web_extract`, and those tools use DDGS in its place in the provider order.
+
+### Outcome
+
+`ddgs-search` registers the provider `ddgs` with `web-search` for search and extract and supplies no tools, and this container orders providers as `["searxng", "ddgs", "readability"]`.
+
+### Approach
+
+`ddgs-search` gets `WebSearchApi` with `host.need`, registers `ddgs` in `host.onOpen`, and removes the registration in `host.onClose`, as `extensions/web-search/README.md` shows. It keeps the Python bridge, the `ddgsSearch.python` setting, the status-line item and the `ddgs-web-search` skill. The provider registers even while no interpreter with `ddgs` is ready; a call then throws the existing clear error from `python.ts`, and the `web-search` provider walk tries the next provider.
+
+The provider has both operations:
+- `search` calls the Python DDGS search with `query`, `maxResults` and backend `auto`, and maps each DDGS row `{ title, href, body }` to `{ title, url, snippet }`.
+- `extract` calls the Python DDGS extract with `url` and format `text_markdown` and returns the Markdown text.
+
+The shared tools pass only `query`, `maxResults` and `url`, so the old `backend` and `format` tool arguments go away. The `ddgs-web-search` skill keeps the DDGS command line for those options.
+
+```mermaid
+flowchart LR
+  agent["agent"] -- "web_search / web_extract" --> ws["web-search"]
+  ws -- "webSearch.providers" --> reg["provider registry"]
+  reg --> sx["searxng: search"]
+  reg --> dd["ddgs: search + extract"]
+  dd -- "pythonia" --> py["Python with ddgs"]
+  reg --> rd["readability: extract"]
+  d["ddgs-search extension"] -- "register('ddgs', provider)" --> reg
+```
+
+This container's `data/agents/server/ultimate/settings.json` sets `webSearch.providers` to `["searxng", "ddgs", "readability"]`. The built-in default stays `["searxng", "readability"]`.
+
+Removing the tools makes two other files false. The overlay `data/agents/server/ultimate/agents/ultimate.md` names `ddgs_search` and `ddgs_extract` in `addTools` and in its text; since ULT-124 `@ultimate` inherits every tool, so the overlay is redundant and is deleted. The `drive-browser` skill in `/repo/src/extensions/browser/skills/drive-browser/SKILL.md` says to use `ddgs_extract`; it changes to `web_extract`.
+
+### Scope
+
+**Size:** one branch on `/repo` (with its `/repo/src` submodule). Two modules: the user extension `ddgs-search`, and the container settings and overlay; plus one skill file in `/repo/src`.
+
+**Tests:** new fast tests in `data/shared/extensions/ddgs-search/` prove the provider registration, the two operations, the mapping and the missing-DDGS error, with stubbed Python operations, an injected probe run and a fake host; they start no process and need no Python install or server start. The existing suite `data/shared/extensions/ddgs-search/test/ddgs-search.test.ts` stays as the regression check for the unchanged Python layer and runs unchanged before and after the change. No e2e test is planned: the provider walk and the real registry belong to `web-search` and its fast tests cover them (ULT-182). A post-landing check runs the real tools in this container.
+
+**Non-goals:**
+- Do not change `extensions/web-search/`, its built-in default list, its providers or its README. The built-in default stays `["searxng", "readability"]`.
+- Do not change the `ddgs-search` Python bridge, the `ddgsSearch.python` setting, the status-line item or the container startup script `data/shared/startup/20-install-ddgs.sh`.
+- Do not add a `backend` or `format` argument to the shared tools or the provider contract.
+- Do not change the `ddgs-web-search` skill's DDGS command-line options or its name.
+- Do not add a destination policy (separate follow-up from ULT-182).
+- Do not edit other stacks' settings under `data/agents/main/`.
+
+**Files:**
+- `data/shared/extensions/ddgs-search/`: the extension (`server.ts`, README, skill, tests and any new plain helper module).
+- `data/agents/server/ultimate/settings.json`: add `webSearch.providers` with `["searxng", "ddgs", "readability"]`.
+- `data/agents/server/ultimate/agents/ultimate.md`: delete the overlay.
+- `src/extensions/browser/skills/drive-browser/SKILL.md`: change `ddgs_extract` to `web_extract`.
+
+**Related tasks:**
+- ULT-182 One web search extension with several providers: it added `web-search` and the `WebSearchApi` contract, and its notes name this change as the follow-up.
+
+### Decisions
+
+1. Where the provider order names `ddgs`: only in this container's `data/agents/server/ultimate/settings.json`, as `["searxng", "ddgs", "readability"]`; the built-in default stays `["searxng", "readability"]`. Rejected: changing the built-in default, because that default would name a provider that is not built in. [user]
+2. The two files that become false: delete the `ultimate.md` overlay and change the `drive-browser` skill line to `web_extract`, in this task. [user]
+
+### Choices I made
+
+- Provider ID `ddgs`, matching the extension name and the built-in IDs.
+- `host.need(WebSearchApi)`, as the `web-search` README shows: the provider is the extension's purpose, and a missing provider becomes an extension diagnostic.
+- The provider registers in `host.onOpen` even while `ddgs` is missing, because a call throws the existing clear error and the provider walk moves to the next provider; registration does not wait for the Python check.
+- Search uses DDGS backend `auto`; extract uses the `text_markdown` format. The shared tools take no other arguments.
+- The extension keeps the status-line item, the `ddgsSearch.python` setting, the three actions and the Python bridge unchanged, because the provider still runs Python.
+- The ddgs tests use a fake `WebSearchApi` service that stores the provider, returns a remover and calls the stored provider's operations with the contract inputs; the real registry and the provider walk belong to `web-search` and its fast tests cover them, so `/repo` tests do not import its internal modules.
+- New provider tests inject stubbed Python operations and an injected probe run, so they start no process. The existing `test/ddgs-search.test.ts` remains the regression suite for the Python layer and runs unchanged before and after.
+- The status, check and help actions get a focused regression test at the action boundary with a fake host and an injected probe, because the status-line item depends on them.
+- One task, not a split: the parts are one concern and must land together; the settings entry and the doc fixes depend on the provider registration and tool removal.
+
+### Acceptance criteria
+
+1. `ddgs-search` registers the provider `ddgs` with `search` and `extract` through `WebSearchApi`, and supplies no tools. Check: fast test in `data/shared/extensions/ddgs-search/` with a fake host and a fake `WebSearchApi` service that stores the provider and returns a remover: after loading the extension and running `open`, `register` is called with `ddgs` and a provider whose `search` and `extract` functions exist, the returned extension registers no tools (`ddgs_search` and `ddgs_extract` are absent).
+2. The provider's `search` passes the query, `maxResults` and backend `auto` to the Python DDGS search, and returns each DDGS row `{ title, href, body }` as `{ title, url, snippet }`. Check: fast test with a stubbed Python search that records its arguments: a call with `{ query: 'cats', maxResults: 3 }` to the registered provider's `search` receives those values and `auto`, and two returned rows come back as two mapped `{ title, url, snippet }` items.
+3. The provider's `extract` passes the URL and format `text_markdown` to the Python DDGS extract and returns the content. Check: fast test with a stubbed Python extract that records its arguments: a call with `{ url: 'https://example.com/a' }` to the registered provider's `extract` receives the URL and `text_markdown`, and returns the stub content string.
+4. When no interpreter with `ddgs` is ready, the provider is still registered and a provider call rejects with the existing error that names `ddgsSearch.python` and says `ddgs` is not available. Check: fast test with an injected probe run that fails and the fake register: after `open`, `ddgs` is registered, and `search` and `extract` reject with an error that matches `ddgs is not available` and names `ddgsSearch.python`.
+5. The extension removes its registration when it closes. Check: fast test with the fake host: after `open` the `ddgs` provider is registered; after `close` it is removed.
+6. The status-line support is unchanged: the extension still exports the `status`, `check` and `help` actions, and `status` returns the result of the startup probe. Check: fast test with a fake host and an injected probe run: the exported actions include `status`, `check` and `help`, and a `status` call after `open` returns the probe result with ready, interpreter and source.
+7. The existing Python layer behavior is unchanged: `ddgsSearch.python` selects the interpreter, and a missing, broken or hanging interpreter reports data without a crash. Check: the tests in `data/shared/extensions/ddgs-search/test/ddgs-search.test.ts` run unchanged and pass on the base revision and after the change.
+8. This container's settings select the provider order: `data/agents/server/ultimate/settings.json` sets `webSearch.providers` to `["searxng", "ddgs", "readability"]` and keeps `ddgsSearch.python`. Check: read the file; both keys are present with these values.
+9. The documentation matches the change: the `ddgs-search` README describes the `ddgs` provider with search and extract and names `webSearch.providers`; the `ddgs-web-search` skill names `web_search` and `web_extract` and no `ddgs_search` or `ddgs_extract`; the `drive-browser` skill names `web_extract` and no `ddgs_extract`; `data/agents/server/ultimate/agents/ultimate.md` no longer exists. Check: read each file; each named item is present or absent as stated.
+10. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Post-landing check
+
+In this container after landing, with `webSearch.providers` temporarily set to `["ddgs"]`, call `web_search` and `web_extract` once; then restore the container order `["searxng", "ddgs", "readability"]` and read the tool list. Expected result: both calls succeed, which shows the `ddgs` provider serves search and extract, and `ddgs_search` and `ddgs_extract` are absent.
+
+### Refinement review
+
+Independent `refinement-review` run on Draft 1:
+- Criterion 1 and Tests: a fake `WebSearchApi` could accept a registration that the real service cannot use; it suggested composing both real extensions. Fixed in criterion 1: the fake service stores the provider and returns a remover, and criteria 1 to 3 call the stored provider's `search` and `extract` with the contract inputs, which is the call `web-search`'s walk makes. No composed test of the internal registry: it belongs to `web-search` and its fast tests cover the registry and walk (ULT-182 criterion 5); `/repo` tests do not import internal modules of another extension.
+- Criterion 4 asserted only that the error names `ddgsSearch.python`. Fixed: criterion 4 now also asserts that `ddgs` is registered after the failed probe and that the error says `ddgs is not available`.
+- Retained status-line item and actions had no check. Fixed: added criterion 6, a fast regression test at the action boundary with a fake host and injected probe.
+- Post-landing check could pass through SearXNG. Fixed: the post-landing check now runs both calls with `webSearch.providers` temporarily set to `["ddgs"]`, which identifies DDGS as the provider, and restores the container order.
+- The existing regression suite spawns fake interpreter processes and has a real wait, so it is not a fast suite under `src/docs/testing.md`. No change: criterion 7 is the regression check for unchanged behavior that must run unchanged before and after, not a check for new behavior, and it runs in about 0.5 s. The new provider tests start no process and inject the probe run.
+
+Documentation check: `ddgs-search` README and skill are in Files (`data/shared/extensions/ddgs-search/`) and checked by criterion 9; `src/extensions/browser/skills/drive-browser/SKILL.md` is in Files and checked by criterion 9; `data/agents/server/ultimate/agents/ultimate.md` is deleted and checked by criterion 9. The provider contract and the registration pattern stay as ULT-182 documented them in `extensions/web-search/README.md`; no lasting decision needs a new document. No other document becomes false.
+
+Milestone: m-4 Improvements to tools fits (unchanged). Dependencies: none. Dependents: none. Overlaps: only ULT-182 (Done, context).
 <!-- SECTION:NOTES:END -->
