@@ -1,10 +1,10 @@
 ---
 id: ULT-186
 title: Make ddgs-search a provider of the web-search extension
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T03:43:38Z'
+updated_date: '2026-12-20T03:43:59Z'
 labels: []
 milestone: m-4
 dependencies: []
