@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: In progress
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T15:35:06Z'
+updated_date: '2026-12-20T15:35:51Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -399,3 +399,28 @@ Final base failing evidence at 16640a9bd, updated tools.test.ts on an extracted 
 
 Final checks at 16640a9bd: pnpm test --run extensions/web-search/ 77 passed; pnpm exec vp check --no-fmt extensions/web-search pass; mutation on changed ranges 70 killed, 0 survived, 0 no coverage, 0 errors, 0 timeouts (100%). Criterion 12 is met by the approved review above.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-20T15:35:51Z
+
+---
+
+Landing audit #345085 checked 16640a9: passed.
+- Criterion 1: met. Commit b0dffa4e9 adds the optional provider string parameter and the descriptions in server.ts. The tests 'registers the web_search and web_extract tools with their schemas' and 'describes the provider override and both output shapes on the tool schemas' assert the schemas, the omission and selection wording, the list action pointer and both output shapes, and passed in the 77-test run at the tip.
+- Criterion 2: met. Commit b0dffa4e9 adds the test 'searches only the named provider even when webSearch.providers omits it'. It sets the list to 'other', asserts the 'named' result and asserts only 'named' ran. It passed.
+- Criterion 3: met. Commit b0dffa4e9 adds the test 'extracts only the named provider even when webSearch.providers omits it'. It asserts 'Provider: named\n\n# Named' and that 'other' did not run. It passed.
+- Criterion 4: met. Tests for both tools, plus the synchronous throw test, assert a rejection whose message names the ID and the error and that the second provider did not run. runNamed in registry.ts throws namedFailure. They passed.
+- Criterion 5: met. Tests for both tools call 'missing', 'Both' and ' both '. They assert the requested ID, the sorted registered list with operations including 'empty (none)', and that no provider ran. They passed.
+- Criterion 6: met. Tests name a search-only provider on web_extract and an extract-only provider on web_search. Each rejects with an error naming the ID and the missing operation, and no provider ran. They passed.
+- Criterion 7: met. The test 'names the answering provider in web_search output after a fallback and on an override' parses the output and asserts provider and results for both a fallback and an override call. It passed.
+- Criterion 8: met. The test 'hands web_extract to the next provider on a throw and names the answering provider' asserts 'Provider: second\n\n# Title' and the override output. It passed.
+- Criterion 9: met. server.ts exports actions.list with ListProvidersAction of 'web-search'/'list'. tools.test.ts asserts the ref and the sorted list before and after a register and remove. registry.test.ts invokes the action on the fixture host. Both passed.
+- Criterion 10: met. The existing search order, fallback, skipped-provider, unregistered-ID, empty-result and extract no-provider tests remain with only the new output-shape expectations, and a new extract fallback test exists. The tip run reported 77 passed.
+- Criterion 11: met. The diff of extensions/web-search/README.md and docs/settings.md shows the optional provider on both tools, named-only execution when the list omits it, both output formats, the list action, both errors and the settings override. The old claims 'Neither tool takes a provider argument' and 'Both keys are read on each tool call' are removed.
+- Criterion 12: met. Review #344883 covers 58186bdbd..b0dffa4e9 and its follow-up covers 1458718e4..16640a9bd, ending at the tip. Every P2 finding has a result with a commit in the target-to-tip range.
+
+---
+<!-- COMMENTS:END -->
