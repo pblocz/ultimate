@@ -7,7 +7,7 @@ description: >
   host or on a preview, or to do a manual task on a website. Use it whenever an agent is about to write its own
   Playwright script for such a check. Holds the rules for this container (config, session name, clean-up, output
   files) and points to the CLI's own help for every command. Do NOT use to write or run Playwright tests in a
-  repository (use the project's test commands), or to fetch the text of a page (use ddgs_extract).
+  repository (use the project's test commands), or to fetch the text of a page (use web_extract).
 ---
 
 # Drive a browser with playwright-cli
