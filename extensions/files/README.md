@@ -1,4 +1,5 @@
-File previews: a path in a message, or the path of a read, write or edit tool card, opens the file's text in a dialog over the conversation, so a reader sees the whole file without leaving it.
+File previews: a path in a message, or the path of a read, write or edit tool card, opens the file's text or image in a
+dialog over the conversation, so a reader sees the whole file without leaving it.
 
 ## How it works
 
@@ -13,8 +14,8 @@ File previews: a path in a message, or the path of a read, write or edit tool ca
 - **The read.** The user-only action `read { path }` (`refs.ts`) answers `{ state: 'text' | 'cut', path, text, size }`,
   `{ state: 'missing', path }`, `{ state: 'binary', path, size }`, `{ state: 'image', path, data, mimeType, size }` or
   `{ state: 'image-large', path, size }`. An image answer holds the file's base64 data and its MIME type; an image
-  above 32 MiB (`limits.ts`) answers `image-large` with its size and no data. An absolute path and one that starts with `~/`
-  are read as written. Any other path resolves against the first folder in order that holds a file: the shown
+  above 32 MiB (`limits.ts`) answers `image-large` with its size and no data. An absolute path and one that starts
+  with `~/` are read as written. Any other path resolves against the first folder in order that holds a file: the shown
   conversation's working directory (the project root when the call names a conversation the harness does not list),
   the project root, then each folder of the project's `folders` setting in setting order. The preview needs that order
   because a message can name a path of a configured folder outside the workspace. A path that is not a regular file,
@@ -44,7 +45,7 @@ File previews: a path in a message, or the path of a read, write or edit tool ca
   starts with `/` or `~/`. A span that starts with a URL is not a file: it starts with a scheme before `://`, or its
   first part is a host name, as in `example.com/a.html`. A URL stays plain code because the preview reads the span as
   a path, so it cannot open a URL. This also keeps a relative path through a folder with a dot, such as `a.b/c.ts`,
-  plain. Every file span looks clickable, so the reader learns on the click whether the file is there and is text.
+  plain. Every file span looks clickable, so the reader learns on the click whether the file is there and what it holds.
 
 Only a clickable path opens an image: an inline code span shaped like a file path in a message, or the path on a read,
 write or edit card. Markdown links `[text](path)` and Markdown image syntax `![alt](path)` to a local file stay
