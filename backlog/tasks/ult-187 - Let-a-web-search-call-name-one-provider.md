@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: In progress
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T15:33:02Z'
+updated_date: '2026-12-20T15:35:06Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -388,4 +388,14 @@ Review, #344883, range 58186bdbd5418028252088a54cb8064b1bb44deb..b0dffa4e9ba3091
 - [P2] README title line, extensions/web-search/README.md:8: fixed in 1458718e4d4fd5abfcf6c774e344ae57b4c422fe (the Markdown starts with `# <title>` after the provider line).
 - [P2] base failure evidence, extensions/web-search/test/tools.test.ts:1115: fixed in 1458718e4d4fd5abfcf6c774e344ae57b4c422fe. The list action test now asserts `actions` is defined and the schema test asserts `provider` is defined, so the base revision fails on the expected assertion. Re-ran the updated tools.test.ts on an extracted 58186bdbd tree: 31 failed, 24 passed. New behavior tests failed as expected: schema test `expected undefined to be defined`; named-provider search `expected [other result] to deeply equal { provider: 'named', ... }`; named-provider extract `expected '# Other' to be 'Provider: named\n\n# Named'`; named-provider throw and unregistered-provider tests `Error: Expected the call to reject` because the provider parameter was ignored and the walk resolved; unregistered when empty `expected 'All web search providers failed: searxng: not registered' to be 'Unknown web search provider "missing". No providers are registered.'`; search-only/extract-only tests resolved instead of rejecting; fallback search output `expected [...] to deeply equal { provider: 'second', ... }`; extract fallback `expected '# Title' to be 'Provider: second\n\n# Title'`; list action `expected undefined to be defined`. Existing output-shape tests failed because `.results` was undefined or the output lacked the Provider line.
 Decisions: none
+
+Review follow-up, #344883, range 1458718e4d4fd5abfcf6c774e344ae57b4c422fe..16640a9bd0e617a7d14e54bf9baa3351ebad58c4: APPROVED
+- [P2] base rejection assertion, extensions/web-search/test/tools.test.ts:35: fixed in 16640a9bd0e617a7d14e54bf9baa3351ebad58c4. `failureOf` now resolves the call outcome and asserts `outcome.rejected` is true before checking the Error and message.
+- [P2] README title line, extensions/web-search/README.md:8: fixed in 1458718e4d4fd5abfcf6c774e344ae57b4c422fe.
+- [P2] base failure evidence, extensions/web-search/test/tools.test.ts:1115: fixed in 1458718e4d4fd5abfcf6c774e344ae57b4c422fe and 16640a9bd0e617a7d14e54bf9baa3351ebad58c4.
+Decisions: none. Whole range covered: 58186bdbd5418028252088a54cb8064b1bb44deb..16640a9bd0e617a7d14e54bf9baa3351ebad58c4.
+
+Final base failing evidence at 16640a9bd, updated tools.test.ts on an extracted 58186bdbd tree: 31 failed, 24 passed (55 tests). New behavior tests failed on their expected assertions: schema test `expected undefined to be defined`; named-provider search `expected [other result] to deeply equal { provider: 'named', ... }`; named-provider extract `expected '# Other' to be 'Provider: named\n\n# Named'`; named-provider throw, sync throw and unregistered-provider tests `expected false to be true`; unregistered when empty `expected 'All web search providers failed: ...' to be 'Unknown web search provider "missing"....'`; search-only/extract-only `promise resolved ... instead of rejecting`; fallback search `expected [...] to deeply equal { provider: 'second', ... }`; extract fallback `expected '# Title' to be 'Provider: second\n\n# Title'`; list action `expected undefined to be defined`. Existing output-shape tests failed because `.results` was undefined or the output lacked the Provider line.
+
+Final checks at 16640a9bd: pnpm test --run extensions/web-search/ 77 passed; pnpm exec vp check --no-fmt extensions/web-search pass; mutation on changed ranges 70 killed, 0 survived, 0 no coverage, 0 errors, 0 timeouts (100%). Criterion 12 is met by the approved review above.
 <!-- SECTION:NOTES:END -->
