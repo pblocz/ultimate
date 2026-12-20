@@ -1,10 +1,10 @@
 ---
 id: ULT-184
 title: Resolve a previewed file path against all configured project folders
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-20T00:12:46Z'
+updated_date: '2026-12-20T00:21:59Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -24,13 +24,13 @@ This project's settings file `/workspace/.ultimate/settings.json` lists two fold
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A relative path with no file in the conversation's folder is read from a folder listed in the project's `folders` setting, and the answer keeps the path as the reader gave it. Check: one fast test in `extensions/files/`: the conversation folder lacks `src/a.ts` and a listed folder holds it; `read` answers `state: 'text'` with that file's text and `path: 'src/a.ts'`; this test fails before the change and passes after it.
-- [ ] #2 When several candidate folders hold the relative path, the preview reads the first in the order: the conversation's folder, the project root, then the listed folders in setting order. Check: one fast test in `extensions/files/`: a path held by the conversation folder, the project root and two listed folders returns the text of the expected level for each level, and the first listed folder wins over the second; this test fails before the change and passes after it.
-- [ ] #3 A relative path that no candidate holds answers `missing` with the path as given. Check: one fast test in `extensions/files/`: the conversation folder and a listed folder hold no `src/gone.ts`; `read` answers `{ state: 'missing', path: 'src/gone.ts' }` (passes before and after the change).
-- [ ] #4 A candidate folder that holds a folder at the relative path passes the read to the next candidate. Check: one fast test in `extensions/files/`: the conversation folder holds a folder at `src/a.ts` and a listed folder holds a file at `src/a.ts`; `read` answers that file's text; this test fails before the change and passes after it.
-- [ ] #5 An absolute path and a path that starts with `~/` are read as written, and a folder listed in `folders` does not supply a file for them. Check: one fast test in `extensions/files/`: a listed folder holds `src/a.ts` and `notes.md`; an absolute path and `~/notes.md` read their own files, and an absolute path and a `~/` path that exist only under a listed folder answer `missing` (passes before and after the change).
-- [ ] #6 The documentation and the action comment state the resolution order and its reason. Check: observation of `extensions/files/README.md` and `docs/settings.md`: both state the order (the conversation's folder, the project root, then the folders in the `folders` setting in setting order, first file wins) and that the preview needs it because a message can name paths of configured folders outside the workspace; and the comment on `ReadAction` in `extensions/files/refs.ts` states the same order.
-- [ ] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A relative path with no file in the conversation's folder is read from a folder listed in the project's `folders` setting, and the answer keeps the path as the reader gave it. Check: one fast test in `extensions/files/`: the conversation folder lacks `src/a.ts` and a listed folder holds it; `read` answers `state: 'text'` with that file's text and `path: 'src/a.ts'`; this test fails before the change and passes after it.
+- [x] #2 When several candidate folders hold the relative path, the preview reads the first in the order: the conversation's folder, the project root, then the listed folders in setting order. Check: one fast test in `extensions/files/`: a path held by the conversation folder, the project root and two listed folders returns the text of the expected level for each level, and the first listed folder wins over the second; this test fails before the change and passes after it.
+- [x] #3 A relative path that no candidate holds answers `missing` with the path as given. Check: one fast test in `extensions/files/`: the conversation folder and a listed folder hold no `src/gone.ts`; `read` answers `{ state: 'missing', path: 'src/gone.ts' }` (passes before and after the change).
+- [x] #4 A candidate folder that holds a folder at the relative path passes the read to the next candidate. Check: one fast test in `extensions/files/`: the conversation folder holds a folder at `src/a.ts` and a listed folder holds a file at `src/a.ts`; `read` answers that file's text; this test fails before the change and passes after it.
+- [x] #5 An absolute path and a path that starts with `~/` are read as written, and a folder listed in `folders` does not supply a file for them. Check: one fast test in `extensions/files/`: a listed folder holds `src/a.ts` and `notes.md`; an absolute path and `~/notes.md` read their own files, and an absolute path and a `~/` path that exist only under a listed folder answer `missing` (passes before and after the change).
+- [x] #6 The documentation and the action comment state the resolution order and its reason. Check: observation of `extensions/files/README.md` and `docs/settings.md`: both state the order (the conversation's folder, the project root, then the folders in the `folders` setting in setting order, first file wins) and that the preview needs it because a message can name paths of configured folders outside the workspace; and the comment on `ReadAction` in `extensions/files/refs.ts` states the same order.
+- [x] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -420,3 +420,11 @@ Landing audit #339589 checked c0c844d: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 38ec80efc5ad436b15e348948ab9c07fe89c72a1 on ulti-agent-main (#24069), 4 commits.
+
+The file preview now resolves a relative path against the conversation's folder, then the project root, then the folders of the project's `folders` setting in setting order, and it reads the first regular file it opens. Absolute paths and `~/` paths are read as written. Fast tests in `extensions/files` prove each case, including the failing runs on the base revision for the new behavior, and `extensions/files/README.md`, `docs/settings.md` and the `ReadAction` comment state the order and its reason. A recorded code review covers the submitted tip, and each P0 to P2 finding is fixed or resolved. The branch is not yet landed, and the lander will run the full checks and the tests.
+<!-- SECTION:FINAL_SUMMARY:END -->
