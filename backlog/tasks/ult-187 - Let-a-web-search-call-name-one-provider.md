@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: In progress
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T15:16:05Z'
+updated_date: '2026-12-20T15:29:59Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -359,4 +359,28 @@ Rejected approaches:
 - A separate update to the `ddgs-web-search` skill: it is the DDGS command-line skill, and no web search tool skill exists.
 
 Refinement review outcome for Draft 2: the independent `refinement-review` ran on Draft 1 and its findings are resolved in the final criteria (criteria 1 to 11); Draft 2 keeps the reviewed scope and criteria and adds the user's surface decision to Decision 4, Approach, criterion 1 and Non-goals. The fixes were: criteria 4-6 now check both tools; criterion 5 checks exact ID matching; criterion 9 asserts the `actions` export with the `web-search`/`list` action ref; criterion 10 adds an extract fallback regression; criterion 11 requires correcting the false README and `docs/settings.md` claims; Approach names the kind registry and action patterns. No user decision came from the review. No post-landing check is required, and no excess detail was found. Documentation check: no lasting rule-9 decision outlives the task; `extensions/web-search/README.md` and `docs/settings.md` are in Files under criterion 11; `docs/extensions/registries.md` and `docs/architecture/patterns.md` stay true. No document landed from the refinement branch.
+
+Implementation evidence, #344273, branch ultimate/2d418b-344273, tip b0dffa4e9ba309154d69d270c60011d577080e6f:
+
+Acceptance criteria evidence (all fast tests in extensions/web-search/test/tools.test.ts unless named):
+1. 'registers the web_search and web_extract tools with their schemas' and 'describes the provider override and both output shapes on the tool schemas' assert the optional provider string schemas and the description statements; passed.
+2. 'searches only the named provider even when webSearch.providers omits it' asserts the named provider's results and that the other provider is not called; passed.
+3. 'extracts only the named provider even when webSearch.providers omits it' asserts 'Provider: named\n\n# Named' and that the other provider is not called; passed.
+4. 'fails web_search when the named provider throws and runs no other provider', 'fails web_extract when the named provider throws and runs no other provider' and 'fails web_search when the named provider throws synchronously' capture the rejection, assert an Error whose message names the ID and error, and assert the second provider is not called; passed.
+5. 'fails web_search on an unregistered provider and lists registered providers with operations' and 'fails web_extract on an unregistered provider and lists registered providers with operations' assert the requested ID appears for 'missing', 'Both' and ' both ', assert the full sorted registered list with operations including 'empty (none)', and assert no provider ran; passed.
+6. 'fails web_extract when the named provider is search-only and runs no other provider' and 'fails web_search when the named provider is extract-only and runs no other provider' assert the error names the ID and missing operation and assert no provider ran; passed.
+7. 'names the answering provider in web_search output after a fallback and on an override' parses the output and asserts provider and results for fallback and override calls; passed.
+8. 'hands web_extract to the next provider on a throw and names the answering provider' asserts 'Provider: second\n\n# Title' and the override output; passed.
+9. 'exposes a list action that returns registered providers sorted by ID with their operations' asserts actions.list.ref is { extension: 'web-search', name: 'list' }, asserts the sorted list with a fake provider, then asserts the list after registering zeta and removing fake; registry.test.ts also invokes web-search/list through extensions.invoke and asserts the sorted result; passed.
+10. Existing order, fallback, skipped-provider, unregistered-ID and empty-result search tests plus extract skipped-provider/no-provider tests pass with the new output-shape expectations, and the new extract fallback test above passes; 77 passed. These tests cannot run unchanged on 58186bdbd because both output shapes changed.
+11. extensions/web-search/README.md and docs/settings.md read: both document the optional provider parameter on both tools, named-only execution when webSearch.providers omits it, both output formats, the list action with { id, operations }, the unknown-provider and unsupported-operation errors, and the provider override over webSearch.providers. 'Neither tool takes a provider argument' and 'Both keys are read on each tool call' are absent (grep returned nothing).
+12. Pending: Review section will follow.
+
+Drift from the approved plan: none in source scope. Tests added beyond the plan wording: the named sync-throw test, the no-registry unknown test, and schema/action assertions in registry.test.ts; all stay in extensions/web-search/test/.
+
+Checks:
+- Failing run: pnpm test --run extensions/web-search/test/tools.test.ts at 58186bdbd with the updated tests before the implementation: 29 failed, 24 passed.
+- Passing run: pnpm test --run extensions/web-search/: 77 passed (5 files).
+- pnpm exec vp check --no-fmt extensions/web-search: pass.
+- Mutation: pnpm test:mutation:ranges 58186bdbd b0dffa4e9ba309154d69d270c60011d577080e6f changed ranges; pnpm test:mutation --mutate <those ranges> --testFiles extensions/web-search/test/tools.test.ts,extensions/web-search/test/settings.test.ts,extensions/web-search/test/registry.test.ts: 70 killed, 0 survived, 0 no coverage, 0 errors, 0 timeouts (100%).
 <!-- SECTION:NOTES:END -->
