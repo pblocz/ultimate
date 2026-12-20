@@ -1,10 +1,10 @@
 ---
 id: ULT-185
 title: Show a link to an image file as an image in the conversation
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:48:56Z'
+updated_date: '2026-12-20T02:54:09Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -22,18 +22,18 @@ Today the file preview in `extensions/files` makes a code span that names a file
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The read action answers a file whose bytes are PNG, JPEG, WebP or GIF with the image's base64 data, its MIME type, its size and the path as given. Check: one fast test over the real read action with a temporary file of each of the four types: each answer holds that file's bytes as base64, its own MIME type, its size and the path.
-- [ ] #2 The read decides by content, not by name: an image file with a `.txt` name answers with image data, and a text file with a `.png` name answers with its text. Check: one fast test over the read action with those two temporary files: the first carries image data and the second has the text state.
-- [ ] #3 An image of exactly 32 MiB answers with its data, and an image one byte larger carries its size and no data. Check: one fast test over the read action with a PNG of exactly 32 MiB and a PNG of 32 MiB + 1 byte: the first has the image data and the second has no data and the full size.
-- [ ] #4 A file whose bytes are neither text nor one of the four image types answers with its size and no image data, as today. Check: one fast test over the read action with temporary files of bytes that are not text (a NUL byte, and bytes that are not UTF-8): each answer names the size and carries no image data.
-- [ ] #5 The preview panel draws the image for an image answer: an `<img>` whose `src` is a data URL of the image's MIME type and base64 bytes, the header naming the path and the size, and a control labelled `Open the image in a new tab`. Check: one fast render test of the panel with an image answer: the markup has that `src`, the path, the size, the control's label, and neither `Not a text file` nor a text block.
-- [ ] #6 The panel for an image above the cap shows the line `Image larger than 32 MB`, with the path and the size in the header and no image element and no open-in-a-new-tab control. Check: one fast render test of the panel with the over-cap answer.
-- [ ] #7 A click on the clickable path in a message, and on the path of a read card, opens the dialog with the image that the read answers for that path. Check: one fast test in `extensions/files/test/web/` with the fake hooks that `preview-control.test.ts` uses: pressing the inline-code path and the card's path, with an image answer, renders the dialog with the image's `<img>`.
-- [ ] #8 The panel of a text answer keeps the text with line numbers, line count, size and copy control, and the panel of a binary answer that is not an image keeps `Not a text file · <size>`. Check: the panel render tests in `extensions/files/test/web/path.test.ts` for the text state and the binary state pass unchanged on the base revision and after the change.
-- [ ] #9 The `Open the image in a new tab` control opens a blob of the image's own bytes and type in a new tab. Check: one fast test in `extensions/files/test/web/` that presses that control with `window.open` and `URL.createObjectURL` stubbed: the blob has the image's MIME type and bytes, and `window.open` gets its URL.
-- [ ] #10 In a preview of this branch, a click on a path to an image in an agent's message, on the path of a read card for an image, and on a path to an image above the cap, each opens the dialog with that file's image or over-cap line. The dialog matches the approved mock at desktop width and at phone width; Escape and a click outside close it and the path has the focus again; the page console holds no error. Check: preview observation of this branch; click the paths, compare the dialog with `the-image-dialog.png`, press Escape and click outside, and read the console.
-- [ ] #11 `extensions/files/README.md` records the image answer, the four image types decided by content, the 32 MiB cap with the `Image larger than 32 MB` line, the open-in-a-new-tab control, and that only the clickable path opens an image while Markdown links and images stay out. Check: observation of `extensions/files/README.md`; each of those facts is stated there.
-- [ ] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The read action answers a file whose bytes are PNG, JPEG, WebP or GIF with the image's base64 data, its MIME type, its size and the path as given. Check: one fast test over the real read action with a temporary file of each of the four types: each answer holds that file's bytes as base64, its own MIME type, its size and the path.
+- [x] #2 The read decides by content, not by name: an image file with a `.txt` name answers with image data, and a text file with a `.png` name answers with its text. Check: one fast test over the read action with those two temporary files: the first carries image data and the second has the text state.
+- [x] #3 An image of exactly 32 MiB answers with its data, and an image one byte larger carries its size and no data. Check: one fast test over the read action with a PNG of exactly 32 MiB and a PNG of 32 MiB + 1 byte: the first has the image data and the second has no data and the full size.
+- [x] #4 A file whose bytes are neither text nor one of the four image types answers with its size and no image data, as today. Check: one fast test over the read action with temporary files of bytes that are not text (a NUL byte, and bytes that are not UTF-8): each answer names the size and carries no image data.
+- [x] #5 The preview panel draws the image for an image answer: an `<img>` whose `src` is a data URL of the image's MIME type and base64 bytes, the header naming the path and the size, and a control labelled `Open the image in a new tab`. Check: one fast render test of the panel with an image answer: the markup has that `src`, the path, the size, the control's label, and neither `Not a text file` nor a text block.
+- [x] #6 The panel for an image above the cap shows the line `Image larger than 32 MB`, with the path and the size in the header and no image element and no open-in-a-new-tab control. Check: one fast render test of the panel with the over-cap answer.
+- [x] #7 A click on the clickable path in a message, and on the path of a read card, opens the dialog with the image that the read answers for that path. Check: one fast test in `extensions/files/test/web/` with the fake hooks that `preview-control.test.ts` uses: pressing the inline-code path and the card's path, with an image answer, renders the dialog with the image's `<img>`.
+- [x] #8 The panel of a text answer keeps the text with line numbers, line count, size and copy control, and the panel of a binary answer that is not an image keeps `Not a text file · <size>`. Check: the panel render tests in `extensions/files/test/web/path.test.ts` for the text state and the binary state pass unchanged on the base revision and after the change.
+- [x] #9 The `Open the image in a new tab` control opens a blob of the image's own bytes and type in a new tab. Check: one fast test in `extensions/files/test/web/` that presses that control with `window.open` and `URL.createObjectURL` stubbed: the blob has the image's MIME type and bytes, and `window.open` gets its URL.
+- [x] #10 In a preview of this branch, a click on a path to an image in an agent's message, on the path of a read card for an image, and on a path to an image above the cap, each opens the dialog with that file's image or over-cap line. The dialog matches the approved mock at desktop width and at phone width; Escape and a click outside close it and the path has the focus again; the page console holds no error. Check: preview observation of this branch; click the paths, compare the dialog with `the-image-dialog.png`, press Escape and click outside, and read the console.
+- [x] #11 `extensions/files/README.md` records the image answer, the four image types decided by content, the 32 MiB cap with the `Image larger than 32 MB` line, the open-in-a-new-tab control, and that only the clickable path opens an image while Markdown links and images stay out. Check: observation of `extensions/files/README.md`; each of those facts is stated there.
+- [x] #12 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -432,3 +432,11 @@ Landing audit #341684 checked 6aecb79: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 7bf11a19baed481962c58e463c8751af1dc45f35 on ulti-agent-main (#24069), 7 commits.
+
+The branch adds image answers to the files read action and draws them in the preview dialog, with an open-in-a-new-tab control and an over-cap line. Fast tests prove the read action, the size cap, the panel markup, the clicks on both path controls and the new-tab blob. Since the last audit, one commit formatted two files under extensions/files and changed no behaviour. The review follow-up of #341350 now covers the whole range up to the new tip. The preview observation screenshots sit in the task assets but the notes do not link them as Markdown images.
+<!-- SECTION:FINAL_SUMMARY:END -->
