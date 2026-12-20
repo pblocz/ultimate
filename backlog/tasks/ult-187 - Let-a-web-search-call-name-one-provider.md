@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: In progress
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T15:29:59Z'
+updated_date: '2026-12-20T15:33:02Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -383,4 +383,9 @@ Checks:
 - Passing run: pnpm test --run extensions/web-search/: 77 passed (5 files).
 - pnpm exec vp check --no-fmt extensions/web-search: pass.
 - Mutation: pnpm test:mutation:ranges 58186bdbd b0dffa4e9ba309154d69d270c60011d577080e6f changed ranges; pnpm test:mutation --mutate <those ranges> --testFiles extensions/web-search/test/tools.test.ts,extensions/web-search/test/settings.test.ts,extensions/web-search/test/registry.test.ts: 70 killed, 0 survived, 0 no coverage, 0 errors, 0 timeouts (100%).
+
+Review, #344883, range 58186bdbd5418028252088a54cb8064b1bb44deb..b0dffa4e9ba309154d69d270c60011d577080e6f: NEEDS CHANGES
+- [P2] README title line, extensions/web-search/README.md:8: fixed in 1458718e4d4fd5abfcf6c774e344ae57b4c422fe (the Markdown starts with `# <title>` after the provider line).
+- [P2] base failure evidence, extensions/web-search/test/tools.test.ts:1115: fixed in 1458718e4d4fd5abfcf6c774e344ae57b4c422fe. The list action test now asserts `actions` is defined and the schema test asserts `provider` is defined, so the base revision fails on the expected assertion. Re-ran the updated tools.test.ts on an extracted 58186bdbd tree: 31 failed, 24 passed. New behavior tests failed as expected: schema test `expected undefined to be defined`; named-provider search `expected [other result] to deeply equal { provider: 'named', ... }`; named-provider extract `expected '# Other' to be 'Provider: named\n\n# Named'`; named-provider throw and unregistered-provider tests `Error: Expected the call to reject` because the provider parameter was ignored and the walk resolved; unregistered when empty `expected 'All web search providers failed: searxng: not registered' to be 'Unknown web search provider "missing". No providers are registered.'`; search-only/extract-only tests resolved instead of rejecting; fallback search output `expected [...] to deeply equal { provider: 'second', ... }`; extract fallback `expected '# Title' to be 'Provider: second\n\n# Title'`; list action `expected undefined to be defined`. Existing output-shape tests failed because `.results` was undefined or the output lacked the Provider line.
+Decisions: none
 <!-- SECTION:NOTES:END -->
