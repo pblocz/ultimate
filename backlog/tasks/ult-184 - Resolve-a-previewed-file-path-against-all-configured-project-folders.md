@@ -4,7 +4,7 @@ title: Resolve a previewed file path against all configured project folders
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-19T23:54:18Z'
+updated_date: '2026-12-20T00:03:58Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -345,4 +345,22 @@ Approved by the user on 2026-12-19 in #338216. The approved draft is `Draft 3 (u
 Rejected: none. The refinement laid out one approach.
 
 Refinement review outcome (independent review by `refinement-review` of Draft 1): three findings, all fixed in the approved draft. Criterion 5 now proves that absolute and `~/` paths are not supplied by a listed folder; criterion 2 now requires two listed folders and the first wins; the `ReadAction` comment in `extensions/files/refs.ts` is covered by the Approach and criterion 6. No finding remained open.
+
+Implementation, #338852
+
+Tip: a847935aa (branch ultimate/2d418b-338852), base 4813857ef.
+
+Changed files: extensions/files/server.ts, extensions/files/refs.ts (ReadAction comment), extensions/files/README.md, extensions/files/test/files.test.ts, docs/settings.md. No drift from the approved Files list. One extra fast test proves that absolute and `~/` paths do not read the `folders` setting; it serves criterion 5.
+
+Acceptance evidence, test file `extensions/files/test/files.test.ts`:
+
+1. Test "reads a relative path from a folder of the folders setting when the conversation folder lacks it". Asserts `read({ path: 'src/a.ts' })` equals `{ state: 'text', path: 'src/a.ts', text: 'listed\n', size: 7 }`. Base 4813857ef: FAIL (answered missing). Tip a847935aa: PASS.
+2. Test "reads the first folder in order that holds the path: conversation folder, project root, then the listed folders". The path exists in conv, project, one and two; each file is removed in turn and the test asserts each level's text in that order, then missing when all are gone; the first listed folder wins over the second. Base 4813857ef: FAIL (second level answered missing). Tip a847935aa: PASS.
+3. Test "answers missing with the path as given when no folder in the resolution order holds it". Asserts `{ state: 'missing', path: 'src/gone.ts' }`. Base 4813857ef: PASS. Tip a847935aa: PASS.
+4. Test "passes a folder at the relative path to the next folder in the order". The conversation folder holds a directory at `src/a.ts`; listed folder one holds the file; asserts `state: 'text'`, `path: 'src/a.ts'`, `text: 'listed\n'`. Base 4813857ef: FAIL (answered missing). Tip a847935aa: PASS.
+5. Test "reads an absolute path and a ~/ path as written, never from a folder of the folders setting". Listed folder one holds `src/a.ts` and `notes.md`; asserts an absolute path reads `own\n`, `~/notes.md` reads the home `home\n`, and `join(base, 'conv/src/a.ts')` and `~/src/a.ts` answer missing. Base 4813857ef: PASS. Tip a847935aa: PASS. Extra test "reads an absolute path and a ~/ path without reading the folders setting" uses a malformed `folders` setting and asserts `~/notes.md` and an absolute path read their text and `~` answers missing. Base 4813857ef: PASS. Tip a847935aa: PASS.
+6. Observed: `extensions/files/README.md` ("The read.") states the order (conversation's working directory, project root, then each folder of the project's `folders` setting in setting order, first file wins) and the reason (a message can name a path of a configured folder outside the workspace). `docs/settings.md` `folders` paragraph states the same order and reason. The `ReadAction` comment in `extensions/files/refs.ts` states the same order.
+7. Review: see the Review section below.
+
+Checks: `pnpm test --run extensions/files/test/files.test.ts` -> 13 passed. `pnpm exec vp check --no-fmt extensions/files/server.ts extensions/files/refs.ts extensions/files/test/files.test.ts` -> pass. `pnpm exec vp fmt --check` on the same files -> pass. `node scripts/deps.ts` -> 54 extensions, 108 edges, no cycles. `pnpm test --run test/contract-text.test.ts test/refs.test.ts test/lint-api.test.ts` -> 16 passed. `pnpm test:mutation:ranges 4813857ef HEAD` -> `extensions/files/refs.ts:15-18,extensions/files/server.ts:7-7,extensions/files/server.ts:77-91,extensions/files/server.ts:100-113`. `pnpm test:mutation --mutate <those ranges> --testFiles extensions/files/test/files.test.ts` -> 25 mutants, 25 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored. The base failing run used a copy of tree 4813857ef with this branch's test file (`vitest run extensions/files/test/files.test.ts` -> 3 failed, 10 passed).
 <!-- SECTION:NOTES:END -->
