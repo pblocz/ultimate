@@ -114,6 +114,7 @@ it('describes the provider override and both output shapes on the tool schemas',
     const provider = (
       tool.parameters as { properties: Record<string, { type: string; description: string }> }
     ).properties.provider
+    expect(provider).toBeDefined()
     expect(provider.type).toBe('string')
     expect(provider.description).toContain('Omit it to keep the configured order')
     expect(provider.description).toContain('a supplied ID selects only that provider')
@@ -1110,6 +1111,7 @@ it('fails web_search when the named provider throws synchronously', async () => 
 })
 
 it('exposes a list action that returns registered providers sorted by ID with their operations', async () => {
+  expect(actions).toBeDefined()
   expect(actions.list.ref).toEqual({ extension: 'web-search', name: 'list' })
   const f = await fixture()
   const removeFake = f.register('fake', { search: async () => [], extract: async () => '' })
