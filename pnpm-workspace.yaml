@@ -6,6 +6,7 @@ packages:
   - extensions/lineage
   - extensions/project-git/support
   - extensions/setup
+  - extensions/web-search
   - extensions/workspaces
 
 allowBuilds:

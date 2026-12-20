@@ -13,6 +13,7 @@ it](../architecture/core-and-extensions.md#a-feature-contributes-a-kind-the-engi
 | Landing gates    | `WorkspacesApi.registerGate(id, gate)`                                              | A check that the lander runs before it merges | [workspaces](../../extensions/workspaces/README.md#landing-gates-and-overrides) |
 | Branch settings  | `BranchSettings.register({ key, text, parse, apply? })` (`lineage.branch-settings`) | An optional parameter of a branch start       | [lineage](../../extensions/lineage/README.md#branch-settings)                   |
 | Automation kinds | `AutomationsApi.registerTrigger`, `registerCondition`, `registerAction`             | A way to fire, to skip, or to act             | [automations](../../extensions/automations/README.md#extend-it-a-provider)      |
+| Web search       | `WebSearchApi.register(id, provider)`                                               | A search or extract operation                 | [web-search](../../extensions/web-search/README.md#providers)                   |
 
 ## Rules that every registry follows
 
