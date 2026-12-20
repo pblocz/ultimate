@@ -112,7 +112,7 @@ Use the name of an existing resident definition, a conversation ID such as `12`,
 }
 ```
 
-`webSearch.providers` lists the web search providers that `web_search` and `web_extract` try in order. `webSearch.searxng.url` sets the SearXNG base URL. Both keys are read on each tool call, with the trusted project value over the user value. An invalid value in a layer is ignored with one notice, and the other layer or default applies. `webSearch.providers` defaults to `["searxng", "readability"]`; both IDs are built in. When `webSearch.searxng.url` is unset in both settings layers, the SearXNG provider reads `SEARXNG_BASE_URL`.
+`webSearch.providers` lists the web search providers that `web_search` and `web_extract` try in order when a call omits `provider`. A call that names `provider` runs only that provider and overrides `webSearch.providers`, even when the list does not name it. `webSearch.searxng.url` sets the SearXNG base URL. Both keys apply without a restart, with the trusted project value over the user value. An invalid value in a layer is ignored with one notice, and the other layer or default applies. `webSearch.providers` defaults to `["searxng", "readability"]`; both IDs are built in. When `webSearch.searxng.url` is unset in both settings layers, the SearXNG provider reads `SEARXNG_BASE_URL`.
 
 ```json
 {

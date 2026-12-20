@@ -67,8 +67,13 @@ export async function fixture(
     setProject(value: JsonObject) {
       project = value
     },
-    async search(args: Record<string, unknown>): Promise<SearchResult[]> {
-      return JSON.parse(await call('web_search', args)) as SearchResult[]
+    async search(
+      args: Record<string, unknown>,
+    ): Promise<{ provider: string; results: SearchResult[] }> {
+      return JSON.parse(await call('web_search', args)) as {
+        provider: string
+        results: SearchResult[]
+      }
     },
     searchText: (args: Record<string, unknown>) => call('web_search', args),
     extract: (args: Record<string, unknown>) => call('web_extract', args),
