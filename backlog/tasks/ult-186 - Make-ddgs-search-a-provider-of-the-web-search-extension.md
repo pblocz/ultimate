@@ -1,10 +1,10 @@
 ---
 id: ULT-186
 title: Make ddgs-search a provider of the web-search extension
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T12:14:37Z'
+updated_date: '2026-12-20T12:14:41Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -25,16 +25,16 @@ The follow-up recorded in the notes of ULT-182: register DDGS as a provider of `
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `ddgs-search` registers the provider `ddgs` with `search` and `extract` through `WebSearchApi`, and supplies no tools. Check: fast test in `data/shared/extensions/ddgs-search/` with a fake host and a fake `WebSearchApi` service that stores the provider and returns a remover: after loading the extension and running `open`, `register` is called with `ddgs` and a provider whose `search` and `extract` functions exist, the returned extension registers no tools (`ddgs_search` and `ddgs_extract` are absent).
-- [ ] #2 The provider's `search` passes the query, `maxResults` and backend `auto` to the Python DDGS search, and returns each DDGS row `{ title, href, body }` as `{ title, url, snippet }`. Check: fast test with a stubbed Python search that records its arguments: a call with `{ query: 'cats', maxResults: 3 }` to the registered provider's `search` receives those values and `auto`, and two returned rows come back as two mapped `{ title, url, snippet }` items.
-- [ ] #3 The provider's `extract` passes the URL and format `text_markdown` to the Python DDGS extract and returns the content. Check: fast test with a stubbed Python extract that records its arguments: a call with `{ url: 'https://example.com/a' }` to the registered provider's `extract` receives the URL and `text_markdown`, and returns the stub content string.
-- [ ] #4 When no interpreter with `ddgs` is ready, the provider is still registered and a provider call rejects with the existing error that names `ddgsSearch.python` and says `ddgs` is not available. Check: fast test with an injected probe run that fails and the fake register: after `open`, `ddgs` is registered, and `search` and `extract` reject with an error that matches `ddgs is not available` and names `ddgsSearch.python`.
-- [ ] #5 The extension removes its registration when it closes. Check: fast test with the fake host: after `open` the `ddgs` provider is registered; after `close` it is removed.
-- [ ] #6 The status-line support is unchanged: the extension still exports the `status`, `check` and `help` actions, and `status` returns the result of the startup probe. Check: fast test with a fake host and an injected probe run: the exported actions include `status`, `check` and `help`, and a `status` call after `open` returns the probe result with ready, interpreter and source.
-- [ ] #7 The existing Python layer behavior is unchanged: `ddgsSearch.python` selects the interpreter, and a missing, broken or hanging interpreter reports data without a crash. Check: the tests in `data/shared/extensions/ddgs-search/test/ddgs-search.test.ts` run unchanged and pass on the base revision and after the change.
-- [ ] #8 This container's settings select the provider order: `data/agents/server/ultimate/settings.json` sets `webSearch.providers` to `["searxng", "ddgs", "readability"]` and keeps `ddgsSearch.python`. Check: read the file; both keys are present with these values.
-- [ ] #9 The documentation matches the change: the `ddgs-search` README describes the `ddgs` provider with search and extract and names `webSearch.providers`; the `ddgs-web-search` skill names `web_search` and `web_extract` and no `ddgs_search` or `ddgs_extract`; the `drive-browser` skill names `web_extract` and no `ddgs_extract`; `data/agents/server/ultimate/agents/ultimate.md` no longer exists. Check: read each file; each named item is present or absent as stated.
-- [ ] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `ddgs-search` registers the provider `ddgs` with `search` and `extract` through `WebSearchApi`, and supplies no tools. Check: fast test in `data/shared/extensions/ddgs-search/` with a fake host and a fake `WebSearchApi` service that stores the provider and returns a remover: after loading the extension and running `open`, `register` is called with `ddgs` and a provider whose `search` and `extract` functions exist, the returned extension registers no tools (`ddgs_search` and `ddgs_extract` are absent).
+- [x] #2 The provider's `search` passes the query, `maxResults` and backend `auto` to the Python DDGS search, and returns each DDGS row `{ title, href, body }` as `{ title, url, snippet }`. Check: fast test with a stubbed Python search that records its arguments: a call with `{ query: 'cats', maxResults: 3 }` to the registered provider's `search` receives those values and `auto`, and two returned rows come back as two mapped `{ title, url, snippet }` items.
+- [x] #3 The provider's `extract` passes the URL and format `text_markdown` to the Python DDGS extract and returns the content. Check: fast test with a stubbed Python extract that records its arguments: a call with `{ url: 'https://example.com/a' }` to the registered provider's `extract` receives the URL and `text_markdown`, and returns the stub content string.
+- [x] #4 When no interpreter with `ddgs` is ready, the provider is still registered and a provider call rejects with the existing error that names `ddgsSearch.python` and says `ddgs` is not available. Check: fast test with an injected probe run that fails and the fake register: after `open`, `ddgs` is registered, and `search` and `extract` reject with an error that matches `ddgs is not available` and names `ddgsSearch.python`.
+- [x] #5 The extension removes its registration when it closes. Check: fast test with the fake host: after `open` the `ddgs` provider is registered; after `close` it is removed.
+- [x] #6 The status-line support is unchanged: the extension still exports the `status`, `check` and `help` actions, and `status` returns the result of the startup probe. Check: fast test with a fake host and an injected probe run: the exported actions include `status`, `check` and `help`, and a `status` call after `open` returns the probe result with ready, interpreter and source.
+- [x] #7 The existing Python layer behavior is unchanged: `ddgsSearch.python` selects the interpreter, and a missing, broken or hanging interpreter reports data without a crash. Check: the tests in `data/shared/extensions/ddgs-search/test/ddgs-search.test.ts` run unchanged and pass on the base revision and after the change.
+- [x] #8 This container's settings select the provider order: `data/agents/server/ultimate/settings.json` sets `webSearch.providers` to `["searxng", "ddgs", "readability"]` and keeps `ddgsSearch.python`. Check: read the file; both keys are present with these values.
+- [x] #9 The documentation matches the change: the `ddgs-search` README describes the `ddgs` provider with search and extract and names `webSearch.providers`; the `ddgs-web-search` skill names `web_search` and `web_extract` and no `ddgs_search` or `ddgs_extract`; the `drive-browser` skill names `web_extract` and no `ddgs_extract`; `data/agents/server/ultimate/agents/ultimate.md` no longer exists. Check: read each file; each named item is present or absent as stated.
+- [x] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -357,3 +357,11 @@ Landing audit #342998 checked 51c14cf: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as c9ca64e0dd58eed53e8ca37c3372f2f1e2e3565b on main (#30170), 5 commits.
+
+The branch makes ddgs-search a provider of the web-search extension: it registers provider ddgs with search and extract through WebSearchApi, removes the ddgs_search and ddgs_extract tools, removes the registration on close, and keeps the Python layer, the ddgsSearch.python setting and the status actions. The container settings order providers as searxng, ddgs, readability, the docs are updated, the ultimate.md overlay is deleted, and the src submodule advances to the drive-browser skill change. The merge of main commit f6bc150b into the branch resolves the settings.json conflict and keeps both sides. Fast tests with a fake host, a fake WebSearchApi and injected Python stubs pass at the tip and fail at their assertions on the base commit; the existing Python suite is unchanged and passes. The recorded code review covers the submitted tip and every P2 finding is fixed. Nothing has landed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
