@@ -128,10 +128,12 @@ it('uses SEARXNG_BASE_URL when webSearch.searxng.url is unset', async () => {
   expect(await searxngBaseUrl(host)).toBe('http://env.local:8080')
 })
 
-it('ignores an invalid SEARXNG_BASE_URL', async () => {
+it('ignores an invalid SEARXNG_BASE_URL and uses a valid one', async () => {
   vi.stubEnv('SEARXNG_BASE_URL', 'not a url')
   const { host } = await fakeHost({})
   expect(await searxngBaseUrl(host)).toBeUndefined()
+  vi.stubEnv('SEARXNG_BASE_URL', 'http://env.local:8080')
+  expect(await searxngBaseUrl(host)).toBe('http://env.local:8080')
 })
 
 it('uses a changed provider list on the next tool call', async () => {

@@ -6,6 +6,7 @@ import { fixture } from './fixture.ts'
 afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
 })
 
 const result = (name: string): SearchResult => ({
@@ -121,10 +122,12 @@ it('takes the project SearXNG URL over the user URL and uses SEARXNG_BASE_URL wh
     fetch: recorder,
   })
   expect(await projectWins.search({ query: 'x' })).toEqual([])
+  expect(urls).toHaveLength(1)
   expect(new URL(urls[0]).origin).toBe('http://project.local:8080')
 
   const envFallback = await fixture({ fetch: recorder })
   expect(await envFallback.search({ query: 'y' })).toEqual([])
+  expect(urls).toHaveLength(2)
   expect(new URL(urls[1]).origin).toBe('http://env.local:8080')
 })
 
@@ -599,30 +602,56 @@ it('fails web_search when SearXNG gets no answer by its deadline', async () => {
 })
 
 it('fails web_extract when the response body does not arrive by the deadline', async () => {
+  let markStarted = () => {}
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve
+  })
   const f = await fixture({
-    fetch: async () =>
-      new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+    fetch: async () => {
+      markStarted()
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
         status: 200,
         headers: { 'content-type': 'text/html' },
-      }),
+      })
+    },
     timeoutMs: 20,
   })
-  await expect(f.extract({ url: 'https://example.com/slow-body' })).rejects.toThrow(
+  vi.useFakeTimers()
+  const pending = f.extract({ url: 'https://example.com/slow-body' }).then(
+    () => 'resolved',
+    (error: unknown) => `error:${error instanceof Error ? error.message : String(error)}`,
+  )
+  await Promise.race([started, pending])
+  await vi.advanceTimersByTimeAsync(20)
+  expect(await Promise.race([pending, Promise.resolve('still pending')])).toMatch(
     /Page fetch timed out after 20 ms/,
   )
 })
 
 it('fails web_search when the SearXNG response body does not arrive by the deadline', async () => {
+  let markStarted = () => {}
+  const started = new Promise<void>((resolve) => {
+    markStarted = resolve
+  })
   const f = await fixture({
     project: { webSearch: { searxng: { url: 'http://searx.local:8080' } } },
-    fetch: async () =>
-      new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+    fetch: async () => {
+      markStarted()
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }), {
         status: 200,
         headers: { 'content-type': 'application/json' },
-      }),
+      })
+    },
     timeoutMs: 20,
   })
-  await expect(f.searchText({ query: 'slow-body' })).rejects.toThrow(
+  vi.useFakeTimers()
+  const pending = f.searchText({ query: 'slow-body' }).then(
+    () => 'resolved',
+    (error: unknown) => `error:${error instanceof Error ? error.message : String(error)}`,
+  )
+  await Promise.race([started, pending])
+  await vi.advanceTimersByTimeAsync(20)
+  expect(await Promise.race([pending, Promise.resolve('still pending')])).toMatch(
     /SearXNG search timed out after 20 ms/,
   )
 })

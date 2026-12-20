@@ -26,20 +26,26 @@ it('clears the deadline once fetch and its response body finish before the timeo
 })
 
 it('keeps the deadline active while the response body is read', async () => {
+  vi.useFakeTimers()
   const fakeFetch: typeof fetch = async () =>
     new Response(
       new ReadableStream<Uint8Array>({
         start() {},
       }),
     )
-  await expect(
-    fetchWithDeadline(
-      fakeFetch,
-      'https://example.com',
-      {},
-      20,
-      'Page fetch',
-      (response) => response.text(),
-    ),
-  ).rejects.toThrow(/Page fetch timed out after 20 ms/)
+  const pending = fetchWithDeadline(
+    fakeFetch,
+    'https://example.com',
+    {},
+    20,
+    'Page fetch',
+    (response) => response.text(),
+  ).then(
+    () => 'resolved',
+    (error: unknown) => `error:${error instanceof Error ? error.message : String(error)}`,
+  )
+  await vi.advanceTimersByTimeAsync(20)
+  expect(await Promise.race([pending, Promise.resolve('still pending')])).toBe(
+    'error:Page fetch timed out after 20 ms',
+  )
 })

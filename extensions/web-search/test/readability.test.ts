@@ -16,6 +16,7 @@ it('accepts a multi-chunk response body that is exactly at the byte limit', asyn
 
 it('reads an empty body when the response has none', async () => {
   expect(await readResponseText(new Response(null), 5)).toBe('')
+  expect(await readResponseText(new Response('abc'), 5)).toBe('abc')
 })
 
 it('rejects a response body over the byte limit', async () => {
@@ -38,9 +39,10 @@ it('cancels the response stream and releases its reader over the byte limit', as
   expect(response.body?.locked).toBe(false)
 })
 
-it('keeps extract output of exactly 50,000 characters without a truncation note', () => {
+it('keeps extract output of exactly 50,000 characters and cuts one more with a truncation note', () => {
   const text = 'a'.repeat(50_000)
   expect(truncateExtract(text)).toBe(text)
+  expect(truncateExtract(`${text}x`)).toBe(`${text}\n[Output truncated at 50000 characters]`)
 })
 
 it('converts a Readability article with a title to Markdown', () => {
