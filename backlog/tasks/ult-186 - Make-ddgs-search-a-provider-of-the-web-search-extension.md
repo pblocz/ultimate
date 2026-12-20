@@ -4,7 +4,7 @@ title: Make ddgs-search a provider of the web-search extension
 status: In progress
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T04:04:45Z'
+updated_date: '2026-12-20T12:12:33Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -307,6 +307,8 @@ Review, #342667, range 2f5e4ce2d9e3fd9a4c23b6c52887304cd0c37a9d..f140f3d5eb3ba78
 - [P2] Mutation check missing for changed source, server.ts:88-120: fixed in 60d625ca and f140f3d5 (changed-range Stryker command-runner run: 16 mutants, 16 killed, 0 survived; registration-failure test kills the OptionalChaining survivor)
 Decisions: none
 Earlier rounds: round 1 range 2f5e4ce2..4bf66a8d NEEDS CHANGES (findings fixed in 60d625ca/f140f3d5); follow-up range 4bf66a8d..60d625ca NEEDS CHANGES (finding 1 fixed in f140f3d5); final follow-up range 60d625ca..f140f3d5 APPROVED, whole range 2f5e4ce2..f140f3d5 covered.
+
+Landing blocker resolution, #342279: the first submit failed because `/repo` main checkout had uncommitted changes in `data/agents/server/ultimate/settings.json`. User decision in #342279: commit those main settings changes. Main commit `f6bc150b` saves only `data/agents/server/ultimate/settings.json` (disables `pi-genie-bridge`, adds `remoteProjects.assist`) before resubmitting this branch.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
