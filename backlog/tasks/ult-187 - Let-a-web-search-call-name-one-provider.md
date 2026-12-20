@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: In progress
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T15:35:51Z'
+updated_date: '2026-12-20T15:36:57Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -398,6 +398,12 @@ Decisions: none. Whole range covered: 58186bdbd5418028252088a54cb8064b1bb44deb..
 Final base failing evidence at 16640a9bd, updated tools.test.ts on an extracted 58186bdbd tree: 31 failed, 24 passed (55 tests). New behavior tests failed on their expected assertions: schema test `expected undefined to be defined`; named-provider search `expected [other result] to deeply equal { provider: 'named', ... }`; named-provider extract `expected '# Other' to be 'Provider: named\n\n# Named'`; named-provider throw, sync throw and unregistered-provider tests `expected false to be true`; unregistered when empty `expected 'All web search providers failed: ...' to be 'Unknown web search provider "missing"....'`; search-only/extract-only `promise resolved ... instead of rejecting`; fallback search `expected [...] to deeply equal { provider: 'second', ... }`; extract fallback `expected '# Title' to be 'Provider: second\n\n# Title'`; list action `expected undefined to be defined`. Existing output-shape tests failed because `.results` was undefined or the output lacked the Provider line.
 
 Final checks at 16640a9bd: pnpm test --run extensions/web-search/ 77 passed; pnpm exec vp check --no-fmt extensions/web-search pass; mutation on changed ranges 70 killed, 0 survived, 0 no coverage, 0 errors, 0 timeouts (100%). Criterion 12 is met by the approved review above.
+
+Review follow-up, #344883, range 16640a9bd0e617a7d14e54bf9baa3351ebad58c4..0a90c69ae9e2ccd4edbaf048affaf74d58b2079f: APPROVED
+- Formatting-only commit after the lander reported formatting issues in extensions/web-search/registry.ts and extensions/web-search/test/tools.test.ts; no findings.
+Decisions: none. Whole range covered: 58186bdbd5418028252088a54cb8064b1bb44deb..0a90c69ae9e2ccd4edbaf048affaf74d58b2079f.
+
+Final tip evidence at 0a90c69ae9e2ccd4edbaf048affaf74d58b2079f: pnpm test --run extensions/web-search/ 77 passed; pnpm exec vp check on extensions/web-search/registry.ts and extensions/web-search/test/tools.test.ts passes formatting, lint and types; mutation on changed ranges from pnpm test:mutation:ranges 58186bdbd HEAD: 70 killed, 0 survived, 0 no coverage, 0 errors, 0 timeouts (100%).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
