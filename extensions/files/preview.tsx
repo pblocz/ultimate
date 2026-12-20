@@ -29,6 +29,8 @@ function openImageInNewTab(image: { data: string; mimeType: string }): void {
   const bytes = Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0))
   const url = URL.createObjectURL(new Blob([bytes], { type: image.mimeType }))
   window.open(url, '_blank', 'noopener')
+  // The new tab reads the blob before this page's URL is revoked; give it a second, then release the page's copy.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /**

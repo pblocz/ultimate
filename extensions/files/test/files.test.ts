@@ -509,6 +509,7 @@ it('answers bytes that are neither text nor an image with their size and no imag
     ['src/false.jpg', Buffer.from([0xff, 0xd8, 0x00, 0x00])],
     ['src/gif88.txt', Buffer.from([0x47, 0x49, 0x46, 0x38, 0x38, 0x61, 0x00])],
     ['src/wave.bin', Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x00])],
+    ['src/webp-only.bin', Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])],
   ]
   for (const [path, bytes] of cases) {
     await writeFile(join(base, path), bytes)
@@ -518,6 +519,58 @@ it('answers bytes that are neither text nor an image with their size and no imag
       size: bytes.byteLength,
     })
   }
+})
+
+/**
+ * A file whose reads return at most `chunk` bytes, as a short read can, with `size` from stat and `available` bytes
+ * before its end. It rejects an out-of-range read and fails if the reader does not stop at the end of the file.
+ */
+function chunked(bytes: Buffer, options: { chunk: number; size?: number; available?: number }) {
+  const size = options.size ?? bytes.length
+  const available = options.available ?? bytes.length
+  let reads = 0
+  const file = {
+    handle: {
+      read: async (buffer: Buffer, offset: number, length: number, position: number) => {
+        reads++
+        if (reads > 100) throw new Error('Kept reading after the end of the file')
+        if (offset < 0 || length < 0 || offset + length > buffer.length)
+          throw new RangeError('Read out of range')
+        if (position >= available || length === 0) return { buffer, bytesRead: 0 }
+        const count = Math.min(length, options.chunk, available - position)
+        bytes.copy(buffer, offset, position, position + count)
+        return { buffer, bytesRead: count }
+      },
+      stat: async () => ({ isFile: () => true, size }),
+      close: async () => {},
+    },
+  } as unknown as Opened
+  return file
+}
+
+it('reads an image in short reads until its size is reached', async () => {
+  const png = pictures[0][2]
+  expect(await answer(chunked(png, { chunk: 3 }), 'shot.png')).toEqual({
+    state: 'image',
+    path: 'shot.png',
+    data: png.toString('base64'),
+    mimeType: 'image/png',
+    size: png.byteLength,
+  })
+})
+
+it('stops an image read at the end of the file before its size', async () => {
+  const png = pictures[0][2]
+  const available = png.subarray(0, png.byteLength - 1)
+  expect(
+    await answer(chunked(png, { chunk: 3, size: png.byteLength, available: available.byteLength }), 'shot.png'),
+  ).toEqual({
+    state: 'image',
+    path: 'shot.png',
+    data: available.toString('base64'),
+    mimeType: 'image/png',
+    size: png.byteLength,
+  })
 })
 
 it('refuses an argument that does not name a path', async () => {

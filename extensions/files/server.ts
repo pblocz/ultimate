@@ -82,6 +82,20 @@ export async function openFile(path: string, opener: typeof open = open) {
   })
 }
 
+/**
+ * Fill `buffer` up to `length` bytes from the start of the file, in as many reads as the file gives; an end of the file
+ * before `length` stops it. Returns the number of bytes read.
+ */
+async function readBytes(handle: Opened['handle'], buffer: Buffer, length: number) {
+  let offset = 0
+  do {
+    const { bytesRead } = await handle.read(buffer, offset, length - offset, offset)
+    if (bytesRead === 0) break
+    offset += bytesRead
+  } while (offset !== length)
+  return offset
+}
+
 /** The answer for the open file `file`: its text, or why it has none. The file is closed before the answer returns. */
 export async function answer(file: Opened, path: string): Promise<FileRead> {
   try {
@@ -90,7 +104,7 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
     if (!info.isFile()) return { state: 'missing', path }
     const size = info.size
     const buffer = Buffer.alloc(Math.min(size, MAX_BYTES))
-    const { bytesRead } = await file.handle.read(buffer, 0, buffer.length, 0)
+    const bytesRead = await readBytes(file.handle, buffer, buffer.length)
     const head = buffer.subarray(0, bytesRead)
     const text = textOf(head, size > MAX_BYTES)
     if (text !== undefined) return { state: size > MAX_BYTES ? 'cut' : 'text', path, text, size }
@@ -98,7 +112,7 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
     if (mimeType === undefined) return { state: 'binary', path, size }
     if (size > MAX_IMAGE_BYTES) return { state: 'image-large', path, size }
     const data = Buffer.alloc(size)
-    const { bytesRead: dataBytes } = await file.handle.read(data, 0, size, 0)
+    const dataBytes = await readBytes(file.handle, data, size)
     return { state: 'image', path, data: data.subarray(0, dataBytes).toString('base64'), mimeType, size }
   } finally {
     await file.handle.close()

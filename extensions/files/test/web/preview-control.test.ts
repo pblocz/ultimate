@@ -179,12 +179,13 @@ it('hugs an image in the dialog, and keeps the text width for a text file', () =
     state.hooks.index = 0
     state.asked = []
     renderToStaticMarkup(h(PathControl, { label: 'a.ts', path: '/repo/src/a.ts' }))
-    return state.records.find(
+    const dialog = state.records.find(
       (item) =>
         typeof item.props.className === 'string' &&
         item.props.className.includes('flex-col') &&
         item.props.className.includes('gap-0'),
-    )?.props.className
+    )
+    return typeof dialog?.props.className === 'string' ? dialog.props.className : ''
   }
   const image = openCard({
     state: 'image',
@@ -282,15 +283,18 @@ it('opens a blob of the image in a new tab from the header control', async () =>
   expect(open, 'open-in-new-tab control').toBeDefined()
 
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:the-image')
+  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
   const openTab = vi.fn<() => void>()
   vi.stubGlobal('window', { open: openTab })
   try {
+    vi.useFakeTimers()
     ;(open!.props.onClick as () => void)()
-  } finally {
-    vi.unstubAllGlobals()
-  }
-  try {
     expect(openTab).toHaveBeenCalledWith('blob:the-image', '_blank', 'noopener')
+    // The new tab keeps the blob URL until it has started loading, then the page releases its own reference.
+    expect(revoke).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1000)
+    expect(revoke).toHaveBeenCalledWith('blob:the-image')
+    vi.useRealTimers()
     expect(create).toHaveBeenCalledTimes(1)
     const blob: unknown = create.mock.calls[0][0]
     expect(blob).toBeInstanceOf(Blob)
@@ -298,7 +302,10 @@ it('opens a blob of the image in a new tab from the header control', async () =>
     expect(blob.type).toBe('image/png')
     expect(Buffer.from(await blob.arrayBuffer())).toEqual(bytes)
   } finally {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
     create.mockRestore()
+    revoke.mockRestore()
   }
 })
 
