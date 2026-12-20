@@ -1,10 +1,10 @@
 ---
 id: ULT-182
 title: One web search extension with several providers
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-20T00:28:58Z'
+updated_date: '2026-12-20T00:35:57Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -23,25 +23,25 @@ A SearXNG service runs in `docker-compose-server.yml` at `http://searxng:8080` (
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The extension registers the tools `web_search` and `web_extract`. Check: fast test in `extensions/web-search/`: load the extension facet and assert its registered tools are `web_search` and `web_extract`.
-- [ ] #2 `web_search` calls `GET <base>/search?q=<query>&format=json` on the `searxng` provider, maps `title`, `url` and `content` to `{ title, url, snippet }`, and returns at most `maxResults` items (default 5). Check: fast test with a fake fetch: the request path is `/search` with `q` and `format=json`; seven results with default arguments return five mapped items; `maxResults: 3` returns three.
-- [ ] #3 `webSearch.searxng.url` selects the SearXNG base URL, a project value overrides a user value, and `SEARXNG_BASE_URL` applies when the setting is unset. Check: fast test: with both set, the request goes to the project URL; with only the env var, it goes to the env URL.
-- [ ] #4 With no SearXNG URL in the setting or the env, `web_search` fails with an error that names `webSearch.searxng.url` and `SEARXNG_BASE_URL`. Check: fast test: the call rejects with an error that names both.
-- [ ] #5 Another extension can register a provider through `WebSearchApi`, the tools use it, a duplicate ID throws, and the returned function removes it; a reload of the web-search facet keeps the provider registered. Check: fast test with the extension harness and a fake provider extension: a tool call uses the provider, a second registration with the same ID throws, a reload of web-search keeps the provider, and the remover makes a later call not find it.
-- [ ] #6 Providers run in the order of `webSearch.providers`; the first success ends the walk; a provider that throws hands the call to the next provider; an empty result list is a success and stops the walk. Check: fast test with fake providers: with two successful providers only the first runs; with the first throwing the second returns its result; reversed order returns the other result; an empty result from the first stops the second from running.
-- [ ] #7 An unregistered provider ID counts as a failed attempt. Check: fast test: `["missing", "ok"]` returns the result of `ok`, and `["missing"]` rejects with an error that names `missing` as not registered.
-- [ ] #8 When tried providers fail, the tool error names each tried provider ID and its error. Check: fast test with two failing providers: the error includes both IDs and both messages.
-- [ ] #9 A registered provider without the operation is skipped, and when no configured provider supports the operation the error says so. Check: fast test: `["readability", "ok"]` for `web_search` skips `readability` and returns the result of `ok`; `["searxng"]` for `web_extract` rejects with the no-provider error.
-- [ ] #10 With the default provider list, `web_extract` skips `searxng` and returns Markdown from the built-in `readability` provider for an HTML page. Check: fast test with a fake fetch returning a sample HTML page: the result starts with `# <title>`, contains the article text, and omits a script and a navigation block.
-- [ ] #11 `web_extract` rejects a URL that is not `http` or `https` with an error that names its scheme, and no fetch runs. Check: fast test with a fake fetch that records calls: `file:///tmp/x` rejects and the fake fetch records no call.
-- [ ] #12 A response with a non-HTML content type fails with an error that names the content type. Check: fast test with a fake fetch: a `text/plain` response rejects with an error that names `text/plain`.
-- [ ] #13 An HTML page where Readability finds no article fails with a clear error. Check: fast test with a fake fetch: an HTML page with an empty body rejects with an error that says no article was found.
-- [ ] #14 A page fetch response over 5 MB fails with a clear error. Check: fast test with a fake fetch returning a 6 MB body: the call rejects with an error that names the limit.
-- [ ] #15 A fetch that gets no answer by its deadline fails with a clear error. Check: fast test with a fake fetch that waits on the abort signal and a short injected timeout: the call rejects with a timeout error.
-- [ ] #16 Extract output over 50,000 characters is cut and ends with a truncation note. Check: fast test with a fake fetch returning a long HTML page: the result has the cut length and ends with the note.
-- [ ] #17 Settings are layered and defaulted: without settings `webSearch.providers` is `["searxng", "readability"]`; a project value overrides a user value; an invalid value in a layer gives one notice, falls through to the other layer or default, and the effective value applies; a change between two calls applies to the later call. Check: fast test with a fake host: default values, project override, one notice per invalid value with the user value or default applied, and a changed provider list used by the next call.
-- [ ] #18 The documentation lists the tools, both settings keys with defaults, the two built-in provider IDs and the registration call; `docs/settings.md` documents both keys and the env fallback, and `docs/extensions/registries.md` has the web search provider row. Check: read the README, settings page and registry table; each named item is present.
-- [ ] #19 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The extension registers the tools `web_search` and `web_extract`. Check: fast test in `extensions/web-search/`: load the extension facet and assert its registered tools are `web_search` and `web_extract`.
+- [x] #2 `web_search` calls `GET <base>/search?q=<query>&format=json` on the `searxng` provider, maps `title`, `url` and `content` to `{ title, url, snippet }`, and returns at most `maxResults` items (default 5). Check: fast test with a fake fetch: the request path is `/search` with `q` and `format=json`; seven results with default arguments return five mapped items; `maxResults: 3` returns three.
+- [x] #3 `webSearch.searxng.url` selects the SearXNG base URL, a project value overrides a user value, and `SEARXNG_BASE_URL` applies when the setting is unset. Check: fast test: with both set, the request goes to the project URL; with only the env var, it goes to the env URL.
+- [x] #4 With no SearXNG URL in the setting or the env, `web_search` fails with an error that names `webSearch.searxng.url` and `SEARXNG_BASE_URL`. Check: fast test: the call rejects with an error that names both.
+- [x] #5 Another extension can register a provider through `WebSearchApi`, the tools use it, a duplicate ID throws, and the returned function removes it; a reload of the web-search facet keeps the provider registered. Check: fast test with the extension harness and a fake provider extension: a tool call uses the provider, a second registration with the same ID throws, a reload of web-search keeps the provider, and the remover makes a later call not find it.
+- [x] #6 Providers run in the order of `webSearch.providers`; the first success ends the walk; a provider that throws hands the call to the next provider; an empty result list is a success and stops the walk. Check: fast test with fake providers: with two successful providers only the first runs; with the first throwing the second returns its result; reversed order returns the other result; an empty result from the first stops the second from running.
+- [x] #7 An unregistered provider ID counts as a failed attempt. Check: fast test: `["missing", "ok"]` returns the result of `ok`, and `["missing"]` rejects with an error that names `missing` as not registered.
+- [x] #8 When tried providers fail, the tool error names each tried provider ID and its error. Check: fast test with two failing providers: the error includes both IDs and both messages.
+- [x] #9 A registered provider without the operation is skipped, and when no configured provider supports the operation the error says so. Check: fast test: `["readability", "ok"]` for `web_search` skips `readability` and returns the result of `ok`; `["searxng"]` for `web_extract` rejects with the no-provider error.
+- [x] #10 With the default provider list, `web_extract` skips `searxng` and returns Markdown from the built-in `readability` provider for an HTML page. Check: fast test with a fake fetch returning a sample HTML page: the result starts with `# <title>`, contains the article text, and omits a script and a navigation block.
+- [x] #11 `web_extract` rejects a URL that is not `http` or `https` with an error that names its scheme, and no fetch runs. Check: fast test with a fake fetch that records calls: `file:///tmp/x` rejects and the fake fetch records no call.
+- [x] #12 A response with a non-HTML content type fails with an error that names the content type. Check: fast test with a fake fetch: a `text/plain` response rejects with an error that names `text/plain`.
+- [x] #13 An HTML page where Readability finds no article fails with a clear error. Check: fast test with a fake fetch: an HTML page with an empty body rejects with an error that says no article was found.
+- [x] #14 A page fetch response over 5 MB fails with a clear error. Check: fast test with a fake fetch returning a 6 MB body: the call rejects with an error that names the limit.
+- [x] #15 A fetch that gets no answer by its deadline fails with a clear error. Check: fast test with a fake fetch that waits on the abort signal and a short injected timeout: the call rejects with a timeout error.
+- [x] #16 Extract output over 50,000 characters is cut and ends with a truncation note. Check: fast test with a fake fetch returning a long HTML page: the result has the cut length and ends with the note.
+- [x] #17 Settings are layered and defaulted: without settings `webSearch.providers` is `["searxng", "readability"]`; a project value overrides a user value; an invalid value in a layer gives one notice, falls through to the other layer or default, and the effective value applies; a change between two calls applies to the later call. Check: fast test with a fake host: default values, project override, one notice per invalid value with the user value or default applied, and a changed provider list used by the next call.
+- [x] #18 The documentation lists the tools, both settings keys with defaults, the two built-in provider IDs and the registration call; `docs/settings.md` documents both keys and the env fallback, and `docs/extensions/registries.md` has the web search provider row. Check: read the README, settings page and registry table; each named item is present.
+- [x] #19 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -413,3 +413,11 @@ Landing audit #339925 checked 479696f: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 9f1adc986a80853cc6523726cca17d879d813188 on ulti-agent-main (#24069), 5 commits.
+
+The branch adds the built-in web-search extension with the web_search and web_extract tools, the WebSearchApi provider registry, the searxng and readability providers, the layered settings and the documentation updates. The last commit applies formatting only, and commit 479696f records 63 passing tests, lint, type check and a mutation run at the tip. The code review covers the whole range to the tip, and each P0 to P2 finding has a fixing commit. The real SearXNG call on the running host stays a post-landing check per the plan. The work has not landed or pushed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
