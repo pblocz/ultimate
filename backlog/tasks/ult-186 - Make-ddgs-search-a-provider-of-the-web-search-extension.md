@@ -4,7 +4,7 @@ title: Make ddgs-search a provider of the web-search extension
 status: In progress
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T03:43:59Z'
+updated_date: '2026-12-20T04:03:13Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -259,4 +259,52 @@ Refinement review outcome for Draft 1 (4 minor findings, 0 user decisions):
 Documentation check: `ddgs-search` README and skill are in Files and checked by criterion 9; `src/extensions/browser/skills/drive-browser/SKILL.md` is in Files and checked by criterion 9; `data/agents/server/ultimate/agents/ultimate.md` is deleted and checked by criterion 9. The provider contract and registration pattern stay as ULT-182 documented them in `extensions/web-search/README.md`; no lasting decision needs a new document. No other document becomes false.
 
 Milestone: m-4 Improvements to tools (unchanged). Dependencies: none. Dependents: none. Overlaps: ULT-182 (Done, context). No follow-up tasks.
+
+## Implementation, #342279
+
+Branch `ultimate/2d418b-342279` on `/repo`, commits:
+- `4bf66a8d` Make ddgs-search a provider of web-search (ULT-186)
+- `60d625ca` Address review of ULT-186: test assertions and mutation
+- `f140f3d5` Split the ddgs-search provider tests so each base run fails at its behavior assertion
+Submodule `src` commit `cc73ea3fa3b3b534627a04b70a2dc7f62bf85f52` Point the drive-browser skill at web_extract (ULT-186), based on `0a201f1328d7d9347b0b9329f8c0af0f5cf0c0f5`; the parent branch advances the `src` pointer from `19df50d1c` to `cc73ea3fa`.
+
+### What changed
+
+- `data/shared/extensions/ddgs-search/server.ts`: `host.need(WebSearchApi)`, registers provider `ddgs` in `host.onOpen` with `search` and `extract`, removes it in `host.onClose`; no tools. Search calls DDGS with `{ query, maxResults, backend: 'auto' }` and maps each `{ title, href, body }` to `{ title, url, snippet }`. Extract calls DDGS with `{ url, format: 'text_markdown' }`. Default export takes optional `DdgsSeams` (`run`, `search`, `extract`) so tests inject the probe run and stubs while Ultimate calls it with one argument.
+- `data/shared/extensions/ddgs-search/test/server.test.ts`: new fast tests with a fake host, fake `WebSearchApi` service storing the provider and returning a remover, and injected Python stubs/probe run.
+- `data/shared/extensions/ddgs-search/README.md`, `skills/ddgs-web-search/SKILL.md`: document the `ddgs` provider and `webSearch.providers`; name `web_search` and `web_extract` and no old tool names.
+- `data/agents/server/ultimate/settings.json`: adds `webSearch.providers` `["searxng", "ddgs", "readability"]` and keeps `ddgsSearch.python`.
+- `data/agents/server/ultimate/agents/ultimate.md`: deleted.
+- `src/extensions/browser/skills/drive-browser/SKILL.md`: `ddgs_extract` to `web_extract` (submodule commit `cc73ea3fa`).
+
+Drift from approved plan: none. The tests split the search and extract criteria into argument and result tests and add a registration-failure close test; these serve the same approved criteria. No files outside the approved Files list except the required `src` submodule pointer advance.
+
+### Acceptance criteria evidence
+
+1. `test/server.test.ts` "registers the ddgs provider with search and extract and supplies no tools": asserts `needed` is `['web-search']` (the host received `WebSearchApi`), `registered` is `['ddgs']`, provider `search` and `extract` are functions, extension name is `ddgs-search`, and complete tool name list is `[]`. On base `2f5e4ce2` failed at `f.needed` assertion; passes at `f140f3d5`.
+2. `test/server.test.ts` "search passes query, maxResults and backend auto to DDGS" asserts recorded call `[{ query: 'cats', maxResults: 3, backend: 'auto' }]`; "search maps each DDGS row to title, url and snippet" asserts two returned rows map to two `{ title, url, snippet }` items. Both failed at those assertions on base and pass at tip.
+3. `test/server.test.ts` "extract passes the URL and text_markdown to DDGS" asserts recorded call `[{ url: 'https://example.com/a', format: 'text_markdown' }]`; "extract returns the DDGS content" asserts `'# Example article'`. Both failed at those assertions on base and pass at tip.
+4. `test/server.test.ts` "search rejects with the missing-ddgs error when the probe fails" and "extract rejects with the missing-ddgs error when the probe fails" use an injected failing probe, assert `NotAvailableError` with message matching `/ddgs is not available.*ddgsSearch\.python/s`, and assert `registered` is `['ddgs']`. On base both failed with `Missing expected rejection (NotAvailableError)`; pass at tip.
+5. `test/server.test.ts` "removes the provider registration when the extension closes": after `open` and `close`, asserts provider is undefined, `removed` is `['ddgs']`, `registered` is `['ddgs']`. Failed at `removed` assertion on base; passes at tip.
+6. `test/server.test.ts` "keeps the status, check and help actions and reports the probe result from status": asserts `Object.keys(actions).sort()` is `['check', 'help', 'status']` and `actions.status` returns ready `true`, python `/fake/python`, source `setting`, version `9.16.1`. Failed at `result.ready` assertion on base; passes at tip.
+7. `test/ddgs-search.test.ts` is unchanged (no diff). Passed 7 tests on base `2f5e4ce2` in the base copy and 7 tests in the full `npm test` run at tip `f140f3d5`.
+8. Read `data/agents/server/ultimate/settings.json`: `"webSearch": { "providers": ["searxng", "ddgs", "readability"] }` and `"ddgsSearch": { "python": "/home/node/.local/venvs/ddgs/bin/python" }`; `JSON.parse` succeeded.
+9. Read docs: `data/shared/extensions/ddgs-search/README.md` describes provider `ddgs` with search and extract and names `webSearch.providers`; `skills/ddgs-web-search/SKILL.md` names `web_search` and `web_extract`; grep over the README, skill and `src/extensions/browser/skills/drive-browser/SKILL.md` found no `ddgs_search` or `ddgs_extract`; `src/extensions/browser/skills/drive-browser/SKILL.md` names `web_extract`; `data/agents/server/ultimate/agents/ultimate.md` is absent.
+10. Review below covers tip `f140f3d5` and gives APPROVED.
+
+### Checks
+
+- Passing run at tip `f140f3d5`: `cd data/shared/extensions/ddgs-search && npm test` -> 17 tests passed, 0 failed.
+- Base failing run: copy of the extension with `server.ts` from `2f5e4ce2` and new `test/server.test.ts`; `node --test test/` -> 7 existing tests passed, 10 new tests failed at their behavior assertions: registration `needed`, search arguments `calls`, mapped search `results`, extract arguments `calls`, extract `content`, search `Missing expected rejection (NotAvailableError)`, extract `Missing expected rejection (NotAvailableError)`, removal `removed`, registration-failure `/duplicate provider/`, status `ready`.
+- Type check: `node src/scripts/check-extension.ts <the extension>` from `/repo` -> `1 extension(s) type-check.`
+- Mutation at `f140f3d5`: Stryker 10.1.1 from `src/node_modules` in a temporary directory with core's command runner (`node --test data/shared/extensions/ddgs-search/test/server.test.ts`, `inPlace: true`, `coverageAnalysis: 'perTest'`, `ignoreStatic: true`) on changed ranges `server.ts:4-7,9-9,13-13,26-26,29-35,83-89,91-103,105-105,107-107,111-114,116-116` -> 16 mutants, 16 killed, 0 survived, 0 no coverage, 0 errors (run with `--force` after the final test split). The first run had one `OptionalChaining` survivor at `server.ts:112:5`; the registration-failure close test kills it.
+
+### Review
+
+Review, #342667, range 2f5e4ce2d9e3fd9a4c23b6c52887304cd0c37a9d..f140f3d5eb3ba7833793655ef26ada3c89952f2b: APPROVED
+- [P2] Recorded failures do not prove the changed behavior, test/server.test.ts:116-191: fixed in 60d625ca and f140f3d5 (seams on default export; split tests fail at each behavior assertion on base; 17 pass at tip)
+- [P2] Registration test does not assert the complete tool list is empty, test/server.test.ts:125-127: fixed in 60d625ca (`assert.deepEqual(names, [])`)
+- [P2] Mutation check missing for changed source, server.ts:88-120: fixed in 60d625ca and f140f3d5 (changed-range Stryker command-runner run: 16 mutants, 16 killed, 0 survived; registration-failure test kills the OptionalChaining survivor)
+Decisions: none
+Earlier rounds: round 1 range 2f5e4ce2..4bf66a8d NEEDS CHANGES (findings fixed in 60d625ca/f140f3d5); follow-up range 4bf66a8d..60d625ca NEEDS CHANGES (finding 1 fixed in f140f3d5); final follow-up range 60d625ca..f140f3d5 APPROVED, whole range 2f5e4ce2..f140f3d5 covered.
 <!-- SECTION:NOTES:END -->
