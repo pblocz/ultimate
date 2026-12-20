@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:45:18Z'
+updated_date: '2026-12-20T02:47:18Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -380,3 +380,28 @@ Decisions: none
 
 Earlier rounds: round 1 range c012bde9c..53983d273 NEEDS CHANGES (findings fixed in fcb04d9c4); follow-up range 53983d273..fcb04d9c4 NEEDS CHANGES (findings fixed in a75720a22); final follow-up range fcb04d9c4..a75720a22 APPROVED, whole range c012bde9c..a75720a22 covered.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-20T02:47:18Z
+
+---
+
+Landing audit #341684 checked a75720a: passed.
+- Criterion 1: met. Commit c09a250a5 adds 'answers an image by content with its base64 data, MIME type, size and path' in extensions/files/test/files.test.ts and records the failing run before and 39 passing after; the test covers PNG, JPEG, WebP, GIF89a and GIF87a with exact base64 data, MIME type, size and path.
+- Criterion 2: met. files.test.ts 'decides an image by its bytes, not its name' puts PNG bytes in src/picture.txt and gets state image, and puts 'plain text' in src/notes.png and gets state text; commit c09a250a5 records the failing run before and the passing run after.
+- Criterion 3: met. files.test.ts 'answers an image of exactly 32 MiB, and an image one byte more with no data' asserts MAX_IMAGE_BYTES is 32 * 1024 * 1024, gets image data at the cap and image-large with the full size at one byte more; commit c09a250a5 records the passing run.
+- Criterion 4: met. files.test.ts 'answers bytes that are neither text nor an image with their size and no image data' covers a NUL byte, bytes that are not UTF-8 and near-miss signatures; the commit messages record it as a regression that passed before and after the change.
+- Criterion 5: met. path.test.ts 'draws an image with its path, its size and a control to open it in a new tab' asserts the data URL src, the path, 482.0 KB, the control label, and no 'Not a text file' and no pre block; the commit messages record the passing run.
+- Criterion 6: met. path.test.ts 'says an image above the cap is too large, without drawing it or a new-tab control' asserts 'Image larger than 32 MB', the path, 32.0 MB, no img element and no open-in-a-new-tab control; the commit messages record the passing run.
+- Criterion 7: met. preview-control.test.ts 'opens the dialog with the image for an inline-code path and for a card path' presses both controls with an image answer and finds the img with the data URL in the dialog; the commit messages record the passing run.
+- Criterion 8: met. The path.test.ts diff adds two tests and changes no existing test; the notes and commit c09a250a5 record the text and binary panel tests passing at c012bde9c and after the change.
+- Criterion 9: met. preview-control.test.ts 'opens a blob of the image in a new tab from the header control' stubs window.open and URL.createObjectURL, checks the blob type image/png and its bytes, and checks window.open gets the blob URL; the commit messages record the passing run.
+- Criterion 10: met. The task notes record the preview observation: the inline-code path and the card path open the dialog with the image at desktop 1280x720 and phone 390x844 against the mock in the notes, the over-cap path shows 'Image larger than 32 MB' with no img, Escape and a click outside close the dialog and return focus to the path control, and the console has 0 errors; the notes also record a recheck on a75720a22.
+- Criterion 11: met. The extensions/files/README.md diff states the image and image-large answers, the four types decided by content, the 32 MiB cap with 'Image larger than 32 MB', the open-in-a-new-tab control with its blob, and that only the clickable path opens an image while Markdown links and images stay Markdown.
+- Criterion 12: met. The Review section #341350 covers the range c012bde9c..a75720a22, which ends at the submitted tip, and gives APPROVED; each P2 finding names a fix commit inside the range and the one P3 finding gives a reason for no change.
+
+---
+<!-- COMMENTS:END -->
