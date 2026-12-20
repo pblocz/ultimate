@@ -4,7 +4,7 @@ title: One web search extension with several providers
 status: In progress
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-19T23:16:48Z'
+updated_date: '2026-12-20T00:23:20Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -307,4 +307,45 @@ Follow-ups: the user agreed that `ddgs-search` becomes a provider and that desti
 Refinement review outcome: 8 minor check gaps fixed in criteria 1 to 17; the "one fast test" wording was cut (criteria now say "fast test"); the network destination point was the user's decision (Decision 7); the unregistered-ID and no-capable-provider error precedence was fixed in Approach and Choices; the post-landing check finding needed no change because the refine-task rule puts it in the plan, not a criterion; documentation gap none.
 
 Milestone: m-4 Improvements to tools (approved proposal).
+
+Acceptance evidence for 402e35478bc5a4c6c3d75b5ce934992758ee7bbc (base ac6dbf0711d0ca6500262aef1c5ededc57071e55); test commands ran in this worktree.
+
+Checks:
+- pnpm test --run extensions/web-search/ -> 5 files, 63 tests passed.
+- pnpm exec vp lint extensions/web-search -> 0 warnings, 0 errors.
+- pnpm exec vp check --no-fmt extensions/web-search -> pass, 0 warnings, lint or type errors.
+- node scripts/deps.ts -> 55 extensions, 108 edges, no cycles.
+- Pre-change failing runs: stub state with token '' and no-op tools/providers/settings -> pnpm test --run extensions/web-search/ --reporter=json --outputFile=/tmp/web-search-stub3.json -> 63 failed, 0 passed, every failure an assertion or unresolved-rejection expectation (detailed mapping in commit 402e35478). Earlier-implementation deadline run -> 3 failed at assertions, 40 skipped (exact messages in 402e35478).
+- Mutation (incremental, --force, all five covering test files including registry.test.ts): 257 killed, 2 timeout (readability.ts:18 endless-loop mutant; server.ts:23 short-timeout ignored mutant), 0 survived, 0 no coverage, 1 ignored (registry.ts:10 resource key Stryker disable comment; equivalent private key). Runs recorded in commits 05b81a8c1 and 402e35478.
+
+Acceptance criteria:
+1. tools.test.ts > 'registers the web_search and web_extract tools with their schemas' asserts extension name web-search, tools ['web_search','web_extract'] and both schemas. Passed at 402e35478.
+2. tools.test.ts > 'searches SearXNG at /search with q and format=json and maps the requested count' asserts pathname /search, q and format=json, origin, 7 results default -> 5 mapped items, maxResults 3 -> 3. Passed.
+3. tools.test.ts > 'takes the project SearXNG URL over the user URL and uses SEARXNG_BASE_URL when unset' asserts project wins with user+env set and env applies with no setting; settings.test.ts > 'takes a valid project SearXNG URL over the user URL' and 'uses SEARXNG_BASE_URL when webSearch.searxng.url is unset'. Passed.
+4. tools.test.ts > 'fails web_search without a SearXNG URL and names both configuration sources' asserts rejection /webSearch\.searxng\.url.*SEARXNG_BASE_URL/ and no fetch. Passed.
+5. registry.test.ts > 'registers a provider from another extension, survives a web-search reload and removes it' with extensionHarness and fake provider extension asserts token name, tool returns fake result, duplicate action rejects /fake.*already registered/, reload keeps provider, remover makes later call reject /fake: not registered/. tools.test.ts > 'keeps a newer provider when an old remover runs', 'rejects a duplicate provider id', 'clears the provider registry when the harness releases'. Passed.
+6. tools.test.ts > 'runs only the first provider when it succeeds', 'falls through to the next provider when the first throws', 'tries providers in the configured order', 'treats an empty result list as success and stops the walk'. Passed.
+7. tools.test.ts > 'passes over an unregistered provider ID to the next provider' returns ok; 'treats an unregistered provider ID as failed when no provider remains' rejects /missing: not registered/i. Passed.
+8. tools.test.ts > 'names each tried provider ID and error when all tried providers fail' rejects /one: first failed; two: second failed/ (Error and string throws). Passed.
+9. tools.test.ts > 'skips a registered provider without search and uses the next provider'; 'reports no supporting provider when every configured provider lacks extract' rejects /no configured provider supports extract/ with no fetch; 'reports failed attempts when the remaining configured providers lack the operation'; 'reports no supporting provider when no configured provider supports search'. Passed.
+10. tools.test.ts > 'extracts Markdown with the default provider list through readability' sample HTML starts '# Sample Article', contains EXTRACTMARKER, omits SCRIPTMARKER and navigation text. Passed.
+11. tools.test.ts > 'rejects a non-HTTP URL and names its scheme without calling fetch': file:///tmp/x rejects /file:/, fetch calls 0. Passed.
+12. tools.test.ts > 'rejects a page response with a non-HTML content type and names the type': text/plain rejects /text\/plain/; prefix and missing-type tests also pass.
+13. tools.test.ts > 'fails web_extract when Readability finds no article': empty body rejects /no article was found/i. Passed.
+14. tools.test.ts > 'fails web_extract when the page response is over 5 MB': 6 MB response rejects /5 MB limit \(5242880 bytes\)/; readability.test.ts > 'rejects a response body over the byte limit'. Passed.
+15. tools.test.ts > 'fails web_extract when the fetch gets no answer by its deadline' and 'fails web_search when SearXNG gets no answer by its deadline' reject timeout messages with abort signal set and timeoutMs 20; body-stall tests 'fails web_extract when the response body does not arrive by the deadline' and 'fails web_search when the SearXNG response body does not arrive by the deadline' reject with timeout via fake timers; http.test.ts checks deadline cleared after completion and active during body read. Passed; deadline tests failed at assertions against earlier implementation (402e35478).
+16. tools.test.ts > 'cuts extract output over 50,000 characters and ends with a truncation note' asserts end note, length 50000+note, title start; readability.test.ts > 'keeps extract output of exactly 50,000 characters and cuts one more with a truncation note'. Passed.
+17. settings.test.ts > 'defaults webSearch.providers to searxng and readability', 'takes a valid project provider list over the user list', 'ignores an invalid project provider list with one notice and applies the user list' (two reads, one notice), 'ignores an invalid user provider list with one notice and uses the default list', 'reports each invalid layer once and falls back to the default provider list', 'uses a changed provider list on the next tool call' (first -> second provider); tools.test.ts env fallback. Passed.
+18. Read files in 402e35478: extensions/web-search/README.md lists web_search/web_extract, webSearch.providers default ["searxng","readability"] and webSearch.searxng.url default unset with SEARXNG_BASE_URL fallback, built-in searxng/readability, and register(id, provider) with onOpen/remover; docs/settings.md documents both keys and env fallback; docs/extensions/registries.md has the Web search row with WebSearchApi.register(id, provider). Present.
+19. Review below approved at 402e35478; all P0-P2 findings fixed.
+
+Drift: Added @types/turndown 5.0.6 devDependency (turndown ships no types) in extensions/web-search/package.json and lockfile; internal helper files inside extensions/web-search/. No scope change; ddgs-search unchanged. Post-landing check (real SearXNG web_search/web_extract) pending after landing per plan.
+
+Review, #338702, range ac6dbf0711d0ca6500262aef1c5ededc57071e55..402e35478bc5a4c6c3d75b5ce934992758ee7bbc: APPROVED
+- [P1] Deadline did not cover response bodies, extensions/web-search/http.ts:18-21: fixed in 05b81a8c1
+- [P2] Recorded pre-change run did not prove assertions could fail, extensions/web-search/test/tools.test.ts:40-43: fixed in 05b81a8c1, 402e35478
+- [P2] Mutation run omitted a covering test and --force, extensions/web-search/test/registry.test.ts:43-97: fixed in 05b81a8c1
+- [P2] New body-deadline tests had no recorded failing run, extensions/web-search/test/tools.test.ts:601-628: fixed in 402e35478
+- [P2] Assertion-failure evidence incomplete for original behavior, extensions/web-search/test/registry.test.ts:43-99 and tools.test.ts: fixed in 402e35478
+Decisions: none
 <!-- SECTION:NOTES:END -->
