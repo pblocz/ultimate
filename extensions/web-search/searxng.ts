@@ -30,7 +30,9 @@ export function searxngProvider(deps: {
           if (!response.ok) throw new Error(`SearXNG search failed with HTTP ${response.status}`)
           const body = (await response.json()) as { results?: unknown }
           if (!Array.isArray(body.results))
-            throw new Error('SearXNG returned an invalid response: expected an object with a results array')
+            throw new Error(
+              'SearXNG returned an invalid response: expected an object with a results array',
+            )
           return (body.results as { title: string; url: string; content: string }[])
             .slice(0, maxResults)
             .map(({ title, url, content }) => ({ title, url, snippet: content }))

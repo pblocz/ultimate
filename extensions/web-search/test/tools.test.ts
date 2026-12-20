@@ -24,7 +24,8 @@ async function withProviders(ids: string[], providers: [string, WebSearchProvide
 const requestUrl = (input: RequestInfo | URL): URL =>
   input instanceof URL ? input : new URL(typeof input === 'string' ? input : input.url)
 
-const sampleParagraph = 'Article paragraph text with enough words to pass the readability threshold. '.repeat(12)
+const sampleParagraph =
+  'Article paragraph text with enough words to pass the readability threshold. '.repeat(12)
 const sampleHtml = `<!doctype html>
 <html>
   <head><title>Sample Article</title></head>
@@ -96,8 +97,16 @@ it('searches SearXNG at /search with q and format=json and maps the requested co
   })
   const all = await f.search({ query: 'ultimate search' })
   expect(all).toHaveLength(5)
-  expect(all[0]).toEqual({ title: 'Title 0', url: 'https://result.example/0', snippet: 'Snippet 0' })
-  expect(all[4]).toEqual({ title: 'Title 4', url: 'https://result.example/4', snippet: 'Snippet 4' })
+  expect(all[0]).toEqual({
+    title: 'Title 0',
+    url: 'https://result.example/0',
+    snippet: 'Snippet 0',
+  })
+  expect(all[4]).toEqual({
+    title: 'Title 4',
+    url: 'https://result.example/4',
+    snippet: 'Snippet 4',
+  })
   expect(calls).toHaveLength(1)
   expect(calls[0].pathname).toBe('/search')
   expect(calls[0].searchParams.get('q')).toBe('ultimate search')
@@ -455,7 +464,10 @@ it('removes the built-in providers when the web-search facet closes', async () =
 it('extracts Markdown with the default provider list through readability', async () => {
   const f = await fixture({
     fetch: async () =>
-      new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }),
+      new Response(sampleHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html; charset=utf-8' },
+      }),
   })
   const markdown = await f.extract({ url: 'https://example.com/article' })
   expect(markdown.startsWith('# Sample Article')).toBe(true)
@@ -468,7 +480,8 @@ it('returns Markdown without a title when Readability finds no title', async () 
   const paragraphs = `<p>${'Article text without a title. '.repeat(30)}</p>`
   const html = `<html><body><article>${paragraphs}</article></body></html>`
   const f = await fixture({
-    fetch: async () => new Response(html, { status: 200, headers: { 'content-type': 'text/html' } }),
+    fetch: async () =>
+      new Response(html, { status: 200, headers: { 'content-type': 'text/html' } }),
   })
   const markdown = await f.extract({ url: 'https://example.com/no-title' })
   expect(markdown.trimStart().startsWith('Article text without a title.')).toBe(true)
@@ -479,9 +492,9 @@ it('accepts an http URL for web_extract', async () => {
     fetch: async () =>
       new Response(sampleHtml, { status: 200, headers: { 'content-type': 'text/html' } }),
   })
-  expect((await f.extract({ url: 'http://example.com/article' })).startsWith('# Sample Article')).toBe(
-    true,
-  )
+  expect(
+    (await f.extract({ url: 'http://example.com/article' })).startsWith('# Sample Article'),
+  ).toBe(true)
 })
 
 it('rejects a non-HTTP URL and names its scheme without calling fetch', async () => {
@@ -552,14 +565,15 @@ it('fails web_extract when Readability finds no article', async () => {
         headers: { 'content-type': 'text/html' },
       }),
   })
-  await expect(f.extract({ url: 'https://example.com/empty' })).rejects.toThrow(/no article was found/i)
+  await expect(f.extract({ url: 'https://example.com/empty' })).rejects.toThrow(
+    /no article was found/i,
+  )
 })
 
 it('fails web_extract when the page response is over 5 MB', async () => {
   const big = 'a'.repeat(6 * 1024 * 1024)
   const f = await fixture({
-    fetch: async () =>
-      new Response(big, { status: 200, headers: { 'content-type': 'text/html' } }),
+    fetch: async () => new Response(big, { status: 200, headers: { 'content-type': 'text/html' } }),
   })
   await expect(f.extract({ url: 'https://example.com/big' })).rejects.toThrow(
     /5 MB limit \(5242880 bytes\)/,
@@ -663,7 +677,8 @@ it('cuts extract output over 50,000 characters and ends with a truncation note',
   ).join('')
   const html = `<html><head><title>Long Page</title></head><body><article>${paragraphs}</article></body></html>`
   const f = await fixture({
-    fetch: async () => new Response(html, { status: 200, headers: { 'content-type': 'text/html' } }),
+    fetch: async () =>
+      new Response(html, { status: 200, headers: { 'content-type': 'text/html' } }),
   })
   const markdown = await f.extract({ url: 'https://example.com/long' })
   const note = '\n[Output truncated at 50000 characters]'

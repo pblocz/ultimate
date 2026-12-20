@@ -3,7 +3,12 @@ import { int, obj, opt, str } from '@earendil-works/pi-schema'
 import { defineExtension, defineTool } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { WebSearchApi } from './api.ts'
-import { extractWithProviders, providersOf, providerService, searchWithProviders } from './registry.ts'
+import {
+  extractWithProviders,
+  providersOf,
+  providerService,
+  searchWithProviders,
+} from './registry.ts'
 import { readabilityProvider } from './readability.ts'
 import { searxngProvider } from './searxng.ts'
 
@@ -27,7 +32,9 @@ export default function webSearch(host: ExtensionHost, options: WebSearchOptions
   const removals: (() => void)[] = []
   host.onOpen(async () => {
     removals.push(service.register('searxng', searxngProvider({ host, fetch: fetchFn, timeoutMs })))
-    removals.push(service.register('readability', readabilityProvider({ fetch: fetchFn, timeoutMs })))
+    removals.push(
+      service.register('readability', readabilityProvider({ fetch: fetchFn, timeoutMs })),
+    )
   })
   host.onClose(async () => {
     for (const remove of removals.splice(0)) remove()

@@ -74,9 +74,7 @@ it('registers a provider from another extension, survives a web-search reload an
         .tools!.find((candidate) => candidate.name === 'web_search')!
       const result = await tool.execute({ query }, {} as never, context)
       return JSON.parse(
-        (result.output ?? [])
-          .flatMap((part) => (part.type === 'text' ? [part.text] : []))
-          .join(''),
+        (result.output ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(''),
       ) as unknown
     }
     expect(await callSearch('first')).toEqual([

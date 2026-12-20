@@ -67,7 +67,9 @@ export function readabilityProvider(deps: {
     async extract({ url }) {
       const parsed = new URL(url)
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
-        throw new Error(`Unsupported URL scheme ${parsed.protocol}: only http and https URLs are allowed`)
+        throw new Error(
+          `Unsupported URL scheme ${parsed.protocol}: only http and https URLs are allowed`,
+        )
       return fetchWithDeadline(
         deps.fetch,
         parsed,
@@ -78,7 +80,9 @@ export function readabilityProvider(deps: {
           if (!response.ok) throw new Error(`Page fetch failed with HTTP ${response.status}`)
           const contentType = response.headers.get('content-type') || 'none'
           if (!/^(text\/html|application\/xhtml\+xml)\b/i.test(contentType))
-            throw new Error(`Page response has unsupported content type ${contentType}: expected HTML`)
+            throw new Error(
+              `Page response has unsupported content type ${contentType}: expected HTML`,
+            )
           const html = await readResponseText(response, MAX_RESPONSE_BYTES)
           const article = new Readability(parseHTML(html).document).parse()
           if (!article) throw new Error('No article was found on the page')
