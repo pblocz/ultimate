@@ -4,7 +4,7 @@ title: One web search extension with several providers
 status: In progress
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-20T00:28:20Z'
+updated_date: '2026-12-20T00:28:58Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -382,6 +382,34 @@ Landing audit #339925 checked 402e354: passed.
 - Criterion 17: met. settings.test.ts covers the default ['searxng','readability'], project over user, one notice per invalid value with the user list or default applied, and 'uses a changed provider list on the next tool call'. Passed at the tip.
 - Criterion 18: met. extensions/web-search/README.md names web_search, web_extract, both settings keys with defaults, the searxng and readability IDs and register(id, provider) with onOpen and the remover; docs/settings.md documents both keys and the SEARXNG_BASE_URL fallback; docs/extensions/registries.md has the Web search row with WebSearchApi.register(id, provider).
 - Criterion 19: met. The task notes hold 'Review, #338702, range ac6dbf0711d0ca6500262aef1c5ededc57071e55..402e35478bc5a4c6c3d75b5ce934992758ee7bbc: APPROVED'. The range ends at the tip, there is no P0, and each P1 and P2 finding is fixed in 05b81a8c1 or 402e35478, both inside the target-to-tip range.
+
+---
+
+author: landing-audit
+created: 2026-12-20T00:28:58Z
+
+---
+
+Landing audit #339925 checked 479696f: passed.
+- Criterion 1: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines of the same tests and source, so the tool registration evidence still holds.
+- Criterion 2: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the SearXNG mapping test is logically unchanged.
+- Criterion 3: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the URL precedence and env fallback tests are logically unchanged.
+- Criterion 4: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the missing-URL error test is logically unchanged.
+- Criterion 5: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines in registry.test.ts and the other files; the provider registration, duplicate, reload and remover checks are unchanged.
+- Criterion 6: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the provider order tests are logically unchanged.
+- Criterion 7: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the unregistered-ID tests are logically unchanged.
+- Criterion 8: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the failure-naming test is logically unchanged.
+- Criterion 9: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the skipped-provider and no-provider tests are logically unchanged.
+- Criterion 10: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the default extract test is logically unchanged.
+- Criterion 11: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the non-HTTP URL test is logically unchanged.
+- Criterion 12: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the content-type tests are logically unchanged.
+- Criterion 13: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the no-article test is logically unchanged.
+- Criterion 14: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the 5 MB limit test is logically unchanged.
+- Criterion 15: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it reformat the timeout messages in readability.ts and searxng.ts without changing their text, so the deadline tests still hold.
+- Criterion 16: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it only reformat lines; the 50,000 character truncation test is logically unchanged.
+- Criterion 17: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it change no file that the settings tests or settings.ts rely on.
+- Criterion 18: met. Audit #339925 checked commit 402e354 and met this criterion. The commits since it change no documentation file, and the delta diff shows no documentation change.
+- Criterion 19: met. Checked again because a new review record was added. The task notes hold 'Review follow-up, #338702, range 402e35478bc5a4c6c3d75b5ce934992758ee7bbc..479696f33eb5d240844b1069ce2a7e7d77a04228: APPROVED. Whole range covered: ac6dbf0711d0ca6500262aef1c5ededc57071e55..479696f33eb5d240844b1069ce2a7e7d77a04228' with no new findings. The combined range ends at the tip, and each earlier P1 and P2 finding is fixed in 05b81a8c1 or 402e35478.
 
 ---
 <!-- COMMENTS:END -->
