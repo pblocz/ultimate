@@ -261,7 +261,9 @@ it('runs only the first provider when it succeeds', async () => {
       ],
     ],
   )
-  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual(['first title'])
+  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual([
+    'first title',
+  ])
   expect(seen).toEqual(['first'])
 })
 
@@ -290,7 +292,9 @@ it('falls through to the next provider when the first throws', async () => {
       ],
     ],
   )
-  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual(['second title'])
+  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual([
+    'second title',
+  ])
   expect(seen).toEqual(['first', 'second'])
 })
 
@@ -319,7 +323,9 @@ it('tries providers in the configured order', async () => {
       ],
     ],
   )
-  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual(['second title'])
+  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual([
+    'second title',
+  ])
   expect(seen).toEqual(['second'])
 })
 
@@ -358,7 +364,9 @@ it('keeps a newer provider when an old remover runs', async () => {
   first()
   f.register('p', { search: async () => [result('second')] })
   first()
-  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual(['second title'])
+  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual([
+    'second title',
+  ])
 })
 
 it('rejects a duplicate provider id', async () => {
@@ -937,9 +945,7 @@ it('fails web_extract on an unregistered provider and lists registered providers
   )
   f.register('empty', {})
   for (const requested of ['missing', 'Both', ' both ']) {
-    const error = await failureOf(
-      f.extract({ url: 'https://example.com', provider: requested }),
-    )
+    const error = await failureOf(f.extract({ url: 'https://example.com', provider: requested }))
     const message = error.message
     expect(message).toContain(`Unknown web search provider "${requested}"`)
     expect(message).toContain(
@@ -953,9 +959,7 @@ it('names the requested provider as unregistered when no provider is registered'
   const f = await fixture()
   await f.closeFacet()
   const error = await failureOf(f.searchText({ query: 'x', provider: 'missing' }))
-  expect(error.message).toBe(
-    'Unknown web search provider "missing". No providers are registered.',
-  )
+  expect(error.message).toBe('Unknown web search provider "missing". No providers are registered.')
 })
 
 it('fails web_extract when the named provider is search-only and runs no other provider', async () => {
@@ -983,9 +987,9 @@ it('fails web_extract when the named provider is search-only and runs no other p
       ],
     ],
   )
-  await expect(
-    f.extract({ url: 'https://example.com', provider: 'searcher' }),
-  ).rejects.toThrow(/searcher.*extract/)
+  await expect(f.extract({ url: 'https://example.com', provider: 'searcher' })).rejects.toThrow(
+    /searcher.*extract/,
+  )
   expect(seen).toEqual([])
 })
 
@@ -1014,9 +1018,7 @@ it('fails web_search when the named provider is extract-only and runs no other p
       ],
     ],
   )
-  await expect(f.searchText({ query: 'x', provider: 'reader' })).rejects.toThrow(
-    /reader.*search/,
-  )
+  await expect(f.searchText({ query: 'x', provider: 'reader' })).rejects.toThrow(/reader.*search/)
   expect(seen).toEqual([])
 })
 

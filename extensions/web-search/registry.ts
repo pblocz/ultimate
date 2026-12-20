@@ -109,8 +109,7 @@ async function runNamed<T>(
   } catch (error) {
     throw namedFailure(id, error)
   }
-  if (pending === null)
-    throw new Error(`Web search provider "${id}" does not support ${operation}`)
+  if (pending === null) throw new Error(`Web search provider "${id}" does not support ${operation}`)
   try {
     return { provider: id, value: await pending }
   } catch (error) {
@@ -125,8 +124,7 @@ export async function searchWithProviders(
   input: SearchInput,
   provider?: string,
 ): Promise<{ provider: string; results: SearchResult[] }> {
-  const run = (candidate: WebSearchProvider) =>
-    candidate.search ? candidate.search(input) : null
+  const run = (candidate: WebSearchProvider) => (candidate.search ? candidate.search(input) : null)
   const answer =
     provider === undefined
       ? await walk(host, providers, 'search', run)
