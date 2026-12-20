@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:44:37Z'
+updated_date: '2026-12-20T02:45:18Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -368,4 +368,15 @@ Review follow-up pending.
 Failing run: `pnpm test --run extensions/files/test/files.test.ts extensions/files/test/web/path.test.ts extensions/files/test/web/preview-control.test.ts extensions/files/test/candidates.test.ts` with the new tests against `server.ts` and `preview.tsx` of fcb04d9c4: 2 failed ("refuses an image read that ends before its size"; "opens a blob of the image in a new tab from the header control"). Passing run: same command at a75720a22: 42 passed; `pnpm exec vp lint extensions/files` and `pnpm exec vp check --no-fmt extensions/files`: 0 errors. Mutation round 4 on base..a75720a22: 116 killed, 1 timeout, 0 survived, 0 no coverage, 100% score; the timeout is `server.ts:91` BlockStatement `{}` on the `readBytes` `do` body, leaving offset 0 in a tight infinite loop, caused by the mutant. Ignored static mutants `limits.ts:5` and `server.ts:42-47` are covered as named in commits `fcb04d9c4` and `a75720a22`.
 
 Review follow-up pending.
+
+Review, #341350, range c012bde9c4f5f3a34d22f32e62e74de046dda8fa..a75720a222492431741cbb0db57ded118ea17a8b: APPROVED
+- [P2] Short file read returns a truncated image as complete, extensions/files/server.ts:100-102: fixed in fcb04d9c4, with the early-end case made an error in a75720a22
+- [P2] Image blobs remain allocated after the new tab opens, extensions/files/preview.tsx:28-31: fixed in a75720a22 (blob URL revoked on the new tab's load event, and at once when window.open returns null)
+- [P2] Mutation evidence omits static mutants and a WebP signature check, extensions/files/server.ts:46: fixed in fcb04d9c4 (webp-only.bin test; ignored static mutants named in the commit messages)
+- [P2] An early end of file still returns an incomplete image as complete, extensions/files/server.ts:114-115: fixed in a75720a22 (rejects with "The image ended before its size"; test asserts rejects.toThrow)
+- [P2] The new tab can lose the image before it reads the blob, extensions/files/preview.tsx:33: fixed in a75720a22 (revoked on load instead of after one second)
+- [P3] A tab closed before load can retain its blob URL, extensions/files/preview.tsx:41: no change: non-blocking; the URL is revoked on load and the original page releases its blob URLs when it unloads.
+Decisions: none
+
+Earlier rounds: round 1 range c012bde9c..53983d273 NEEDS CHANGES (findings fixed in fcb04d9c4); follow-up range 53983d273..fcb04d9c4 NEEDS CHANGES (findings fixed in a75720a22); final follow-up range fcb04d9c4..a75720a22 APPROVED, whole range c012bde9c..a75720a22 covered.
 <!-- SECTION:NOTES:END -->
