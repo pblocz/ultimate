@@ -1,10 +1,10 @@
 ---
 id: ULT-187
 title: Let a web search call name one provider
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T15:15:49Z'
+updated_date: '2026-12-20T15:16:05Z'
 labels: []
 milestone: m-4
 dependencies: []
