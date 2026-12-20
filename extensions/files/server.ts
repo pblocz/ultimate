@@ -48,10 +48,7 @@ const WEBP = [0x57, 0x45, 0x42, 0x50]
 
 /** Whether `bytes` carry `signature` starting at `at`. */
 function matches(bytes: Uint8Array, signature: readonly number[], at = 0) {
-  return (
-    bytes.length >= at + signature.length &&
-    signature.every((byte, index) => bytes[at + index] === byte)
-  )
+  return signature.every((byte, index) => bytes[at + index] === byte)
 }
 
 /**
@@ -85,18 +82,6 @@ export async function openFile(path: string, opener: typeof open = open) {
   })
 }
 
-/** All `size` bytes of the file, read from the start in as many reads as the file gives. */
-async function allBytes(handle: Opened['handle'], size: number) {
-  const whole = Buffer.alloc(size)
-  let offset = 0
-  while (offset < size) {
-    const { bytesRead } = await handle.read(whole, offset, size - offset, offset)
-    if (bytesRead === 0) break
-    offset += bytesRead
-  }
-  return whole
-}
-
 /** The answer for the open file `file`: its text, or why it has none. The file is closed before the answer returns. */
 export async function answer(file: Opened, path: string): Promise<FileRead> {
   try {
@@ -112,8 +97,9 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
     const mimeType = imageMimeType(head)
     if (mimeType === undefined) return { state: 'binary', path, size }
     if (size > MAX_IMAGE_BYTES) return { state: 'image-large', path, size }
-    const data = await allBytes(file.handle, size)
-    return { state: 'image', path, data: data.toString('base64'), mimeType, size }
+    const data = Buffer.alloc(size)
+    const { bytesRead: dataBytes } = await file.handle.read(data, 0, size, 0)
+    return { state: 'image', path, data: data.subarray(0, dataBytes).toString('base64'), mimeType, size }
   } finally {
     await file.handle.close()
   }

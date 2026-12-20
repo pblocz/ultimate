@@ -163,6 +163,48 @@ it('closes the preview again from its own close control and its dialog', () => {
   expect(state.copied).toEqual(['one\n'])
 })
 
+it('hugs an image in the dialog, and keeps the text width for a text file', () => {
+  const openCard = (read: FileRead) => {
+    state.hooks.values.clear()
+    state.hooks.index = 0
+    state.records.length = 0
+    state.asked = []
+    state.read = read
+    renderToStaticMarkup(h(PathControl, { label: 'a.ts', path: '/repo/src/a.ts' }))
+    ;(
+      state.records.find((item) => item.props.title === 'Preview /repo/src/a.ts')!.props
+        .onClick as () => void
+    )()
+    state.records.length = 0
+    state.hooks.index = 0
+    state.asked = []
+    renderToStaticMarkup(h(PathControl, { label: 'a.ts', path: '/repo/src/a.ts' }))
+    return state.records.find(
+      (item) =>
+        typeof item.props.className === 'string' &&
+        item.props.className.includes('flex-col') &&
+        item.props.className.includes('gap-0'),
+    )?.props.className
+  }
+  const image = openCard({
+    state: 'image',
+    path: '/repo/src/a.ts',
+    data: 'AAAA',
+    mimeType: 'image/png',
+    size: 3,
+  })
+  expect(image).toContain('max-h-[94vh]')
+  expect(image?.split(' ')).toContain('w-max')
+  expect(image?.split(' ')).not.toContain('w-[94vw]')
+  const large = openCard({ state: 'image-large', path: '/repo/src/a.ts', size: 40_000_000 })
+  expect(large).toContain('max-h-[94vh]')
+  expect(large?.split(' ')).toContain('w-max')
+  expect(large?.split(' ')).not.toContain('w-[94vw]')
+  const text = openCard({ state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 })
+  expect(text?.split(' ')).toContain('w-[94vw]')
+  expect(text?.split(' ')).not.toContain('w-max')
+})
+
 it('opens the dialog with the image for an inline-code path and for a card path', () => {
   const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]).toString('base64')
   state.read = {
