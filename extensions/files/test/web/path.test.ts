@@ -192,6 +192,39 @@ it('names the path the card draws while it reads the path the tool call holds', 
   expect(html).not.toContain('>/repo/src/a.ts<')
 })
 
+it('draws an image with its path, its size and a control to open it in a new tab', () => {
+  const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]).toString('base64')
+  const html = panel({
+    state: 'image',
+    path: '/repo/src/shot.png',
+    data,
+    mimeType: 'image/png',
+    size: 493_568,
+  })
+  expect(html).toContain(`src="data:image/png;base64,${data}"`)
+  expect(html).toContain('/repo/src/shot.png')
+  expect(html).toContain('482.0 KB')
+  expect(html).toContain('aria-label="Open the image in a new tab"')
+  expect(html).toContain('Open the image in a new tab')
+  expect(html).not.toContain('Not a text file')
+  expect(html).not.toContain('<pre')
+  expect(html).not.toContain('Copy the file')
+})
+
+it('says an image above the cap is too large, without drawing it or a new-tab control', () => {
+  const html = panel({
+    state: 'image-large',
+    path: '/repo/src/full.png',
+    size: 33_554_433,
+  })
+  expect(html).toContain('Image larger than 32 MB')
+  expect(html).toContain('/repo/src/full.png')
+  expect(html).toContain('32.0 MB')
+  expect(html).not.toContain('<img')
+  expect(html).not.toContain('Open the image in a new tab')
+  expect(html).not.toContain('Not a text file')
+})
+
 it('names the full size of a text it cut, and copies only what it shows', () => {
   const html = panel({ state: 'cut', path: '/repo/src/a.ts', text: 'one\n', size: 4_832_870 })
   expect(html).toContain('Showing the first 256 KB of 4.6 MB')

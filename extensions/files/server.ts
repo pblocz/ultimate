@@ -5,7 +5,7 @@ import type { FileHandle } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { readFolders } from '@ultimate/lib/folders-settings.ts'
-import { MAX_BYTES } from './limits.ts'
+import { MAX_BYTES, MAX_IMAGE_BYTES } from './limits.ts'
 import { ReadAction } from './refs.ts'
 import type { FileRead } from './refs.ts'
 
@@ -38,6 +38,31 @@ export function textOf(bytes: Uint8Array, cut: boolean): string | undefined {
 /** An open file and what its handle says about it. */
 export type Opened = { handle: Pick<FileHandle, 'read' | 'stat' | 'close'> }
 
+/** The bytes each image type starts with: PNG, JPEG, GIF87a, GIF89a, and the RIFF and WEBP marks of a WebP file. */
+const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+const JPEG = [0xff, 0xd8, 0xff]
+const GIF87 = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]
+const GIF89 = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
+const RIFF = [0x52, 0x49, 0x46, 0x46]
+const WEBP = [0x57, 0x45, 0x42, 0x50]
+
+/** Whether `bytes` carry `signature` starting at `at`. */
+function matches(bytes: Uint8Array, signature: readonly number[], at = 0) {
+  return signature.every((byte, index) => bytes[at + index] === byte)
+}
+
+/**
+ * The MIME type of the PNG, JPEG, WebP or GIF whose bytes start with `bytes`, decided by content and not by name; any
+ * other bytes answer undefined.
+ */
+export function imageMimeType(bytes: Uint8Array): string | undefined {
+  if (matches(bytes, PNG)) return 'image/png'
+  if (matches(bytes, JPEG)) return 'image/jpeg'
+  if (matches(bytes, GIF87) || matches(bytes, GIF89)) return 'image/gif'
+  if (matches(bytes, RIFF) && matches(bytes, WEBP, 8)) return 'image/webp'
+  return undefined
+}
+
 /** Whether a failed open with `code` means no file is there to preview; any other code is a failure to report. */
 export function missingCode(code: string | undefined) {
   return code === 'ENOENT' || code === 'ENOTDIR' || code === 'EACCES'
@@ -57,6 +82,20 @@ export async function openFile(path: string, opener: typeof open = open) {
   })
 }
 
+/**
+ * Fill `buffer` up to `length` bytes from the start of the file, in as many reads as the file gives; an end of the file
+ * before `length` stops it. Returns the number of bytes read.
+ */
+async function readBytes(handle: Opened['handle'], buffer: Buffer, length: number) {
+  let offset = 0
+  do {
+    const { bytesRead } = await handle.read(buffer, offset, length - offset, offset)
+    if (bytesRead === 0) break
+    offset += bytesRead
+  } while (offset !== length)
+  return offset
+}
+
 /** The answer for the open file `file`: its text, or why it has none. The file is closed before the answer returns. */
 export async function answer(file: Opened, path: string): Promise<FileRead> {
   try {
@@ -65,10 +104,17 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
     if (!info.isFile()) return { state: 'missing', path }
     const size = info.size
     const buffer = Buffer.alloc(Math.min(size, MAX_BYTES))
-    const { bytesRead } = await file.handle.read(buffer, 0, buffer.length, 0)
-    const text = textOf(buffer.subarray(0, bytesRead), size > MAX_BYTES)
-    if (text === undefined) return { state: 'binary', path, size }
-    return { state: size > MAX_BYTES ? 'cut' : 'text', path, text, size }
+    const bytesRead = await readBytes(file.handle, buffer, buffer.length)
+    const head = buffer.subarray(0, bytesRead)
+    const text = textOf(head, size > MAX_BYTES)
+    if (text !== undefined) return { state: size > MAX_BYTES ? 'cut' : 'text', path, text, size }
+    const mimeType = imageMimeType(head)
+    if (mimeType === undefined) return { state: 'binary', path, size }
+    if (size > MAX_IMAGE_BYTES) return { state: 'image-large', path, size }
+    const data = Buffer.alloc(size)
+    const dataBytes = await readBytes(file.handle, data, size)
+    if (dataBytes !== size) throw new Error('The image ended before its size')
+    return { state: 'image', path, data: data.toString('base64'), mimeType, size }
   } finally {
     await file.handle.close()
   }
