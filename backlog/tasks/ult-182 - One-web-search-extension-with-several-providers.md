@@ -4,7 +4,7 @@ title: One web search extension with several providers
 status: In progress
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-20T00:25:22Z'
+updated_date: '2026-12-20T00:28:20Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -348,6 +348,10 @@ Review, #338702, range ac6dbf0711d0ca6500262aef1c5ededc57071e55..402e35478bc5a4c
 - [P2] New body-deadline tests had no recorded failing run, extensions/web-search/test/tools.test.ts:601-628: fixed in 402e35478
 - [P2] Assertion-failure evidence incomplete for original behavior, extensions/web-search/test/registry.test.ts:43-99 and tools.test.ts: fixed in 402e35478
 Decisions: none
+
+Final formatting-only tip 479696f33eb5d240844b1069ce2a7e7d77a04228 after the approved reviews: vp fmt on five web-search files, no behavior change. Checks at this tip: pnpm test --run extensions/web-search/ -> 5 files, 63 tests passed in 4.38 s; pnpm exec vp check extensions/web-search -> all 15 files correctly formatted, no warnings/lint/type errors; pnpm exec vp lint extensions/web-search -> 0 warnings, 0 errors; node scripts/deps.ts -> 55 extensions, 108 edges, no cycles. Mutation rerun for readability.ts:1-94, searxng.ts:1-43 and server.ts:1-75 with --force and all five covering test files including registry.test.ts -> 100% covered score: 257 killed, 2 timeout, 0 survived, 0 no coverage, 1 ignored (registry resource-key StringLiteral Stryker disable comment). Acceptance evidence from 402e35478 still applies; file contents differ only by formatting and 19 is approved below.
+
+Review follow-up, #338702, range 402e35478bc5a4c6c3d75b5ce934992758ee7bbc..479696f33eb5d240844b1069ce2a7e7d77a04228: APPROVED. Whole range covered: ac6dbf0711d0ca6500262aef1c5ededc57071e55..479696f33eb5d240844b1069ce2a7e7d77a04228. No new findings; earlier fixes remain in place; no decisions outside the task.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
