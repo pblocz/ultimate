@@ -198,8 +198,7 @@ function PreviewDialog({
   onClose: () => void
 }) {
   const read = useAction(ReadAction, { path })
-  const image =
-    !read.error && (read.data?.state === 'image' || read.data?.state === 'image-large')
+  const image = !read.error && (read.data?.state === 'image' || read.data?.state === 'image-large')
   return (
     <Dialog
       onOpenChange={(open) => {
