@@ -4,7 +4,7 @@ title: One web search extension with several providers
 status: In progress
 assignee: []
 created_date: '2026-12-19T20:56:03Z'
-updated_date: '2026-12-20T00:23:20Z'
+updated_date: '2026-12-20T00:25:22Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -349,3 +349,35 @@ Review, #338702, range ac6dbf0711d0ca6500262aef1c5ededc57071e55..402e35478bc5a4c
 - [P2] Assertion-failure evidence incomplete for original behavior, extensions/web-search/test/registry.test.ts:43-99 and tools.test.ts: fixed in 402e35478
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-20T00:25:22Z
+
+---
+
+Landing audit #339925 checked 402e354: passed.
+- Criterion 1: met. tools.test.ts > 'registers the web_search and web_extract tools with their schemas' asserts extension name web-search and tools ['web_search','web_extract']; registry.test.ts loads the facet in the extension harness and calls the registered web_search tool. Commit 402e35478 records the suite passing.
+- Criterion 2: met. tools.test.ts > 'searches SearXNG at /search with q and format=json and maps the requested count' asserts pathname /search, params q and format=json, 7 results into 5 mapped { title, url, snippet } items with default arguments, and maxResults 3 into 3 items. Passed at the tip per commit 402e35478.
+- Criterion 3: met. tools.test.ts > 'takes the project SearXNG URL over the user URL and uses SEARXNG_BASE_URL when unset' asserts the project origin while the user value and env var are set, and the env origin with no setting. Passed at the tip.
+- Criterion 4: met. tools.test.ts > 'fails web_search without a SearXNG URL and names both configuration sources' asserts rejection /webSearch\.searxng\.url.*SEARXNG_BASE_URL/ with no fetch call. Passed at the tip.
+- Criterion 5: met. registry.test.ts > 'registers a provider from another extension, survives a web-search reload and removes it' uses extensionHarness with a fake provider extension: the tool returns the fake result, a duplicate registration throws /fake.*already registered/, a reload of web-search keeps the provider, and the remover makes a later call reject /fake: not registered/. Passed at the tip.
+- Criterion 6: met. tools.test.ts has 'runs only the first provider when it succeeds', 'falls through to the next provider when the first throws', 'tries providers in the configured order' and 'treats an empty result list as success and stops the walk', each asserting which providers ran. Passed at the tip.
+- Criterion 7: met. tools.test.ts > 'passes over an unregistered provider ID to the next provider' returns the result of ok; 'treats an unregistered provider ID as failed when no provider remains' rejects /missing: not registered/i. Passed at the tip.
+- Criterion 8: met. tools.test.ts > 'names each tried provider ID and error when all tried providers fail' asserts /one: first failed; two: second failed/. Passed at the tip.
+- Criterion 9: met. tools.test.ts > 'skips a registered provider without search and uses the next provider' proves the skip with ['readability','ok']; 'reports no supporting provider when every configured provider lacks extract' rejects /no configured provider supports extract/i for ['searxng'] with no fetch. Passed at the tip.
+- Criterion 10: met. tools.test.ts > 'extracts Markdown with the default provider list through readability' asserts the output starts with '# Sample Article', contains EXTRACTMARKER, and omits SCRIPTMARKER and the navigation text. Passed at the tip.
+- Criterion 11: met. tools.test.ts > 'rejects a non-HTTP URL and names its scheme without calling fetch' asserts file:///tmp/x rejects /file:/ and the recording fetch has no call. Passed at the tip.
+- Criterion 12: met. tools.test.ts > 'rejects a page response with a non-HTML content type and names the type' asserts rejection /text\/plain/. Passed at the tip.
+- Criterion 13: met. tools.test.ts > 'fails web_extract when Readability finds no article' asserts an empty body rejects /no article was found/i. Passed at the tip.
+- Criterion 14: met. tools.test.ts > 'fails web_extract when the page response is over 5 MB' asserts a 6 MB body rejects /5 MB limit \(5242880 bytes\)/. Passed at the tip.
+- Criterion 15: met. tools.test.ts has deadline tests for the fetch and for a stalled response body in both providers, with timeoutMs 20, rejecting /Page fetch timed out after 20 ms/ or /SearXNG search timed out after 20 ms/. Commit 402e35478 records that the three deadline tests failed at assertions against the earlier implementation. Passed at the tip.
+- Criterion 16: met. tools.test.ts > 'cuts extract output over 50,000 characters and ends with a truncation note' asserts the output ends with the note and has length 50000 plus the note. Passed at the tip.
+- Criterion 17: met. settings.test.ts covers the default ['searxng','readability'], project over user, one notice per invalid value with the user list or default applied, and 'uses a changed provider list on the next tool call'. Passed at the tip.
+- Criterion 18: met. extensions/web-search/README.md names web_search, web_extract, both settings keys with defaults, the searxng and readability IDs and register(id, provider) with onOpen and the remover; docs/settings.md documents both keys and the SEARXNG_BASE_URL fallback; docs/extensions/registries.md has the Web search row with WebSearchApi.register(id, provider).
+- Criterion 19: met. The task notes hold 'Review, #338702, range ac6dbf0711d0ca6500262aef1c5ededc57071e55..402e35478bc5a4c6c3d75b5ce934992758ee7bbc: APPROVED'. The range ends at the tip, there is no P0, and each P1 and P2 finding is fixed in 05b81a8c1 or 402e35478, both inside the target-to-tip range.
+
+---
+<!-- COMMENTS:END -->
