@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: To refine
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T00:40:59Z'
+updated_date: '2026-12-20T02:01:55Z'
 labels: []
 dependencies: []
 type: enhancement
@@ -127,4 +127,10 @@ Final criteria check: every changed behavior has a fast test that fails before t
 Documentation check: the only document that becomes false is `extensions/files/README.md` ("Images, PDFs and other files that are not text get the one line and nothing more; rendering them is a later iteration"), which is in the Files list with criterion 11. No pattern, boundary, dependency rule or setting changes, so no design document and no settings key changes. Nothing to land from this refinement branch.
 
 Milestone proposal for the approval card: `m-6 Conversation improvements`, as ULT-19 (the file preview it extends) holds. Dependencies: none. Follow-up tasks: none.
+
+Refinement in progress, #339810.
+
+Decision (user): the preview gets the image's bytes through the read action's answer as base64 JSON (message 3305). Rejected: an image URL served by the web channel, because the app has no HTTP route for local file bytes, and the Action rule in `docs/architecture/patterns.md` says the browser does not fetch its own server routes. The user asked why the image does not come as an `<img>` URL; the answer is in the pattern rule and that all app images reach the page as base64.
+
+Decision (user): the cap on an image the preview shows is 32 MiB, the user's words: "set the limit to 32mb". The line above the cap reads `Image larger than 32 MB`. This replaces the earlier draft choice of 2 MiB from `maxImageBytes` and the 8 MiB option detail: the preview does not go through a model, so `maxImageBytes` does not apply; the cap only stops a click on a path to a very large file from loading all of it into the page. The 32 MiB value is in no constant of the app, so `extensions/files/limits.ts` holds its own value.
 <!-- SECTION:NOTES:END -->
