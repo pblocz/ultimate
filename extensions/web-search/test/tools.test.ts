@@ -32,13 +32,15 @@ const extractBody = (output: string): string => {
   return output.slice(match[0].length)
 }
 
-async function rejection(promise: Promise<unknown>): Promise<unknown> {
-  try {
-    await promise
-  } catch (error) {
-    return error
-  }
-  throw new Error('Expected the call to reject')
+async function failureOf(promise: Promise<unknown>): Promise<Error> {
+  const outcome = await promise.then(
+    (value) => ({ rejected: false as const, value }),
+    (error: unknown) => ({ rejected: true as const, error }),
+  )
+  expect(outcome.rejected).toBe(true)
+  const error = outcome.rejected ? outcome.error : undefined
+  expect(error).toBeInstanceOf(Error)
+  return error as Error
 }
 
 const sampleParagraph =
@@ -828,9 +830,8 @@ it('fails web_search when the named provider throws and runs no other provider',
       ],
     ],
   )
-  const error = await rejection(f.searchText({ query: 'x', provider: 'named' }))
-  expect(error).toBeInstanceOf(Error)
-  expect((error as Error).message).toMatch(/named.*named broke/)
+  const error = await failureOf(f.searchText({ query: 'x', provider: 'named' }))
+  expect(error.message).toMatch(/named.*named broke/)
   expect(seen).toEqual(['named'])
 })
 
@@ -859,9 +860,8 @@ it('fails web_extract when the named provider throws and runs no other provider'
       ],
     ],
   )
-  const error = await rejection(f.extract({ url: 'https://example.com', provider: 'named' }))
-  expect(error).toBeInstanceOf(Error)
-  expect((error as Error).message).toMatch(/named.*named broke/)
+  const error = await failureOf(f.extract({ url: 'https://example.com', provider: 'named' }))
+  expect(error.message).toMatch(/named.*named broke/)
   expect(seen).toEqual(['named'])
 })
 
@@ -896,9 +896,8 @@ it('fails web_search on an unregistered provider and lists registered providers 
   )
   f.register('empty', {})
   for (const requested of ['missing', 'Both', ' both ']) {
-    const error = await rejection(f.searchText({ query: 'x', provider: requested }))
-    expect(error).toBeInstanceOf(Error)
-    const message = (error as Error).message
+    const error = await failureOf(f.searchText({ query: 'x', provider: requested }))
+    const message = error.message
     expect(message).toContain(`Unknown web search provider "${requested}"`)
     expect(message).toContain(
       'Registered providers: both (search, extract); empty (none); readability (extract); searcher (search); searxng (search)',
@@ -938,9 +937,10 @@ it('fails web_extract on an unregistered provider and lists registered providers
   )
   f.register('empty', {})
   for (const requested of ['missing', 'Both', ' both ']) {
-    const error = await rejection(f.extract({ url: 'https://example.com', provider: requested }))
-    expect(error).toBeInstanceOf(Error)
-    const message = (error as Error).message
+    const error = await failureOf(
+      f.extract({ url: 'https://example.com', provider: requested }),
+    )
+    const message = error.message
     expect(message).toContain(`Unknown web search provider "${requested}"`)
     expect(message).toContain(
       'Registered providers: both (search, extract); empty (none); readability (extract); searcher (search); searxng (search)',
@@ -952,9 +952,8 @@ it('fails web_extract on an unregistered provider and lists registered providers
 it('names the requested provider as unregistered when no provider is registered', async () => {
   const f = await fixture()
   await f.closeFacet()
-  const error = await rejection(f.searchText({ query: 'x', provider: 'missing' }))
-  expect(error).toBeInstanceOf(Error)
-  expect((error as Error).message).toBe(
+  const error = await failureOf(f.searchText({ query: 'x', provider: 'missing' }))
+  expect(error.message).toBe(
     'Unknown web search provider "missing". No providers are registered.',
   )
 })
@@ -1104,9 +1103,8 @@ it('fails web_search when the named provider throws synchronously', async () => 
       ],
     ],
   )
-  const error = await rejection(f.searchText({ query: 'x', provider: 'sync' }))
-  expect(error).toBeInstanceOf(Error)
-  expect((error as Error).message).toMatch(/sync.*sync failed/)
+  const error = await failureOf(f.searchText({ query: 'x', provider: 'sync' }))
+  expect(error.message).toMatch(/sync.*sync failed/)
   expect(seen).toEqual([])
 })
 
