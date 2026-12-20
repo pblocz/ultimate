@@ -4,7 +4,7 @@ title: Resolve a previewed file path against all configured project folders
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-20T00:03:58Z'
+updated_date: '2026-12-20T00:11:26Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -363,4 +363,40 @@ Acceptance evidence, test file `extensions/files/test/files.test.ts`:
 7. Review: see the Review section below.
 
 Checks: `pnpm test --run extensions/files/test/files.test.ts` -> 13 passed. `pnpm exec vp check --no-fmt extensions/files/server.ts extensions/files/refs.ts extensions/files/test/files.test.ts` -> pass. `pnpm exec vp fmt --check` on the same files -> pass. `node scripts/deps.ts` -> 54 extensions, 108 edges, no cycles. `pnpm test --run test/contract-text.test.ts test/refs.test.ts test/lint-api.test.ts` -> 16 passed. `pnpm test:mutation:ranges 4813857ef HEAD` -> `extensions/files/refs.ts:15-18,extensions/files/server.ts:7-7,extensions/files/server.ts:77-91,extensions/files/server.ts:100-113`. `pnpm test:mutation --mutate <those ranges> --testFiles extensions/files/test/files.test.ts` -> 25 mutants, 25 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored. The base failing run used a copy of tree 4813857ef with this branch's test file (`vitest run extensions/files/test/files.test.ts` -> 3 failed, 10 passed).
+
+Final evidence, #338852 (supersedes the Implementation note above)
+
+Tip: c0c844d01, base 4813857ef. Commits: a847935aa (resolution order and docs), 4705629f9 (try conversation folder and project root before reading the folders setting), c0c844d01 (deduplicate resolved candidates through candidatePaths and add its test).
+
+Files: extensions/files/server.ts, extensions/files/refs.ts, extensions/files/README.md, extensions/files/test/files.test.ts, extensions/files/test/candidates.test.ts, docs/settings.md. The new test file serves the task; no approval is needed. No file is outside the approved Files list.
+
+Acceptance evidence, test file `extensions/files/test/files.test.ts` unless named:
+
+1. Test "reads a relative path from a folder of the folders setting when the conversation folder lacks it": asserts `{ state: 'text', path: 'src/a.ts', text: 'listed\n', size: 7 }`. Base 4813857ef (copy of its tree with this branch's files.test.ts): FAIL (answered missing). Tip c0c844d01: PASS.
+2. Test "reads the first folder in order that holds the path: conversation folder, project root, then the listed folders": each level's text in order, then missing; first listed folder wins over the second. Base 4813857ef: FAIL (project root level answered missing). Tip c0c844d01: PASS.
+3. Test "answers missing with the path as given when no folder in the resolution order holds it": `{ state: 'missing', path: 'src/gone.ts' }`. Base 4813857ef: PASS. Tip c0c844d01: PASS.
+4. Test "passes a folder at the relative path to the next folder in the order": asserts `{ state: 'text', path: 'src/a.ts', text: 'listed\n', size: 7 }`. Base 4813857ef: FAIL (answered missing). Tip c0c844d01: PASS.
+5. Test "reads an absolute path and a ~/ path as written, never from a folder of the folders setting": listed folder one holds `src/a.ts` and `notes.md`; absolute path reads `own\n`, `~/notes.md` reads the home `home\n`, and `join(base, 'conv/src/a.ts')` and `~/src/a.ts` answer missing. Base 4813857ef: PASS. Tip c0c844d01: PASS. Test "reads an absolute path and a ~/ path without reading the folders setting" with a malformed folders setting: Base 4813857ef: PASS. Tip c0c844d01: PASS. Regression test "reads a file from the conversation folder or the project root when the folders setting is malformed": failed on a847935aa with `folders must map folders to their settings`, passed on 4705629f9 and c0c844d01. Unit test `extensions/files/test/candidates.test.ts` "resolves candidate paths in order, each once, and leaves out paths already tried": PASS on tip; the helper is new, so the base revision cannot run this test.
+6. Observed: `extensions/files/README.md` ("The read.") states the order (conversation's working directory, project root, then each folder of the project's `folders` setting in setting order, first file wins) and the reason (a message can name a path of a configured folder outside the workspace). `docs/settings.md` `folders` paragraph states the same order and reason. The `ReadAction` comment in `extensions/files/refs.ts` states the same order.
+7. Review: see below. The Review sections cover the submitted tip c0c844d01, and every P0 to P2 finding is fixed or recorded.
+
+Checks on tip c0c844d01: `pnpm test --run extensions/files/test/files.test.ts extensions/files/test/candidates.test.ts` -> 15 passed. `pnpm exec vp check --no-fmt extensions/files/server.ts extensions/files/refs.ts extensions/files/test/files.test.ts extensions/files/test/candidates.test.ts` -> pass. `pnpm exec vp fmt --check` on the same files -> pass. `node scripts/deps.ts` -> 54 extensions, 108 edges, no cycles. `pnpm test --run test/contract-text.test.ts test/refs.test.ts test/lint-api.test.ts` -> 16 passed. `pnpm test:mutation:ranges 4813857ef HEAD` -> `extensions/files/refs.ts:15-18,extensions/files/server.ts:7-7,extensions/files/server.ts:77-115,extensions/files/server.ts:124-136`. `pnpm test:mutation --mutate <those ranges> --testFiles extensions/files/test/files.test.ts,extensions/files/test/candidates.test.ts --force` -> 38 mutants, 38 killed, 0 survived, 0 no coverage, 0 timeout, 0 ignored. Base files.test.ts run (copy of tree 4813857ef with this branch's test file): 4 failed, 10 passed.
+
+Review, #339205, range 4813857ef..a847935aa: NEEDS CHANGES
+- [P2] A settings error blocks files in the conversation folder, extensions/files/server.ts:106-113: fixed in 4705629f9
+- [P2] The required code review is not yet recorded, task notes: fixed by this Review section
+Decisions: none
+
+Review follow-up, #339205, range a847935aa..4705629f9: NEEDS CHANGES
+- [P2] Listed candidates can still be tried more than once, extensions/files/server.ts:120-123: fixed in c0c844d01
+- [P2] The surviving mutant is not equivalent, extensions/files/server.ts:120-122: fixed in c0c844d01
+- [P2] A settings error blocks files in the conversation folder: fixed in 4705629f9 (verified unchanged)
+- [P2] The required code review is not yet recorded: fixed by this Review section
+Decisions: none
+
+Review follow-up, #339205, range 4705629f9..c0c844d01: NEEDS CHANGES
+- [P2] The review is not yet recorded in the ULT-184 task notes, task notes: fixed by this Review section
+- [P2] Listed candidates can still be tried more than once: fixed in c0c844d01 (confirmed)
+- [P2] The surviving mutant is not equivalent: fixed in c0c844d01 (confirmed)
+Decisions: none
 <!-- SECTION:NOTES:END -->
