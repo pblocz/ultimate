@@ -4,7 +4,7 @@ title: Make ddgs-search a provider of the web-search extension
 status: In progress
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T04:03:13Z'
+updated_date: '2026-12-20T04:04:45Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -308,3 +308,26 @@ Review, #342667, range 2f5e4ce2d9e3fd9a4c23b6c52887304cd0c37a9d..f140f3d5eb3ba78
 Decisions: none
 Earlier rounds: round 1 range 2f5e4ce2..4bf66a8d NEEDS CHANGES (findings fixed in 60d625ca/f140f3d5); follow-up range 4bf66a8d..60d625ca NEEDS CHANGES (finding 1 fixed in f140f3d5); final follow-up range 60d625ca..f140f3d5 APPROVED, whole range 2f5e4ce2..f140f3d5 covered.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-20T04:04:45Z
+
+---
+
+Landing audit #342998 checked f140f3d: passed.
+- Criterion 1: met. test/server.test.ts checks that host.need got WebSearchApi, that register was called with 'ddgs' and a provider with search and extract functions, and that the tool list is []. Commit f140f3d5 records 17 tests passed at the tip and a base run where this test failed at its assertion.
+- Criterion 2: met. server.ts calls the Python search with query, maxResults and backend 'auto' and maps title, href, body to title, url, snippet. Two tests assert the recorded call and the two mapped rows; commit f140f3d5 records them passing at the tip and failing at their assertions on the base commit.
+- Criterion 3: met. server.ts calls the Python extract with url and format 'text_markdown' and returns the content. Two tests assert the recorded call and the returned content; commit f140f3d5 records them passing at the tip and failing at their assertions on the base commit.
+- Criterion 4: met. With an injected failing probe, two tests assert that 'ddgs' is registered and that search and extract reject with NotAvailableError whose message matches /ddgs is not available.*ddgsSearch\.python/s. python.ts holds that message, and commit f140f3d5 records both tests passing and failing on base.
+- Criterion 5: met. server.ts calls the stored remover in host.onClose. The close test asserts the provider is gone and 'ddgs' is in the removed list; commit f140f3d5 records it passing at the tip and failing at its assertion on the base commit.
+- Criterion 6: met. The status test asserts the exported actions are check, help and status, and that status returns ready true, python '/fake/python', source 'setting' and version '9.16.1'. Commit f140f3d5 records it passing at the tip and failing at its assertion on base.
+- Criterion 7: met. The diff from main to the tip leaves test/ddgs-search.test.ts unchanged. Commit messages record its 7 tests passing on the base copy and in the 17-test run at the tip.
+- Criterion 8: met. data/agents/server/ultimate/settings.json sets webSearch.providers to [searxng, ddgs, readability] and keeps ddgsSearch.python as /home/node/.local/venvs/ddgs/bin/python.
+- Criterion 9: met. The ddgs-search README describes provider ddgs with search and extract and names webSearch.providers. The ddgs-web-search skill names web_search and web_extract only. drive-browser SKILL.md names web_extract only. data/agents/server/ultimate/agents/ultimate.md is deleted.
+- Criterion 10: met. The Review section of the notes, conversation #342667, covers range 2f5e4ce2..f140f3d5, which ends at the submitted tip. Each P2 finding has 'fixed in 60d625ca and f140f3d5', and both commits are in main..f140f3d5.
+
+---
+<!-- COMMENTS:END -->
