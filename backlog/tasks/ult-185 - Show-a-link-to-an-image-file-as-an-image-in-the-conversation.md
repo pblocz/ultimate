@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:32:27Z'
+updated_date: '2026-12-20T02:41:05Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -348,4 +348,14 @@ No drift from the approved scope or Files list: only files under `extensions/fil
 - Failing run before implementation: 7 failed as named in commit c09a250a5.
 - Mutation round 1 (base c012bde9c..c09a250a5): 22 survived, 1 timeout, 0 errors; fixed in 87c3b2c58 (length-guard mutants equivalent removed, read loop replaced by one read, image dialog width test added).
 - Mutation round 2 (base c012bde9c..87c3b2c58, ranges `limits.ts:3-5, preview.tsx:2-2,11-11,25-26,28-39,42-43,48-49,57-57,91-101,125-132,153-176,193-195,204-208,217-223, refs.ts:6-9,15-16, server.ts:8-8,41-65,94-102`, test files the four fast test files): 100% mutation score, 96 killed, 0 survived, 0 no coverage, 0 timeout, done in 10s. Ignored static mutant `limits.ts:5` (`32 * 1024 / 1024`) is covered by `expect(MAX_IMAGE_BYTES).toBe(32 * 1024 * 1024)` in "answers an image of exactly 32 MiB, and an image one byte more with no data". Report at `reports/mutation.json`.
+
+### Review round 1, #341350, range c012bde9c4f5f3a34d22f32e62e74de046dda8fa..53983d273f396a17887f83565b97eebdeaf6e7b7: NEEDS CHANGES
+
+- [P2] Short file read returns a truncated image as complete, `extensions/files/server.ts:100-102`: fixed in `fcb04d9c4` by a `readBytes` loop that reads in as many calls as the file gives and stops at the end of the file; new fast tests in `extensions/files/test/files.test.ts` "reads an image in short reads until its size is reached" and "stops an image read at the end of the file before its size" use a chunked handle. Both failed on 53983d273 and pass on fcb04d9c4.
+- [P2] Image blobs remain allocated after the new tab opens, `extensions/files/preview.tsx:28-31`: fixed in `fcb04d9c4` by revoking the object URL after the new tab has had a second to start loading; `extensions/files/test/web/preview-control.test.ts` now covers `URL.revokeObjectURL` with fake timers (not called right after the click, called with the blob URL after 1000 ms). The test failed on 53983d273 and passes on fcb04d9c4. Rechecked in the preview on fcb04d9c4: pressing the dialog's control opened a new tab at `blob:http://127.0.0.1:4791/...` with `contentType` `image/png` and 800x480 after 2.5 s; the main page console had 0 errors and 0 warnings; Escape closed the dialog and returned focus to the card path control.
+- [P2] Mutation evidence omits static mutants and a WebP signature check, `extensions/files/server.ts:46`: fixed in `fcb04d9c4` by adding `src/webp-only.bin` (WEBP at offset 8 with no RIFF) to "answers bytes that are neither text nor an image with their size and no image data"; commit `fcb04d9c4` names the tests covering all ignored static mutants (`limits.ts:5` and `server.ts:42-47`).
+
+Failing run for these fixes: `pnpm test --run extensions/files/test/files.test.ts extensions/files/test/web/path.test.ts extensions/files/test/web/preview-control.test.ts extensions/files/test/candidates.test.ts` with the new tests against `server.ts` and `preview.tsx` of 53983d273: 3 failed (the two short-read tests and the new-tab blob revocation). Passing run: same command at fcb04d9c4: 42 passed; `pnpm exec vp lint extensions/files` and `pnpm exec vp check --no-fmt extensions/files`: 0 errors. Mutation round 3 on base..fcb04d9c4: 105 killed, 1 timeout, 0 survived, 0 no coverage, 100% score; the timeout is `server.ts:91` BlockStatement `{}` on the `readBytes` `do` body, which leaves offset at 0 and a tight infinite loop, so the mutant caused the timeout. Ignored static mutants are covered as named in commit `fcb04d9c4`.
+
+Review follow-up pending.
 <!-- SECTION:NOTES:END -->
