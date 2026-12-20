@@ -4,7 +4,7 @@ title: Make ddgs-search a provider of the web-search extension
 status: In progress
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T12:14:15Z'
+updated_date: '2026-12-20T12:14:37Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -335,6 +335,25 @@ Landing audit #342998 checked f140f3d: passed.
 - Criterion 8: met. data/agents/server/ultimate/settings.json sets webSearch.providers to [searxng, ddgs, readability] and keeps ddgsSearch.python as /home/node/.local/venvs/ddgs/bin/python.
 - Criterion 9: met. The ddgs-search README describes provider ddgs with search and extract and names webSearch.providers. The ddgs-web-search skill names web_search and web_extract only. drive-browser SKILL.md names web_extract only. data/agents/server/ultimate/agents/ultimate.md is deleted.
 - Criterion 10: met. The Review section of the notes, conversation #342667, covers range 2f5e4ce2..f140f3d5, which ends at the submitted tip. Each P2 finding has 'fixed in 60d625ca and f140f3d5', and both commits are in main..f140f3d5.
+
+---
+
+author: landing-audit
+created: 2026-12-20T12:14:37Z
+
+---
+
+Landing audit #342998 checked 51c14cf: passed.
+- Criterion 1: met. Audit #342998 checked commit f140f3d. The merge commit 51c14cf4 changes only settings.json, so the test, server.ts and commit messages this criterion rests on are unchanged.
+- Criterion 2: met. Audit #342998 checked commit f140f3d. The merge commit 51c14cf4 changes only settings.json, so server.ts and the search tests are unchanged.
+- Criterion 3: met. Audit #342998 checked commit f140f3d. The merge commit 51c14cf4 changes only settings.json, so server.ts and the extract tests are unchanged.
+- Criterion 4: met. Audit #342998 checked commit f140f3d. The merge commit 51c14cf4 changes only settings.json, so python.ts and the failing-probe tests are unchanged.
+- Criterion 5: met. Audit #342998 checked commit f140f3d. The merge commit 51c14cf4 changes only settings.json, so server.ts and the close test are unchanged.
+- Criterion 6: met. Audit #342998 checked commit f140f3d. The merge commit 51c14cf4 changes only settings.json, so server.ts and the status action test are unchanged.
+- Criterion 7: met. Audit #342998 checked commit f140f3d. The diff from main to the tip still leaves test/ddgs-search.test.ts unchanged, and the merge commit touches only settings.json.
+- Criterion 8: met. Read again at the tip 51c14cf4, where the merge changed the file: data/agents/server/ultimate/settings.json sets webSearch.providers to [searxng, ddgs, readability] and keeps ddgsSearch.python as /home/node/.local/venvs/ddgs/bin/python, beside main's pi-genie-bridge and remoteProjects.assist entries.
+- Criterion 9: met. Audit #342998 checked commit f140f3d. The merge commit 51c14cf4 changes only settings.json, so the README, the skills and the deleted ultimate.md overlay are unchanged.
+- Criterion 10: met. The Review follow-up in #342667 covers range f140f3d5..51c14cf4, which ends at the submitted tip, with no new findings. The original review covers 2f5e4ce2..f140f3d5, and the P2 fixes 60d625ca and f140f3d5 are in main..51c14cf4 and were verified in audit #342998.
 
 ---
 <!-- COMMENTS:END -->
