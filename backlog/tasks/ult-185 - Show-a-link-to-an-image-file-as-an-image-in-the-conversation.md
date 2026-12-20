@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:41:05Z'
+updated_date: '2026-12-20T02:44:37Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -356,6 +356,16 @@ No drift from the approved scope or Files list: only files under `extensions/fil
 - [P2] Mutation evidence omits static mutants and a WebP signature check, `extensions/files/server.ts:46`: fixed in `fcb04d9c4` by adding `src/webp-only.bin` (WEBP at offset 8 with no RIFF) to "answers bytes that are neither text nor an image with their size and no image data"; commit `fcb04d9c4` names the tests covering all ignored static mutants (`limits.ts:5` and `server.ts:42-47`).
 
 Failing run for these fixes: `pnpm test --run extensions/files/test/files.test.ts extensions/files/test/web/path.test.ts extensions/files/test/web/preview-control.test.ts extensions/files/test/candidates.test.ts` with the new tests against `server.ts` and `preview.tsx` of 53983d273: 3 failed (the two short-read tests and the new-tab blob revocation). Passing run: same command at fcb04d9c4: 42 passed; `pnpm exec vp lint extensions/files` and `pnpm exec vp check --no-fmt extensions/files`: 0 errors. Mutation round 3 on base..fcb04d9c4: 105 killed, 1 timeout, 0 survived, 0 no coverage, 100% score; the timeout is `server.ts:91` BlockStatement `{}` on the `readBytes` `do` body, which leaves offset at 0 and a tight infinite loop, so the mutant caused the timeout. Ignored static mutants are covered as named in commit `fcb04d9c4`.
+
+Review follow-up pending.
+
+### Review follow-up round 1, #341350, range 53983d273f396a17887f83565b97eebdeaf6e7b7..fcb04d9c4f9915b9340c4ff6f8b01159572d92d4: NEEDS CHANGES
+
+- [P2] An early end of file still returned an incomplete image as complete, `extensions/files/server.ts:114-115`: fixed in `a75720a22`: image data whose read ends before the size from `stat` now rejects with `The image ended before its size`; `extensions/files/test/files.test.ts` "refuses an image read that ends before its size" uses `rejects.toThrow('The image ended before its size')`. Failed on fcb04d9c4 and passes on a75720a22.
+- [P2] The new tab could lose the image before it read the blob because the URL was revoked after one second, `extensions/files/preview.tsx:33`: fixed in `a75720a22`: `openImageInNewTab` keeps the window handle, clears `opener`, revokes the blob URL on the new tab's `load` event, and revokes at once when `window.open` returns `null` (blocked). `extensions/files/test/web/preview-control.test.ts` checks `tab.opener` is null, the `load` listener has `{ once: true }`, the URL is valid until load, then revoked; and a blocked tab revokes at once. Failed on fcb04d9c4 and passes on a75720a22. Rechecked in the preview on a75720a22 with the scratch server (conversation #35): the read card path opens the dialog with the image and `Open the image in a new tab` and `Close the preview` controls; pressing `Open the image in a new tab` opens a tab at `blob:http://127.0.0.1:4791/...` with `contentType` `image/png` and 800x480 after 2 s; Escape closes the dialog and document.activeElement is the card path control with title `Preview screenshots/scrollback.png`; the page console has 0 errors and 0 warnings.
+- Earlier findings: short reads handled by `readBytes`; static mutants and WebP-without-RIFF test fixed in `fcb04d9c4`.
+
+Failing run: `pnpm test --run extensions/files/test/files.test.ts extensions/files/test/web/path.test.ts extensions/files/test/web/preview-control.test.ts extensions/files/test/candidates.test.ts` with the new tests against `server.ts` and `preview.tsx` of fcb04d9c4: 2 failed ("refuses an image read that ends before its size"; "opens a blob of the image in a new tab from the header control"). Passing run: same command at a75720a22: 42 passed; `pnpm exec vp lint extensions/files` and `pnpm exec vp check --no-fmt extensions/files`: 0 errors. Mutation round 4 on base..a75720a22: 116 killed, 1 timeout, 0 survived, 0 no coverage, 100% score; the timeout is `server.ts:91` BlockStatement `{}` on the `readBytes` `do` body, leaving offset 0 in a tight infinite loop, caused by the mutant. Ignored static mutants `limits.ts:5` and `server.ts:42-47` are covered as named in commits `fcb04d9c4` and `a75720a22`.
 
 Review follow-up pending.
 <!-- SECTION:NOTES:END -->
