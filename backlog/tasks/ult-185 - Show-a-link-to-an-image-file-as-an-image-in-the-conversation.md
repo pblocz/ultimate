@@ -1,10 +1,10 @@
 ---
 id: ULT-185
 title: Show a link to an image file as an image in the conversation
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:09:14Z'
+updated_date: '2026-12-20T02:09:39Z'
 labels: []
 milestone: m-6
 dependencies: []
