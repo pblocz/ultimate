@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: In progress
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T15:36:57Z'
+updated_date: '2026-12-20T15:37:14Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -427,6 +427,27 @@ Landing audit #345085 checked 16640a9: passed.
 - Criterion 10: met. The existing search order, fallback, skipped-provider, unregistered-ID, empty-result and extract no-provider tests remain with only the new output-shape expectations, and a new extract fallback test exists. The tip run reported 77 passed.
 - Criterion 11: met. The diff of extensions/web-search/README.md and docs/settings.md shows the optional provider on both tools, named-only execution when the list omits it, both output formats, the list action, both errors and the settings override. The old claims 'Neither tool takes a provider argument' and 'Both keys are read on each tool call' are removed.
 - Criterion 12: met. Review #344883 covers 58186bdbd..b0dffa4e9 and its follow-up covers 1458718e4..16640a9bd, ending at the tip. Every P2 finding has a result with a commit in the target-to-tip range.
+
+---
+
+author: landing-audit
+created: 2026-12-20T15:37:14Z
+
+---
+
+Landing audit #345085 checked 0a90c69: passed.
+- Criterion 1: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 changed only formatting in registry.ts and tools.test.ts, so the schema and description assertions and the passing run it rested on did not change.
+- Criterion 2: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 only reformats the test file's line breaks, so the named-provider search test and its result did not change.
+- Criterion 3: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 changes no assertion in the named-provider extract test, so its verdict still holds.
+- Criterion 4: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 reformats failureOf's callers only, with no change to the rejection assertions, so the criterion still holds.
+- Criterion 5: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 changes only line breaks in the unregistered-provider tests, so the error content and no-provider checks did not change.
+- Criterion 6: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 changes only line breaks in the search-only and extract-only tests, so their rejections and assertions did not change.
+- Criterion 7: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 touches neither server.ts nor the output-shape test assertions, so the verdict still holds.
+- Criterion 8: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 touches neither server.ts nor the extract output assertions, so the verdict still holds.
+- Criterion 9: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 touches neither server.ts, refs.ts nor registry.test.ts, so the actions export and live-registry test results did not change.
+- Criterion 10: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 re-wraps lines in several existing tests without changing expectations, and the tip note still records 77 passed.
+- Criterion 11: met. Audit #345085 checked commit 16640a9. Commit 0a90c69 touches neither extensions/web-search/README.md nor docs/settings.md, so the documented items and removed claims did not change.
+- Criterion 12: met. Review follow-up #344883 covers 16640a9..0a90c69 and approves it with no findings. The whole range 58186bdbd..0a90c69 ends at the tip, and every earlier P2 finding has a result with a commit in the target-to-tip range.
 
 ---
 <!-- COMMENTS:END -->
