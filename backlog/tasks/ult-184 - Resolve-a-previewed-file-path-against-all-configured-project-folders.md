@@ -4,7 +4,7 @@ title: Resolve a previewed file path against all configured project folders
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:38:10Z'
-updated_date: '2026-12-20T00:11:26Z'
+updated_date: '2026-12-20T00:12:46Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -400,3 +400,23 @@ Review follow-up, #339205, range 4705629f9..c0c844d01: NEEDS CHANGES
 - [P2] The surviving mutant is not equivalent: fixed in c0c844d01 (confirmed)
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-20T00:12:46Z
+
+---
+
+Landing audit #339589 checked c0c844d: passed.
+- Criterion 1: met. The test 'reads a relative path from a folder of the folders setting when the conversation folder lacks it' asserts state 'text', path 'src/a.ts' and text 'listed\n'. The commit a847935aa message and the final evidence note record that it failed on base 4813857ef and passed on tip c0c844d01 (15 passed).
+- Criterion 2: met. The test 'reads the first folder in order that holds the path' removes each of conv, project, one and two in turn and asserts each level's text, then missing, so the first listed folder wins over the second. The commit a847935aa message records that it failed on base 4813857ef and passed on tip c0c844d01.
+- Criterion 3: met. The test 'answers missing with the path as given when no folder in the resolution order holds it' asserts { state: 'missing', path: 'src/gone.ts' }. The final evidence note records a pass on base 4813857ef and on tip c0c844d01.
+- Criterion 4: met. The test 'passes a folder at the relative path to the next folder in the order' puts a folder at conv/src/a.ts and a file at one/src/a.ts, and asserts state 'text' with text 'listed\n'. The a847935aa message records a fail on base 4813857ef and a pass on tip c0c844d01.
+- Criterion 5: met. The test 'reads an absolute path and a ~/ path as written, never from a folder of the folders setting' holds src/a.ts and notes.md in listed folder one, reads its own files, and asserts missing for an absolute path and a ~/ path that exist only under the listed folder. The final evidence note records a pass on base 4813857ef and on tip c0c844d01.
+- Criterion 6: met. The diff of extensions/files/README.md and docs/settings.md states the order (the conversation's folder, the project root, then the folders of the `folders` setting in setting order, first file wins) and the reason (a message can name a path of a configured folder outside the workspace). The comment on ReadAction in extensions/files/refs.ts states the same order.
+- Criterion 7: met. The three Review sections of #339205 cover 4813857ef..a847935aa, a847935aa..4705629f9 and 4705629f9..c0c844d01, so together they end at the submitted tip c0c844d01. Each P0 to P2 finding has a result: the settings error and the duplicate candidates are fixed in 4705629f9 and c0c844d01, the mutant finding is fixed in c0c844d01, and the finding that the review was not yet recorded is resolved by the Review section itself.
+
+---
+<!-- COMMENTS:END -->
