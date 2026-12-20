@@ -85,6 +85,22 @@ async function readFile(filePath: string, path: string): Promise<FileRead | unde
   return read.state === 'missing' ? undefined : read
 }
 
+/**
+ * The paths of relative `path` resolved against `folders` in order, each once: a path that is already in `tried` or
+ * repeats an earlier path is left out.
+ */
+export function candidatePaths(path: string, folders: Iterable<string>, tried?: Iterable<string>) {
+  const seen = new Set(tried)
+  const paths: string[] = []
+  for (const folder of folders) {
+    const candidate = resolve(folder, path)
+    if (seen.has(candidate)) continue
+    seen.add(candidate)
+    paths.push(candidate)
+  }
+  return paths
+}
+
 /** The answer from the first of `candidates` that opens a regular file to preview, or undefined when none does. */
 async function readFirst(
   candidates: Iterable<string>,
@@ -113,13 +129,10 @@ export const actions = {
     if (path === '~' || path.startsWith('~/') || isAbsolute(path)) {
       return (await readFile(absolutePath(path, cwd, host.userHome), path)) ?? missing
     }
-    const tried = new Set([cwd, host.projectRoot].map((folder) => resolve(folder, path)))
-    const first = await readFirst(tried, path)
-    if (first) return first
+    const first = candidatePaths(path, [cwd, host.projectRoot])
+    const read = await readFirst(first, path)
+    if (read) return read
     const listed = await readFolders(await host.projectSettings(), host.projectRoot)
-    const rest = [...listed.keys()]
-      .map((folder) => resolve(folder, path))
-      .filter((candidate) => !tried.has(candidate))
-    return (await readFirst(rest, path)) ?? missing
+    return (await readFirst(candidatePaths(path, listed.keys(), first), path)) ?? missing
   }),
 }
