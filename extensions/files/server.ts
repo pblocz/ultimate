@@ -75,18 +75,26 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
 }
 
 /**
- * The answer for the first of `candidates` that opens a regular file to preview, or `missing` with `path` as the reader
- * gave it. A candidate that opens no regular file, such as a folder, gives the next candidate its turn.
+ * The answer from the file at `filePath`, with `path` as the reader gave it, or undefined when no regular file opens
+ * there. `answer` answers missing only when the path is not a regular file, such as a folder.
  */
-async function readFirst(candidates: Iterable<string>, path: string): Promise<FileRead> {
+async function readFile(filePath: string, path: string): Promise<FileRead | undefined> {
+  const file = await openFile(filePath)
+  if (!file) return undefined
+  const read = await answer({ handle: file }, path)
+  return read.state === 'missing' ? undefined : read
+}
+
+/** The answer from the first of `candidates` that opens a regular file to preview, or undefined when none does. */
+async function readFirst(
+  candidates: Iterable<string>,
+  path: string,
+): Promise<FileRead | undefined> {
   for (const candidate of candidates) {
-    const file = await openFile(candidate)
-    if (!file) continue
-    // `answer` answers missing only when the path is not a regular file.
-    const read = await answer({ handle: file }, path)
-    if (read.state !== 'missing') return read
+    const read = await readFile(candidate, path)
+    if (read) return read
   }
-  return { state: 'missing', path }
+  return undefined
 }
 
 export const actions = {
@@ -97,19 +105,21 @@ export const actions = {
     const cwd =
       host.conversations().find((conversation) => conversation.id === conversationId)?.cwd ??
       host.projectRoot
+    const missing = { state: 'missing', path } satisfies FileRead
     // An absolute path and one that starts with `~/` are read as written, without reading the `folders` setting. Any
     // other path resolves against the first folder that holds a file: the conversation's folder, the project root,
-    // then each folder of the project's `folders` setting in setting order, with a folder tried once.
-    const candidates =
-      path === '~' || path.startsWith('~/') || isAbsolute(path)
-        ? [absolutePath(path, cwd, host.userHome)]
-        : new Set(
-            [
-              cwd,
-              host.projectRoot,
-              ...(await readFolders(await host.projectSettings(), host.projectRoot)).keys(),
-            ].map((folder) => absolutePath(path, folder, host.userHome)),
-          )
-    return await readFirst(candidates, path)
+    // then each folder of the project's `folders` setting in setting order, with a folder tried once. The first two
+    // folders are tried before the setting is read, so a setting error cannot block a file they hold.
+    if (path === '~' || path.startsWith('~/') || isAbsolute(path)) {
+      return (await readFile(absolutePath(path, cwd, host.userHome), path)) ?? missing
+    }
+    const tried = new Set([cwd, host.projectRoot].map((folder) => resolve(folder, path)))
+    const first = await readFirst(tried, path)
+    if (first) return first
+    const listed = await readFolders(await host.projectSettings(), host.projectRoot)
+    const rest = [...listed.keys()]
+      .map((folder) => resolve(folder, path))
+      .filter((candidate) => !tried.has(candidate))
+    return (await readFirst(rest, path)) ?? missing
   }),
 }

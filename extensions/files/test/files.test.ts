@@ -216,7 +216,34 @@ it('reads an absolute path and a ~/ path without reading the folders setting', a
     text: 'home\n',
     size: 5,
   })
+  expect(await actions.read({ path: join(base, 'home/none.md') }, broken)).toEqual({
+    state: 'missing',
+    path: join(base, 'home/none.md'),
+  })
   expect(await actions.read({ path: '~' }, broken)).toEqual({ state: 'missing', path: '~' })
+})
+
+it('reads a file from the conversation folder or the project root when the folders setting is malformed', async () => {
+  const { ctx, put } = await listed()
+  await put('conv', 'src/a.ts', 'conv\n')
+  await put('project', 'src/b.ts', 'project\n')
+  const broken = {
+    ...ctx,
+    host: { ...ctx.host, projectSettings: async () => ({ folders: 'not a map' }) },
+  } as unknown as ActionContext
+
+  expect(await actions.read({ path: 'src/a.ts' }, broken)).toEqual({
+    state: 'text',
+    path: 'src/a.ts',
+    text: 'conv\n',
+    size: 5,
+  })
+  expect(await actions.read({ path: 'src/b.ts' }, broken)).toEqual({
+    state: 'text',
+    path: 'src/b.ts',
+    text: 'project\n',
+    size: 8,
+  })
 })
 
 it('says why it has no text: the file is gone, or its bytes are not text', async () => {
