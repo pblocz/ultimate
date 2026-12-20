@@ -144,7 +144,7 @@ it('uses a changed provider list on the next tool call', async () => {
   f.register('second', {
     search: async () => [{ title: 'second', url: 'https://second.example/', snippet: 'second' }],
   })
-  expect((await f.search({ query: 'x' })).map((item) => item.title)).toEqual(['first'])
+  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual(['first'])
   f.setProject({ webSearch: { providers: ['second'] } })
-  expect((await f.search({ query: 'x' })).map((item) => item.title)).toEqual(['second'])
+  expect((await f.search({ query: 'x' })).results.map((item) => item.title)).toEqual(['second'])
 })

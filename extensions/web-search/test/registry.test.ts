@@ -67,6 +67,14 @@ it('registers a provider from another extension, survives a web-search reload an
   try {
     const { WebSearchApi } = await import('../api.ts')
     expect(WebSearchApi.name).toBe('web-search')
+    const extension = server.host.registry.snapshot().extension('web-search')!
+    const searchTool = extension.tools!.find((candidate) => candidate.name === 'web_search')!
+    const providerDescription = (
+      searchTool.parameters as { properties: Record<string, { description: string }> }
+    ).properties.provider.description
+    expect(providerDescription).toContain("ultimate.action('web-search', 'list')")
+    const { actions } = await import('../server.ts')
+    expect(actions.list.ref).toEqual({ extension: 'web-search', name: 'list' })
     const callSearch = async (query: string) => {
       const tool = server.host.registry
         .snapshot()
@@ -77,8 +85,16 @@ it('registers a provider from another extension, survives a web-search reload an
         (result.output ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])).join(''),
       ) as unknown
     }
-    expect(await callSearch('first')).toEqual([
-      { title: 'Fake first', url: 'https://fake.example/', snippet: 'max 5' },
+    expect(await callSearch('first')).toEqual({
+      provider: 'fake',
+      results: [{ title: 'Fake first', url: 'https://fake.example/', snippet: 'max 5' }],
+    })
+    expect(
+      await server.extensions.invoke('web-search', 'list', null, new AbortController().signal),
+    ).toEqual([
+      { id: 'fake', operations: ['search'] },
+      { id: 'readability', operations: ['extract'] },
+      { id: 'searxng', operations: ['search'] },
     ])
     await expect(
       server.extensions.invoke('fake-provider', 'duplicate', {}, new AbortController().signal),
@@ -90,9 +106,10 @@ it('registers a provider from another extension, survives a web-search reload an
     server.vite!.watcher.emit('change', join(ultimateRoot, 'extensions/web-search/server.ts'))
     await until(() => loadedAt() !== before)
 
-    expect(await callSearch('after reload')).toEqual([
-      { title: 'Fake after reload', url: 'https://fake.example/', snippet: 'max 5' },
-    ])
+    expect(await callSearch('after reload')).toEqual({
+      provider: 'fake',
+      results: [{ title: 'Fake after reload', url: 'https://fake.example/', snippet: 'max 5' }],
+    })
     await server.extensions.invoke('fake-provider', 'remove', {}, new AbortController().signal)
     await expect(callSearch('gone')).rejects.toThrow(/fake: not registered/i)
   } finally {

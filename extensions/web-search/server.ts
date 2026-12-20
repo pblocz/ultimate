@@ -1,10 +1,13 @@
 /** Web search: the `web_search` and `web_extract` tools, the provider registry and the built-in providers. */
 import { int, obj, opt, str } from '@earendil-works/pi-schema'
 import { defineExtension, defineTool } from '@earendil-works/pi-durable'
+import { implementAction } from '@ultimate/lib/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { WebSearchApi } from './api.ts'
+import { ListProvidersAction } from './refs.ts'
 import {
   extractWithProviders,
+  providerSummaries,
   providersOf,
   providerService,
   searchWithProviders,
@@ -21,6 +24,15 @@ export type WebSearchOptions = {
   fetch?: typeof fetch
   /** The deadline in milliseconds of built-in provider network calls; default 30 s. */
   timeoutMs?: number
+}
+
+const providerDescription =
+  "Provider ID. Omit it to keep the configured order from webSearch.providers; a supplied ID selects only that provider. List registered IDs with ultimate.action('web-search', 'list') in codemode."
+
+export const actions = {
+  list: implementAction(ListProvidersAction, (_args, { host }) =>
+    providerSummaries(providersOf(host)),
+  ),
 }
 
 export default function webSearch(host: ExtensionHost, options: WebSearchOptions = {}) {
@@ -44,30 +56,45 @@ export default function webSearch(host: ExtensionHost, options: WebSearchOptions
     tools: [
       defineTool({
         name: 'web_search',
-        description: 'Search the web and return a JSON array of { title, url, snippet } results.',
+        description:
+          'Search the web and return a JSON object { provider, results }: the answering provider ID and a results array of { title, url, snippet }.',
         parameters: obj({
           query: str({ description: 'The search query.' }),
           maxResults: opt(
             int({ minimum: 1, description: 'Maximum number of results to return (default 5).' }),
           ),
+          provider: opt(str({ description: providerDescription })),
         }),
-        async execute({ query, maxResults }) {
-          const results = await searchWithProviders(host, providers, {
-            query,
-            maxResults: maxResults ?? 5,
-          })
-          return { output: [{ type: 'text', text: JSON.stringify(results) }] }
+        async execute({ query, maxResults, provider }) {
+          const answer = await searchWithProviders(
+            host,
+            providers,
+            { query, maxResults: maxResults ?? 5 },
+            provider,
+          )
+          return {
+            output: [
+              {
+                type: 'text',
+                text: JSON.stringify({ provider: answer.provider, results: answer.results }),
+              },
+            ],
+          }
         },
       }),
       defineTool({
         name: 'web_extract',
-        description: 'Fetch a web page and return its main article as Markdown.',
+        description:
+          'Fetch a web page and return a Provider: <id> line, a blank line, then its main article as Markdown.',
         parameters: obj({
           url: str({ description: 'The http or https URL to extract.' }),
+          provider: opt(str({ description: providerDescription })),
         }),
-        async execute({ url }) {
-          const markdown = await extractWithProviders(host, providers, { url })
-          return { output: [{ type: 'text', text: markdown }] }
+        async execute({ url, provider }) {
+          const answer = await extractWithProviders(host, providers, { url }, provider)
+          return {
+            output: [{ type: 'text', text: `Provider: ${answer.provider}\n\n${answer.markdown}` }],
+          }
         },
       }),
     ],
