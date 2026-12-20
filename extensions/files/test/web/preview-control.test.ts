@@ -284,25 +284,38 @@ it('opens a blob of the image in a new tab from the header control', async () =>
 
   const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:the-image')
   const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  const openTab = vi.fn<() => void>()
+  let onLoad: (() => void) | undefined
+  const addEventListener = vi.fn<
+    (event: string, listener: () => void, options?: { once: boolean }) => void
+  >((event, listener) => {
+    if (event === 'load') onLoad = listener
+  })
+  const tab = { opener: {} as unknown, addEventListener }
+  const openTab = vi.fn<() => typeof tab>(() => tab)
   vi.stubGlobal('window', { open: openTab })
   try {
-    vi.useFakeTimers()
     ;(open!.props.onClick as () => void)()
-    expect(openTab).toHaveBeenCalledWith('blob:the-image', '_blank', 'noopener')
-    // The new tab keeps the blob URL until it has started loading, then the page releases its own reference.
+    expect(openTab).toHaveBeenCalledWith('blob:the-image', '_blank')
+    expect(tab.opener).toBeNull()
+    expect(addEventListener).toHaveBeenCalledWith('load', expect.any(Function), { once: true })
+    // The new tab keeps the blob URL until it has loaded the image.
     expect(revoke).not.toHaveBeenCalled()
-    vi.advanceTimersByTime(1000)
+    onLoad?.()
     expect(revoke).toHaveBeenCalledWith('blob:the-image')
-    vi.useRealTimers()
     expect(create).toHaveBeenCalledTimes(1)
     const blob: unknown = create.mock.calls[0][0]
     expect(blob).toBeInstanceOf(Blob)
     if (!(blob instanceof Blob)) throw new Error('Expected a Blob')
     expect(blob.type).toBe('image/png')
     expect(Buffer.from(await blob.arrayBuffer())).toEqual(bytes)
+
+    // A blocked tab has no reader, so its URL is revoked at once.
+    revoke.mockClear()
+    create.mockReturnValue('blob:blocked')
+    vi.stubGlobal('window', { open: vi.fn<() => null>(() => null) })
+    ;(open!.props.onClick as () => void)()
+    expect(revoke).toHaveBeenCalledWith('blob:blocked')
   } finally {
-    vi.useRealTimers()
     vi.unstubAllGlobals()
     create.mockRestore()
     revoke.mockRestore()

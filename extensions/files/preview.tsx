@@ -23,14 +23,19 @@ const CONTROL =
 
 /**
  * Show `image` in a new tab, alone at its own size. Chrome refuses a top-level `data:` URL, so the image travels as a
- * blob of its own type; the browser's image view then gives zoom and save.
+ * blob of its own type; the browser's image view then gives zoom and save. The URL stays valid until the new tab has
+ * loaded the image; a blocked tab has no reader, so its URL is revoked at once.
  */
 function openImageInNewTab(image: { data: string; mimeType: string }): void {
   const bytes = Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0))
   const url = URL.createObjectURL(new Blob([bytes], { type: image.mimeType }))
-  window.open(url, '_blank', 'noopener')
-  // The new tab reads the blob before this page's URL is revoked; give it a second, then release the page's copy.
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
+  const tab = window.open(url, '_blank')
+  if (!tab) {
+    URL.revokeObjectURL(url)
+    return
+  }
+  tab.opener = null
+  tab.addEventListener('load', () => URL.revokeObjectURL(url), { once: true })
 }
 
 /**

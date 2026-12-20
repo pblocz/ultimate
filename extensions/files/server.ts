@@ -113,7 +113,8 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
     if (size > MAX_IMAGE_BYTES) return { state: 'image-large', path, size }
     const data = Buffer.alloc(size)
     const dataBytes = await readBytes(file.handle, data, size)
-    return { state: 'image', path, data: data.subarray(0, dataBytes).toString('base64'), mimeType, size }
+    if (dataBytes !== size) throw new Error('The image ended before its size')
+    return { state: 'image', path, data: data.toString('base64'), mimeType, size }
   } finally {
     await file.handle.close()
   }

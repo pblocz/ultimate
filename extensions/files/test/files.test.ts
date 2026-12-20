@@ -559,18 +559,12 @@ it('reads an image in short reads until its size is reached', async () => {
   })
 })
 
-it('stops an image read at the end of the file before its size', async () => {
+it('refuses an image read that ends before its size', async () => {
   const png = pictures[0][2]
   const available = png.subarray(0, png.byteLength - 1)
-  expect(
-    await answer(chunked(png, { chunk: 3, size: png.byteLength, available: available.byteLength }), 'shot.png'),
-  ).toEqual({
-    state: 'image',
-    path: 'shot.png',
-    data: available.toString('base64'),
-    mimeType: 'image/png',
-    size: png.byteLength,
-  })
+  await expect(
+    answer(chunked(png, { chunk: 3, size: png.byteLength, available: available.byteLength }), 'shot.png'),
+  ).rejects.toThrow('The image ended before its size')
 })
 
 it('refuses an argument that does not name a path', async () => {
