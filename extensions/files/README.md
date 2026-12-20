@@ -11,12 +11,15 @@ File previews: a path in a message, or the path of a read, write or edit tool ca
   extension fills it with `PathControl`: the path as a control of its own on the card's header. Without a provider a
   card keeps the header it has.
 - **The read.** The user-only action `read { path }` (`refs.ts`) answers `{ state: 'text' | 'cut', path, text, size }`,
-  `{ state: 'missing', path }` or `{ state: 'binary', path, size }`. A relative path resolves against the shown
-  conversation's working directory, or the project's when the call names a conversation the harness does not list; an
-  absolute path and one that starts with `~/` are read as written. It is user-only because a person clicks a path and
-  the card shows what its own call read; no agent tool reaches it. It reads any path the agent can read, because the
-  reader may click a path outside the conversation's folder. A path with no readable file, a folder, a named pipe, and
-  a file that went away before it opened all answer `missing`; the open does not wait, so a pipe with no writer answers
+  `{ state: 'missing', path }` or `{ state: 'binary', path, size }`. An absolute path and one that starts with `~/`
+  are read as written. Any other path resolves against the first folder in order that holds a file: the shown
+  conversation's working directory (the project root when the call names a conversation the harness does not list),
+  the project root, then each folder of the project's `folders` setting in setting order. The preview needs that order
+  because a message can name a path of a configured folder outside the workspace. A path that is not a regular file,
+  such as a folder or a named pipe, passes the read to the next folder. It is user-only because a person clicks a path
+  and the card shows what its own call read; no agent tool reaches it. It reads any path the agent can read, because
+  the reader may click a path outside the conversation's folder. A path that no folder holds as a regular file, such as
+  a file that went away before it opened, answers `missing`. The open does not wait, so a pipe with no writer answers
   at once. Any other failure rejects, and the dialog says it could not read the file, also when a later read of a file
   it already showed fails.
 - **Text by content, not by name.** The bytes decide: a NUL byte, or bytes that are not UTF-8, mean a file that is not

@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { implementAction } from '@ultimate/lib/actions.ts'
+import { readFolders } from '@ultimate/lib/folders-settings.ts'
 import { MAX_BYTES } from './limits.ts'
 import { ReadAction } from './refs.ts'
 import type { FileRead } from './refs.ts'
@@ -73,6 +74,45 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
   }
 }
 
+/**
+ * The answer from the file at `filePath`, with `path` as the reader gave it, or undefined when no regular file opens
+ * there. `answer` answers missing only when the path is not a regular file, such as a folder.
+ */
+async function readFile(filePath: string, path: string): Promise<FileRead | undefined> {
+  const file = await openFile(filePath)
+  if (!file) return undefined
+  const read = await answer({ handle: file }, path)
+  return read.state === 'missing' ? undefined : read
+}
+
+/**
+ * The paths of relative `path` resolved against `folders` in order, each once: a path that is already in `tried` or
+ * repeats an earlier path is left out.
+ */
+export function candidatePaths(path: string, folders: Iterable<string>, tried?: Iterable<string>) {
+  const seen = new Set(tried)
+  const paths: string[] = []
+  for (const folder of folders) {
+    const candidate = resolve(folder, path)
+    if (seen.has(candidate)) continue
+    seen.add(candidate)
+    paths.push(candidate)
+  }
+  return paths
+}
+
+/** The answer from the first of `candidates` that opens a regular file to preview, or undefined when none does. */
+async function readFirst(
+  candidates: Iterable<string>,
+  path: string,
+): Promise<FileRead | undefined> {
+  for (const candidate of candidates) {
+    const read = await readFile(candidate, path)
+    if (read) return read
+  }
+  return undefined
+}
+
 export const actions = {
   /** `{ path }`: the text the preview shows, or why it shows no text. */
   read: implementAction(ReadAction, async (args, { host, conversationId }) => {
@@ -81,8 +121,18 @@ export const actions = {
     const cwd =
       host.conversations().find((conversation) => conversation.id === conversationId)?.cwd ??
       host.projectRoot
-    const file = await openFile(absolutePath(path, cwd, host.userHome))
-    if (!file) return { state: 'missing', path } satisfies FileRead
-    return await answer({ handle: file }, path)
+    const missing = { state: 'missing', path } satisfies FileRead
+    // An absolute path and one that starts with `~/` are read as written, without reading the `folders` setting. Any
+    // other path resolves against the first folder that holds a file: the conversation's folder, the project root,
+    // then each folder of the project's `folders` setting in setting order, with a folder tried once. The first two
+    // folders are tried before the setting is read, so a setting error cannot block a file they hold.
+    if (path === '~' || path.startsWith('~/') || isAbsolute(path)) {
+      return (await readFile(absolutePath(path, cwd, host.userHome), path)) ?? missing
+    }
+    const first = candidatePaths(path, [cwd, host.projectRoot])
+    const read = await readFirst(first, path)
+    if (read) return read
+    const listed = await readFolders(await host.projectSettings(), host.projectRoot)
+    return (await readFirst(candidatePaths(path, listed.keys(), first), path)) ?? missing
   }),
 }

@@ -142,6 +142,9 @@ it no setup, no checks and no push. A folder outside the project root needs an e
 inside it (a submodule) needs one to be isolated and to land. An entry names a repository by its top folder; an entry
 below a repository's top, or in the project's own repository, gives no settings. The project's settings guide every branch: a folder's own `.ultimate/`
 is never read. The composer's Branch mode lists the project root and the `folders` keys that resolve to existing folders.
+The file preview resolves a relative path against the first folder in order that holds a file: the conversation's
+folder, the project root, then these listed folders in setting order. The preview needs that order because a message
+can name a path of a configured folder outside the workspace.
 
 ```json
 {
