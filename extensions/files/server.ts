@@ -4,6 +4,7 @@ import { open } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
 import { implementAction } from '@ultimate/lib/actions.ts'
+import { readFolders } from '@ultimate/lib/folders-settings.ts'
 import { MAX_BYTES } from './limits.ts'
 import { ReadAction } from './refs.ts'
 import type { FileRead } from './refs.ts'
@@ -73,6 +74,21 @@ export async function answer(file: Opened, path: string): Promise<FileRead> {
   }
 }
 
+/**
+ * The answer for the first of `candidates` that opens a regular file to preview, or `missing` with `path` as the reader
+ * gave it. A candidate that opens no regular file, such as a folder, gives the next candidate its turn.
+ */
+async function readFirst(candidates: Iterable<string>, path: string): Promise<FileRead> {
+  for (const candidate of candidates) {
+    const file = await openFile(candidate)
+    if (!file) continue
+    // `answer` answers missing only when the path is not a regular file.
+    const read = await answer({ handle: file }, path)
+    if (read.state !== 'missing') return read
+  }
+  return { state: 'missing', path }
+}
+
 export const actions = {
   /** `{ path }`: the text the preview shows, or why it shows no text. */
   read: implementAction(ReadAction, async (args, { host, conversationId }) => {
@@ -81,8 +97,19 @@ export const actions = {
     const cwd =
       host.conversations().find((conversation) => conversation.id === conversationId)?.cwd ??
       host.projectRoot
-    const file = await openFile(absolutePath(path, cwd, host.userHome))
-    if (!file) return { state: 'missing', path } satisfies FileRead
-    return await answer({ handle: file }, path)
+    // An absolute path and one that starts with `~/` are read as written, without reading the `folders` setting. Any
+    // other path resolves against the first folder that holds a file: the conversation's folder, the project root,
+    // then each folder of the project's `folders` setting in setting order, with a folder tried once.
+    const candidates =
+      path === '~' || path.startsWith('~/') || isAbsolute(path)
+        ? [absolutePath(path, cwd, host.userHome)]
+        : new Set(
+            [
+              cwd,
+              host.projectRoot,
+              ...(await readFolders(await host.projectSettings(), host.projectRoot)).keys(),
+            ].map((folder) => absolutePath(path, folder, host.userHome)),
+          )
+    return await readFirst(candidates, path)
   }),
 }

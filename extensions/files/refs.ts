@@ -12,7 +12,9 @@ export type FileRead =
   | { state: 'binary'; path: string; size: number }
 
 /**
- * User-only: read the file `path` of the shown conversation for the preview. A relative path resolves against the
- * conversation's working directory; an absolute path and one that starts with `~/` are read as written.
+ * User-only: read the file `path` of the shown conversation for the preview. An absolute path and one that starts with
+ * `~/` are read as written. Any other path resolves against the first folder in order that holds a file: the
+ * conversation's working directory, the project root, then each folder of the project's `folders` setting in setting
+ * order.
  */
 export const ReadAction = actionRef<{ path: string }, FileRead>('files', 'read')

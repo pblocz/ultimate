@@ -1,7 +1,7 @@
 import { constants } from 'node:fs'
 import { open } from 'node:fs/promises'
-import { mkdir, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { MAX_BYTES } from '../limits.ts'
 import { absolutePath, actions, answer, missingCode, openFile, openFlags } from '../server.ts'
@@ -43,9 +43,38 @@ function context(base: string, conversationId: number) {
       ],
       projectRoot: join(base, 'project'),
       userHome: join(base, 'home'),
+      projectSettings: async () => ({}),
     },
     signal: new AbortController().signal,
   } as unknown as ActionContext
+}
+
+/**
+ * A workspace whose conversation 7 works in `conv`, whose project root is `project`, and whose `folders` setting lists
+ * `one` then `two`; `put` writes a file under one of those folders.
+ */
+async function listed() {
+  const base = await temp()
+  cleanup.push(base)
+  for (const folder of ['conv', 'project', 'one', 'two', 'home'])
+    await mkdir(join(base, folder), { recursive: true })
+  const put = async (folder: string, file: string, text: string) => {
+    await mkdir(dirname(join(base, folder, file)), { recursive: true })
+    await writeFile(join(base, folder, file), text)
+  }
+  const ctx = {
+    conversationId: 7,
+    host: {
+      conversations: () => [{ id: 7, cwd: join(base, 'conv'), busy: false }],
+      projectRoot: join(base, 'project'),
+      userHome: join(base, 'home'),
+      projectSettings: async () => ({
+        folders: { [join(base, 'one')]: {}, [join(base, 'two')]: {} },
+      }),
+    },
+    signal: new AbortController().signal,
+  } as unknown as ActionContext
+  return { base, ctx, put }
 }
 
 it('resolves a relative path against the conversation folder, and an absolute or ~/ path as written', async () => {
@@ -74,6 +103,120 @@ it('resolves a relative path against the conversation folder, and an absolute or
   })
   expect(absolutePath('~', '/work', '/home/me')).toBe('/home/me')
   expect(absolutePath('~/notes', '/work', '/home/me')).toBe('/home/me/notes')
+})
+
+it('reads a relative path from a folder of the folders setting when the conversation folder lacks it', async () => {
+  const { ctx, put } = await listed()
+  await put('one', 'src/a.ts', 'listed\n')
+
+  expect(await actions.read({ path: 'src/a.ts' }, ctx)).toEqual({
+    state: 'text',
+    path: 'src/a.ts',
+    text: 'listed\n',
+    size: 7,
+  })
+})
+
+it('reads the first folder in order that holds the path: conversation folder, project root, then the listed folders', async () => {
+  const { base, ctx, put } = await listed()
+  const levels: [string, string][] = [
+    ['conv', 'conv\n'],
+    ['project', 'project\n'],
+    ['one', 'one\n'],
+    ['two', 'two\n'],
+  ]
+  for (const [folder, text] of levels) await put(folder, 'src/a.ts', text)
+
+  for (const [folder, text] of levels) {
+    expect(await actions.read({ path: 'src/a.ts' }, ctx)).toEqual({
+      state: 'text',
+      path: 'src/a.ts',
+      text,
+      size: text.length,
+    })
+    await rm(join(base, folder, 'src/a.ts'))
+  }
+  expect(await actions.read({ path: 'src/a.ts' }, ctx)).toEqual({
+    state: 'missing',
+    path: 'src/a.ts',
+  })
+})
+
+it('answers missing with the path as given when no folder in the resolution order holds it', async () => {
+  const { ctx, put } = await listed()
+  await put('one', 'src/other.ts', 'other\n')
+
+  expect(await actions.read({ path: 'src/gone.ts' }, ctx)).toEqual({
+    state: 'missing',
+    path: 'src/gone.ts',
+  })
+})
+
+it('passes a folder at the relative path to the next folder in the order', async () => {
+  const { base, ctx, put } = await listed()
+  await mkdir(join(base, 'conv/src/a.ts'), { recursive: true })
+  await put('one', 'src/a.ts', 'listed\n')
+
+  expect(await actions.read({ path: 'src/a.ts' }, ctx)).toEqual({
+    state: 'text',
+    path: 'src/a.ts',
+    text: 'listed\n',
+    size: 7,
+  })
+})
+
+it('reads an absolute path and a ~/ path as written, never from a folder of the folders setting', async () => {
+  const { base, ctx, put } = await listed()
+  await put('one', 'src/a.ts', 'listed\n')
+  await put('one', 'notes.md', 'listed notes\n')
+  await put('conv', 'own.md', 'own\n')
+  await put('home', 'notes.md', 'home\n')
+
+  expect(await actions.read({ path: join(base, 'conv/own.md') }, ctx)).toEqual({
+    state: 'text',
+    path: join(base, 'conv/own.md'),
+    text: 'own\n',
+    size: 4,
+  })
+  expect(await actions.read({ path: '~/notes.md' }, ctx)).toEqual({
+    state: 'text',
+    path: '~/notes.md',
+    text: 'home\n',
+    size: 5,
+  })
+  // A file that exists only in a listed folder is still missing at an absolute path or a `~/` path.
+  expect(await actions.read({ path: join(base, 'conv/src/a.ts') }, ctx)).toEqual({
+    state: 'missing',
+    path: join(base, 'conv/src/a.ts'),
+  })
+  expect(await actions.read({ path: '~/src/a.ts' }, ctx)).toEqual({
+    state: 'missing',
+    path: '~/src/a.ts',
+  })
+})
+
+it('reads an absolute path and a ~/ path without reading the folders setting', async () => {
+  const { base, ctx, put } = await listed()
+  await put('home', 'notes.md', 'home\n')
+  // A malformed `folders` setting makes the settings reader reject: absolute and `~/` paths never reach it.
+  const broken = {
+    ...ctx,
+    host: { ...ctx.host, projectSettings: async () => ({ folders: 'not a map' }) },
+  } as unknown as ActionContext
+
+  expect(await actions.read({ path: '~/notes.md' }, broken)).toEqual({
+    state: 'text',
+    path: '~/notes.md',
+    text: 'home\n',
+    size: 5,
+  })
+  expect(await actions.read({ path: join(base, 'home/notes.md') }, broken)).toEqual({
+    state: 'text',
+    path: join(base, 'home/notes.md'),
+    text: 'home\n',
+    size: 5,
+  })
+  expect(await actions.read({ path: '~' }, broken)).toEqual({ state: 'missing', path: '~' })
 })
 
 it('says why it has no text: the file is gone, or its bytes are not text', async () => {
