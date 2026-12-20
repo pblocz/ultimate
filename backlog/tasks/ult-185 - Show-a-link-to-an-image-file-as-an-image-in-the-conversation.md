@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:47:18Z'
+updated_date: '2026-12-20T02:48:23Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -379,6 +379,12 @@ Review, #341350, range c012bde9c4f5f3a34d22f32e62e74de046dda8fa..a75720a22249243
 Decisions: none
 
 Earlier rounds: round 1 range c012bde9c..53983d273 NEEDS CHANGES (findings fixed in fcb04d9c4); follow-up range 53983d273..fcb04d9c4 NEEDS CHANGES (findings fixed in a75720a22); final follow-up range fcb04d9c4..a75720a22 APPROVED, whole range c012bde9c..a75720a22 covered.
+
+Review follow-up, #341350, range a75720a222492431741cbb0db57ded118ea17a8b..6aecb79305626cd4413a4a0961eaf722645b2e6a: APPROVED
+- No new findings; the range formats extensions/files/preview.tsx and extensions/files/test/files.test.ts only.
+- [P3] A tab closed before load can retain its blob URL, extensions/files/preview.tsx:41: no change: non-blocking; the URL is revoked on load and the original page releases its blob URLs when it unloads.
+Decisions: none
+Whole range now covered: c012bde9c4f5f3a34d22f32e62e74de046dda8fa..6aecb79305626cd4413a4a0961eaf722645b2e6a.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
