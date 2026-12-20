@@ -1,5 +1,5 @@
 /** The preview of a file: the path on a tool card and a path in a message open it, and the dialog shows the file. */
-import { CheckIcon, CopyIcon, FileTextIcon, XIcon } from 'lucide-react'
+import { CheckIcon, CopyIcon, FileTextIcon, SquareArrowOutUpRightIcon, XIcon } from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { CodeBlock, languageFromPath } from '@/components/ai/code-block'
@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { errorMessage, formatBytes, useAction, useCopy } from '@/sdk'
 import { isFilePath } from './path.ts'
 import { ReadAction } from './refs.ts'
+import type { FileRead } from './refs.ts'
 
 const lines = (count: number) => `${count} line${count === 1 ? '' : 's'}`
 
@@ -21,27 +22,39 @@ const CONTROL =
   'flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring'
 
 /**
- * The dialog's content: the path, its line count and size, a copy control, and the text with its line numbers; or the
- * one line that says why there is no text. `shown` is how the header names the path: the shortened one a card draws,
- * while the read uses the path itself.
+ * Show `image` in a new tab, alone at its own size. Chrome refuses a top-level `data:` URL, so the image travels as a
+ * blob of its own type; the browser's image view then gives zoom and save.
  */
-export function PreviewPanel({
+function openImageInNewTab(image: { data: string; mimeType: string }): void {
+  const bytes = Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0))
+  const url = URL.createObjectURL(new Blob([bytes], { type: image.mimeType }))
+  window.open(url, '_blank', 'noopener')
+}
+
+/**
+ * The dialog's content for a read result: the path, its line count and size, a copy control, and the text with its
+ * line numbers; an image with a control to open it in a new tab; or the one line that says why there is no text.
+ * `shown` is how the header names the path: the shortened one a card draws, while the read uses the path itself.
+ */
+function PreviewBody({
   path,
   shown = path,
+  value,
+  failed,
   onClose,
 }: {
   path: string
   shown?: string
+  value: FileRead | undefined
+  failed: Error | undefined
   onClose: () => void
 }) {
-  const read = useAction(ReadAction, { path })
-  const value = read.data
   const { copied, copy } = useCopy()
   // A read that fails after it answered is shown as the failure: what the file held then may be gone now.
-  const failed = read.error
   const text =
     !failed && value && (value.state === 'text' || value.state === 'cut') ? value.text : undefined
   const cut = value?.state === 'cut'
+  const image = !failed && value?.state === 'image' ? value : undefined
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/80 px-3 py-2 text-[12px]">
@@ -75,6 +88,17 @@ export function PreviewPanel({
             )}
           </button>
         )}
+        {image && (
+          <button
+            aria-label="Open the image in a new tab"
+            className={CONTROL}
+            onClick={() => openImageInNewTab(image)}
+            title="Open the image in a new tab"
+            type="button"
+          >
+            <SquareArrowOutUpRightIcon className="size-3.5" />
+          </button>
+        )}
         <button
           aria-label="Close the preview"
           className={CONTROL}
@@ -98,6 +122,14 @@ export function PreviewPanel({
           <p className="px-3 py-2 text-muted-foreground">{`No file at ${shown}`}</p>
         ) : value.state === 'binary' ? (
           <p className="px-3 py-2 text-muted-foreground">{`Not a text file · ${formatBytes(value.size)}`}</p>
+        ) : value.state === 'image-large' ? (
+          <p className="px-3 py-2 text-muted-foreground">Image larger than 32 MB</p>
+        ) : value.state === 'image' ? (
+          <img
+            alt={shown}
+            className="block max-h-[calc(94vh-3rem)] max-w-full object-contain"
+            src={`data:${value.mimeType};base64,${value.data}`}
+          />
         ) : (
           <>
             {value.state === 'cut' && (
@@ -119,6 +151,30 @@ export function PreviewPanel({
 }
 
 /**
+ * The preview panel of `path`: the read result of the file and the dialog's content.
+ */
+export function PreviewPanel({
+  path,
+  shown = path,
+  onClose,
+}: {
+  path: string
+  shown?: string
+  onClose: () => void
+}) {
+  const read = useAction(ReadAction, { path })
+  return (
+    <PreviewBody
+      failed={read.error}
+      onClose={onClose}
+      path={path}
+      shown={shown}
+      value={read.data}
+    />
+  )
+}
+
+/**
  * The preview of `path` over the conversation: Escape, a click outside it and its close control leave it, and focus
  * goes back to the control that opened it.
  */
@@ -134,6 +190,9 @@ function PreviewDialog({
   opener?: RefObject<HTMLButtonElement | null>
   onClose: () => void
 }) {
+  const read = useAction(ReadAction, { path })
+  const image =
+    !read.error && (read.data?.state === 'image' || read.data?.state === 'image-large')
   return (
     <Dialog
       onOpenChange={(open) => {
@@ -142,7 +201,11 @@ function PreviewDialog({
       open
     >
       <DialogContent
-        className="flex max-h-[85vh] w-[94vw] flex-col gap-0 overflow-hidden p-0 sm:w-[80vw] sm:max-w-[72rem]"
+        className={
+          image
+            ? 'flex max-h-[94vh] w-max max-w-[94vw] flex-col gap-0 overflow-hidden p-0 sm:w-max sm:max-w-[94vw]'
+            : 'flex max-h-[85vh] w-[94vw] flex-col gap-0 overflow-hidden p-0 sm:w-[80vw] sm:max-w-[72rem]'
+        }
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           opener?.current?.focus()
@@ -151,7 +214,13 @@ function PreviewDialog({
       >
         <DialogTitle className="sr-only">{path}</DialogTitle>
         <DialogDescription className="sr-only">The text of this file.</DialogDescription>
-        <PreviewPanel onClose={onClose} path={path} shown={shown} />
+        <PreviewBody
+          failed={read.error}
+          onClose={onClose}
+          path={path}
+          shown={shown}
+          value={read.data}
+        />
       </DialogContent>
     </Dialog>
   )

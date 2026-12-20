@@ -5,6 +5,7 @@
 import { createElement as h } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
+import type { FileRead } from '../../refs.ts'
 
 type Element = { type: unknown; props: Record<string, unknown> }
 const state = vi.hoisted(() => ({
@@ -12,7 +13,7 @@ const state = vi.hoisted(() => ({
   hooks: { index: 0, values: new Map<number, unknown>() },
   asked: [] as { path?: string }[],
   copied: [] as string[],
-  read: undefined as { state: 'text'; path: string; text: string; size: number } | undefined,
+  read: undefined as FileRead | undefined,
 }))
 
 function record(type: unknown, props: unknown) {
@@ -160,6 +161,103 @@ it('closes the preview again from its own close control and its dialog', () => {
   expect(copy, 'copy control').toBeDefined()
   ;(copy!.props.onClick as () => void)()
   expect(state.copied).toEqual(['one\n'])
+})
+
+it('opens the dialog with the image for an inline-code path and for a card path', () => {
+  const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]).toString('base64')
+  state.read = {
+    state: 'image',
+    path: '/repo/src/shot.png',
+    data,
+    mimeType: 'image/png',
+    size: 5,
+  }
+  const src = `data:image/png;base64,${data}`
+
+  renderToStaticMarkup(h(PathControl, { label: 'shot.png', path: '/repo/src/shot.png' }))
+  ;(
+    state.records.find((item) => item.props.title === 'Preview /repo/src/shot.png')!.props
+      .onClick as () => void
+  )()
+  state.records.length = 0
+  state.hooks.index = 0
+  state.asked = []
+  renderToStaticMarkup(h(PathControl, { label: 'shot.png', path: '/repo/src/shot.png' }))
+  expect(state.asked).toEqual([{ path: '/repo/src/shot.png' }])
+  expect(
+    state.records.some((item) => item.type === 'img' && item.props.src === src),
+    'image in the card path dialog',
+  ).toBe(true)
+
+  const renderCode = () => {
+    state.records.length = 0
+    state.hooks.index = 0
+    state.asked = []
+    renderToStaticMarkup(
+      h(PathInlineCode, {
+        code: '/repo/src/shot.png',
+        core: h('code', null, '/repo/src/shot.png'),
+      }),
+    )
+  }
+  renderCode()
+  ;(
+    state.records.find((item) => item.props['data-file-path'] === '/repo/src/shot.png')!.props
+      .onClick as () => void
+  )()
+  renderCode()
+  expect(state.asked).toEqual([{ path: '/repo/src/shot.png' }])
+  expect(
+    state.records.some((item) => item.type === 'img' && item.props.src === src),
+    'image in the inline-code path dialog',
+  ).toBe(true)
+})
+
+it('opens a blob of the image in a new tab from the header control', async () => {
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00])
+  state.read = {
+    state: 'image',
+    path: '/repo/src/shot.png',
+    data: bytes.toString('base64'),
+    mimeType: 'image/png',
+    size: bytes.length,
+  }
+  const renderCard = () => {
+    state.records.length = 0
+    state.hooks.index = 0
+    state.asked = []
+    renderToStaticMarkup(h(PathControl, { label: 'shot.png', path: '/repo/src/shot.png' }))
+  }
+  renderCard()
+  ;(
+    state.records.find((item) => item.props.title === 'Preview /repo/src/shot.png')!.props
+      .onClick as () => void
+  )()
+  renderCard()
+  const open = state.records.find(
+    (item) => item.props['aria-label'] === 'Open the image in a new tab',
+  )
+  expect(open, 'open-in-new-tab control').toBeDefined()
+
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:the-image')
+  const openTab = vi.fn<() => void>()
+  vi.stubGlobal('window', { open: openTab })
+  try {
+    ;(open!.props.onClick as () => void)()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+  try {
+    expect(openTab).toHaveBeenCalledWith('blob:the-image', '_blank', 'noopener')
+    expect(create).toHaveBeenCalledTimes(1)
+    const blob: unknown = create.mock.calls[0][0]
+    expect(blob).toBeInstanceOf(Blob)
+    if (!(blob instanceof Blob)) throw new Error('Expected a Blob')
+    expect(blob.type).toBe('image/png')
+    expect(Buffer.from(await blob.arrayBuffer())).toEqual(bytes)
+  } finally {
+    create.mockRestore()
+  }
 })
 
 it('opens the preview of the path a code span names, and leaves an unrelated span its code', () => {

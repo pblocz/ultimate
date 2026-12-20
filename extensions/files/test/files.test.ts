@@ -3,7 +3,7 @@ import { open } from 'node:fs/promises'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { MAX_BYTES } from '../limits.ts'
+import { MAX_BYTES, MAX_IMAGE_BYTES } from '../limits.ts'
 import { absolutePath, actions, answer, missingCode, openFile, openFlags } from '../server.ts'
 import type { Opened } from '../server.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
@@ -260,14 +260,6 @@ it('says why it has no text: the file is gone, or its bytes are not text', async
   // Any other refusal of the open is not swallowed: a path with a NUL byte in it cannot be opened.
   await expect(actions.read({ path: 'src/a\u0000b.ts' }, ctx)).rejects.toThrow(/null bytes/)
 
-  const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff])
-  await writeFile(join(base, 'src/shot.png'), picture)
-  expect(await actions.read({ path: 'src/shot.png' }, ctx)).toEqual({
-    state: 'binary',
-    path: 'src/shot.png',
-    size: picture.byteLength,
-  })
-
   // Bytes that are valid UTF-8 but hold a NUL are still not text.
   const nulled = Buffer.from('one\u0000two')
   await writeFile(join(base, 'src/nulled.txt'), nulled)
@@ -428,6 +420,104 @@ it('closes the file it read, also when it has no text to answer', async () => {
   const binary = opened(Buffer.from([0xff]))
   expect(await answer(binary.file, 'b.bin')).toMatchObject({ state: 'binary' })
   expect(binary.state.closed).toBe(true)
+})
+
+/** The four image types, each with the bytes of its signature and a byte that keeps the bytes not text. */
+const pictures = [
+  ['png', 'image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01])],
+  ['jpeg', 'image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])],
+  ['webp', 'image/webp', Buffer.from([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x00])],
+  ['gif', 'image/gif', Buffer.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x00])],
+] as const
+
+it('answers an image by content with its base64 data, MIME type, size and path', async () => {
+  const base = await root('one\n')
+  const ctx = context(base, 7)
+  for (const [name, mimeType, bytes] of pictures) {
+    const path = `src/shot.${name}`
+    await writeFile(join(base, path), bytes)
+    expect(await actions.read({ path }, ctx)).toEqual({
+      state: 'image',
+      path,
+      data: bytes.toString('base64'),
+      mimeType,
+      size: bytes.byteLength,
+    })
+  }
+  // GIF87a is a GIF as well as GIF89a.
+  const old = Buffer.from([0x47, 0x49, 0x46, 0x38, 0x37, 0x61, 0x01, 0x00, 0x00])
+  await writeFile(join(base, 'src/old.gif'), old)
+  expect(await actions.read({ path: 'src/old.gif' }, ctx)).toMatchObject({
+    state: 'image',
+    mimeType: 'image/gif',
+  })
+})
+
+it('decides an image by its bytes, not its name', async () => {
+  const base = await root('one\n')
+  const ctx = context(base, 7)
+  const [, mimeType, png] = pictures[0]
+  await writeFile(join(base, 'src/picture.txt'), png)
+  expect(await actions.read({ path: 'src/picture.txt' }, ctx)).toEqual({
+    state: 'image',
+    path: 'src/picture.txt',
+    data: png.toString('base64'),
+    mimeType,
+    size: png.byteLength,
+  })
+  await writeFile(join(base, 'src/notes.png'), 'plain text\n')
+  expect(await actions.read({ path: 'src/notes.png' }, ctx)).toEqual({
+    state: 'text',
+    path: 'src/notes.png',
+    text: 'plain text\n',
+    size: 11,
+  })
+})
+
+it('answers an image of exactly 32 MiB, and an image one byte more with no data', async () => {
+  expect(MAX_IMAGE_BYTES).toBe(32 * 1024 * 1024)
+  const base = await root('one\n')
+  const ctx = context(base, 7)
+  const png = pictures[0][2]
+  const exact = Buffer.alloc(MAX_IMAGE_BYTES)
+  png.copy(exact)
+  await writeFile(join(base, 'src/exact.png'), exact)
+  expect(await actions.read({ path: 'src/exact.png' }, ctx)).toEqual({
+    state: 'image',
+    path: 'src/exact.png',
+    data: exact.toString('base64'),
+    mimeType: 'image/png',
+    size: MAX_IMAGE_BYTES,
+  })
+  const over = Buffer.alloc(MAX_IMAGE_BYTES + 1)
+  png.copy(over)
+  await writeFile(join(base, 'src/over.png'), over)
+  expect(await actions.read({ path: 'src/over.png' }, ctx)).toEqual({
+    state: 'image-large',
+    path: 'src/over.png',
+    size: MAX_IMAGE_BYTES + 1,
+  })
+})
+
+it('answers bytes that are neither text nor an image with their size and no image data', async () => {
+  const base = await root('one\n')
+  const ctx = context(base, 7)
+  const cases: [string, Buffer][] = [
+    ['src/nulled.txt', Buffer.from('one\u0000two')],
+    ['src/other.bin', Buffer.from([0x89, 0xff, 0xfe])],
+    ['src/short.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0b, 0x00])],
+    ['src/false.jpg', Buffer.from([0xff, 0xd8, 0x00, 0x00])],
+    ['src/gif88.txt', Buffer.from([0x47, 0x49, 0x46, 0x38, 0x38, 0x61, 0x00])],
+    ['src/wave.bin', Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x00])],
+  ]
+  for (const [path, bytes] of cases) {
+    await writeFile(join(base, path), bytes)
+    expect(await actions.read({ path }, ctx)).toEqual({
+      state: 'binary',
+      path,
+      size: bytes.byteLength,
+    })
+  }
 })
 
 it('refuses an argument that does not name a path', async () => {
