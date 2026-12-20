@@ -5,10 +5,8 @@ import TurndownService from 'turndown'
 import type { WebSearchProvider } from './api.ts'
 import { fetchWithDeadline } from './http.ts'
 
-const MAX_RESPONSE_BYTES = 5 * 1024 * 1024
+const MAX_RESPONSE_BYTES = 5242880
 const MAX_EXTRACT_CHARS = 50_000
-const TRUNCATION_NOTE = '\n[Output truncated at 50000 characters]'
-const HTML_TYPE = /^(text\/html|application\/xhtml\+xml)\b/i
 
 /** Read a response body as text, rejecting once it grows past `limit` bytes. */
 export async function readResponseText(response: Response, limit: number): Promise<string> {
@@ -47,7 +45,7 @@ export async function readResponseText(response: Response, limit: number): Promi
 /** Cut extract output over 50,000 characters and end it with a truncation note. */
 export function truncateExtract(text: string): string {
   return text.length > MAX_EXTRACT_CHARS
-    ? `${text.slice(0, MAX_EXTRACT_CHARS)}${TRUNCATION_NOTE}`
+    ? `${text.slice(0, MAX_EXTRACT_CHARS)}\n[Output truncated at 50000 characters]`
     : text
 }
 
@@ -70,21 +68,23 @@ export function readabilityProvider(deps: {
       const parsed = new URL(url)
       if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
         throw new Error(`Unsupported URL scheme ${parsed.protocol}: only http and https URLs are allowed`)
-      const response = await fetchWithDeadline(
+      return fetchWithDeadline(
         deps.fetch,
         parsed,
         {},
         deps.timeoutMs,
         'Page fetch',
+        async (response) => {
+          if (!response.ok) throw new Error(`Page fetch failed with HTTP ${response.status}`)
+          const contentType = response.headers.get('content-type') || 'none'
+          if (!/^(text\/html|application\/xhtml\+xml)\b/i.test(contentType))
+            throw new Error(`Page response has unsupported content type ${contentType}: expected HTML`)
+          const html = await readResponseText(response, MAX_RESPONSE_BYTES)
+          const article = new Readability(parseHTML(html).document).parse()
+          if (!article) throw new Error('No article was found on the page')
+          return truncateExtract(articleToMarkdown(article))
+        },
       )
-      if (!response.ok) throw new Error(`Page fetch failed with HTTP ${response.status}`)
-      const contentType = response.headers.get('content-type') || 'none'
-      if (!HTML_TYPE.test(contentType))
-        throw new Error(`Page response has unsupported content type ${contentType}: expected HTML`)
-      const html = await readResponseText(response, MAX_RESPONSE_BYTES)
-      const article = new Readability(parseHTML(html).document).parse()
-      if (!article) throw new Error('No article was found on the page')
-      return truncateExtract(articleToMarkdown(article))
     },
   }
 }

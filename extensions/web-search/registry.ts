@@ -5,9 +5,10 @@ import { providerOrder } from './settings.ts'
 import type { WebSearchSettingsHost } from './settings.ts'
 
 /** The registered providers, in a host resource so a reload of web-search keeps providers other extensions added. */
-export const providersOf = (host: Pick<ExtensionHost, 'resource'>) =>
+export function providersOf(host: Pick<ExtensionHost, 'resource'>) {
   // Stryker disable next-line StringLiteral: the resource key is private to this extension; any stable key behaves the same.
-  host.resource('web-search.providers', () => new Map<string, WebSearchProvider>())
+  return host.resource('web-search.providers', () => new Map<string, WebSearchProvider>())
+}
 
 /** The registration point of `WebSearchApi`; releasing the harness empties the registry. */
 export function providerService(host: Pick<ExtensionHost, 'resource' | 'onRelease'>) {
@@ -26,8 +27,9 @@ export function providerService(host: Pick<ExtensionHost, 'resource' | 'onReleas
   }
 }
 
-const failure = (id: string, error: unknown) =>
-  `${id}: ${error instanceof Error ? error.message : String(error)}`
+function failure(id: string, error: unknown) {
+  return `${id}: ${error instanceof Error ? error.message : String(error)}`
+}
 
 async function walk<T>(
   host: WebSearchSettingsHost,
@@ -62,21 +64,23 @@ async function walk<T>(
 }
 
 /** Search with the first provider in `webSearch.providers` that supports search and succeeds. */
-export const searchWithProviders = (
+export function searchWithProviders(
   host: WebSearchSettingsHost,
   providers: Map<string, WebSearchProvider>,
   input: SearchInput,
-): Promise<SearchResult[]> =>
-  walk(host, providers, 'search', (provider) =>
+): Promise<SearchResult[]> {
+  return walk(host, providers, 'search', (provider) =>
     provider.search ? provider.search(input) : null,
   )
+}
 
 /** Extract with the first provider in `webSearch.providers` that supports extract and succeeds. */
-export const extractWithProviders = (
+export function extractWithProviders(
   host: WebSearchSettingsHost,
   providers: Map<string, WebSearchProvider>,
   input: ExtractInput,
-): Promise<string> =>
-  walk(host, providers, 'extract', (provider) =>
+): Promise<string> {
+  return walk(host, providers, 'extract', (provider) =>
     provider.extract ? provider.extract(input) : null,
   )
+}

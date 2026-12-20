@@ -1,11 +1,12 @@
-/** Run a fetch call with a deadline that aborts the request when no answer arrives in time. */
-export async function fetchWithDeadline(
+/** Run a fetch call and its response consumer under one deadline, aborting the request when no answer arrives in time. */
+export async function fetchWithDeadline<T>(
   fetchFn: typeof fetch,
   input: string | URL,
   init: RequestInit,
   timeoutMs: number,
   label: string,
-): Promise<Response> {
+  consume: (response: Response) => Promise<T>,
+): Promise<T> {
   const controller = new AbortController()
   const timeout = new Error(`${label} timed out after ${timeoutMs} ms`)
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -15,8 +16,12 @@ export async function fetchWithDeadline(
       controller.abort(timeout)
     }, timeoutMs)
   })
+  const work = (async () => {
+    const response = await fetchFn(input, { ...init, signal: controller.signal })
+    return consume(response)
+  })()
   try {
-    return await Promise.race([fetchFn(input, { ...init, signal: controller.signal }), deadline])
+    return await Promise.race([work, deadline])
   } finally {
     clearTimeout(timer)
   }

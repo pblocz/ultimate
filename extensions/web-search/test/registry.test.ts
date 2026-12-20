@@ -65,6 +65,8 @@ it('registers a provider from another extension, survives a web-search reload an
     watchSources: true,
   })
   try {
+    const { WebSearchApi } = await import('../api.ts')
+    expect(WebSearchApi.name).toBe('web-search')
     const callSearch = async (query: string) => {
       const tool = server.host.registry
         .snapshot()

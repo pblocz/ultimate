@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
+import { WebSearchApi } from '../api.ts'
 import type { SearchResult, WebSearchProvider } from '../api.ts'
 import { fixture } from './fixture.ts'
 
@@ -36,6 +37,10 @@ const sampleHtml = `<!doctype html>
     <script>window.injectedScript = 'SCRIPTMARKER'</script>
   </body>
 </html>`
+
+it('publishes the WebSearchApi service under web-search', () => {
+  expect(WebSearchApi.name).toBe('web-search')
+})
 
 it('registers the web_search and web_extract tools with their schemas', async () => {
   const f = await fixture()
@@ -499,6 +504,19 @@ it('rejects a page response with a non-HTML content type and names the type', as
   await expect(f.extract({ url: 'https://example.com/text' })).rejects.toThrow(/text\/plain/)
 })
 
+it('rejects a non-HTML content type that contains an HTML type later in the header', async () => {
+  const f = await fixture({
+    fetch: async () =>
+      new Response('plain', {
+        status: 200,
+        headers: { 'content-type': 'application/json; type=text/html' },
+      }),
+  })
+  await expect(f.extract({ url: 'https://example.com/prefixed' })).rejects.toThrow(
+    /application\/json; type=text\/html/,
+  )
+})
+
 it('rejects a page response without a content type', async () => {
   const f = await fixture({
     fetch: async () => {
@@ -576,6 +594,35 @@ it('fails web_search when SearXNG gets no answer by its deadline', async () => {
     timeoutMs: 20,
   })
   await expect(f.searchText({ query: 'slow' })).rejects.toThrow(
+    /SearXNG search timed out after 20 ms/,
+  )
+})
+
+it('fails web_extract when the response body does not arrive by the deadline', async () => {
+  const f = await fixture({
+    fetch: async () =>
+      new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+        status: 200,
+        headers: { 'content-type': 'text/html' },
+      }),
+    timeoutMs: 20,
+  })
+  await expect(f.extract({ url: 'https://example.com/slow-body' })).rejects.toThrow(
+    /Page fetch timed out after 20 ms/,
+  )
+})
+
+it('fails web_search when the SearXNG response body does not arrive by the deadline', async () => {
+  const f = await fixture({
+    project: { webSearch: { searxng: { url: 'http://searx.local:8080' } } },
+    fetch: async () =>
+      new Response(new ReadableStream<Uint8Array>({ start() {} }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    timeoutMs: 20,
+  })
+  await expect(f.searchText({ query: 'slow-body' })).rejects.toThrow(
     /SearXNG search timed out after 20 ms/,
   )
 })

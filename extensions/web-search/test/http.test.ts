@@ -3,7 +3,7 @@ import { fetchWithDeadline } from '../http.ts'
 
 afterEach(() => vi.useRealTimers())
 
-it('clears the deadline once fetch answers before the timeout', async () => {
+it('clears the deadline once fetch and its response body finish before the timeout', async () => {
   vi.useFakeTimers()
   let aborted = false
   const fakeFetch: typeof fetch = async (_input, init) => {
@@ -12,8 +12,34 @@ it('clears the deadline once fetch answers before the timeout', async () => {
     })
     return new Response('ok')
   }
-  const response = await fetchWithDeadline(fakeFetch, 'https://example.com', {}, 30_000, 'Page fetch')
-  expect(await response.text()).toBe('ok')
+  const text = await fetchWithDeadline(
+    fakeFetch,
+    'https://example.com',
+    {},
+    30_000,
+    'Page fetch',
+    (response) => response.text(),
+  )
+  expect(text).toBe('ok')
   await vi.advanceTimersByTimeAsync(30_000)
   expect(aborted).toBe(false)
+})
+
+it('keeps the deadline active while the response body is read', async () => {
+  const fakeFetch: typeof fetch = async () =>
+    new Response(
+      new ReadableStream<Uint8Array>({
+        start() {},
+      }),
+    )
+  await expect(
+    fetchWithDeadline(
+      fakeFetch,
+      'https://example.com',
+      {},
+      20,
+      'Page fetch',
+      (response) => response.text(),
+    ),
+  ).rejects.toThrow(/Page fetch timed out after 20 ms/)
 })
