@@ -4,7 +4,7 @@ title: Show a link to an image file as an image in the conversation
 status: In progress
 assignee: []
 created_date: '2026-12-19T23:49:04Z'
-updated_date: '2026-12-20T02:48:23Z'
+updated_date: '2026-12-20T02:48:56Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -408,6 +408,27 @@ Landing audit #341684 checked a75720a: passed.
 - Criterion 10: met. The task notes record the preview observation: the inline-code path and the card path open the dialog with the image at desktop 1280x720 and phone 390x844 against the mock in the notes, the over-cap path shows 'Image larger than 32 MB' with no img, Escape and a click outside close the dialog and return focus to the path control, and the console has 0 errors; the notes also record a recheck on a75720a22.
 - Criterion 11: met. The extensions/files/README.md diff states the image and image-large answers, the four types decided by content, the 32 MiB cap with 'Image larger than 32 MB', the open-in-a-new-tab control with its blob, and that only the clickable path opens an image while Markdown links and images stay Markdown.
 - Criterion 12: met. The Review section #341350 covers the range c012bde9c..a75720a22, which ends at the submitted tip, and gives APPROVED; each P2 finding names a fix commit inside the range and the one P3 finding gives a reason for no change.
+
+---
+
+author: landing-audit
+created: 2026-12-20T02:48:56Z
+
+---
+
+Landing audit #341684 checked 6aecb79: passed.
+- Criterion 1: met. Audit #341684 checked commit a75720a. The only commit since it, 6aecb79, reformats entries of files.test.ts and one line of preview.tsx and changes no value, assertion or logic. I compared git diff a75720a...6aecb79 and the task notes.
+- Criterion 2: met. Audit #341684 checked commit a75720a. Commit 6aecb79 changes only the layout of files.test.ts and preview.tsx, so the name-against-content test and the commit messages that record it still hold.
+- Criterion 3: met. Audit #341684 checked commit a75720a. Commit 6aecb79 changes no input, assertion or cap value, so the 32 MiB and 32 MiB + 1 test still holds.
+- Criterion 4: met. Audit #341684 checked commit a75720a. Commit 6aecb79 wraps the case list of the not-text, not-image test onto more lines with the same bytes, so the regression still holds.
+- Criterion 5: met. Audit #341684 checked commit a75720a. path.test.ts is unchanged since that commit, so the panel image test still holds.
+- Criterion 6: met. Audit #341684 checked commit a75720a. path.test.ts is unchanged since that commit, so the over-cap panel test still holds.
+- Criterion 7: met. Audit #341684 checked commit a75720a. Commit 6aecb79 joins one expression in preview.tsx that returns the same value, and preview-control.test.ts is unchanged, so the click test still holds.
+- Criterion 8: met. Audit #341684 checked commit a75720a. The path.test.ts text and binary tests are unchanged by commit 6aecb79, which reformats files.test.ts only.
+- Criterion 9: met. Audit #341684 checked commit a75720a. The commit since it changes no logic of the new-tab control, and preview-control.test.ts is unchanged, so the blob test still holds.
+- Criterion 10: met. Audit #341684 checked commit a75720a. The task notes hold the preview observation and its recheck on a75720a, and commit 6aecb79 changes only the line layout of preview.tsx with no visible or behavioural change.
+- Criterion 11: met. Audit #341684 checked commit a75720a. extensions/files/README.md is unchanged since that commit, so the documented facts still hold.
+- Criterion 12: met. The new source is the Review follow-up #341350 with range a75720a..6aecb79, which ends at the submitted tip and gives APPROVED with no new findings. Each P2 finding still names a fix commit inside the range c012bde9c..6aecb79, and the P3 finding gives a reason for no change.
 
 ---
 <!-- COMMENTS:END -->
