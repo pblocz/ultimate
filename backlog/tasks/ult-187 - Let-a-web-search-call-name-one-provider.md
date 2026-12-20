@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: To refine
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T14:57:26Z'
+updated_date: '2026-12-20T15:13:47Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -145,4 +145,6 @@ Independent `refinement-review` run on Draft 1; findings resolved, all as draft 
 - Excess detail: none found.
 
 Documentation check: no lasting rule-9 decision outlives the task. The two documents that the change makes false (`extensions/web-search/README.md`, `docs/settings.md`) are in Files and covered by criterion 11. `docs/extensions/registries.md` (provider service unchanged) and `docs/architecture/patterns.md` stay true.
+
+Refinement in progress, #343524. Decision (user): agents learn to use the web search tools from the tool descriptions, not from a skill and not from a prompt section. The tools keep short descriptions; the `provider` parameter description states that omitting it keeps the configured order, that a supplied ID selects only that provider, and points to `ultimate.action('web-search', 'list')` in codemode for a provider ID. Both tool descriptions state their new output shapes. The extension README keeps the full contract. Reason (Sol subagent research): tool instructions belong to the extension that owns the tool and the schema is read on every call (`docs/architecture/patterns.md` "Text that models read"); a skill needs a separate read step before the agent knows the override; a prompt section costs tokens every turn. Rejected: a new skill under `extensions/web-search/skills/`; a prompt section in the extension; a separate skill update (the `ddgs-web-search` skill is the DDGS command-line skill, not a web search tool skill).
 <!-- SECTION:NOTES:END -->
