@@ -4,7 +4,7 @@ title: Let a web search call name one provider
 status: To refine
 assignee: []
 created_date: '2026-12-20T14:26:34Z'
-updated_date: '2026-12-20T14:33:15Z'
+updated_date: '2026-12-20T14:36:19Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -33,4 +33,6 @@ The idea: an optional `provider` parameter on both tools as an override, and pos
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #343524. Decision (user): a way to list providers belongs in this task, as a `list` action only on the `web-search` extension, callable from codemode as `ultimate.action('web-search', 'list')`. It adds no tool schema. Agents without codemode cannot list providers directly and learn registered IDs and operations from the error of a failed call that names an unknown provider. Rejected: a third `web_providers` tool, because it adds a tool schema to every agent's tool list; no listing in this task, because the user wants the capability here.
+
+Refinement in progress, #343524. Decision (user): when a call names `provider`, only that provider runs, with no fallback to `webSearch.providers`. It runs even if `webSearch.providers` does not list it, because it is registered. If it lacks the operation or fails, the call fails with a clear error. Rejected: named provider first then the configured order (a preference, not an override, and the output carries no provider name so the agent could not tell another provider answered); only that provider when `webSearch.providers` lists it (the setting stays a priority list, not an allowlist). When `provider` is omitted, the walk is unchanged. The user then raised showing which provider replied; open question.
 <!-- SECTION:NOTES:END -->
