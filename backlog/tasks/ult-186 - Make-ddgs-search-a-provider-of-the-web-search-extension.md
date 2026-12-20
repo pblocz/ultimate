@@ -4,7 +4,7 @@ title: Make ddgs-search a provider of the web-search extension
 status: In progress
 assignee: []
 created_date: '2026-12-20T02:57:07Z'
-updated_date: '2026-12-20T12:12:33Z'
+updated_date: '2026-12-20T12:14:15Z'
 labels: []
 milestone: m-4
 dependencies: []
@@ -309,6 +309,11 @@ Decisions: none
 Earlier rounds: round 1 range 2f5e4ce2..4bf66a8d NEEDS CHANGES (findings fixed in 60d625ca/f140f3d5); follow-up range 4bf66a8d..60d625ca NEEDS CHANGES (finding 1 fixed in f140f3d5); final follow-up range 60d625ca..f140f3d5 APPROVED, whole range 2f5e4ce2..f140f3d5 covered.
 
 Landing blocker resolution, #342279: the first submit failed because `/repo` main checkout had uncommitted changes in `data/agents/server/ultimate/settings.json`. User decision in #342279: commit those main settings changes. Main commit `f6bc150b` saves only `data/agents/server/ultimate/settings.json` (disables `pi-genie-bridge`, adds `remoteProjects.assist`) before resubmitting this branch.
+
+Review follow-up, #342667, range f140f3d5eb3ba7833793655ef26ada3c89952f2b..51c14cf4f5f3cb02c307748595d3af0c5b2adcad: APPROVED
+- No new findings; the merge commit's first-parent diff updates `data/agents/server/ultimate/settings.json` only, bringing main commit `f6bc150b` (disable `pi-genie-bridge`, add `remoteProjects.assist`) and keeping both that key and `webSearch.providers` `["searxng", "ddgs", "readability"]`. Earlier findings remain fixed.
+Decisions: user approved committing the main checkout's `settings.json` changes in #342279 (main commit `f6bc150b`).
+Whole parent range now covered: 2f5e4ce2d9e3fd9a4c23b6c52887304cd0c37a9d..51c14cf4f5f3cb02c307748595d3af0c5b2adcad; source range unchanged: 0a201f1328d7d9347b0b9329f8c0af0f5cf0c0f5..cc73ea3fa3b3b534627a04b70a2dc7f62bf85f52.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
