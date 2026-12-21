@@ -191,6 +191,9 @@ export async function extensionHarness(
       channel: services().channelHost,
       conversations: () => services().conversations(),
       facetAdded: (file: string) => watcher.emit('add', file),
+      /** Listen for the manager's changes, such as structure events, until the returned stop runs. */
+      watchExtensions: (listener: (change: { file: string; structure: boolean }) => void) =>
+        extensionList!.watch(listener),
       vite,
       web: async (webOptions?: { now?: () => number }) => {
         const api = await web(webOptions)

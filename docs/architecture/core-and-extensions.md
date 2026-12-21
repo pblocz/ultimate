@@ -109,6 +109,19 @@ The same rule applies to text. A sentence that describes how a tool behaves belo
 - [ULT-82: Render Markdown in the `ask_user` card](../../backlog/tasks/ult-82%20-%20Render-Markdown-in-the-ask_user-card-instead-of-raw-text.md). This is an example of how to apply the rule. Keep the reply parser and the one-line question format in `messages`, which owns the question and reply format. Keep card rendering in `questions`. Let `questions` supply the answered card through a point that `messages` declares, so `messages` does not import `questions`.
 - [ULT-95.4: Make automations a generic trigger and action extension](../../backlog/tasks/ult-95.4%20-%20Make-automations-a-generic-trigger-and-action-extension.md). The engine keeps the durable parts and every feature behaviour arrives as a registered kind. Another extension adds a trigger, a condition or an action through the automations service, and the dialog draws it from the same registration.
 
+## One extension folder scan
+
+The rule for the extension folders directly in an `extensions/` folder lives in `lib/extension-folders.ts`: each direct
+child folder or symlink to a folder, named by its folder name, with the core tier read from its `api.ts`. A file is not
+an extension folder. The extension manager and the tools that read extension folders without a server use this scan:
+Vite name resolution (`server/vite-names.ts`), lint (`lint/ultimate.ts`), the dependency graph (`scripts/deps.ts`) and
+`scripts/check-extension.ts`.
+
+The rule lives in `lib/` because those tools run without a server and must agree with the manager about what an
+extension folder is and which extensions are core. A second copy of the rule would let the tools and the manager
+disagree. The manager stays the one runtime owner of the extension list, the extension settings and the watches: it
+runs discovery, watches the roots and packages, and other runtime parts read its list.
+
 ## Text that works in any project
 
 A skill, an agent definition or a prompt section that ships with Ultimate gives rules to a model in every project that installs it. This text is the same in each project, but the commands, paths and tools differ. The text therefore states the rule in generic terms and points to the project instructions for the details. The project instructions are the project's `AGENTS.md`, or a user overlay that adds to them.

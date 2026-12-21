@@ -3,7 +3,8 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { exec } from '../lib/exec.ts'
-import { installPackages, parsePackageSource } from '../server/extension-packages.ts'
+import { installPackages, packageFolders, parsePackageSource } from '../server/extension-packages.ts'
+import type { InstalledPackage } from '../server/extension-packages.ts'
 import { temp } from './helpers.ts'
 
 vi.mock('../lib/exec.ts', () => ({ exec: vi.fn<typeof exec>() }))
@@ -118,6 +119,40 @@ it('leaves existing node_modules in place', async () => {
   })
   expect(command).not.toHaveBeenCalled()
   expect(existsSync(modules)).toBe(true)
+})
+
+async function manifestPackage(manifest: object, folders: string[]) {
+  const root = await temp()
+  await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
+  for (const folder of folders) await mkdir(join(root, folder), { recursive: true })
+  const pkg: InstalledPackage = { source: root, scope: 'user', base: root, root }
+  return { root, pkg }
+}
+
+it('does not match a folder inside node_modules with a manifest pattern', async () => {
+  const { root, pkg } = await manifestPackage(
+    { name: 'group', ultimate: { extensions: ['./*/*'] } },
+    ['coding/tool', 'node_modules/dep/lib'],
+  )
+  expect(await packageFolders(pkg)).toEqual([join(root, 'coding/tool')])
+})
+
+it('finds an extension folder inside node_modules named by an exact path', async () => {
+  const { root, pkg } = await manifestPackage(
+    {
+      name: 'template',
+      ultimate: {
+        extensions: [
+          'node_modules/ext-one/extensions/one',
+          '../ext-one/extensions/one',
+        ],
+      },
+    },
+    ['node_modules/ext-one/extensions/one'],
+  )
+  expect(await packageFolders(pkg)).toEqual([
+    join(root, 'node_modules/ext-one/extensions/one'),
+  ])
 })
 
 it('skips a failed package, reports its output tail and retries the install', async () => {

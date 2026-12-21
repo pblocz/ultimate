@@ -9,7 +9,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -17,18 +16,20 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
+import { extensionFolders } from '../lib/extension-folders.ts'
 import { modulePrefixes } from '../lib/module-names.ts'
 
+/** Each folder directly in the project's `.ultimate/extensions/` folder, in name order; the default check list. */
+export function projectExtensionFolders(projectRoot = process.cwd()) {
+  return extensionFolders(join(projectRoot, '.ultimate/extensions')).map((folder) => folder.path)
+}
+
+if (import.meta.main) {
 const clone = resolve(import.meta.dirname, '..')
-const own = resolve('.ultimate/extensions')
 const folders =
   process.argv.length > 2
     ? process.argv.slice(2).map((path) => resolve(path))
-    : existsSync(own)
-      ? readdirSync(own, { withFileTypes: true })
-          .filter((entry) => entry.isDirectory() || entry.isSymbolicLink())
-          .map((entry) => join(own, entry.name))
-      : []
+    : projectExtensionFolders()
 if (!folders.length) {
   console.log(
     'No extensions to check: pass extension folders or run it in a project with .ultimate/extensions/.',
@@ -105,3 +106,4 @@ try {
   rmSync(temp, { recursive: true, force: true })
 }
 process.exit(status)
+}

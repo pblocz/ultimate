@@ -2,7 +2,7 @@
  * Folder discovery for the extension manager (`extensions.ts`), and only for it: every other part reads the manager's
  * list.
  */
-import { readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import type { Source } from './project.ts'
@@ -10,7 +10,8 @@ import { createProjectAccess } from './project-setup.ts'
 import type { ProjectAccess } from './project-setup.ts'
 import { extensionSettings } from './extension-settings.ts'
 import type { PackageSetting } from './extension-settings.ts'
-import { coreTier, defaultOff } from '../shared/extension-api.ts'
+import { extensionFolders, isCoreExtension } from '../lib/extension-folders.ts'
+import { defaultOff } from '../shared/extension-api.ts'
 
 const sourceOrder = { builtin: 0, user: 1, project: 2 }
 
@@ -63,15 +64,15 @@ export async function discoverExtensions(
 ) {
   const winners = new Map<string, Omit<ExtensionEntry, 'enabled'>>()
   const builtinCore = new Set<string>()
-  const add = async (source: Source, name: string, path: string) => {
+  const diagnostics: string[] = []
+  const add = async (source: Source, name: string, path: string, declaredCore?: boolean) => {
     try {
       if (!(await stat(path)).isDirectory()) return
       const files = await readdir(path)
       // Core belongs to a built-in's name: an outside folder keeps it only when it replaces a core built-in.
       const core =
         (source === 'builtin' || builtinCore.has(name)) &&
-        files.includes('api.ts') &&
-        coreTier.test(await readFile(join(path, 'api.ts'), 'utf8'))
+        (declaredCore ?? isCoreExtension(path))
       if (core && source === 'builtin') builtinCore.add(name)
       winners.set(name, {
         name,
@@ -87,20 +88,33 @@ export async function discoverExtensions(
   }
   for (const root of discoveryRoots(ultimateRoot, projectRoot, userHome)) {
     if (root.source === 'project' && !includeProject && !projectAccess.trusted()) continue
-    if (root.source !== 'builtin')
-      for (const item of packages.filter((each) => each.scope === root.source))
-        for (const folder of item.folders) await add(root.source, basename(folder), folder)
+    const seen = new Map<string, string>()
+    for (const item of packages.filter((each) => each.scope === root.source))
+      for (const folder of item.folders) {
+        const name = basename(folder)
+        const previous = seen.get(name)
+        if (previous !== undefined && previous !== folder)
+          diagnostics.push(
+            `Extension ${name} (${root.source}) appears in two package folders: ${previous} and ${folder}; using ${folder}`,
+          )
+        seen.set(name, folder)
+        await add(root.source, name, folder)
+      }
     const directory = join(root.path, 'extensions')
+    const scanned = extensionFolders(directory)
+    for (const folder of scanned)
+      await add(root.source, folder.name, folder.path, folder.core)
+    const names = new Set(scanned.map((folder) => folder.name))
     const entries = await readdir(directory, { withFileTypes: true }).catch(
       (error: NodeJS.ErrnoException) => {
         if (error.code !== 'ENOENT') throw error
         return []
       },
     )
-    for (const entry of entries) {
-      if (!entry.isDirectory() && !entry.isSymbolicLink()) continue
-      await add(root.source, entry.name, join(directory, entry.name))
-    }
+    // A link whose target is missing still has an error record, as a folder that cannot be read does.
+    for (const entry of entries)
+      if (!names.has(entry.name))
+        await add(root.source, entry.name, join(directory, entry.name))
   }
   settings ??= await extensionSettings(projectRoot, userHome, projectAccess)
   const { overrides } = settings
@@ -114,5 +128,5 @@ export async function discoverExtensions(
           !(entry.source === 'builtin' && defaultOff.includes(entry.name))),
     }))
     .toSorted(compareExtensions)
-  return Object.assign(entries, { settings })
+  return Object.assign(entries, { settings, diagnostics })
 }
