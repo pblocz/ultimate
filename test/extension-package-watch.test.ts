@@ -397,6 +397,30 @@ it('keeps a package extension record unchanged for a sibling folder sharing its 
   }
 })
 
+it('emits no extension change for structure events under a non-package extension test folder', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'project')
+  await extensionFolder(join(projectRoot, '.ultimate/extensions/project-a'), 'project')
+  const server = await openManager(home, {}, projectRoot)
+  try {
+    await until(() => !!server.extensions.action('project-a', 'value'))
+    const changes: string[] = []
+    const stop = server.watchExtensions((change) => {
+      if (change.structure) changes.push(change.file)
+    })
+    const folder = join(projectRoot, '.ultimate/extensions/project-a')
+    const note = join(folder, 'test/note.txt')
+    const facet = join(folder, 'server.ts')
+    server.vite!.watcher.emit('add', note)
+    server.vite!.watcher.emit('unlink', facet)
+    await until(() => changes.includes(facet))
+    stop()
+    expect(changes.some((file) => file.includes('/project-a/test/'))).toBe(false)
+  } finally {
+    await server.close()
+  }
+})
+
 it('keeps a settings-reloading package extension loaded on an unrelated structure change', async () => {
   const home = await temp()
   const projectRoot = join(home, 'project')
