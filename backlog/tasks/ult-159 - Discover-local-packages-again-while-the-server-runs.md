@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T06:47:28Z'
+updated_date: '2026-12-21T06:48:14Z'
 labels:
   - extension
 dependencies: []
@@ -243,6 +243,31 @@ Landing audit #347998 checked bbeb107: passed.
 - Criterion 14: met. On the tip I read docs/architecture/core-and-extensions.md section One extension folder scan: the rule lives in lib/extension-folders.ts, the manager and the server-less tools use it, it gives the agreement reason, and the manager stays the one runtime owner of the list, settings and watches.
 - Criterion 15: met. On the tip I read the Extension manager section of docs/extensions/server.md and the extension manager line of AGENTS.md: both state the shared lib/extension-folders.ts scan and the manager as the one runtime owner of the extension list, settings and watches.
 - Criterion 16: met. Review #347143 covers beeb1c3d2..f297e8990 and its follow-ups cover to the submitted tip bbeb107d0 (APPROVED). Each P1 and P2 finding has a fix in a commit inside ulti-agent-main..bbeb107d0 or a hand-applied proof recorded in the notes. No P0 to P2 finding is open.
+
+---
+
+author: landing-audit
+created: 2026-12-21T06:48:14Z
+
+---
+
+Landing audit #347998 checked e3cf5a8: passed.
+- Criterion 1: met. Audit of bbeb107d0 checked this criterion. The only commit since then, e3cf5a89b, only reformats test files and changes no assertion; the notes record the 10 fast test files passing 60 tests on e3cf5a89b.
+- Criterion 2: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reformats the watch test file, so the folder-removal test is unchanged in behaviour and passes in the tip run.
+- Criterion 3: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reformats the manifest-pattern test, so its assertions are the same and it passes in the tip run.
+- Criterion 4: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reformats test/extension-packages.test.ts; the node_modules pattern test is unchanged in behaviour and passes on the tip.
+- Criterion 5: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reformats the exact node_modules path test; it still passes on base and tip.
+- Criterion 6: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reformats test/extension-package-install.test.ts; the mocked exec and manifest change assertions are the same and pass on the tip.
+- Criterion 7: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reformats test/extension-package-watch.test.ts; the duplicate notice test is unchanged and passes on the tip.
+- Criterion 8: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reformats the project replacement test; it is unchanged and passes on base and tip.
+- Criterion 9: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b only reflows one import line in test/extension-folders.test.ts; the scan test is unchanged and passes on the tip.
+- Criterion 10: met. Audit of bbeb107d0 checked this criterion. e3cf5a89b has no non-whitespace change in scripts/check-extension.ts, server/discovery.ts, server/vite-names.ts, lint/ultimate.ts or scripts/deps.ts, so the shared scan imports are the same.
+- Criterion 11: met. Audit of bbeb107d0 checked this criterion. test/check-extension.test.ts did not change in e3cf5a89b and the 10 fast test files pass on the tip.
+- Criterion 12: met. Audit of bbeb107d0 checked this criterion. test/deps.test.ts, test/module-names.test.ts and test/lint-api.test.ts do not change in e3cf5a89b; the notes record the base run and the tip 60-test run.
+- Criterion 13: met. Audit of bbeb107d0 read the Packages and Group extensions parts of docs/extensions/places.md. e3cf5a89b does not change that file.
+- Criterion 14: met. Audit of bbeb107d0 read the One extension folder scan section of docs/architecture/core-and-extensions.md. e3cf5a89b does not change that file.
+- Criterion 15: met. Audit of bbeb107d0 read the Extension manager section of docs/extensions/server.md and the extension manager line of AGENTS.md. e3cf5a89b does not change those files.
+- Criterion 16: met. The new Review follow-up #347143, range bbeb107d0..e3cf5a89b, is APPROVED and extends the reviewed range to the submitted tip e3cf5a89b. The earlier P1 and P2 findings are fixed in commits inside ulti-agent-main..e3cf5a89b, and no P0 to P2 finding is open.
 
 ---
 <!-- COMMENTS:END -->
