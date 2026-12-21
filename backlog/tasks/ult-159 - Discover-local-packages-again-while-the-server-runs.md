@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T06:48:14Z'
+updated_date: '2026-12-21T08:16:41Z'
 labels:
   - extension
 dependencies: []
@@ -216,6 +216,8 @@ Review follow-up, #347143, range 14e3795f4..e1c1d08fd: NEEDS CHANGES only for pa
 Review follow-up, #347143, range e1c1d08fd..bbeb107d0: APPROVED. Whole reviewed range beeb1c3d2..bbeb107d0. Decisions: none.
 
 Review follow-up, #347143, range bbeb107d0..e3cf5a89b: APPROVED (formatting only; no logic change). Whole reviewed range beeb1c3d2..e3cf5a89b. Checks after formatting on e3cf5a89b: pnpm exec vp check --fix passed formatting, lint and types on the 9 changed files; pnpm test on the 10 fast test files passed 60 tests. Decisions: none.
+
+Review follow-up, #347143, range e3cf5a89b..5848dd0b2: APPROVED (test-only watcher emit change to remove OS-watcher timing under lander load; whole range beeb1c3d2..5848dd0b2). Checks on 5848dd0b2: pnpm exec vp check --fix passed on test/extension-package-watch.test.ts; test/extension-package-watch.test.ts 14 tests passed. The unrelated flaky test extensions/cloud/test/cloud-snapshot.test.ts 'stores only ciphertext in R2' passed locally on rerun (11 tests file, targeted 1 test passed). Decisions: none.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
