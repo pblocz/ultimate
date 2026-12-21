@@ -71,9 +71,14 @@ Server factories receive exactly these `ExtensionHost` fields (import its type o
 ## Extension manager
 
 `server/extensions.ts` is the one extension manager. It finds the extension folders, installs the packages, keeps the
-list, watches for changes, enables and disables, and loads the server facets. No other module runs discovery or reads
-the extension settings; `server/discovery.ts`, `server/extension-settings.ts` and `server/extension-packages.ts` serve
-only the manager. Sources, packages and precedence: [where extensions live](places.md).
+list, watches for changes, enables and disables, and loads the server facets. It stays the one runtime owner of the
+extension list, the extension settings and the watches; other runtime parts read its list. It also watches each local
+package root and runs discovery again when a folder is added or removed or `package.json` changes, without another
+dependency install. No other module runs discovery or reads the extension settings; `server/discovery.ts`,
+`server/extension-settings.ts` and `server/extension-packages.ts` serve only the manager. The rule for the extension
+folders in an `extensions/` folder and their core tier is shared from `lib/extension-folders.ts` with the tools that
+read extension folders without a server: Vite name resolution, lint, `pnpm deps` and `scripts/check-extension.ts`.
+Sources, packages and precedence: [where extensions live](places.md).
 
 | Operation                                  | Accepts                                                                                                                          | Returns                                                                                                                                       | On failure                                                                                                |
 | ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |

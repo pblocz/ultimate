@@ -2,10 +2,11 @@
 // depends on an optional one. Edges come from every import between `extensions/<name>/` folders (runtime, type and
 // dynamic, in .ts and .tsx, outside its `test/` folder; a relative path or an `@ultimate/ext/…` name) and from `host.need`/`host.want` of a token another extension
 // declares. Usage: pnpm deps.
-import { readdirSync, readFileSync, existsSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import { parseSync } from 'vite-plus'
-import { coreTier, extensionTests } from '../shared/extension-api.ts'
+import { extensionFolders } from '../lib/extension-folders.ts'
+import { extensionTests } from '../shared/extension-api.ts'
 import { extensionModule, modulePath } from '../lib/module-names.ts'
 import { cycles } from '../server/extension-apis.ts'
 
@@ -22,18 +23,10 @@ const sources = (folder: string): string[] =>
 
 /** The graph of the extensions in `directory` (an `extensions/` folder). */
 export function extensionGraph(directory: string): Graph {
-  const names = readdirSync(directory, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .toSorted()
+  const folders = extensionFolders(directory)
+  const names = folders.map((folder) => folder.name)
   const graph: Graph = new Map()
-  for (const name of names) {
-    const api = join(directory, name, 'api.ts')
-    graph.set(name, {
-      core: existsSync(api) && coreTier.test(readFileSync(api, 'utf8')),
-      deps: new Map(),
-    })
-  }
+  for (const { name, core } of folders) graph.set(name, { core, deps: new Map() })
   for (const name of names) {
     const { deps } = graph.get(name)!
     const add = (target: string | undefined, kind: Kind) => {

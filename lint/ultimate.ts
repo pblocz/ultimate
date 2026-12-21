@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { apiSummary } from '../lib/api-files.ts'
+import { extensionFolders } from '../lib/extension-folders.ts'
 import { modulePath } from '../lib/module-names.ts'
 import { coreTier } from '../shared/extension-api.ts'
 
@@ -126,16 +126,16 @@ const tierOf = (statement: Node) =>
     ? statement.declaration.declarations?.find((declarator) => declarator.id?.name === 'tier')
     : undefined
 
-const tiers = new Map<string, boolean>()
-/** Whether `extensions/<name>` declares the core tier in its api.ts (`coreTier`), read once per lint process. */
+let tiers: Map<string, boolean> | undefined
+/** Whether `extensions/<name>` declares the core tier in its api.ts (`coreTier`), from the shared scan once per lint process. */
 function coreExtension(name: string) {
-  let core = tiers.get(name)
-  if (core === undefined) {
-    const file = path.join(process.cwd(), 'extensions', name, 'api.ts')
-    core = existsSync(file) && coreTier.test(readFileSync(file, 'utf8'))
-    tiers.set(name, core)
-  }
-  return core
+  tiers ??= new Map(
+    extensionFolders(path.join(process.cwd(), 'extensions')).map((folder) => [
+      folder.name,
+      folder.core,
+    ]),
+  )
+  return tiers.get(name) ?? false
 }
 
 const propertyName = (node: Node | undefined) =>

@@ -12,6 +12,12 @@ import {
   writeExtensionChoices,
 } from './extension-settings.ts'
 import { installPackages, packageFolders } from './extension-packages.ts'
+import {
+  extensionNeedsReload,
+  inLocalPackage,
+  isLocalManifest as isLocalPackageManifest,
+  localPackageRoots as localPackageRootsOf,
+} from './extension-reload.ts'
 import type { PackageFailure } from './extension-packages.ts'
 import { projectSkills } from './skills.ts'
 import { watchRoots } from './watch-roots.ts'
@@ -919,7 +925,10 @@ export async function loadExtensions(
       const name = file.slice(directory.length + 1).split('/')[0]
       return { name, folder: join(directory, name) }
     }
-    const entry = packaged().find((item) => file.startsWith(item.path + '/'))
+    let entry: ExtensionEntry | undefined
+    for (const item of packaged())
+      if (file.startsWith(item.path + '/') && (!entry || item.path.length > entry.path.length))
+        entry = item
     return entry && { name: entry.name, folder: entry.path }
   }
   /** The installed packages and the ones that failed, as the last install left them. */
@@ -928,6 +937,10 @@ export async function loadExtensions(
     failures: [],
     pendingLocals: [],
   }
+  /** The roots of the installed local packages: the watcher sees folders, groups and manifests appear and leave. */
+  const localPackageRoots = () => localPackageRootsOf(packages.installed)
+  /** The paths the watcher covers for packages: each listed extension folder and each local package root. */
+  const packageWatchPaths = () => [...packaged().map((entry) => entry.path), ...localPackageRoots()]
   let refreshPendingPackages: (() => void) | undefined
   /** The installed packages whose manifest the last discovery could not read. */
   let manifestFailures: PackageFailure[] = []
@@ -975,14 +988,14 @@ export async function loadExtensions(
       folders,
     )
     listed = [...active]
-    watching?.add(packaged().map((entry) => entry.path))
+    watching?.add(packageWatchPaths())
     const winners = [
       ...active,
       ...available
         .filter((entry) => !active.some((current) => current.name === entry.name))
         .map((entry) => ({ ...entry, enabled: false })),
     ].toSorted(compareExtensions)
-    return Object.assign(winners, { settings: active.settings })
+    return Object.assign(winners, { settings: active.settings, diagnostics: active.diagnostics })
   }
   async function reload(
     selected?: Set<string>,
@@ -995,6 +1008,7 @@ export async function loadExtensions(
     diagnostics = [
       ...settings.notices,
       ...host.projectAccess.diagnostics(),
+      ...winners.diagnostics,
       ...[...settings.overrides.keys()]
         .filter((name) => !folders.includes(name))
         .map((name) => `Unknown extension: ${name}`),
@@ -1183,6 +1197,21 @@ export async function loadExtensions(
       winners,
     )
   }
+  /** Apply folder and manifest changes in installed local packages, without running dependency installs. */
+  async function reloadPackages() {
+    const winners = await discover()
+    await reload(
+      new Set(
+        winners
+          .filter((entry) =>
+            extensionNeedsReload(records.get(entry.name), entry, targets.get(entry.name)),
+          )
+          .map((entry) => entry.name),
+      ),
+      undefined,
+      winners,
+    )
+  }
   /** `work`, then a structure change for `file` once the list is current again, also when `work` failed. */
   const listing = (file: string, work: () => Promise<void>) => async () => {
     try {
@@ -1218,6 +1247,10 @@ export async function loadExtensions(
   let graphLost = false
   // Vite owns the transitive local module graph; query-string imports do not.
   const onChange = (file: string) => {
+    if (isLocalPackageManifest(localPackageRoots(), file)) {
+      enqueue(listing(file, reloadPackages))
+      return
+    }
     const at = folderOf(file)
     if (
       closed ||
@@ -1274,7 +1307,24 @@ export async function loadExtensions(
     if (packages.pendingLocals.some(({ path }) => file === path || file.startsWith(path + '/')))
       return
     const at = folderOf(file)
+    const packageFile = inLocalPackage(localPackageRoots(), file)
+    if (isLocalPackageManifest(localPackageRoots(), file) || (!at && packageFile)) {
+      enqueue(listing(file, reloadPackages))
+      return
+    }
     if (!at) return onChange(file)
+    if (packageFile) {
+      // A nested folder can match another package extension while a change reloads this one.
+      const relative = file.slice(at.folder.length + 1)
+      enqueue(
+        listing(file, async () => {
+          await reloadPackages()
+          if (!inExtensionTests(`${at.name}/${relative}`))
+            await reload(new Set([at.name]), new Set([at.name]))
+        }),
+      )
+      return
+    }
     if (inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) return
     if (graphLost) {
       graphLost = false
@@ -1305,7 +1355,7 @@ export async function loadExtensions(
     graphLost = attached
     attached = true
     watching = watcher
-    watcher.add(packaged().map((entry) => entry.path))
+    watcher.add(packageWatchPaths())
     const watchedRoots = [
       ...directories,
       ...settingsFiles,

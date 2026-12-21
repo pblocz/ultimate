@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 import type { Plugin } from 'vite-plus'
+import { extensionFolderPath } from '../lib/extension-folders.ts'
 import { extensionModule, modulePath } from '../lib/module-names.ts'
 
 /**
@@ -36,7 +37,7 @@ export async function resolveModuleName<Resolved>(
   const extension = extensionModule(path)
   const clone = cloneOf(ultimateRoot, importer)
   let file = join(clone, path)
-  if (extension && !existsSync(join(clone, 'extensions', extension.name))) {
+  if (extension && !extensionFolderPath(join(clone, 'extensions'), extension.name)) {
     // Without `outside`, another plugin may know the folder (`extensionModules` does).
     if (!outside) return undefined
     const folder = await outside(extension.name)

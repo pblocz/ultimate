@@ -75,6 +75,35 @@ exact path back, and `-path` removes an exact path. Without the key, each folder
 is an extension. The `extensions` patterns of a settings entry narrow the package's folders with the same rules. A
 package can have `pi` and `ultimate` keys together.
 
+A glob pattern in `ultimate.extensions` does not match a folder inside the package's `node_modules/`, so the grouping
+pattern `./*/*` does not load a dependency as an extension. An exact path can still name a folder inside
+`node_modules/`.
+
+## Group extensions in a package
+
+A local package can group extension folders in subfolders and select them with `ultimate.extensions`. Keep the package
+folder outside `~/.ultimate/extensions/`: the manager reads each direct child folder of that folder as one extension.
+For example, list `my-packages` in `packages` with this layout:
+
+```
+my-packages/
+  package.json        { "name": "my-packages", "ultimate": { "extensions": ["./*/*"] } }
+  coding/tool/        extension "tool"
+  utility/notes/      extension "notes"
+```
+
+`./*/*` loads `coding/tool` as `tool` and `utility/notes` as `notes`. A relative package path in settings starts at
+the folder of the settings file; use an absolute path or `~/…` for a package outside it.
+
+While the server runs, the manager watches each local package root. A folder added or removed in the package, or a
+change to its `package.json`, runs discovery again without another dependency install. A new folder that a pattern
+selects loads; a folder that no longer matches unloads; an extension that still matches keeps its loaded state. An
+installed npm or Git package stays unchanged until the next start or settings change.
+
+When two package folders of one scope give the same extension name, the later folder wins and the manager shows a
+notice that names both folders. A folder in an `extensions/` folder still wins over a package folder of its scope
+without a duplicate notice, and a project package still replaces a user package.
+
 A template is an ordinary package: it depends on extension packages and lists their folders by path. npm installs a
 dependency next to the template, and Git and nested installs put it below the template's `node_modules/`, so list both
 paths; the manager takes the one that exists:
