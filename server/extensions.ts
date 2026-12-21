@@ -925,7 +925,13 @@ export async function loadExtensions(
       const name = file.slice(directory.length + 1).split('/')[0]
       return { name, folder: join(directory, name) }
     }
-    const entry = packaged().find((item) => file.startsWith(item.path + '/'))
+    let entry: ExtensionEntry | undefined
+    for (const item of packaged())
+      if (
+        file.startsWith(item.path + '/') &&
+        (!entry || item.path.length > entry.path.length)
+      )
+        entry = item
     return entry && { name: entry.name, folder: entry.path }
   }
   /** The installed packages and the ones that failed, as the last install left them. */
@@ -1310,22 +1316,23 @@ export async function loadExtensions(
       return
     }
     if (!at) return onChange(file)
-    if (inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) {
-      enqueue(listing(file, reloadPackages))
+    if (packageFile) {
+      // A nested folder can match another package extension while a change reloads this one.
+      enqueue(
+        listing(file, async () => {
+          await reloadPackages()
+          await reload(new Set([at.name]), new Set([at.name]))
+        }),
+      )
       return
     }
+    if (inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) return
     if (graphLost) {
       graphLost = false
       enqueue(listing(file, () => reload()))
       return
     }
-    // A nested folder can match another package extension while a change reloads this one.
-    enqueue(
-      listing(file, async () => {
-        await reloadPackages()
-        await reload(new Set([at.name]), new Set([at.name]))
-      }),
-    )
+    enqueue(listing(file, () => reload(new Set([at.name]), new Set([at.name]))))
   }
   const structure = ['add', 'unlink', 'addDir', 'unlinkDir'] as const
   // Vite's watcher follows links and reports a linked extension as gone once its target is; discovery then keeps the

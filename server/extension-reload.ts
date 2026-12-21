@@ -7,8 +7,7 @@ export type ReloadedExtension = { enabled: boolean; path: string }
 export type DiscoveredExtension = ReloadedExtension & { target: string }
 
 /**
- * Whether discovery found a new, changed or settings-reloading extension: no previous record, another enablement,
- * path or symlink target, or a facet that reloads on every settings change.
+ * Whether discovery found a new or changed extension: no previous record, another enablement, path or symlink target.
  */
 export function extensionNeedsReload(
   previous: ReloadedExtension | undefined,
