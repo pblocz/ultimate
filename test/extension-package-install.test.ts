@@ -41,6 +41,10 @@ it('does not install dependencies when a folder or manifest changes in a local p
     home: join(home, 'state'),
     watchSources: true,
   })
+  const changes: string[] = []
+  const stop = server.watchExtensions((change) => {
+    if (change.structure) changes.push(change.file)
+  })
   try {
     expect(command).not.toHaveBeenCalled()
     await rm(join(pkg, 'node_modules'), { recursive: true })
@@ -52,10 +56,12 @@ it('does not install dependencies when a folder or manifest changes in a local p
 export default { name: 'tool' }
 `,
     )
+    await until(() => changes.includes(join(folder, 'server.ts')))
     await writeFile(
       join(pkg, 'package.json'),
       JSON.stringify({ ...manifest, description: 'changed' }),
     )
+    await until(() => changes.includes(join(pkg, 'package.json')))
     await until(
       () =>
         server.extensions
@@ -68,6 +74,7 @@ export default { name: 'tool' }
     ).toBe('tool')
     expect(command).not.toHaveBeenCalled()
   } finally {
+    stop()
     await server.close()
   }
 })

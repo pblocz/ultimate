@@ -102,8 +102,20 @@ export async function discoverExtensions(
       }
     const directory = join(root.path, 'extensions')
     const scanned = extensionFolders(directory)
-    for (const folder of scanned)
+    for (const folder of scanned) {
+      if (folder.error !== undefined) {
+        winners.set(folder.name, {
+          name: folder.name,
+          path: folder.path,
+          target: folder.path,
+          source: root.source,
+          files: [],
+          error: folder.error,
+        })
+        continue
+      }
       await add(root.source, folder.name, folder.path, folder.core)
+    }
     const names = new Set(scanned.map((folder) => folder.name))
     const entries = await readdir(directory, { withFileTypes: true }).catch(
       (error: NodeJS.ErrnoException) => {

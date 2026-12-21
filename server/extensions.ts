@@ -1309,10 +1309,8 @@ export async function loadExtensions(
     if (packages.pendingLocals.some(({ path }) => file === path || file.startsWith(path + '/')))
       return
     const at = folderOf(file)
-    if (
-      isLocalPackageManifest(localPackageRoots(), file) ||
-      (!at && inLocalPackage(localPackageRoots(), file))
-    ) {
+    const packageFile = inLocalPackage(localPackageRoots(), file)
+    if (isLocalPackageManifest(localPackageRoots(), file) || (!at && packageFile)) {
       enqueue(listing(file, reloadPackages))
       return
     }
@@ -1323,7 +1321,13 @@ export async function loadExtensions(
       enqueue(listing(file, () => reload()))
       return
     }
-    enqueue(listing(file, () => reload(new Set([at.name]), new Set([at.name]))))
+    // A nested folder can match another package extension while a change reloads this one.
+    enqueue(
+      listing(file, async () => {
+        await reloadPackages()
+        await reload(new Set([at.name]), new Set([at.name]))
+      }),
+    )
   }
   const structure = ['add', 'unlink', 'addDir', 'unlinkDir'] as const
   // Vite's watcher follows links and reports a linked extension as gone once its target is; discovery then keeps the

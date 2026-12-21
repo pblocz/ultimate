@@ -59,6 +59,30 @@ it('reports no duplicate notice when two packages name the same folder', async (
   expect(discovered.diagnostics).toEqual([])
 })
 
+it('records a bad folder as its error and still discovers the other extensions', async () => {
+  const home = await temp()
+  const ultimateRoot = join(home, 'ultimate')
+  const userHome = join(home, 'user')
+  const projectRoot = join(home, 'project')
+  const extensions = join(userHome, '.ultimate/extensions')
+  await mkdir(join(ultimateRoot, 'extensions'), { recursive: true })
+  await mkdir(join(extensions, 'bad-api/api.ts'), { recursive: true })
+  await mkdir(join(extensions, 'good'), { recursive: true })
+  await writeFile(join(extensions, 'good/server.ts'), "export default { name: 'good' }\n")
+  await mkdir(projectRoot, { recursive: true })
+  const discovered = await discoverExtensions(ultimateRoot, projectRoot, userHome)
+  expect(discovered.find((entry) => entry.name === 'good')).toMatchObject({
+    enabled: true,
+    path: join(extensions, 'good'),
+  })
+  expect(discovered.find((entry) => entry.name === 'good')?.error).toBeUndefined()
+  expect(discovered.find((entry) => entry.name === 'bad-api')).toMatchObject({
+    path: join(extensions, 'bad-api'),
+    files: [],
+    error: expect.stringContaining('EISDIR'),
+  })
+})
+
 it('records a broken symlink in an extensions folder with its error', async () => {
   const home = await temp()
   const ultimateRoot = join(home, 'ultimate')

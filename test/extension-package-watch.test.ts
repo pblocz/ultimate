@@ -216,6 +216,32 @@ it('unloads a package extension server facet when its server.ts is removed', asy
   }
 })
 
+it('loads a nested extension created inside another package extension folder', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'project')
+  const pkg = join(home, 'group')
+  await localPackage(
+    pkg,
+    { name: 'group', ultimate: { extensions: ['./coding/*', './coding/*/*'] } },
+    [['coding/parent', 'parent']],
+  )
+  const server = await openManager(home, { packages: [pkg] }, projectRoot)
+  try {
+    await until(() => !!server.extensions.action('parent', 'value'))
+    const child = join(pkg, 'coding/parent/child')
+    await extensionFolder(child, 'child')
+    await until(() =>
+      server.extensions
+        .list()
+        .some((entry) => entry.name === 'child' && entry.path === child),
+    )
+    await until(() => !!server.extensions.action('child', 'value'))
+    expect(await valueAction('child').invoke(server)).toBe('child')
+  } finally {
+    await server.close()
+  }
+})
+
 it('keeps the later package folder for a duplicate extension name and reports both folders', async () => {
   const home = await temp()
   const projectRoot = join(home, 'project')

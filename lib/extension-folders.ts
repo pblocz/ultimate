@@ -8,6 +8,8 @@ export type ExtensionFolder = {
   path: string
   /** Whether its `api.ts`, when present, declares the core tier (`coreTier`). */
   core: boolean
+  /** Why an entry could not be read as an extension folder, for the manager's error record. */
+  error?: string
 }
 
 /**
@@ -47,8 +49,28 @@ export function extensionFolders(directory: string): ExtensionFolder[] {
   }
   const folders: ExtensionFolder[] = []
   for (const name of names) {
-    const path = extensionFolderPath(directory, name)
-    if (path) folders.push({ name, path, core: isCoreExtension(path) })
+    let path: string | undefined
+    let error: string | undefined
+    try {
+      path = extensionFolderPath(directory, name)
+    } catch (cause) {
+      // A link loop or an unreadable entry is recorded as that extension's error; other folders still load.
+      folders.push({ name, path: join(directory, name), core: false, error: String(cause) })
+      continue
+    }
+    if (!path) continue
+    let core = false
+    try {
+      core = isCoreExtension(path)
+    } catch (cause) {
+      error = String(cause)
+    }
+    folders.push({
+      name,
+      path,
+      core,
+      ...(error === undefined ? {} : { error }),
+    })
   }
   return folders
 }
