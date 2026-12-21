@@ -4,7 +4,7 @@ title: A branch with no clear goal asks the user for the goal before it conclude
 status: To refine
 assignee: []
 created_date: '2026-12-17T00:46:57Z'
-updated_date: '2026-12-17T00:47:09Z'
+updated_date: '2026-12-21T18:51:24Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -58,4 +58,10 @@ Guidance proposed to the user at #264792 (not approved yet):
 5. `docs/architecture/conversations-and-branches.md`, branch principle: "A branch with no clear goal asks the user for the goal. An assessment without a goal does not conclude the branch."
 
 The branch started as chat #264792.
+
+Refinement in progress, #349000. The user clarified the use case: start with a question or a report on one topic, and keep room for the conversation to evolve. The user does not want to hold that discussion in the standing @ultimate conversation. The choice of where to start and the timing of a goal question are open.
+
+Internal research: #264792, the ordinary conversation that led to ULT-144, began with a question about branch guidance and later produced this ledger task. In #48531 a research branch had an explicit report request, called `conclude`, and the user immediately asked why it had ended. The same branch later discussed and implemented the recommendation. A finished report is not always a finished discussion. `docs/architecture/conversations-and-branches.md` separates direct, user-led chats, tangents that need earlier context (threads), and branches for one stream of coordinated work. The Branch composer mode starts a separate conversation without a normal message to the standing agent, but its UI is on a standing agent's composer with the branch tool enabled, and that agent can still receive branch notices. ULT-58, Promote a conversation into a branch, covers a later transition and is still `To refine`. The current default branch fork resets its model context; use a brief or a reference to the report for a new branch.
+
+Web research: VS Code recommends the same session for follow-ups on the same task, a side chat for a tangent, and a separate worktree when files need isolation (https://code.visualstudio.com/docs/copilot/chat/chat-sessions#start-a-new-or-related-conversation). Claude Code recommends an exploratory discussion to form a spec when the goal is not clear, then a fresh session to build the spec (https://code.claude.com/docs/en/best-practices#brainstorm-with-claude-first). Codex documents a handoff that moves the same chat between Local and a worktree when the file work changes (https://developers.openai.com/codex/app/worktrees). These are examples, not requirements for Ultimate. They support a distinction between the discussion and the need for coordinated or isolated work.
 <!-- SECTION:NOTES:END -->
