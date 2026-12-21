@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T01:44:38Z'
+updated_date: '2026-12-21T04:35:47Z'
 labels:
   - extension
 dependencies: []
@@ -171,4 +171,27 @@ Refinement review (independent refinement-review subagent on the draft):
 - Documentation gap, the lasting boundary between the manager and the shared scan in `docs/architecture/core-and-extensions.md`: user decision; add that page to the Files list and criterion 14.
 
 Documentation check: package grouping, the `node_modules/` rule, live rediscovery and the duplicate notice are in `docs/extensions/places.md` (criterion 13); the shared scan boundary and its reason are in `docs/architecture/core-and-extensions.md` (criterion 14); the same rule and the manager ownership are in `docs/extensions/server.md` and `AGENTS.md` (criterion 15). None can be true before the implementation, so this branch lands no document.
+
+Implementation evidence (tip f297e8990):
+
+Criterion 1: test/extension-package-watch.test.ts > loads a folder added to a local package while the manager runs and keeps another loaded (extensionHarness, watchSources: true, minimal root, package ultimate.extensions ['./*/*'], starts with utility/kept, adds coding/tool/server.ts, asserts tool path/action and kept loadedAt unchanged). Failed on base beeb1c3d2 (until timed out waiting for tool), passed on tip.
+Criterion 2: same file > unloads an extension whose folder is removed from a local package while the manager runs. Passed on base and tip (base behavior preserved; removal now also seen through the local package root watch).
+Criterion 3: same file > applies new patterns from a local package's package.json while the manager runs. Creates utility/new/server.ts, waits for its structure event, writes package.json with ['./coding/kept','./utility/*']; asserts new loaded and action works, dropped absent with action absent, kept loadedAt unchanged. Failed on base (until timed out), passed on tip.
+Criterion 4: test/extension-packages.test.ts > does not match a folder inside node_modules with a manifest pattern. Failed on base (returned node_modules/dep), passed on tip.
+Criterion 5: test/extension-packages.test.ts > finds an extension folder inside node_modules named by an exact path. Passed on base and tip (regression).
+Criterion 6: test/extension-package-install.test.ts > does not install dependencies when a folder or manifest changes in a local package (exec mocked, node_modules removed after start, folder and package.json changed; new extension loads, command not called). Failed on base (until timed out), passed on tip.
+Criterion 7: test/extension-package-watch.test.ts > keeps the later package folder for a duplicate extension name and reports both folders. Asserts one tool at second path, action returns second value, diagnostics has a message containing both folder paths. Failed on base (until timed out waiting for message), passed on tip.
+Criterion 8: same file > replaces a user package extension with a project package one without a duplicate notice. Passes on base and tip; additionally asserts no diagnostics at all.
+Criterion 9: test/extension-folders.test.ts > lists direct child folders and symlinked folders, and marks the core tier from api.ts (plus missing path/error tests). Failed before change (module missing), passed on tip.
+Criterion 10: checked imports: server/discovery.ts imports extensionFolders/isCoreExtension from ../lib/extension-folders.ts; server/vite-names.ts imports extensionFolderPath; lint/ultimate.ts imports extensionFolders; scripts/deps.ts imports extensionFolders; scripts/check-extension.ts imports extensionFolders. Read checked on tip.
+Criterion 11: test/check-extension.test.ts > defaults to each folder directly in the project's .ultimate/extensions/ folder (calls projectExtensionFolders on temp project with tool/server.ts and notes/README.md; expects notes and tool). Failed before change (export missing), passed on tip.
+Criterion 12: test/deps.test.ts, test/module-names.test.ts and test/lint-api.test.ts passed unchanged on base and tip (passed in the final tip run: 22 tests across the three files).
+Criterion 13: read Packages section of docs/extensions/places.md on tip: states source-grouped example package with ultimate.extensions ['./*/*'], coding/tool and utility/notes, kept outside ~/.ultimate/extensions/ and why, pattern skips node_modules while exact path can name one, live rediscovery of local packages without install, and duplicate notice naming both folders.
+Criterion 14: read docs/architecture/core-and-extensions.md section One extension folder scan: rule lives in lib/extension-folders.ts, serves manager and server-less tools (Vite names, lint, deps, check-extension), gives the agreement reason, and states manager ownership of list, settings and watches.
+Criterion 15: read docs/extensions/server.md Extension manager section and AGENTS.md extension manager line: both state shared lib/extension-folders.ts scan and manager as one runtime owner of extension list, settings and watches.
+Criterion 16: pending code review.
+
+Checks on tip: pnpm exec vp check --no-fmt on all changed source and test files passed (lint, type check); targeted fast tests: pnpm test test/deps.test.ts test/module-names.test.ts test/lint-api.test.ts test/extension-packages.test.ts test/extension-folders.test.ts test/check-extension.test.ts test/extension-discovery.test.ts test/extension-reload.test.ts test/extension-package-watch.test.ts test/extension-package-install.test.ts passed (51 tests); extension-enablement -t 'declares the core tier|replacement of a core built-in core' passed (2 tests); server-reload -t 'drops a linked extension' passed. Mutation summaries are in commit f297e8990; server/discovery.ts has 2 equivalent survivors at 107 and 116 proved by hand (each exact mutant applied, test/extension-discovery.test.ts passed, because add() is idempotent for already scanned folders and only skips repeated idempotent calls).
+
+Drift/differences from plan: extracted pure reload and local-package matching helpers to server/extension-reload.ts (within server/ Files area) and added a watchExtensions test helper in test/extension-harness.ts to await structure events deterministically. No scope change.
 <!-- SECTION:NOTES:END -->
