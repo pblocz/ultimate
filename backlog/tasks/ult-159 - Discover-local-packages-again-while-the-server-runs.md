@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T08:16:41Z'
+updated_date: '2026-12-21T08:17:06Z'
 labels:
   - extension
 dependencies: []
@@ -270,6 +270,31 @@ Landing audit #347998 checked e3cf5a8: passed.
 - Criterion 14: met. Audit of bbeb107d0 read the One extension folder scan section of docs/architecture/core-and-extensions.md. e3cf5a89b does not change that file.
 - Criterion 15: met. Audit of bbeb107d0 read the Extension manager section of docs/extensions/server.md and the extension manager line of AGENTS.md. e3cf5a89b does not change those files.
 - Criterion 16: met. The new Review follow-up #347143, range bbeb107d0..e3cf5a89b, is APPROVED and extends the reviewed range to the submitted tip e3cf5a89b. The earlier P1 and P2 findings are fixed in commits inside ulti-agent-main..e3cf5a89b, and no P0 to P2 finding is open.
+
+---
+
+author: landing-audit
+created: 2026-12-21T08:17:06Z
+
+---
+
+Landing audit #347998 checked 5848dd0: passed.
+- Criterion 1: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 changes only the sibling-prefix test, so the folder-added test and its evidence are unchanged; the notes record the watcher test file passing 14 tests on the tip.
+- Criterion 2: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 changes only the sibling-prefix test; the folder-removal test is unchanged and passes on the tip.
+- Criterion 3: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 changes only the sibling-prefix test; the package.json pattern test is unchanged and passes on the tip.
+- Criterion 4: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 does not change test/extension-packages.test.ts; the node_modules pattern test is unchanged.
+- Criterion 5: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 does not change test/extension-packages.test.ts; the exact node_modules path test is unchanged.
+- Criterion 6: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 does not change test/extension-package-install.test.ts; the mocked exec test is unchanged.
+- Criterion 7: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 changes only the sibling-prefix test; the duplicate notice test is unchanged and passes in the tip run of the file.
+- Criterion 8: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 changes only the sibling-prefix test; the project replacement test is unchanged.
+- Criterion 9: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 does not change test/extension-folders.test.ts; the shared scan test is unchanged.
+- Criterion 10: met. Audit of e3cf5a89b read the imports on that tip. 5848dd0b2 changes no source file, so server/discovery.ts, server/vite-names.ts, lint/ultimate.ts, scripts/deps.ts and scripts/check-extension.ts still import the shared scan from lib/extension-folders.ts.
+- Criterion 11: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 does not change test/check-extension.test.ts.
+- Criterion 12: met. Audit of e3cf5a89b checked this criterion. 5848dd0b2 does not change test/deps.test.ts, test/module-names.test.ts or test/lint-api.test.ts or any source they cover.
+- Criterion 13: met. Audit of e3cf5a89b read the Packages and Group extensions parts of docs/extensions/places.md. 5848dd0b2 does not change that file.
+- Criterion 14: met. Audit of e3cf5a89b read the One extension folder scan section of docs/architecture/core-and-extensions.md. 5848dd0b2 does not change that file.
+- Criterion 15: met. Audit of e3cf5a89b read the Extension manager section of docs/extensions/server.md and the extension manager line of AGENTS.md. 5848dd0b2 does not change those files.
+- Criterion 16: met. The new Review follow-up #347143, range e3cf5a89b..5848dd0b2, is APPROVED and extends the reviewed range to the submitted tip 5848dd0b2. The earlier P1 and P2 findings are fixed in commits inside ulti-agent-main..5848dd0b2, and no P0 to P2 finding is open.
 
 ---
 <!-- COMMENTS:END -->
