@@ -1,10 +1,10 @@
 ---
 id: ULT-159
 title: Discover local packages again while the server runs
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-19T20:46:37Z'
+updated_date: '2026-12-21T01:42:38Z'
 labels:
   - extension
 dependencies: []
@@ -26,6 +26,26 @@ Items the user chose in #293265:
 - Share one extension folder scan in `lib/`, as Decision 3 of ULT-155 (Discover extensions in subfolders) describes.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 While the manager runs, a folder added to a local package that its `ultimate.extensions` patterns match loads as a new extension, and an extension that was already loaded keeps its `loadedAt`. Check: one fast test in the extension harness with `watchSources: true`, a local package in user settings whose `package.json` has `ultimate.extensions: ["./*/*"]`, and no `coding/` folder at start: create `coding/tool/server.ts` with an action that returns a value; wait with `until` until `tool` is in the extension list at `coding/tool`, the action returns the value, and the `loadedAt` of an unchanged extension is the same.
+- [ ] #2 While the manager runs, removing an extension folder from a local package unloads that extension. Check: one fast test in the extension harness with `watchSources: true`: start with `coding/tool/server.ts` loaded and its action working; remove the folder; wait with `until` until `tool` is absent from the extension list and its action is absent.
+- [ ] #3 While the manager runs, a change to a local package's `package.json` applies its new `ultimate.extensions` patterns: a newly matched extension loads, a folder that no longer matches unloads, and a folder that still matches keeps its `loadedAt`. Check: one fast test in the extension harness with `watchSources: true`: start with `["./coding/*"]`, `coding/kept/server.ts` and `coding/dropped/server.ts` loaded; create `utility/new/server.ts` and write `package.json` with `["./coding/kept", "./utility/*"]`; wait until `new` is loaded and its action works, `dropped` is absent from the extension list and its action is absent, and `kept` has the same `loadedAt`.
+- [ ] #4 A pattern in `ultimate.extensions` does not match a folder inside the package's `node_modules/`. Check: one fast test over package folder discovery with a temp package whose `package.json` has `ultimate.extensions: ["./*/*"]` with folders `coding/tool` and `node_modules/dep/lib`: the result holds `coding/tool` and not `node_modules/dep`.
+- [ ] #5 An exact path in `ultimate.extensions` still finds a folder inside the package's `node_modules/`. Check: one fast regression test over package folder discovery with a temp package whose `package.json` names `node_modules/ext-one/extensions/one` and `../ext-one/extensions/one`, where only the first exists: the result holds the first path; the same test passes on the base and the tip.
+- [ ] #6 A folder added to a local package or a change to its `package.json` does not run the package's dependency install. Check: one fast test with the dependency command mocked, `watchSources: true`, and a local package whose `package.json` has a dependency and whose `node_modules/` folder is removed after start: add a folder and change `package.json`; the new extension loads and the command is not called.
+- [ ] #7 Two package folders of one scope with the same extension name load one extension from the later folder and a diagnostic that names both folders. Check: one fast test in the extension harness with two local packages in user settings that both give `tool`: the extension list has one `tool` at the second package's path, its action returns the second package's value, and `server.system().extensionDiagnostics` has a message that contains both folder paths.
+- [ ] #8 A project package with the same extension name as a user package replaces it without a duplicate diagnostic. Check: one fast regression test in the extension harness with a trusted project package and a user package that both give `tool`: `tool` loads from the project package, and `server.system().extensionDiagnostics` has no message that names both package folders; the same test passes on the base and the tip.
+- [ ] #9 The shared scan in `lib/` lists the extension folders of an `extensions/` folder: each direct child folder or symlink to a folder, with its name and path, and marks the core tier from its `api.ts`; a file is not an extension folder. Check: one fast test over a temp `extensions/` folder with a folder that holds a core `api.ts`, a symlinked folder and a file: the scan returns the two folders by name and path and marks only the core one.
+- [ ] #10 The extension manager, Vite name resolution, lint, `pnpm deps` and `scripts/check-extension.ts` use the shared scan for the `extensions/` folder rule. Check: read the imports in `server/discovery.ts`, `server/vite-names.ts`, `lint/ultimate.ts`, `scripts/deps.ts` and `scripts/check-extension.ts`: each calls the scan from `lib/` for the extension folder or core tier decision.
+- [ ] #11 `scripts/check-extension.ts` takes each folder directly in `.ultimate/extensions/` as its default list. Check: one fast test calls the script's folder-list function for a temp project with `.ultimate/extensions/tool/server.ts` and `.ultimate/extensions/notes/README.md`: the list holds `tool` and `notes`.
+- [ ] #12 On a flat `extensions/` folder the dependency graph, name resolution and lint keep their results: `pnpm deps` gives one entry per folder with its core tier, `@ultimate/ext/<name>/<file>` resolves to the built-in folder first, and lint reports an import that leaves an extension folder with its name and reads the core tier from its `api.ts`. Check: the fast tests for `extensionGraph`, `resolveModuleName` and the lint extension rules pass unchanged on the base and the tip.
+- [ ] #13 `docs/extensions/places.md` states the package grouping rules: the example package with `ultimate.extensions: ["./*/*"]`, `coding/tool` and `utility/notes`, kept outside `~/.ultimate/extensions/` and why; a pattern skips folders inside `node_modules/` while an exact path can name one; a folder added or removed in a local package or a change to its `package.json` runs discovery again while the server runs; and two package folders of one scope with the same extension name keep the later folder and show a notice that names both. Check: read the Packages section of `docs/extensions/places.md`.
+- [ ] #14 `docs/architecture/core-and-extensions.md` states that the extension folder scan rule lives in `lib/` and serves both the extension manager and the tools that read extension folders without a server, with the reason, and that the manager stays the one runtime owner of the extension list, settings and watchers. Check: read the page; it holds that boundary and its reason.
+- [ ] #15 `docs/extensions/server.md` and `AGENTS.md` state that the extension folder scan rule is shared from `lib/` and that the manager is the one runtime owner of the extension list, settings and watchers. Check: read the Extension manager section of `docs/extensions/server.md` and the extension manager line of `AGENTS.md`.
+- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -33,6 +53,85 @@ Items the user chose in #293265:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+A local package listed in `packages` can group extension folders with patterns in `ultimate.extensions`:
+
+```
+my-packages/          local package listed in "packages"
+  package.json        {"ultimate": {"extensions": ["./*/*"]}}
+  coding/tool/        extension "tool"
+  utility/notes/      extension "notes"
+```
+
+The manager reads the package's `package.json` and its folders at start, on a settings change and on a reload. It watches only the extension folders that it found in the package. A folder added to the package, a folder removed from it, or a change to its `package.json` applies only at the next reload or restart. Two package folders of one scope with the same extension name also resolve to the later folder with no message.
+
+**Why:** "It might be that we need to run the discovery on the packages, so reload discovery on the packages." "Create that shared discovery manager that has the current behavior and add discovery to folder packages." Success: a local package groups extension folders, and a change to its folders or its `package.json` applies while the server runs, as it does for an `extensions/` folder.
+
+### Outcome
+
+The extension manager watches each local package folder and runs discovery again when a folder is added or removed or its `package.json` changes. A duplicate extension name in packages of one scope keeps the later folder and shows a notice that names both folders. One folder scan in `lib/` serves the manager and the tools that read `extensions/` folders without a server.
+
+### Approach
+
+The manager adds the root folder of each installed local package to Vite's file watcher. That watcher is recursive, so it sees a folder added inside a group folder, and it ignores `node_modules/`. A structure event under a local package root, or a change to its `package.json`, runs discovery again. Discovery already reads `package.json` and the package's folders on each run, so the new patterns apply, new extensions load and removed extensions unload. Installed npm and Git packages stay unwatched. A package or folder change does not run the dependency install again; install stays at start and on a settings change.
+
+Package folder matching skips a pattern match inside the package's `node_modules/`, so the grouping pattern `./*/*` does not list a dependency as an extension. An exact path can still name a folder inside `node_modules/`, as a template package does.
+
+The duplicate check sits where discovery adds the folders of packages in one scope. The notice goes into the manager diagnostics, like the package failure notices.
+
+The shared scan is a module in `lib/`. It gives the extension folders of an `extensions/` folder with today's flat rule: each direct child folder or symlink to a folder, named by its folder name; files are not extension folders. It also reads the core tier from `api.ts`. The manager, Vite name resolution, lint, `pnpm deps` and `scripts/check-extension.ts` call it. The manager stays the only runtime owner of the extension list, settings and watchers.
+
+`docs/extensions/places.md` gets the package grouping example and the warning about `~/.ultimate/extensions/`. `docs/architecture/core-and-extensions.md`, `docs/extensions/server.md` and `AGENTS.md` state the shared scan boundary, its reason and the manager ownership.
+
+### Scope
+
+**Size:** one branch.
+
+**Non-goals:**
+- Do not change how `ultimate.extensions`, a package's `extensions/` folder or a settings entry's `extensions` patterns list folders, other than skipping pattern matches inside `node_modules/`.
+- Do not install, update or fetch package dependencies when a folder or `package.json` changes; install stays at start and on a settings change.
+- Do not watch installed npm and Git package folders, or folders outside a local package root that a pattern names.
+- Do not change the precedence across sources: a later source replaces an earlier one, and a folder in an `extensions/` folder still wins over a package folder of the same scope, with no duplicate notice.
+- Do not add group folders to the `extensions/` folders; ULT-155 owns that on top of the shared scan.
+- Do not change extension names, settings keys or import names.
+
+**Files:**
+- `server/`: local package watching, discovery and duplicate notices, package folder matching, Vite name resolution.
+- `lib/`: the one extension folder scan.
+- `lint/ultimate.ts`: reads the scan.
+- `scripts/` (`deps.ts`, `check-extension.ts`): read the scan.
+- `docs/extensions/places.md`: the package grouping example and warning, package rediscovery, duplicate notice, `node_modules/` rule.
+- `docs/architecture/core-and-extensions.md`: the shared folder scan boundary and its reason.
+- `docs/extensions/server.md`: the shared scan and the manager ownership.
+- `AGENTS.md`: the shared scan and the manager ownership.
+
+**Related tasks:**
+- ULT-155 "Discover extensions in subfolders": adds group folders to the `extensions/` folders and extends the shared scan in `lib/`. No dependency: this task works with today's flat rule alone.
+
+### Decisions
+
+1. Discover a local package again while the server runs, when a folder is added or removed or its `package.json` changes. [user]
+2. Show a notice for a duplicate extension name in packages of one scope. [user]
+3. Document how to group extensions with a package, with the package kept outside `~/.ultimate/extensions/`. [user]
+4. Share one extension folder scan in `lib/`, as Decision 3 of ULT-155 describes, for the tools that read `extensions/` folders without a server. [user]
+5. A duplicate name in packages of one scope keeps the later folder as the winner, and the notice names both folders: the packages list and its patterns set that order, as the precedence table states. [user]
+6. Package folder discovery ignores a pattern match inside `node_modules/`, so `./*/*` does not list a dependency folder as an extension. [user]
+7. Record the shared scan boundary and its reason in `docs/architecture/core-and-extensions.md`, as well as in `docs/extensions/server.md` and `AGENTS.md`. [user]
+
+### Choices I made
+
+- The `node_modules/` skip applies to pattern matches only: an exact path entry can still find a folder below `node_modules/`, which the template package example and its test use.
+- A `package.json` change runs discovery again, not the dependency install: the install stays at start and on a settings change.
+- Discovery after a package change reloads only the extensions whose name, path or target changed, as a settings change does; untouched facets stay loaded.
+- The duplicate notice is a manager diagnostic message, like the package failure messages.
+- The shared scan covers the `extensions/` folder rule and the core tier from `api.ts`; it does not cover package patterns, because the tools do not read packages and package patterns follow Pi's rules.
+- The scan includes a symlink to a folder, as the manager does today; `pnpm deps` will then include a symlinked built-in extension folder.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -59,4 +158,17 @@ Refinement review (independent `refinement-review` subagent), findings resolved:
 Refinement in progress, #294702.
 
 Documentation gap resolution (the user's choice): add `docs/architecture/core-and-extensions.md` to the Files list and add a criterion that states the extension folder scan rule lives in `lib/` and serves both the manager and the tools that read extension folders without a server, with the reason, and that the manager stays the one runtime owner of the extension list, settings and watchers.
+
+Approved by the user on 2026-12-21 in #294702.
+
+Rejected: documenting only the node_modules pattern caveat: the user chose to ignore folders inside node_modules/ during discovery as well.
+
+Refinement review (independent refinement-review subagent on the draft):
+- Criterion 3 did not prove that the unloaded extension's action is gone: fixed; criterion 3 checks that the action of `dropped` is absent.
+- No check proved that a package folder or `package.json` change skips the dependency install: fixed; criterion 6 mocks the dependency command and checks that it is not called.
+- The duplicate-notice choice claimed a notice event, but the criterion checked only the diagnostic: fixed; the choice now states that the duplicate notice is a manager diagnostic message, and criterion 7 checks it.
+- Criterion 16 asks for a review record against the submitted tip, while a task-note commit makes a new tip: no change; criterion 16 is the standard word-for-word criterion from the refine-task template.
+- Documentation gap, the lasting boundary between the manager and the shared scan in `docs/architecture/core-and-extensions.md`: user decision; add that page to the Files list and criterion 14.
+
+Documentation check: package grouping, the `node_modules/` rule, live rediscovery and the duplicate notice are in `docs/extensions/places.md` (criterion 13); the shared scan boundary and its reason are in `docs/architecture/core-and-extensions.md` (criterion 14); the same rule and the manager ownership are in `docs/extensions/server.md` and `AGENTS.md` (criterion 15). None can be true before the implementation, so this branch lands no document.
 <!-- SECTION:NOTES:END -->
