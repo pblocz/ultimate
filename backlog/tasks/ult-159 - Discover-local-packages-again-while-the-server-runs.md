@@ -1,10 +1,10 @@
 ---
 id: ULT-159
 title: Discover local packages again while the server runs
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T01:42:38Z'
+updated_date: '2026-12-21T01:44:38Z'
 labels:
   - extension
 dependencies: []
