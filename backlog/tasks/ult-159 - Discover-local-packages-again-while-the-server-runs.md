@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T04:35:47Z'
+updated_date: '2026-12-21T06:38:34Z'
 labels:
   - extension
 dependencies: []
@@ -194,4 +194,24 @@ Criterion 16: pending code review.
 Checks on tip: pnpm exec vp check --no-fmt on all changed source and test files passed (lint, type check); targeted fast tests: pnpm test test/deps.test.ts test/module-names.test.ts test/lint-api.test.ts test/extension-packages.test.ts test/extension-folders.test.ts test/check-extension.test.ts test/extension-discovery.test.ts test/extension-reload.test.ts test/extension-package-watch.test.ts test/extension-package-install.test.ts passed (51 tests); extension-enablement -t 'declares the core tier|replacement of a core built-in core' passed (2 tests); server-reload -t 'drops a linked extension' passed. Mutation summaries are in commit f297e8990; server/discovery.ts has 2 equivalent survivors at 107 and 116 proved by hand (each exact mutant applied, test/extension-discovery.test.ts passed, because add() is idempotent for already scanned folders and only skips repeated idempotent calls).
 
 Drift/differences from plan: extracted pure reload and local-package matching helpers to server/extension-reload.ts (within server/ Files area) and added a watchExtensions test helper in test/extension-harness.ts to await structure events deterministically. No scope change.
+
+Final implementation evidence after review rounds (code tip bbeb107d0):
+
+Corrections to earlier notes: server/discovery.ts and server/extensions.ts final mutation targets are complete except the recorded timeouts (all timeout mutants leave watcher until waits unsatisfied and are detected at timeoutMS 10000); lib/extension-folders.ts, scripts/deps.ts, scripts/check-extension.ts, lint/ultimate.ts, server/extension-packages.ts and server/vite-names.ts each passed 100% killed mutation runs; server/extension-reload.ts passed 40 killed (p176); server/extensions.ts repaired lines 1313-1316 survivors were eliminated by restoring the base lines unchanged and moving package discovery into the new packageFile branch; p187 completed 23 mutants on server/extensions.ts:928-934 and 1319-1330 with 17 timeout, 3 killed, 3 survived, and all three survivors were dispositioned: 932:10 true fails the two-ordering nested-edit test applied by hand (exit 1), 932:20 >= passed the same test and is equivalent because two distinct extension folder paths prefixing the same file path cannot have equal length, and 1319:9 packageFile true passed tests and is now killed by the added non-package test-folder notification test (applied by hand, test failed expected false received true).
+
+Criterion 1-8 tests on tip: pnpm test test/extension-package-watch.test.ts test/extension-package-install.test.ts test/extension-packages.test.ts etc all pass; final combined 10-file fast run passed 60 tests. Criterion 8 regression passes base and tip. Criterion 9-11 shared scan/check-extension tests pass tip (new module/export cannot run on base). Criterion 12 dependency graph, resolveModuleName and lint extension tests passed on base beeb1c3d2 (32 tests across deps/module-names/lint-api/extension-packages) and on tip (60-test final combined run includes them). Criterion 13-15 docs read as recorded above. Criterion 16 final review approved below.
+
+Final tip checks: pnpm exec vp check --no-fmt on all changed source and test files passed (lint, types); pnpm test with the 10 fast test files passed 60 tests; pnpm test test/extension-package-watch.test.ts passed 14 tests; pnpm test test/extension-reload.test.ts passed 2 tests; pnpm test:e2e test/e2e/check-extension.test.ts passed 1 test. Base manifest-pattern comparison: the manifest-only test failed on beeb1c3d2 at until line 238 (Timed out), and the two-ordering nested edit test failed on earlier first-match code 8fbb97b39 at until line 361 (Timed out); both pass on tip.
+
+Review, #347143, range beeb1c3d2..f297e8990: NEEDS CHANGES
+- [P1] One bad extension stopped discovery for all: fixed in a5ccd6179 with per-entry scan errors and error records; regression tests added.
+- [P2] Nested folder inside existing extension not discovered: fixed across a5ccd6179..e1c1d08fd with package structure discovery before test exclusion and most-specific folderOf; tests added.
+- [P2] Base/tip and mutation evidence incomplete: fixed across a5ccd6179..bbeb107d0 with corrected base/tip runs, exact survivor proofs and completed mutation runs.
+- [P2] Manifest-pattern test lacked base failure: fixed by runnable manifest-only test failing on base and passing tip.
+- [P2] Static-mutant evidence one-sided: fixed by naming pnpm test:e2e test/e2e/check-extension.test.ts direct invocation plus test/check-extension.test.ts import test.
+Review follow-up, #347143, range f297e8990..a5ccd6179: NEEDS CHANGES; all findings fixed in a5ccd6179..bbeb107d0.
+Review follow-up, #347143, range a5ccd6179..8fbb97b39: NEEDS CHANGES; nested test-folder structure events and test attribution fixed in 14e3795f4 and bbeb107d0.
+Review follow-up, #347143, range 8fbb97b39..14e3795f4: NEEDS CHANGES; ordering test and parent test-folder reload fixed in e1c1d08fd; remaining packageFile survivor verified killed in bbeb107d0.
+Review follow-up, #347143, range 14e3795f4..e1c1d08fd: NEEDS CHANGES only for packageFile true survivor observable notification; fixed in bbeb107d0 with test 'emits no extension change for structure events under a non-package extension test folder' and hand-applied mutant failure.
+Review follow-up, #347143, range e1c1d08fd..bbeb107d0: APPROVED. Whole reviewed range beeb1c3d2..bbeb107d0. Decisions: none.
 <!-- SECTION:NOTES:END -->
