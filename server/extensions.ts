@@ -1201,12 +1201,7 @@ export async function loadExtensions(
       new Set(
         winners
           .filter((entry) =>
-            extensionNeedsReload(
-              records.get(entry.name),
-              entry,
-              targets.get(entry.name),
-              settingsReloads.has(entry.name),
-            ),
+            extensionNeedsReload(records.get(entry.name), entry, targets.get(entry.name)),
           )
           .map((entry) => entry.name),
       ),
@@ -1315,7 +1310,10 @@ export async function loadExtensions(
       return
     }
     if (!at) return onChange(file)
-    if (inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) return
+    if (inExtensionTests(`${at.name}/${file.slice(at.folder.length + 1)}`)) {
+      enqueue(listing(file, reloadPackages))
+      return
+    }
     if (graphLost) {
       graphLost = false
       enqueue(listing(file, () => reload()))

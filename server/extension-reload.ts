@@ -14,14 +14,12 @@ export function extensionNeedsReload(
   previous: ReloadedExtension | undefined,
   entry: DiscoveredExtension,
   target: string | undefined,
-  settingsReload: boolean,
 ) {
   return (
     !previous ||
     previous.enabled !== entry.enabled ||
     previous.path !== entry.path ||
-    target !== entry.target ||
-    settingsReload
+    target !== entry.target
   )
 }
 

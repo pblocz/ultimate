@@ -130,17 +130,7 @@ it("applies new patterns from a local package's package.json while the manager r
     )
     const loadedAt = info('kept')?.server?.loadedAt
     expect(loadedAt).toBeTruthy()
-    const changes: string[] = []
-    const stop = server.watchExtensions((change) => {
-      if (change.structure) changes.push(change.file)
-    })
-    const newFolder = join(pkg, 'utility/new')
-    await extensionFolder(newFolder, 'new')
-    await until(
-      () =>
-        changes.includes(newFolder) && changes.includes(join(newFolder, 'server.ts')),
-    )
-    stop()
+    await extensionFolder(join(pkg, 'utility/new'), 'new')
     await writeFile(
       join(pkg, 'package.json'),
       JSON.stringify({
@@ -216,6 +206,52 @@ it('unloads a package extension server facet when its server.ts is removed', asy
   }
 })
 
+it('applies new package patterns to a folder that already exists', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'project')
+  const pkg = join(home, 'group')
+  await localPackage(
+    pkg,
+    { name: 'group', ultimate: { extensions: ['./coding/*'] } },
+    [
+      ['coding/kept', 'kept'],
+      ['coding/dropped', 'dropped'],
+      ['utility/new', 'new'],
+    ],
+  )
+  const server = await openManager(home, { packages: [pkg] }, projectRoot)
+  try {
+    const info = (name: string) =>
+      server.extensions.info().find((entry) => entry.name === name)
+    await until(
+      () => !!server.extensions.action('kept', 'value') && !!server.extensions.action('dropped', 'value'),
+    )
+    const loadedAt = info('kept')?.server?.loadedAt
+    expect(loadedAt).toBeTruthy()
+    await writeFile(
+      join(pkg, 'package.json'),
+      JSON.stringify({
+        name: 'group',
+        ultimate: { extensions: ['./coding/kept', './utility/*'] },
+      }),
+    )
+    await until(
+      () =>
+        server.extensions
+          .list()
+          .some((entry) => entry.name === 'new' && entry.path === join(pkg, 'utility/new')) &&
+        !server.extensions.list().some((entry) => entry.name === 'dropped') &&
+        server.extensions.action('dropped', 'value') === undefined &&
+        !!server.extensions.action('new', 'value'),
+    )
+    expect(await valueAction('new').invoke(server)).toBe('new')
+    expect(server.extensions.action('dropped', 'value')).toBeUndefined()
+    expect(info('kept')?.server?.loadedAt).toBe(loadedAt)
+  } finally {
+    await server.close()
+  }
+})
+
 it('loads a nested extension created inside another package extension folder', async () => {
   const home = await temp()
   const projectRoot = join(home, 'project')
@@ -227,7 +263,11 @@ it('loads a nested extension created inside another package extension folder', a
   )
   const server = await openManager(home, { packages: [pkg] }, projectRoot)
   try {
+    const info = (name: string) =>
+      server.extensions.info().find((entry) => entry.name === name)
     await until(() => !!server.extensions.action('parent', 'value'))
+    const parentRecord = info('parent')
+    expect(parentRecord?.server?.loadedAt).toBeTruthy()
     const child = join(pkg, 'coding/parent/child')
     await extensionFolder(child, 'child')
     await until(() =>
@@ -236,7 +276,88 @@ it('loads a nested extension created inside another package extension folder', a
         .some((entry) => entry.name === 'child' && entry.path === child),
     )
     await until(() => !!server.extensions.action('child', 'value'))
+    await until(() => info('parent') !== parentRecord)
     expect(await valueAction('child').invoke(server)).toBe('child')
+  } finally {
+    await server.close()
+  }
+})
+
+it('loads a nested extension matched under an extension test folder', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'project')
+  const pkg = join(home, 'group')
+  await localPackage(
+    pkg,
+    { name: 'group', ultimate: { extensions: ['./coding/*', './coding/*/test/*'] } },
+    [['coding/parent', 'parent']],
+  )
+  const server = await openManager(home, { packages: [pkg] }, projectRoot)
+  try {
+    const info = (name: string) =>
+      server.extensions.info().find((entry) => entry.name === name)
+    await until(() => !!server.extensions.action('parent', 'value'))
+    const parentRecord = info('parent')
+    expect(parentRecord?.server?.loadedAt).toBeTruthy()
+    const nested = join(pkg, 'coding/parent/test/nested')
+    await extensionFolder(nested, 'nested')
+    await until(() =>
+      server.extensions
+        .list()
+        .some((entry) => entry.name === 'nested' && entry.path === nested),
+    )
+    await until(() => !!server.extensions.action('nested', 'value'))
+    expect(await valueAction('nested').invoke(server)).toBe('nested')
+    const changes: string[] = []
+    const stop = server.watchExtensions((change) => {
+      if (change.structure) changes.push(change.file)
+    })
+    const note = join(pkg, 'coding/parent/test/note.txt')
+    await writeFile(note, 'note')
+    await until(() => changes.includes(note))
+    stop()
+    expect(info('parent')).toBe(parentRecord)
+  } finally {
+    await server.close()
+  }
+})
+
+it('keeps a settings-reloading package extension loaded on an unrelated structure change', async () => {
+  const home = await temp()
+  const projectRoot = join(home, 'project')
+  const pkg = join(home, 'group')
+  await localPackage(
+    pkg,
+    { name: 'group', ultimate: { extensions: ['./coding/*'] } },
+    [['coding/sensitive', 'sensitive']],
+  )
+  const sensitive = join(pkg, 'coding/sensitive/server.ts')
+  await writeFile(
+    sensitive,
+    `export const reloadOnSettings = true
+export const actions = { value: async () => 'sensitive' }
+export default { name: 'sensitive' }
+`,
+  )
+  await extensionFolder(join(projectRoot, '.ultimate/extensions/project-a'), 'project')
+  const server = await openManager(home, { packages: [pkg] }, projectRoot)
+  try {
+    const info = (name: string) =>
+      server.extensions.info().find((entry) => entry.name === name)
+    await until(
+      () =>
+        !!server.extensions.action('sensitive', 'value') &&
+        !!server.extensions.action('project-a', 'value'),
+    )
+    const loadedAt = info('sensitive')?.server?.loadedAt
+    expect(loadedAt).toBeTruthy()
+    await rm(join(projectRoot, '.ultimate/extensions/project-a/server.ts'))
+    await until(
+      () =>
+        server.extensions.action('project-a', 'value') === undefined &&
+        info('project-a')?.server === undefined,
+    )
+    expect(info('sensitive')?.server?.loadedAt).toBe(loadedAt)
   } finally {
     await server.close()
   }

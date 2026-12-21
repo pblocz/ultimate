@@ -10,16 +10,11 @@ const previous = { enabled: true, path: '/extensions/tool' }
 const entry = { enabled: true, path: '/extensions/tool', target: '/extensions/tool' }
 
 it('reloads a new or changed extension and leaves an unchanged one alone', () => {
-  expect(extensionNeedsReload(undefined, entry, entry.target, false)).toBe(true)
-  expect(extensionNeedsReload(previous, { ...entry, enabled: false }, entry.target, false)).toBe(
-    true,
-  )
-  expect(extensionNeedsReload(previous, { ...entry, path: '/other/tool' }, entry.target, false)).toBe(
-    true,
-  )
-  expect(extensionNeedsReload(previous, entry, '/other/tool', false)).toBe(true)
-  expect(extensionNeedsReload(previous, entry, entry.target, true)).toBe(true)
-  expect(extensionNeedsReload(previous, entry, entry.target, false)).toBe(false)
+  expect(extensionNeedsReload(undefined, entry, entry.target)).toBe(true)
+  expect(extensionNeedsReload(previous, { ...entry, enabled: false }, entry.target)).toBe(true)
+  expect(extensionNeedsReload(previous, { ...entry, path: '/other/tool' }, entry.target)).toBe(true)
+  expect(extensionNeedsReload(previous, entry, '/other/tool')).toBe(true)
+  expect(extensionNeedsReload(previous, entry, entry.target)).toBe(false)
 })
 
 it('takes only local package roots and recognizes the folders and manifests inside them', () => {
