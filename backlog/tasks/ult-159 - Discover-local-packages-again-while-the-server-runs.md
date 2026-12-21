@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T06:38:34Z'
+updated_date: '2026-12-21T06:40:59Z'
 labels:
   - extension
 dependencies: []
@@ -215,3 +215,32 @@ Review follow-up, #347143, range 8fbb97b39..14e3795f4: NEEDS CHANGES; ordering t
 Review follow-up, #347143, range 14e3795f4..e1c1d08fd: NEEDS CHANGES only for packageFile true survivor observable notification; fixed in bbeb107d0 with test 'emits no extension change for structure events under a non-package extension test folder' and hand-applied mutant failure.
 Review follow-up, #347143, range e1c1d08fd..bbeb107d0: APPROVED. Whole reviewed range beeb1c3d2..bbeb107d0. Decisions: none.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-21T06:40:58Z
+
+---
+
+Landing audit #347998 checked bbeb107: passed.
+- Criterion 1: met. The test 'loads a folder added to a local package while the manager runs and keeps another loaded' in test/extension-package-watch.test.ts uses watchSources: true and package ultimate.extensions ['./*/*'], waits with until for tool at coding/tool, checks the action value and the unchanged kept loadedAt. The notes record it failed on base beeb1c3d2 and passes in the tip 60-test fast run.
+- Criterion 2: met. The test 'unloads an extension whose folder is removed from a local package while the manager runs' removes the folder and waits until tool is absent from the list and its action is undefined. The notes record it passes on base and tip.
+- Criterion 3: met. The test 'applies new patterns from a local package's package.json while the manager runs' starts with ['./coding/*'], writes package.json with ['./coding/kept', './utility/*'], and checks new loads with its action, dropped is absent with its action absent, and kept keeps loadedAt. The notes record it failed on base and passes on the tip.
+- Criterion 4: met. The test 'does not match a folder inside node_modules with a manifest pattern' in test/extension-packages.test.ts gives only coding/tool. The notes record it failed on base beeb1c3d2 and passes on the tip.
+- Criterion 5: met. The test 'finds an extension folder inside node_modules named by an exact path' uses the two paths of the criterion and passes on base and tip, as the notes record.
+- Criterion 6: met. The test 'does not install dependencies when a folder or manifest changes in a local package' in test/extension-package-install.test.ts mocks exec, uses watchSources: true, removes node_modules, adds a folder and changes package.json, and asserts the extension loads and the command is not called. The notes record it failed on base and passes on the tip.
+- Criterion 7: met. The test 'keeps the later package folder for a duplicate extension name and reports both folders' asserts one tool at the second folder, its action value and a diagnostic message with both folder paths. The notes record it failed on base and passes on the tip.
+- Criterion 8: met. The test 'replaces a user package extension with a project package one without a duplicate notice' asserts the project folder wins and no diagnostic names both folders. The notes record it passes on base and tip.
+- Criterion 9: met. The test 'lists direct child folders and symlinked folders, and marks the core tier from api.ts' in test/extension-folders.test.ts covers a core api.ts folder, a symlink to a folder, a file and a symlink to a file, and passes on the tip.
+- Criterion 10: met. On the tip, server/discovery.ts, server/vite-names.ts, lint/ultimate.ts, scripts/deps.ts and scripts/check-extension.ts import extensionFolders, isCoreExtension or extensionFolderPath from lib/extension-folders.ts and use it for the folder or core tier decision.
+- Criterion 11: met. The test 'defaults to each folder directly in the project's .ultimate/extensions/ folder' in test/check-extension.test.ts calls projectExtensionFolders on a temp project with tool/server.ts, notes/README.md and a top-level file, and expects notes and tool. It passes on the tip.
+- Criterion 12: met. test/deps.test.ts, test/module-names.test.ts and test/lint-api.test.ts are unchanged in the diff. The notes record them passing on base beeb1c3d2 (32 tests across four files) and inside the 60-test run on the tip.
+- Criterion 13: met. On the tip I read the Packages and Group extensions parts of docs/extensions/places.md: they hold the example package with ultimate.extensions ['./*/*'], coding/tool and utility/notes, the rule to keep it outside ~/.ultimate/extensions/ and why, the node_modules skip for globs with exact paths still allowed, live rediscovery without another install, and the duplicate notice that names both folders.
+- Criterion 14: met. On the tip I read docs/architecture/core-and-extensions.md section One extension folder scan: the rule lives in lib/extension-folders.ts, the manager and the server-less tools use it, it gives the agreement reason, and the manager stays the one runtime owner of the list, settings and watches.
+- Criterion 15: met. On the tip I read the Extension manager section of docs/extensions/server.md and the extension manager line of AGENTS.md: both state the shared lib/extension-folders.ts scan and the manager as the one runtime owner of the extension list, settings and watches.
+- Criterion 16: met. Review #347143 covers beeb1c3d2..f297e8990 and its follow-ups cover to the submitted tip bbeb107d0 (APPROVED). Each P1 and P2 finding has a fix in a commit inside ulti-agent-main..bbeb107d0 or a hand-applied proof recorded in the notes. No P0 to P2 finding is open.
+
+---
+<!-- COMMENTS:END -->
