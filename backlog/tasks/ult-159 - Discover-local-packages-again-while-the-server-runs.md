@@ -4,7 +4,7 @@ title: Discover local packages again while the server runs
 status: In progress
 assignee: []
 created_date: '2026-12-18T00:52:14Z'
-updated_date: '2026-12-21T06:40:59Z'
+updated_date: '2026-12-21T06:47:28Z'
 labels:
   - extension
 dependencies: []
@@ -214,6 +214,8 @@ Review follow-up, #347143, range a5ccd6179..8fbb97b39: NEEDS CHANGES; nested tes
 Review follow-up, #347143, range 8fbb97b39..14e3795f4: NEEDS CHANGES; ordering test and parent test-folder reload fixed in e1c1d08fd; remaining packageFile survivor verified killed in bbeb107d0.
 Review follow-up, #347143, range 14e3795f4..e1c1d08fd: NEEDS CHANGES only for packageFile true survivor observable notification; fixed in bbeb107d0 with test 'emits no extension change for structure events under a non-package extension test folder' and hand-applied mutant failure.
 Review follow-up, #347143, range e1c1d08fd..bbeb107d0: APPROVED. Whole reviewed range beeb1c3d2..bbeb107d0. Decisions: none.
+
+Review follow-up, #347143, range bbeb107d0..e3cf5a89b: APPROVED (formatting only; no logic change). Whole reviewed range beeb1c3d2..e3cf5a89b. Checks after formatting on e3cf5a89b: pnpm exec vp check --fix passed formatting, lint and types on the 9 changed files; pnpm test on the 10 fast test files passed 60 tests. Decisions: none.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
