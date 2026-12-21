@@ -294,7 +294,11 @@ it('loads a nested extension matched under an extension test folder', async () =
   )
   const server = await openManager(home, { packages: [pkg] }, projectRoot)
   try {
+    const info = (name: string) =>
+      server.extensions.info().find((entry) => entry.name === name)
     await until(() => !!server.extensions.action('parent', 'value'))
+    const parentRecord = info('parent')
+    expect(parentRecord?.server?.loadedAt).toBeTruthy()
     const nested = join(pkg, 'coding/parent/test/nested')
     await extensionFolder(nested, 'nested')
     await until(() =>
@@ -304,6 +308,15 @@ it('loads a nested extension matched under an extension test folder', async () =
     )
     await until(() => !!server.extensions.action('nested', 'value'))
     expect(await valueAction('nested').invoke(server)).toBe('nested')
+    const changes: string[] = []
+    const stop = server.watchExtensions((change) => {
+      if (change.structure) changes.push(change.file)
+    })
+    const note = join(pkg, 'coding/parent/test/note.txt')
+    await writeFile(note, 'note')
+    await until(() => changes.includes(note))
+    stop()
+    expect(info('parent')).toBe(parentRecord)
   } finally {
     await server.close()
   }
@@ -312,22 +325,42 @@ it('loads a nested extension matched under an extension test folder', async () =
 it('reloads an edited file in a nested extension below its parent folder', async () => {
   const home = await temp()
   const projectRoot = join(home, 'project')
-  const pkg = join(home, 'group')
-  await localPackage(
-    pkg,
-    { name: 'group', ultimate: { extensions: ['./coding/*', './coding/*/test/*'] } },
-    [['coding/zzz', 'parent']],
+  const firstPackage = join(home, 'first-group')
+  const secondPackage = join(home, 'second-group')
+  for (const [root, parent] of [
+    [firstPackage, 'aaa'],
+    [secondPackage, 'zzz'],
+  ] as const)
+    await localPackage(
+      root,
+      { name: parent, ultimate: { extensions: ['./coding/*', './coding/*/test/*'] } },
+      [[`coding/${parent}`, 'parent']],
+    )
+  const server = await openManager(
+    home,
+    { packages: [firstPackage, secondPackage] },
+    projectRoot,
   )
-  const server = await openManager(home, { packages: [pkg] }, projectRoot)
   try {
-    await until(() => !!server.extensions.action('zzz', 'value'))
-    const nested = join(pkg, 'coding/zzz/test/aaa')
-    await extensionFolder(nested, 'first', 'aaa')
-    await until(() => !!server.extensions.action('aaa', 'value'))
-    expect(await valueAction('aaa').invoke(server)).toBe('first')
-    await writeFile(join(nested, 'server.ts'), source('aaa', 'edited'))
-    await until(async () => (await valueAction('aaa').invoke(server)) === 'edited')
-    expect(await valueAction('aaa').invoke(server)).toBe('edited')
+    await until(
+      () =>
+        !!server.extensions.action('aaa', 'value') && !!server.extensions.action('zzz', 'value'),
+    )
+    const nested = [
+      [join(firstPackage, 'coding/aaa/test/mmmm'), 'mmmm'],
+      [join(secondPackage, 'coding/zzz/test/bbbb'), 'bbbb'],
+    ] as const
+    for (const [folder, name] of nested) await extensionFolder(folder, 'first', name)
+    for (const [, name] of nested)
+      await until(() => !!server.extensions.action(name, 'value'))
+    for (const [, name] of nested)
+      expect(await valueAction(name).invoke(server)).toBe('first')
+    for (const [folder, name] of nested)
+      await writeFile(join(folder, 'server.ts'), source(name, 'edited'))
+    for (const [, name] of nested)
+      await until(async () => (await valueAction(name).invoke(server)) === 'edited')
+    for (const [, name] of nested)
+      expect(await valueAction(name).invoke(server)).toBe('edited')
   } finally {
     await server.close()
   }

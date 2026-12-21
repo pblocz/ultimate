@@ -1318,10 +1318,12 @@ export async function loadExtensions(
     if (!at) return onChange(file)
     if (packageFile) {
       // A nested folder can match another package extension while a change reloads this one.
+      const relative = file.slice(at.folder.length + 1)
       enqueue(
         listing(file, async () => {
           await reloadPackages()
-          await reload(new Set([at.name]), new Set([at.name]))
+          if (!inExtensionTests(`${at.name}/${relative}`))
+            await reload(new Set([at.name]), new Set([at.name]))
         }),
       )
       return
