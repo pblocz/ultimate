@@ -313,8 +313,7 @@ async function manifestFolders(entries: string[], root: string) {
           )
           // A grouping pattern such as `./*/*` must not list a dependency as an extension; an exact path can name one.
           .filter(
-            (match) =>
-              !relative(root, resolve(root, match)).split(sep).includes('node_modules'),
+            (match) => !relative(root, resolve(root, match)).split(sep).includes('node_modules'),
           )
           .toSorted()
           .map((match) => resolve(root, match))

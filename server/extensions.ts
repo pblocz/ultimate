@@ -927,10 +927,7 @@ export async function loadExtensions(
     }
     let entry: ExtensionEntry | undefined
     for (const item of packaged())
-      if (
-        file.startsWith(item.path + '/') &&
-        (!entry || item.path.length > entry.path.length)
-      )
+      if (file.startsWith(item.path + '/') && (!entry || item.path.length > entry.path.length))
         entry = item
     return entry && { name: entry.name, folder: entry.path }
   }

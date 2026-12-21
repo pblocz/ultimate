@@ -1,11 +1,7 @@
 import { mkdir, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import {
-  extensionFolderPath,
-  extensionFolders,
-  isCoreExtension,
-} from '../lib/extension-folders.ts'
+import { extensionFolderPath, extensionFolders, isCoreExtension } from '../lib/extension-folders.ts'
 import { temp } from './helpers.ts'
 
 it('lists direct child folders and symlinked folders, and marks the core tier from api.ts', async () => {

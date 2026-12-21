@@ -22,10 +22,7 @@ it('does not install dependencies when a folder or manifest changes in a local p
   await writeFile(join(pkg, 'package.json'), JSON.stringify(manifest))
   await mkdir(join(pkg, 'node_modules'))
   await mkdir(join(userHome, '.ultimate'), { recursive: true })
-  await writeFile(
-    join(userHome, '.ultimate/settings.json'),
-    JSON.stringify({ packages: [pkg] }),
-  )
+  await writeFile(join(userHome, '.ultimate/settings.json'), JSON.stringify({ packages: [pkg] }))
   await mkdir(join(projectRoot, '.ultimate'), { recursive: true })
   await writeFile(
     join(projectRoot, '.ultimate/settings.json'),
@@ -64,14 +61,12 @@ export default { name: 'tool' }
     await until(() => changes.includes(join(pkg, 'package.json')))
     await until(
       () =>
-        server.extensions
-          .list()
-          .some((entry) => entry.name === 'tool' && entry.path === folder) &&
+        server.extensions.list().some((entry) => entry.name === 'tool' && entry.path === folder) &&
         !!server.extensions.action('tool', 'value'),
     )
-    expect(
-      await server.extensions.invoke('tool', 'value', {}, new AbortController().signal),
-    ).toBe('tool')
+    expect(await server.extensions.invoke('tool', 'value', {}, new AbortController().signal)).toBe(
+      'tool',
+    )
     expect(command).not.toHaveBeenCalled()
   } finally {
     stop()

@@ -3,7 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { exec } from '../lib/exec.ts'
-import { installPackages, packageFolders, parsePackageSource } from '../server/extension-packages.ts'
+import {
+  installPackages,
+  packageFolders,
+  parsePackageSource,
+} from '../server/extension-packages.ts'
 import type { InstalledPackage } from '../server/extension-packages.ts'
 import { temp } from './helpers.ts'
 
@@ -142,17 +146,12 @@ it('finds an extension folder inside node_modules named by an exact path', async
     {
       name: 'template',
       ultimate: {
-        extensions: [
-          'node_modules/ext-one/extensions/one',
-          '../ext-one/extensions/one',
-        ],
+        extensions: ['node_modules/ext-one/extensions/one', '../ext-one/extensions/one'],
       },
     },
     ['node_modules/ext-one/extensions/one'],
   )
-  expect(await packageFolders(pkg)).toEqual([
-    join(root, 'node_modules/ext-one/extensions/one'),
-  ])
+  expect(await packageFolders(pkg)).toEqual([join(root, 'node_modules/ext-one/extensions/one')])
 })
 
 it('skips a failed package, reports its output tail and retries the install', async () => {

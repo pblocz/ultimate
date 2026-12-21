@@ -22,7 +22,12 @@ it('takes only local package roots and recognizes the folders and manifests insi
     { source: './group', scope: 'user' as const, base: '/work', root: '/packages/group' },
     { source: './other', scope: 'user' as const, base: '/work', root: '/packages/other' },
     { source: 'npm:tools', scope: 'user' as const, base: '/work', root: '/npm/tools' },
-    { source: 'git:example.test/team/tools', scope: 'project' as const, base: '/work', root: '/git/tools' },
+    {
+      source: 'git:example.test/team/tools',
+      scope: 'project' as const,
+      base: '/work',
+      root: '/git/tools',
+    },
   ]
   const roots = localPackageRoots(installed)
   expect(roots).toEqual(['/packages/group', '/packages/other'])

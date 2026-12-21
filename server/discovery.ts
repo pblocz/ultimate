@@ -71,8 +71,7 @@ export async function discoverExtensions(
       const files = await readdir(path)
       // Core belongs to a built-in's name: an outside folder keeps it only when it replaces a core built-in.
       const core =
-        (source === 'builtin' || builtinCore.has(name)) &&
-        (declaredCore ?? isCoreExtension(path))
+        (source === 'builtin' || builtinCore.has(name)) && (declaredCore ?? isCoreExtension(path))
       if (core && source === 'builtin') builtinCore.add(name)
       winners.set(name, {
         name,
@@ -125,8 +124,7 @@ export async function discoverExtensions(
     )
     // A link whose target is missing still has an error record, as a folder that cannot be read does.
     for (const entry of entries)
-      if (!names.has(entry.name))
-        await add(root.source, entry.name, join(directory, entry.name))
+      if (!names.has(entry.name)) await add(root.source, entry.name, join(directory, entry.name))
   }
   settings ??= await extensionSettings(projectRoot, userHome, projectAccess)
   const { overrides } = settings
