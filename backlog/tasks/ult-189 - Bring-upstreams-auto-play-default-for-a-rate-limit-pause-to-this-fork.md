@@ -4,7 +4,7 @@ title: Bring upstream's auto-play default for a rate-limit pause to this fork
 status: In progress
 assignee: []
 created_date: '2026-12-22T11:14:51Z'
-updated_date: '2026-12-22T11:36:36Z'
+updated_date: '2026-12-22T11:36:55Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -185,4 +185,6 @@ Review, #352832, range 00007fc0a81fb1b9af45961106de89f3563642f9..076de9b8f059778
 - [P2] The task notes do not record a code review of the submitted tip, backlog/tasks/ult-189 - Bring-upstreams-auto-play-default-for-a-rate-limit-pause-to-this-fork.md:153: fixed in these task notes by this Review section covering tip 076de9b8f.
 - [P2] The base-run evidence does not identify the failed assertions, commit 076de9b8f: fixed in the acceptance evidence above with the base-run failures for the default, explicit-off and card tests at criteria 1, 2 and 5.
 Decisions: none.
+
+Review follow-up, #352832, range 00007fc0a81fb1b9af45961106de89f3563642f9..076de9b8f059778be70233775ba7587a2f89b61e: APPROVED. Both P2 findings from the first review are fixed in task notes commit f49d4b056; no source changed and the tip stayed 076de9b8f.
 <!-- SECTION:NOTES:END -->
