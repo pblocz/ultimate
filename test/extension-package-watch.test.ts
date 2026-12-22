@@ -289,8 +289,11 @@ it('loads a nested extension matched under an extension test folder', async () =
     const stop = server.watchExtensions((change) => {
       if (change.structure) changes.push(change.file)
     })
-    const note = join(pkg, 'coding/parent/test/note.txt')
-    await writeFile(note, 'note')
+    // On macOS the watcher reports the new test folder late, and a new file in it arrives as a change, not an add.
+    // A new folder is a structure event on every platform.
+    await until(() => changes.includes(join(nested, 'server.ts')))
+    const note = join(pkg, 'coding/parent/test/notes')
+    await mkdir(note)
     await until(() => changes.includes(note))
     stop()
     expect(info('parent')).toBe(parentRecord)
