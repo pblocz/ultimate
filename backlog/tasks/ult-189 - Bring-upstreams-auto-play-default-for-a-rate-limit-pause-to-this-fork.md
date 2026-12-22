@@ -1,10 +1,10 @@
 ---
 id: ULT-189
 title: Bring upstream's auto-play default for a rate-limit pause to this fork
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-22T11:14:51Z'
-updated_date: '2026-12-22T11:26:43Z'
+updated_date: '2026-12-22T11:27:08Z'
 labels: []
 milestone: m-2
 dependencies: []
