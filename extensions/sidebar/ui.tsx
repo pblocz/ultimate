@@ -1,7 +1,7 @@
 /** The sidebar's points for other extensions' browser code. */
 import { definePoint } from '@/sdk'
 
-export { useShell, useSidebarState } from './state.tsx'
+export { usePins, useShell, useSidebarState } from './state.tsx'
 
 /**
  * The priority map of the sidebar's contributions: contribution id → priority, lower first. A provider adds a new id

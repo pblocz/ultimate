@@ -19,6 +19,7 @@ const harness = vi.hoisted(() => ({
   mode2: undefined as ComposerMode | undefined,
   redirect: false,
   redirectSend: vi.fn<(text: string) => Promise<unknown>>(),
+  querySelector: vi.fn<(selector: string) => null>(),
   form: undefined as ((event: { preventDefault(): void }) => void) | undefined,
 }))
 
@@ -64,11 +65,28 @@ vi.mock('@/components/ai/prompt-input', async (original) => {
     },
   }
 })
+vi.mock('@ultimate/ext/subagents/ui.tsx', async () => {
+  const refs = await import('@ultimate/ext/subagents/refs.ts')
+  return { ClearConversationAction: refs.ClearConversationAction, StandingDoc: refs.StandingDoc }
+})
+vi.mock('@ultimate/ext/models/ui.tsx', async () => {
+  const refs = await import('@ultimate/ext/models/refs.ts')
+  return {
+    FamilyDoc: refs.FamilyDoc,
+    ModelTargetPoint: { point: 'models.target' },
+    runsOn: (family: { model?: string; follows?: string }) => family.model ?? family.follows,
+    thinkingOf: (family: { model?: string; thinking?: string; followsThinking?: string }) =>
+      family.thinking ?? (family.model ? undefined : family.followsThinking),
+    useFamilies: () => undefined,
+  }
+})
+vi.mock('../../extensions/agent/panel-actions.tsx', () => ({ PanelActions: () => null }))
 
 import { Composer, ComposerRedirect, fillComposer } from '@/app/composer.tsx'
 import { composerModes } from '@/app/composer-modes.ts'
-import { registry, store } from '@/sdk/client.ts'
+import { registry, store, uiState } from '@/sdk/client.ts'
 import { ComposerModes, provide } from '@/sdk/types.ts'
+import agentFacet from '../../extensions/agent/web.tsx'
 
 const modelList: ModelsResponse = {
   providers: [],
@@ -102,6 +120,9 @@ const facetTwo = {
   provides: [provide(ComposerModes, () => harness.mode2)],
 }
 const SendIcon = () => h('span', { 'data-send-icon': '' })
+const ModeIcon = () => h('span', { 'data-mode-icon': '' })
+const optionTag = (html: string, id: string) =>
+  new RegExp(`<button[^>]*data-composer-mode-option="${id}"[^>]*>`).exec(html)![0]
 const mode = (overrides: Partial<ComposerMode> = {}): ComposerMode => ({
   id: 'test.mode',
   label: 'Mode',
@@ -114,7 +135,9 @@ const mode = (overrides: Partial<ComposerMode> = {}): ComposerMode => ({
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} })
-  vi.stubGlobal('document', { querySelector: () => null })
+  harness.querySelector.mockReset()
+  harness.querySelector.mockReturnValue(null)
+  vi.stubGlobal('document', { querySelector: harness.querySelector })
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener() {},
@@ -252,6 +275,35 @@ function pressTab() {
   }
   ;(editor.props.onKeyDown as (event: unknown) => void)(event)
 }
+
+function pressKey(
+  chord: {
+    key?: string
+    code?: string
+    altKey?: boolean
+    shiftKey?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+  } = {},
+) {
+  const editor = collect((_props, type) => type === 'textarea')[0]
+  expect(editor, 'no composer editor').toBeDefined()
+  const preventDefault = vi.fn<() => void>()
+  const event = {
+    key: chord.key ?? 'p',
+    code: chord.code ?? 'KeyP',
+    shiftKey: chord.shiftKey ?? false,
+    altKey: chord.altKey ?? false,
+    ctrlKey: chord.ctrlKey ?? false,
+    metaKey: chord.metaKey ?? false,
+    nativeEvent: { isComposing: false },
+    isDefaultPrevented: () => false,
+    preventDefault,
+    currentTarget: { getAttribute: () => null },
+  }
+  ;(editor.props.onKeyDown as (event: unknown) => void)(event)
+  return event
+}
 const buttonTag = (html: string, label: string) => {
   const match = new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`).exec(html)
   expect(match, `no button labelled ${label}`).not.toBeNull()
@@ -281,6 +333,135 @@ it('shows the empty New Send as enabled with its label, title and icon without a
   const button = buttonTag(html, 'Start a new conversation')
   expect(button).toContain('title="Start a new conversation"')
   expect(button).not.toContain(' disabled=')
+})
+
+it('shows a chosen mode’s control left of the pills and keeps the hint in every mode', () => {
+  const id = 90
+  const controlled = mode({
+    id: 'test.controlled',
+    label: 'Controlled',
+    icon: ModeIcon,
+    hint: 'sends in a controlled way',
+    control: { content: h('span', { 'data-test-control': '' }, 'control') },
+  })
+  harness.mode = controlled
+  show(id)
+  composerModes.offer(id, [controlled])
+  composerModes.select(id, controlled.id)
+  const selected = render()
+  expect(selected).toContain('data-test-control')
+  expect(selected).toContain('data-mode-icon')
+  expect(selected).toContain('sends in a controlled way')
+  expect(selected.indexOf('data-test-control')).toBeLessThan(
+    selected.indexOf('data-composer-mode-option="normal"'),
+  )
+  expect(selected).toContain('data-ui="composer-mode-hint"')
+  const selectedOption = optionTag(selected, 'test.controlled')
+  expect(selectedOption).toContain('aria-pressed="true"')
+  expect(selectedOption).toContain('flex h-4 cursor-pointer items-center gap-1 rounded-full px-2.5')
+  expect(selectedOption).toContain('bg-background shadow-xs')
+  expect(selectedOption).toContain('text-brand ring-1 ring-brand/40')
+  expect(optionTag(selected, 'normal')).toContain('aria-pressed="false"')
+  expect(optionTag(selected, 'normal')).toContain('text-muted-foreground/70 hover:text-foreground')
+
+  clickOption(undefined)
+  const normal = render()
+  expect(normal).not.toContain('data-test-control')
+  expect(normal).not.toContain('ml-auto')
+  expect(normal).toContain('data-ui="composer-mode-hint"')
+  expect(normal).toContain('Tab')
+  expect(normal).toContain('controlled')
+  const normalOption = optionTag(normal, 'normal')
+  expect(normalOption).toContain('aria-pressed="true"')
+  expect(normalOption).toContain('bg-background shadow-xs')
+  expect(normalOption).toContain('text-foreground')
+  expect(normalOption).not.toContain('text-brand')
+  expect(optionTag(normal, 'test.controlled')).toContain('aria-pressed="false"')
+  expect(harness.querySelector).toHaveBeenCalledWith('textarea[data-conversation="90"]')
+})
+
+it('calls the latest control toggle when the mode provider replaces it', () => {
+  const id = 93
+  const first = vi.fn<() => void>()
+  const second = vi.fn<() => void>()
+  const base = mode({
+    id: 'test.replace',
+    label: 'Replace',
+    control: { content: 'control', key: { code: 'KeyP', altKey: true, toggle: first } },
+  })
+  harness.mode = base
+  show(id)
+  composerModes.offer(id, [base])
+  composerModes.select(id, base.id)
+  render()
+  composerModes.offer(id, [
+    {
+      ...base,
+      control: { ...base.control!, key: { code: 'KeyP', altKey: true, toggle: second } },
+    },
+  ])
+  render()
+  const pressed = pressKey({ key: 'p', code: 'KeyP', altKey: true })
+  expect(second).toHaveBeenCalledTimes(1)
+  expect(first).not.toHaveBeenCalled()
+  expect(pressed.preventDefault).toHaveBeenCalledTimes(1)
+})
+
+it('gives each mode switch option a stable key', () => {
+  const id = 92
+  const first = mode({ id: 'test.one', label: 'One', order: 10 })
+  const second = mode({ id: 'test.two', label: 'Two', order: 20 })
+  harness.mode = first
+  harness.mode2 = second
+  show(id)
+  composerModes.offer(id, [first, second])
+  const options = collect((props) => typeof props['data-composer-mode-option'] === 'string')
+  expect(
+    options.map((element) => [element.props['data-composer-mode-option'], element.key]),
+  ).toEqual([
+    ['normal', 'normal'],
+    ['test.one', 'test.one'],
+    ['test.two', 'test.two'],
+  ])
+})
+
+it('handles the control’s key in the composer editor only while its mode is chosen', () => {
+  const id = 91
+  const toggle = vi.fn<() => void>()
+  const controlled = mode({
+    id: 'test.keyed',
+    label: 'Keyed',
+    control: {
+      content: h('span', { 'data-test-control': '' }, 'control'),
+      key: { code: 'KeyP', altKey: true, toggle },
+    },
+  })
+  harness.mode = controlled
+  show(id)
+  fillComposer(id, 'Hello')
+  composerModes.offer(id, [controlled])
+  composerModes.select(id, controlled.id)
+  render()
+
+  const pressed = pressKey({ key: 'p', code: 'KeyP', altKey: true })
+  expect(toggle).toHaveBeenCalledTimes(1)
+  expect(pressed.preventDefault).toHaveBeenCalledTimes(1)
+
+  // Shift+Alt+P is another chord.
+  toggle.mockClear()
+  const shifted = pressKey({ key: 'p', code: 'KeyP', altKey: true, shiftKey: true })
+  expect(toggle).not.toHaveBeenCalled()
+  expect(shifted.preventDefault).not.toHaveBeenCalled()
+
+  // Another input has no handler, and Normal selects no control.
+  const file = collect((props) => props.type === 'file')[0]
+  expect(file.props.onKeyDown).toBeUndefined()
+  clickOption(undefined)
+  render()
+  toggle.mockClear()
+  const normal = pressKey({ key: 'p', code: 'KeyP', altKey: true })
+  expect(toggle).not.toHaveBeenCalled()
+  expect(normal.preventDefault).not.toHaveBeenCalled()
 })
 
 it('disables an empty Normal Send with a missing model, shows the model error in red, and shows no error with a usable model', () => {
@@ -988,4 +1169,109 @@ it('sends a text-only draft to a legacy redirect target and clears it', async ()
   await settled(() => harness.redirectSend.mock.calls.length === 1, 'the redirect send')
   expect(harness.redirectSend).toHaveBeenCalledWith('Look')
   expect(editorValue()).toBe('')
+})
+
+/** Show a conversation as the requested one, with the agent facet's New mode available. */
+async function showAgentConversation(id: number) {
+  await registry.setLoaders({
+    '/extensions/agent/web.tsx': async () => ({ default: agentFacet }),
+  })
+  store.show(id)
+  await vi.advanceTimersByTimeAsync(0)
+  harness.sources.at(-1)!.send('conversations', [chat(id)])
+  await settled(() => server.of(id) !== undefined, `the subscription of ${id}`)
+  server.of(id)!.send('view', {
+    conversation: { id },
+    entries: [],
+    docs: {
+      'pi.agent': {
+        model: { provider: 'faux', modelId: 'main-model' },
+        thinkingLevel: 'high',
+      },
+    },
+  } as unknown as StreamedView)
+}
+
+function readAgentMode(id: number): ComposerMode | undefined {
+  const provision = agentFacet.provides!.find((item) => item.point === 'ultimate.composerModes')!
+  const use = provision.use as (input: {
+    conversation: number
+    dock: boolean
+  }) => ComposerMode | undefined
+  let found: ComposerMode | undefined
+  function Probe() {
+    found = use({ conversation: id, dock: false })
+    return null
+  }
+  renderToStaticMarkup(h(Probe))
+  return found
+}
+
+/** Select New and turn its pin toggle on, offering the resulting mode to the composer. */
+function choosePinnedNew(id: number) {
+  let next = readAgentMode(id)!
+  composerModes.offer(id, [next])
+  composerModes.select(id, next.id)
+  next = readAgentMode(id)!
+  next.control!.key!.toggle()
+  next = readAgentMode(id)!
+  composerModes.offer(id, [next])
+  return next
+}
+
+it('keeps the pin toggle and the draft and writes no pin when creating the pinned chat fails', async () => {
+  const id = 100
+  await showAgentConversation(id)
+  statefulStorage()
+  choosePinnedNew(id)
+  fillComposer(id, 'Keep me')
+  const requests: string[] = []
+  harness.fetch.mockImplementation(async (url, init) => {
+    const done = server.handle(url as string, init)
+    if (done) return done
+    const path = pathOf(url)
+    requests.push(`${init?.method ?? 'GET'} ${path}`)
+    if (path === '/api/conversations')
+      return Response.json({ error: 'Could not create' }, { status: 500 })
+    return Response.json(url === '/api/models' ? modelList : { rev: 1 })
+  })
+  const pinned = render()
+  expect(pinned).toContain('starts a pinned conversation')
+  expect(pinned).toContain(
+    'Write a first message, or press ↵ to start an empty pinned conversation…',
+  )
+  expect(pinned).toContain('aria-checked="true"')
+  submit()
+  await settled(() => render().includes('Could not create'), 'the create error')
+  const after = render()
+  expect(after).toContain('starts a pinned conversation')
+  expect(after).toContain('aria-checked="true"')
+  expect(editorValue()).toBe('Keep me')
+  expect(uiState.get('ext.conversations.pinned')).toBeUndefined()
+  expect(requests).toContain('POST /api/conversations')
+  expect(requests.some((line) => line.includes('/submit'))).toBe(false)
+})
+
+it('keeps the pin toggle and the draft and the pin when the pinned chat’s submit fails', async () => {
+  const id = 101
+  await showAgentConversation(id)
+  statefulStorage()
+  choosePinnedNew(id)
+  fillComposer(id, 'Keep me')
+  harness.fetch.mockImplementation(async (url, init) => {
+    const done = server.handle(url as string, init)
+    if (done) return done
+    const path = pathOf(url)
+    if (path === '/api/conversations') return Response.json({ id: 99 })
+    if (path === '/api/conversations/99/submit')
+      return Response.json({ error: 'Model refused' }, { status: 400 })
+    return Response.json(url === '/api/models' ? modelList : { rev: 1 })
+  })
+  submit()
+  await settled(() => render().includes('Model refused'), 'the submit error')
+  const after = render()
+  expect(after).toContain('starts a pinned conversation')
+  expect(after).toContain('aria-checked="true"')
+  expect(editorValue()).toBe('Keep me')
+  expect(uiState.get('ext.conversations.pinned')).toEqual([99])
 })

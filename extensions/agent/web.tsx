@@ -17,8 +17,9 @@ import {
   useUltimate,
 } from '@/sdk'
 import type { CommandContribution } from '@/sdk'
+import { ModelTargetPoint } from '@ultimate/ext/models/ui.tsx'
 import { ClearConversationAction } from '@ultimate/ext/subagents/ui.tsx'
-import { clearAvailable, clearScope, useNewMode } from './newmode.tsx'
+import { clearAvailable, clearScope, useNewMode, useNewTarget } from './newmode.tsx'
 import { PanelActions } from './panel-actions.tsx'
 
 /** The conversation in a centred column, with the sidebar and the right panel beside it. */
@@ -102,7 +103,11 @@ function useErrorReport() {
 }
 
 export default defineWebExtension({
-  provides: [provide(ErrorReport, useErrorReport), provide(ComposerModes, useNewMode)],
+  provides: [
+    provide(ErrorReport, useErrorReport),
+    provide(ComposerModes, useNewMode),
+    provide(ModelTargetPoint, useNewTarget),
+  ],
   // After the other items, just before the command palette button.
   slots: { 'titlebar.right': [{ component: PanelActions, order: 100 }] },
   surfaces: [
