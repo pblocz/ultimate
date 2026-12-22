@@ -22,6 +22,7 @@ import {
 import type { EntryRecord } from '@/sdk'
 import { store } from '@/sdk/client'
 import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
+import { autoPlayMinutes } from './autoplay.ts'
 import { lasted } from './lasted.ts'
 import { parkedConversations } from './parked.ts'
 import { AutoPlayAction, PauseAction, PauseDoc, PlayAction, StateAction } from './refs.ts'
@@ -167,7 +168,7 @@ function Popup({
   )
 }
 
-/** The user's setting: after a rate limit, play by itself after N minutes. Off by default; a Pause you press waits. */
+/** The user's setting: after a rate limit, play by itself after N minutes. On at 30 minutes by default; a Pause you press waits. */
 function AutoPlay({ minutes }: { minutes?: number }) {
   const [draft, setDraft] = useState(String(minutes ?? 30))
   const [error, setError] = useState<string>()
@@ -367,6 +368,7 @@ function Limit({ entry }: { entry: EntryRecord }) {
   const limit = (entry.data ?? {}) as Partial<RateLimit>
   const doc = useDocOf(1, PauseDoc)
   const holding = doc?.paused === true && doc.limit?.at === limit.at
+  const autoPlay = holding && doc && !doc.manual ? autoPlayMinutes(doc) : undefined
   const now = useNow(1000, holding)
   const { switchConversation } = useUltimate()
   const [busy, setBusy] = useState(false)
@@ -396,8 +398,8 @@ function Limit({ entry }: { entry: EntryRecord }) {
           · no reset time given
         </p>
         <p className="text-[12px] text-muted-foreground">
-          {holding && doc.autoPlay && !doc.manual
-            ? `Plays by itself ${doc.autoPlay} min after the limit, or press Play`
+          {autoPlay !== undefined
+            ? `Plays by itself ${autoPlay} min after the limit, or press Play`
             : 'Nothing retries until you press Play'}
           ; held runs then continue where they stopped. A model you switch meanwhile applies on
           Play.

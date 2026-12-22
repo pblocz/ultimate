@@ -16,12 +16,12 @@ import {
   ROOT_CONVERSATION_ID,
 } from '@earendil-works/pi-durable'
 import type { ConversationId, Harness } from '@earendil-works/pi-durable'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { prepareHarness } from '@ultimate/server/harness.ts'
 import type { OpenHost } from '@ultimate/server/harness.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import pauseExtension, { actions, autoPlay, passive, userActions } from '../server.ts'
+import pauseExtension, { actions, autoPlay, docs, passive, userActions } from '../server.ts'
 import { lasted } from '../lasted.ts'
 import { PauseApi } from '../api.ts'
 import { apis, removeTemps, temp, until } from '@ultimate/test/helpers.ts'
@@ -32,6 +32,7 @@ import type { SubagentsService } from '@ultimate/ext/subagents/api.ts'
 
 const hosts: OpenHost[] = []
 afterEach(async () => {
+  vi.useRealTimers()
   for (const host of hosts.splice(0)) await host.close()
   await removeTemps()
 })
@@ -607,7 +608,10 @@ it('records a limit into a pause the user started, so it still shows', async () 
   expect((await submission.wait(context)).status).toBe('done')
 })
 
-it('plays a rate-limit pause by itself once, N minutes in, only when the user switched it on', async () => {
+it('plays a rate-limit pause by itself 30 minutes in with no setting, through its timer', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  const t0 = Date.parse('2026-12-22T03:26:00Z')
+  vi.setSystemTime(t0)
   const f = await fixture()
   let responses = 0
   f.prepared.faux!.setResponses([
@@ -628,32 +632,116 @@ it('plays a rate-limit pause by itself once, N minutes in, only when the user sw
   const submission = await root.submit({ type: 'input', content: 'go' }, context)
   await until(async () => (await f.action('state')).limit !== undefined)
   const { since } = await f.action('state')
-  // Off by default: no time ever plays it.
-  expect((await f.action('state')).autoPlay).toBeUndefined()
-  expect(await f.autoPlay(since! + 365 * 86_400_000)).toBe(false)
+  expect(await f.action('state')).toMatchObject({
+    paused: true,
+    autoPlay: 30,
+    autoPlayAt: since! + 30 * 60_000,
+  })
+  expect(responses).toBe(1)
+  await vi.advanceTimersByTimeAsync(29 * 60_000)
+  expect((await f.action('state')).paused).toBe(true)
   expect(f.paused()).toBe(true)
-
-  const set = await f.setAutoPlay(30)
-  expect(set).toMatchObject({ autoPlay: 30, autoPlayAt: since! + 30 * 60_000 })
-  // Not yet due.
-  expect(await f.autoPlay(since! + 29 * 60_000)).toBe(false)
-  expect(f.paused()).toBe(true)
-  expect(await f.autoPlay(since! + 30 * 60_000)).toBe(true)
+  expect(responses).toBe(1)
+  await vi.advanceTimersByTimeAsync(60_000)
+  await until(async () => !(await f.action('state')).paused)
   expect(f.paused()).toBe(false)
+  await vi.advanceTimersByTimeAsync(1000)
   expect((await submission.wait(context)).status).toBe('done')
   expect(responses).toBe(2)
-  // Once: the pause is over, so a second due timer finds nothing to play.
   expect(await f.autoPlay(since! + 31 * 60_000)).toBe(false)
   const played = (await ultimate.context(context)).entries.filter(
     (entry) => entry.kind === 'pause.autoplay',
   )
   expect(played).toHaveLength(1)
   expect(played[0].data).toMatchObject({ since, at: since! + 30 * 60_000, minutes: 30 })
+  expect(played[0].model?.[0]?.content).toBe(
+    'Ultimate played by itself 30m after the rate limit paused it (Play by itself after 30 min).',
+  )
   const notes = (await root.context(context)).entries.filter((entry) => entry.kind === 'pause.note')
+  expect(notes).toHaveLength(1)
   expect(notes[0].data).toMatchObject({ auto: true })
   expect(notes[0].model?.[0]?.content).toMatch(/continued after Ultimate played by itself\.$/)
-  // The setting stays for the next limit.
-  expect((await f.action('state')).autoPlay).toBe(30)
+})
+
+it('stores autoPlay false when turned off and holds a rate-limit pause until Play', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  const t0 = Date.parse('2026-12-22T03:26:00Z')
+  vi.setSystemTime(t0)
+  const f = await fixture()
+  const { root, harness } = await f.open()
+  const set = await f.setAutoPlay(null)
+  expect('autoPlay' in set).toBe(false)
+  expect('autoPlayAt' in set).toBe(false)
+  expect((await harness.snapshot(docs[0], ROOT_CONVERSATION_ID, context))?.autoPlay).toBe(false)
+  f.prepared.faux!.setResponses([
+    () => fauxAssistantMessage('', { stopReason: 'error', errorMessage: limit }),
+    () => fauxAssistantMessage([fauxText('done')]),
+  ])
+  const submission = await root.submit({ type: 'input', content: 'go' }, context)
+  await until(async () => (await f.action('state')).limit !== undefined)
+  const paused = await f.action('state')
+  expect(paused.paused).toBe(true)
+  expect('autoPlay' in paused).toBe(false)
+  expect('autoPlayAt' in paused).toBe(false)
+  await vi.advanceTimersByTimeAsync(86_400_000)
+  expect((await f.action('state')).paused).toBe(true)
+  expect(f.paused()).toBe(true)
+  await f.action('play')
+  await vi.advanceTimersByTimeAsync(1000)
+  expect((await submission.wait(context)).status).toBe('done')
+})
+
+it('plays a rate-limit pause by itself at a saved number of minutes', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] })
+  const t0 = Date.parse('2026-12-22T03:26:00Z')
+  vi.setSystemTime(t0)
+  const f = await fixture()
+  f.prepared.faux!.setResponses([
+    () => fauxAssistantMessage('', { stopReason: 'error', errorMessage: limit }),
+    () => fauxAssistantMessage([fauxText('done')]),
+  ])
+  const { root } = await f.open()
+  const set = await f.setAutoPlay(5)
+  expect(set).toMatchObject({ autoPlay: 5 })
+  const submission = await root.submit({ type: 'input', content: 'go' }, context)
+  await until(async () => (await f.action('state')).limit !== undefined)
+  const { since } = await f.action('state')
+  expect(await f.action('state')).toMatchObject({
+    autoPlay: 5,
+    autoPlayAt: since! + 5 * 60_000,
+  })
+  await vi.advanceTimersByTimeAsync(4 * 60_000)
+  expect(f.paused()).toBe(true)
+  await vi.advanceTimersByTimeAsync(60_000)
+  await until(async () => !(await f.action('state')).paused)
+  expect(f.paused()).toBe(false)
+  await vi.advanceTimersByTimeAsync(1000)
+  expect((await submission.wait(context)).status).toBe('done')
+})
+
+it('reports no autoplay time unless a rate-limit pause holds with a start', async () => {
+  const f = await fixture()
+  const { harness } = await f.open()
+  const rateLimit = { provider: 'faux', model: 'faux-1', error: '429', at: 1000, conversationId: 2 }
+  await harness.commit(async (tx) => {
+    const doc = await tx.doc(docs[0], ROOT_CONVERSATION_ID)
+    doc.paused = false
+    doc.since = 1000
+    doc.limit = rateLimit
+  }, context)
+  expect((await f.action('state')).autoPlayAt).toBeUndefined()
+  await harness.commit(async (tx) => {
+    const doc = await tx.doc(docs[0], ROOT_CONVERSATION_ID)
+    doc.paused = true
+    delete doc.limit
+  }, context)
+  expect((await f.action('state')).autoPlayAt).toBeUndefined()
+  await harness.commit(async (tx) => {
+    const doc = await tx.doc(docs[0], ROOT_CONVERSATION_ID)
+    doc.limit = rateLimit
+    delete doc.since
+  }, context)
+  expect((await f.action('state')).autoPlayAt).toBeUndefined()
 })
 
 it('never plays a pause the user pressed, also when a rate limit joins it', async () => {
@@ -669,7 +757,6 @@ it('never plays a pause the user pressed, also when a rate limit joins it', asyn
     () => fauxAssistantMessage([fauxText('done')]),
   ])
   const { root } = await f.open()
-  await f.setAutoPlay(1)
   const submission = await root.submit({ type: 'input', content: 'go' }, context)
   await until(() => asked)
   const { since } = await f.action('pause')

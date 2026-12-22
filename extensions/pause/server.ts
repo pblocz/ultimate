@@ -7,6 +7,7 @@ import { implementAction } from '@ultimate/lib/actions.ts'
 import { rateLimited } from '@ultimate/lib/rate-limit.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { PauseApi } from './api.ts'
+import { autoPlayMinutes } from './autoplay.ts'
 import { lasted } from './lasted.ts'
 import { AutoPlayAction, PauseAction, PauseDoc, PlayAction, StateAction } from './refs.ts'
 import type {
@@ -131,7 +132,7 @@ async function state(host: Host): Promise<PauseState> {
     paused: doc.paused,
     ...(doc.since === undefined ? {} : { since: doc.since }),
     ...(doc.limit === undefined ? {} : { limit: doc.limit }),
-    ...(doc.autoPlay === undefined ? {} : { autoPlay: doc.autoPlay }),
+    ...(autoPlayMinutes(doc) === undefined ? {} : { autoPlay: autoPlayMinutes(doc) }),
     ...(autoPlayAt(doc) === undefined ? {} : { autoPlayAt: autoPlayAt(doc) }),
     running: await running(host),
   }
@@ -184,10 +185,12 @@ async function pause(host: Host) {
 }
 
 /** When `doc`'s pause plays by itself: a rate-limit pause the user did not also pause, with the setting on. */
-const autoPlayAt = (doc: PauseDocState) =>
-  doc.paused && doc.limit && !doc.manual && doc.autoPlay && doc.since !== undefined
-    ? doc.since + doc.autoPlay * 60_000
+const autoPlayAt = (doc: PauseDocState) => {
+  const minutes = autoPlayMinutes(doc)
+  return doc.paused && doc.limit && !doc.manual && minutes !== undefined && doc.since !== undefined
+    ? doc.since + minutes * 60_000
     : undefined
+}
 
 /** The timer that plays a rate-limit pause by itself; outside the scheduler, which the pause holds. */
 const timer = (host: Pick<ExtensionHost, 'resource'>) =>
@@ -224,7 +227,7 @@ export async function autoPlay(host: Host, now = Date.now()) {
     const doc = await read(host)
     const at = autoPlayAt(doc)
     if (at === undefined || now < at) return false
-    const data: AutoPlayed = { since: doc.since!, at: now, minutes: doc.autoPlay! }
+    const data: AutoPlayed = { since: doc.since!, at: now, minutes: autoPlayMinutes(doc)! }
     const harness = host.harness()
     const destination = await host.need(SubagentsApi).defaultConversation(context)
     if (destination !== undefined)
@@ -240,7 +243,7 @@ export async function autoPlay(host: Host, now = Date.now()) {
             model: [
               {
                 role: 'user',
-                content: `Ultimate played by itself ${lasted(now - data.since)} after the rate limit paused it (the user's setting: ${data.minutes} min).`,
+                content: `Ultimate played by itself ${lasted(now - data.since)} after the rate limit paused it (Play by itself after ${data.minutes} min).`,
                 timestamp: now,
               },
             ],
@@ -262,8 +265,7 @@ async function setAutoPlay(host: Host, minutes: unknown) {
     throw new Error('minutes must be a whole number from 1 to 1440, or null to turn it off')
   await host.harness().commit(async (tx) => {
     const doc = await tx.doc(State, ROOT_CONVERSATION_ID)
-    if (minutes === null) delete doc.autoPlay
-    else doc.autoPlay = minutes
+    doc.autoPlay = minutes === null ? false : minutes
   }, context)
   arm(host, await read(host))
   return state(host)

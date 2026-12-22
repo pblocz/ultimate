@@ -55,6 +55,7 @@
     "extensions/projects/links.ts",
     "extensions/attachments/limits.ts",
     "extensions/files/path.ts",
+    "extensions/pause/autoplay.ts",
     "extensions/pause/lasted.ts",
     "extensions/pause/parked.ts",
     "extensions/workspaces/work.ts",
