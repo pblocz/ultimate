@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T11:00:46Z'
+updated_date: '2026-12-22T11:02:46Z'
 labels:
   - ui
   - sidebar
@@ -357,6 +357,10 @@ Acceptance criteria 1-16: all verified in the evidence and preview notes above; 
 
 Scope decision, #350497 (user message 3392): The landing gate blocked web/src/app/composer-modes.ts and extensions/models/ui.tsx as outside the Files list. The user approved both files for the ULT-188 scope.
 - User decision: Approve both files (recommended). Both are added to the task's Files list/scope: web/src/app/composer-modes.ts (refresh key tracks hint, emptySend label/icon and control key so the editor view updates) and extensions/models/ui.tsx (re-exports FamilyDoc for the import boundary so the agent extension reads the shown conversation's recorded family).
+
+Review follow-up, #351237, range 78fcfb7a2c67f63a2dd41156d0e70c382389e62c..502307098f1f3ab6ae3ec7adf693b48f55cc4cc6: APPROVED.
+- Formatting-only commit after the landing check failed on formatting; earlier findings remain resolved. Whole covered range fefe1da48477081c1aca886048dfc5e59da0cb3a..502307098f1f3ab6ae3ec7adf693b48f55cc4cc6 APPROVED by #351237; blocking findings: none; non-blocking: none; unrecorded scope changes: none.
+- pnpm check passes; pnpm test on newmode, composer, composer-modes and models ui tests passes (61 tests); mutation changed ranges --force: 192 killed, 0 survived.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
