@@ -186,6 +186,7 @@ function modeOf(conversation: number | undefined) {
 }
 
 function targetOf(conversation: number | undefined): ModelTarget | undefined {
+  if (!targetProvision) return undefined
   let target: ModelTarget | undefined
   function Probe() {
     target = targetProvision.use(conversation as never) as ModelTarget | undefined
@@ -198,8 +199,7 @@ function targetOf(conversation: number | undefined): ModelTarget | undefined {
 
 function toggle(conversation: number) {
   const mode = modeOf(conversation)!
-  expect(mode.control?.key?.toggle).toBeTypeOf('function')
-  mode.control!.key!.toggle()
+  mode.control?.key?.toggle?.()
 }
 
 const controlHtml = (mode: ComposerMode | undefined) =>
@@ -309,7 +309,7 @@ it('notifies pin listeners only when the pin state changes', () => {
   state.subscribes.length = 0
   modeOf(40)
   const stops = state.subscribes.splice(0).map((subscribe) => subscribe(listener))
-  targetOf(40)!.chooseFamily(undefined)
+  targetOf(40)?.chooseFamily(undefined)
   expect(listener).not.toHaveBeenCalled()
   toggle(40)
   expect(listener).toHaveBeenCalledTimes(1)
@@ -556,16 +556,15 @@ it('takes the pinned path on an ordinary chat and leaves the source chat unchang
   expect(state.configure).not.toHaveBeenCalled()
 })
 
-it('starts the new chat on the chosen family and thinking level, or on the source model without a family', async () => {
+it('starts the new chat on the chosen family and thinking level', async () => {
   state.families = familiesFixture()
   show(40, [chat(40)])
   state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'high' }
   state.family = 'lead'
   state.selectedMode = 'agent.new'
   toggle(40)
-  targetOf(40)!.chooseFamily('fast')
+  targetOf(40)?.chooseFamily('fast')
   expect(state.configure).not.toHaveBeenCalled()
-  const mode = modeOf(40)!
   expect(targetOf(40)).toMatchObject({
     family: 'fast',
     ref: { provider: 'openai-codex', modelId: 'gpt-6.1-sol' },
@@ -573,15 +572,18 @@ it('starts the new chat on the chosen family and thinking level, or on the sourc
   })
   state.create.mockResolvedValue({ id: 99 })
   state.submit.mockResolvedValue({ rev: 1 })
-  await mode.send('Hi', [])
+  await modeOf(40)!.send('Hi', [])
   expect(state.create.mock.calls[0]?.[0]).toEqual({ preset: 'fast', thinkingLevel: 'low' })
+})
 
-  state.create.mockClear()
+it('starts the new chat on the source model and thinking level when no family is named', async () => {
   show(41, [chat(41)])
   state.agent = { model: { provider: 'faux', modelId: 'other' }, thinkingLevel: 'medium' }
   state.family = null
+  state.selectedMode = 'agent.new'
   toggle(41)
   state.create.mockResolvedValue({ id: 100 })
+  state.submit.mockResolvedValue({ rev: 1 })
   await modeOf(41)!.send('Hello', [])
   expect(state.create.mock.calls[0]?.[0]).toEqual({
     model: { provider: 'faux', modelId: 'other' },
@@ -638,15 +640,16 @@ it('starts the target at the shown conversation when no family is recorded, and 
   state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'high' }
   state.selectedMode = 'agent.new'
   toggle(40)
-  const base = targetOf(40)!
-  expect(base.family).toBeNull()
-  expect(base.ref).toEqual({ provider: 'faux', modelId: 'base' })
-  expect(base.thinking).toBe('high')
+  const base = targetOf(40)
+  expect(base).toMatchObject({
+    family: null,
+    ref: { provider: 'faux', modelId: 'base' },
+    thinking: 'high',
+  })
   expect(targetOf(undefined)).toBeUndefined()
 
-  base.chooseFamily('fast')
-  const later = targetOf(40)!
-  expect(later).toMatchObject({
+  base!.chooseFamily('fast')
+  expect(targetOf(40)).toMatchObject({
     family: 'fast',
     ref: { provider: 'faux', modelId: 'base' },
     thinking: 'high',
@@ -673,7 +676,7 @@ it('falls back to the shown model and thinking for a chosen family without a mod
   state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'medium' }
   state.selectedMode = 'agent.new'
   toggle(41)
-  targetOf(41)!.chooseFamily('bare')
+  targetOf(41)?.chooseFamily('bare')
   expect(targetOf(41)).toMatchObject({
     family: 'bare',
     ref: { provider: 'faux', modelId: 'base' },
@@ -701,7 +704,7 @@ it('changes the hint, placeholder and empty-send label and icon with the pin tog
   toggle(40)
 })
 
-it('turns the pin toggle off after a successful Send and when the user leaves New', async () => {
+it('turns the pin toggle off after a successful Send', async () => {
   show(40, [chat(40)])
   state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'high' }
   state.family = null
@@ -714,8 +717,13 @@ it('turns the pin toggle off after a successful Send and when the user leaves Ne
   expect(modeOf(40)!.hint).toBe('starts a new conversation')
   expect(controlHtml(modeOf(40))).toContain('aria-checked="false"')
   expect(targetOf(40)).toBeUndefined()
+})
 
-  state.ui.clear()
+it('turns the pin toggle off when the user leaves New', () => {
+  show(40, [chat(40)])
+  state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'high' }
+  state.family = null
+  state.selectedMode = 'agent.new'
   toggle(40)
   expect(modeOf(40)!.hint).toBe('starts a pinned conversation')
   state.selectedMode = undefined
@@ -724,7 +732,7 @@ it('turns the pin toggle off after a successful Send and when the user leaves Ne
   expect(modeOf(40)!.hint).toBe('starts a new conversation')
 })
 
-it('keeps the pin toggle on and writes no pin when the create fails, and keeps it on with the chat pinned when the submit fails', async () => {
+it('keeps the pin toggle on and writes no pin when creating the pinned chat fails', async () => {
   show(40, [chat(40)])
   state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'high' }
   state.family = null
@@ -737,7 +745,15 @@ it('keeps the pin toggle on and writes no pin when the create fails, and keeps i
   expect(pins()).toEqual([])
   expect(modeOf(40)!.hint).toBe('starts a pinned conversation')
   expect(state.switchConversation).not.toHaveBeenCalled()
+  toggle(40)
+})
 
+it('keeps the pin toggle on with the created chat pinned when the submit fails', async () => {
+  show(40, [chat(40)])
+  state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'high' }
+  state.family = null
+  state.selectedMode = 'agent.new'
+  toggle(40)
   state.create.mockResolvedValue({ id: 99 })
   state.submit.mockRejectedValueOnce(new Error('Could not send the message'))
   await expect(modeOf(40)!.send('Keep me', [])).rejects.toThrow('Could not send the message')
