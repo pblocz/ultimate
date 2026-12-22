@@ -162,7 +162,7 @@ import { appendFile } from 'node:fs/promises'
 let port, instance
 export default host => {
   // The first load keeps its own host, so the test can call it after the replacement without loading the module again.
-  if (${version} === 1) globalThis.__channelProbeStale = () => host.onReady(async () => appendFile(${JSON.stringify(log)}, 'stale-ready\\n'))
+  if (${version} === 1) globalThis.channelProbeStale = () => host.onReady(async () => appendFile(${JSON.stringify(log)}, 'stale-ready\\n'))
   // The handlers use this load's own port and number: a late close of a replaced load must not see the new one.
   const own = (globalThis.__channelProbe = (globalThis.__channelProbe ?? 0) + 1)
   const ownPort = host.channelHost()
@@ -191,7 +191,7 @@ export const actions = {
     server.vite.watcher.emit('add', file)
     await until(() => server.extensions.action(name, 'version') !== undefined)
     await until(async () => (await read(log)).includes(`ready-1-${await instance()}`))
-    const stale = (globalThis as unknown as { __channelProbeStale: () => void }).__channelProbeStale
+    const stale = (globalThis as unknown as { channelProbeStale: () => void }).channelProbeStale
 
     await writeFile(
       file,
