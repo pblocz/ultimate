@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: To refine
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T02:31:12Z'
+updated_date: '2026-12-22T02:34:29Z'
 labels:
   - ui
   - sidebar
@@ -53,4 +53,107 @@ Refinement in progress, #350048. User decision: the pin toggle shows only while 
 Refinement in progress, #350048. User decision: the keyboard path is `Alt+P` (`Option+P` on macOS), only in the composer and only while New is selected. It turns the toggle on and off, the handler reads the physical key so macOS does not type `π`, and the toggle's tooltip names the key. Rejected: a New-with-pin step in the `Tab` cycle (one more step in every cycle) and no shortcut.
 
 Refinement in progress, #350048. User decision: while the pin toggle is on, the composer's family and thinking controls show and change the settings of the new pinned chat only, through the model target mechanism that Branch mode uses (`ModelTargetPoint` in `extensions/models`, `useBranchTarget` in `extensions/lineage/branchmode.tsx`). The controls start at the shown conversation's family and thinking level; the shown conversation (for example `@ultimate`) stays unchanged. Rejected: copy the shown conversation's settings with no model target, because a change in the controls would also change `@ultimate`.
+
+Draft 1 (unapproved), #350048
+
+### Problem
+
+A topic that starts with a question or a report, and can grow into a longer discussion, has no good place to start. A branch can conclude by itself after its report. An ordinary chat stays open, but it starts empty from the sidebar and drops into the recent list. To start a chat from the composer, the user has only **New**, and on `@ultimate` New moves the `@ultimate` address to a fresh conversation.
+
+**Why:** "what about adding an option to branch or new that we can start a conversation as pinned. That would be similar to the flow for branches, but keeping them separate. In that case the equivalent of concluding it is unpinning." The user wants both behaviours "without oversaturating the pills (there are already 4)". Success: from any composer that shows New, the user starts a pinned chat, seeded with the draft or empty, and Unpin is its end.
+
+### Outcome
+
+While New is selected, a pin toggle next to the mode pills makes Send create a pinned ordinary chat with the draft as its first message (or empty), and the shown conversation stays as it is.
+
+### Approach
+
+- The composer mode contract (`ComposerMode`, `web/src/sdk/types.ts`) gains an optional control with an optional key. The mode switch shows the control to the left of the pills only while that mode is selected, and the hint stays. The composer editor handles the control's key in its own key handler, so the key works only in that composer. `aside` cannot do this: it replaces the hint and shows in every mode. A global command cannot do it either: `web/src/app/keyboard.ts` fires every `alt+` shortcut in any input and in dialogs.
+- The New mode (`extensions/agent/newmode.tsx`) gives the control: a checkbox with a pin icon, key `alt+p`. The composer matches the physical key, so macOS does not type `π`.
+- With the toggle on, the New mode changes its hint, placeholder and empty-send label and icon. Send creates an ordinary chat with `api.createConversation` (the chosen family as `preset`, or the model, and the thinking level; no persona), adds it as the newest pin, submits the draft text and images to it as New does today, and opens it unless the user moved away, as New does today. It never calls `clearConversation`, so `@ultimate` keeps its address and an ordinary chat stays unchanged.
+- The pin goes through the sidebar's `usePins` hook, which `extensions/sidebar/ui.tsx` exports. The New mode hook calls it, and Send uses its setter.
+- While the toggle is on, the agent extension provides `ModelTargetPoint` (`extensions/models/ui.tsx`), as `useBranchTarget` (`extensions/lineage/branchmode.tsx`) does for Branch. The family and thinking controls start at the shown conversation's family, or its model when it has no family, and its thinking level, and change only the new chat's.
+
+Approved look (mock, attach after approval): `ult188-desktop.png`, `ult188-phone.png`.
+
+### Scope
+
+**Size:** one branch.
+
+**Non-goals:**
+- Do not add the toggle to Normal, Thread or Branch, or add a fifth pill.
+- Do not change New with the toggle off. It still calls `clearConversation`.
+- Do not add Conclude to a chat. Unpin stays the only end action.
+- Do not choose a persona for the new chat. The persona is an open point for later (user).
+- Do not reuse a chat that a failed submit left behind. As with New today, a retry after a failed submit creates another chat.
+- Do not add `Alt+P` to the command palette or make it work outside the composer.
+- Do not change ULT-144 (A branch with no clear goal asks the user for the goal before it concludes). It waits for the user to test this workflow.
+
+**Files:**
+- `web/src/sdk/types.ts`, `web/src/app/composer.tsx`: the optional mode control beside the pills and its key in the composer.
+- `extensions/agent/`: the pin toggle, the pinned Send, the model target, and the README.
+- `extensions/sidebar/ui.tsx`, `extensions/sidebar/README.md`: export `usePins`; document that a chat can start pinned from the composer.
+- `docs/extensions/renderers.md`: the new `ComposerMode` field.
+- `extensions/subagents/README.md`: the New pill paragraph names the pin toggle, which does not clear the standing agent.
+
+**Related tasks:**
+- ULT-81 Move the ordinary chat list into an extension of its own: it moves the same pin code. Either task can go first.
+
+### Decisions
+
+1. The end action: Unpin; a chat has no Conclude and no worktree. [user]
+2. Where the toggle lives: next to New, as a pin checkbox, not a fifth pill. [user]
+3. When it shows: only while New is selected, to the left of the pills. Rejected: whenever New is offered, because it takes space in every mode and has no effect outside New. [user]
+4. Persona: the default persona (none) for now. [user]
+5. Family and thinking: the composer controls change only the new chat, through Branch mode's model target. Rejected: copy the shown conversation's settings, because a change would also change `@ultimate`. [user]
+6. After Send: the toggle goes back to off. [user]
+7. Shortcut: `Alt+P` while New is selected, only in the composer. Rejected: a step in the `Tab` cycle, and no shortcut. [user]
+
+### Choices I made
+
+- The pinned Send takes the same path on `@ultimate` and on an ordinary chat. The user asked for the same behaviour everywhere, and the default persona applies on both.
+- The toggle also goes back to off when the user leaves New, so a return to New starts from today's behaviour.
+- A failed create keeps the toggle on, with the draft, and writes no pin, as a failed mode Send keeps its mode today. A failed submit after the create also keeps the toggle and the draft; the created chat stays pinned, as New today leaves its fresh conversation.
+- The key is handled by the composer, not by a global command, because the user asked for "only in the composer" and the global handler fires `alt+` keys in every input.
+- The model target says `the new pinned chat`, and its default choice returns to the shown conversation's family or model.
+- The toggle state is not durable: it lives per conversation until Send, a mode change or a reload.
+- The work spans the core composer, `agent`, `sidebar` and docs (three modules or more), but the parts serve one change and the contract field has no use alone, so it stays one task.
+
+### Acceptance criteria
+
+1. The mode switch shows a mode's control to the left of the pills only while that mode is selected, and keeps the hint. Check: a fast composer test with a mode that has a control: the control renders with the mode selected and not with Normal selected, and the hint text renders in both; it fails before the change.
+2. The control's key works only in the composer that shows the control. Check: a fast composer test: `Alt+P` (`code: 'KeyP'`, `altKey`) on that composer's textarea calls the control's toggle and prevents the default; the same key on another input, or with the mode not selected, calls nothing.
+3. The New mode offers the pin toggle wherever it offers New, off by default, with a tooltip that names `Alt+P`. Check: a fast test: the New mode for a chat and for a current standing agent has the control with the toggle off and the tooltip text.
+4. With the toggle on, Send on a current standing agent creates an ordinary chat, pins it as the newest pin, submits the draft text and images to it, opens it, and never calls `clearConversation`. Check: a fast test with a mocked `api`: `createConversation` is called once, the pins end with the new id, `submit` gets the text and image references for the new id, the view switches to it, and `ClearConversationAction` is not called.
+5. With the toggle on, Send does not open the new chat when the user moved to another conversation while it was created. Check: a fast test that changes the shown conversation before `createConversation` resolves: the chat is created and pinned, and the view stays on the other conversation.
+6. With the toggle on, an empty Send creates, pins and opens an empty chat, and submits nothing. Check: a fast test: `createConversation`, the pin write and the switch happen; `submit` is not called.
+7. With the toggle on, Send on an ordinary chat takes the same path and leaves the source chat unchanged. Check: a fast test on a chat: `createConversation` with no `definition`, the pin, `submit` to the new id, the switch to it, and no `ClearConversationAction` or `configure` call for the source chat.
+8. The new chat gets the family or model and the thinking level that the controls show. Check: fast tests: with a family chosen, `createConversation` gets that `preset` and thinking level; from a source with a model and no family, it gets that `model`.
+9. While the toggle is on, the agent extension provides a model target that starts at the shown conversation's settings, and the composer's controls use it; a change does not configure the shown conversation. Check: a fast test that composes the New mode and the models provider: with the toggle off there is no target; with it on, the controls show the shown conversation's family and thinking level, and a thinking change calls no `api.configure`.
+10. With the toggle on, the hint reads `starts a pinned conversation`, the placeholder reads `Write a first message, or press ↵ to start an empty pinned conversation…`, and the empty-send label is `Start a pinned conversation` with the pin icon. With it off, they stay `starts a new conversation`, `Write a first message, or press ↵ to start empty…` and `Start a new conversation` with the plus icon. Check: a fast test on the returned mode in both states.
+11. The toggle goes back to off after a successful Send and when the user leaves New. Check: a fast test for each case: the toggle reads off afterwards.
+12. A failed create keeps the toggle on and the draft, and writes no pin; a failed submit after the create keeps the toggle on and the draft, and the created chat stays pinned. Check: a fast test for each failure point: the toggle state, the draft text and the pins afterwards.
+13. With the toggle off, New behaves as today. Check: the existing New tests pass unchanged before and after the change, and a new fast test that turns the toggle on and off again and then sends shows the `ClearConversationAction` call and no `createConversation` call.
+14. The look matches the approved mock at desktop width and at 390 px: the pin checkbox left of the pills while New is selected, the selected-pill highlight when on, no toggle in the other modes. Check: preview screenshots of the three states at both widths, recorded in the task notes.
+15. The documents describe the toggle and the contract field: `extensions/agent/README.md`, `extensions/sidebar/README.md`, `extensions/subagents/README.md` and `docs/extensions/renderers.md`. Check: read each file; each names the behaviour that this task adds.
+16. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+The `refinement-review` subagent read the draft against the code. Results:
+
+- Criteria 3 and 4 (old numbers) did not cover a move away during the create, or the open of an empty chat. **Fixed:** criteria 5 and 6.
+- Criterion 5 (old) did not prove the submit, the open or an unchanged source. **Fixed:** criterion 7.
+- Criteria 6 and 7 (old) used mocks only and did not cover family resolution. **Fixed:** criteria 8 and 9 compose the models provider and test a family and a model-only source.
+- Criterion 8 (old) named no values. **Fixed:** criterion 10 names the on and off values and icons.
+- Criterion 9 (old) did not say what to assert or cover a failed submit. **Fixed:** criteria 11 and 12.
+- Criterion 10 (old) inspected a command only and missed the tooltip. **Fixed:** the key moved into the composer (criterion 2), and criterion 3 checks the tooltip.
+- Criterion 11 (old) did not exercise the toggle in its off state. **Fixed:** criterion 13.
+- Gap: a failed submit after the create, and a retry that creates a second chat. **No change:** New today leaves its fresh conversation in the same case (`extensions/agent/newmode.tsx`, clear then submit). Rule: copy the existing behaviour. Recorded as a non-goal and in criterion 12.
+- Gap: `web/src/app/keyboard.ts` fires `alt+` shortcuts in any input and in dialogs. **Fixed (draft fix):** the composer handles the control's key in its own key handler, inside `web/src/app/composer.tsx`, which the Files list already holds. This keeps the user's decision "only in the composer". Criterion 2.
+- Gap: family resolution in `createConversation`. **Fixed:** the approach uses `preset` for a family and `model` otherwise; criterion 8.
+- Gap: how Send writes the pin. **Answered:** `usePins` is a hook; export it from `extensions/sidebar/ui.tsx`, call it in the mode hook, use its setter in Send. `extensions/sidebar/state.tsx` left the Files list.
+- Too much: test file names, the module store and the pin-before-submit order. **Fixed:** removed.
+
+Documentation check: the lasting facts are the `ComposerMode` control field, the pin toggle on New, and a chat that starts pinned. Each document is in the Files list with criterion 15. No design principle changes, so `docs/architecture/` needs no change.
 <!-- SECTION:NOTES:END -->
