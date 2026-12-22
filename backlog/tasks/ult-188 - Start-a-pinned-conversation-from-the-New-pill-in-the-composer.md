@@ -1,10 +1,10 @@
 ---
 id: ULT-188
 title: Start a pinned conversation from the New pill in the composer
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T02:40:44Z'
+updated_date: '2026-12-22T02:41:18Z'
 labels:
   - ui
   - sidebar
