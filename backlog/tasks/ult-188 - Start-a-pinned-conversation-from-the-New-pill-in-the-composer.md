@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T03:20:23Z'
+updated_date: '2026-12-22T10:45:16Z'
 labels:
   - ui
   - sidebar
@@ -315,5 +315,29 @@ Review, #351237, range fefe1da48477081c1aca886048dfc5e59da0cb3a..04e23cb596939b7
 - [P2] Per-criterion before/after evidence: recorded above (base runs 24+2 and 7+11; post-change passing runs and new regression failing run).
 - [P2] Mutation record omitted a test for the omitted FamilyDoc static mutant, extensions/models/ui.tsx:18: fixed in c027c56c3 with extensions/models/test/web/ui.test.ts.
 - Files outside the task Files list: web/src/app/composer-modes.ts and extensions/models/ui.tsx are recorded as drift in the implementation notes above; the reviewer read the worktree's stale ledger copy.
+Decisions: none
+
+Review follow-up, #351237, range c027c56c37611f351f50fed8a10d5f62c3977d2d..1e7e930e8e8da4eb0222e5f4f548b20f607b9fec:
+- [P2] The before-change evidence remains incomplete, extensions/agent/test/web/newmode.test.ts:194-198: fixed in 1e7e930e8. The test toggle helper no longer asserts the control's presence, and broken target lookups tolerate a missing provider, so the tests reach their behavior assertions on base. Split the family/model, Send/leave reset and create/submit failure cases one behavior per test.
+  Base run (updated newmode.test.ts against base fefe1da48 in a temporary worktree, then removed): 7 existing New tests pass unchanged; 17 new tests fail at behavior assertions:
+  - pin off default control: expected '<div></div>' to contain 'aria-checked="false"'
+  - pin listener notify: listener expected 1 call, got 0
+  - standing create/pin/submit/open: state.create expected 1 call, got 0
+  - moved away: state.create expected 1 call, got 0
+  - empty pinned send: state.create expected 1 call, got 0
+  - ordinary chat pinned path: state.create expected 1 call, got 0
+  - chosen family: target expected to match {family:'fast', ...}, got undefined
+  - source model: create request expected {model, thinkingLevel}, got undefined
+  - target while on: target expected to match {label:'the new pinned chat', ...}, got undefined
+  - target base/later family: expected to match {family:null, ref, thinking:'high'}, got undefined
+  - bare-family fallback: expected to match {family:'bare', ...}, got undefined
+  - hint/placeholder/empty-send pin wording: expected 'starts a new conversation' to be 'starts a pinned conversation'
+  - toggle off after Send: same pinned-hint assertion failed
+  - toggle off on leaving New: same pinned-hint assertion failed
+  - failed create: expected send promise to reject, it resolved undefined
+  - failed submit: pins expected [99], got []
+  - toggle on/off then Send: pinned-hint assertion failed before the Clear path.
+  After 1e7e930e8: pnpm test extensions/agent/test/web/newmode.test.ts -- --run passes (24 tests). Final mutation run on changed ranges with --force and testFiles test/web/composer.test.ts,extensions/agent/test/web/newmode.test.ts,test/web/composer-modes.test.ts,extensions/models/test/web/ui.test.ts: 192 killed, 0 survived, 0 no coverage, 0 timeout.
+- Earlier findings: all remain fixed/resolved as recorded above.
 Decisions: none
 <!-- SECTION:NOTES:END -->
