@@ -4,7 +4,7 @@ title: Bring upstream's auto-play default for a rate-limit pause to this fork
 status: In progress
 assignee: []
 created_date: '2026-12-22T11:14:51Z'
-updated_date: '2026-12-22T11:36:55Z'
+updated_date: '2026-12-22T11:38:05Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -188,3 +188,24 @@ Decisions: none.
 
 Review follow-up, #352832, range 00007fc0a81fb1b9af45961106de89f3563642f9..076de9b8f059778be70233775ba7587a2f89b61e: APPROVED. Both P2 findings from the first review are fixed in task notes commit f49d4b056; no source changed and the tip stayed 076de9b8f.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-22T11:38:04Z
+
+---
+
+Landing audit #352948 checked 076de9b: passed.
+- Criterion 1: met. extensions/pause/test/pause.test.ts 'plays a rate-limit pause by itself 30 minutes in with no setting, through its timer' sets fake timers, sees state autoPlay 30 and autoPlayAt since + 30 min with no saved setting, stays paused at 29 min, plays at 30 min through the scheduled timer, continues the held run, records one pause.autoplay entry with minutes 30 and content ending '(Play by itself after 30 min).', sees pause.note data auto: true, and sees a later autoPlay due check return false. The notes record the base-run failure on the autoPlay and autoPlayAt assertion and the passing run after the change.
+- Criterion 2: met. The test 'stores autoPlay false when turned off and holds a rate-limit pause until Play' calls setAutoPlay(null), asserts the state omits autoPlay and autoPlayAt, asserts the stored pause.state snapshot has autoPlay false, then holds a rate-limit pause through 86,400,000 ms of fake clock with the pause still set until Play completes the run. The notes record the base-run failure (stored autoPlay was undefined) and the passing run after the change.
+- Criterion 3: met. The regression test 'plays a rate-limit pause by itself at a saved number of minutes' sets 5, sees autoPlay 5 and autoPlayAt since + 5 min, stays paused at 4 min and plays at 5 min. The notes state it passed on the base revision and after the change.
+- Criterion 4: met. The regression test 'never plays a pause the user pressed, also when a rate limit joins it' now runs with no stored setting, presses Pause during the run, fails the response with a rate limit, and sees no autoPlayAt, autoPlay a day later false, the host paused until Play. The notes state it passed on the base revision and after the change.
+- Criterion 5: met. extensions/pause/test/web/pause-autoplay.test.ts 'shows the effective play-by-itself time on the rate-limit card' renders the pause.limit entry with a pause document with no autoPlay and asserts 'Plays by itself 30 min after the limit, or press Play', and with autoPlay false asserts 'Nothing retries until you press Play'. The notes record the base-run failure on the 30 min phrase and the passing run after the change.
+- Criterion 6: met. The regression test 'checks the play-by-itself control only when the state has a delay' renders the status line with state autoPlay 30 and asserts a checked checkbox and number value 30, and with autoPlay absent asserts an unchecked checkbox. The notes state it passed on the base revision and after the change.
+- Criterion 7: met. extensions/pause/README.md Rate limits now states that a rate limit plays by itself after the grace period unless the user turned play by itself off or pressed Pause, that play by itself is on with 30 minutes by default, and that turning it off stores autoPlay: false so unset means the default. The earlier sentence that it stays paused until the user says so is gone; a search of the file finds no such sentence.
+- Criterion 8: met. Review #352832 records range 00007fc0a81fb1b9af45961106de89f3563642f9..076de9b8f059778be70233775ba7587a2f89b61e, which ends at the submitted tip (the only commit in the range). Both P2 findings have a fix recorded in the task notes, and the review follow-up #352832 on the same range approves the tip with no source change after it.
+
+---
+<!-- COMMENTS:END -->
