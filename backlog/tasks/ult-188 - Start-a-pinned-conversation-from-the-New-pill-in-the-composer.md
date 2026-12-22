@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: To refine
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T02:10:57Z'
+updated_date: '2026-12-22T02:24:53Z'
 labels:
   - ui
   - sidebar
@@ -47,4 +47,6 @@ Refinement in progress, #350048. User decision: refine ULT-188 in #350048 withou
 Refinement in progress, #350048. Settled decisions from #350048 before refinement (user): the toggle sits with the New pill wherever New shows (the current standing conversation and ordinary chats); with the toggle on, Send creates a pinned ordinary chat seeded with the draft, or an empty one; Unpin is the only end action, because an ordinary chat has no Conclude and no worktree; the new chat uses the default persona and takes the family and thinking level of the composer; the toggle goes back to off after each Send; the keyboard shortcut is open.
 
 Related task (no order requirement): ULT-81, Move the ordinary chat list into an extension of its own, touches the same pin code in `extensions/sidebar`.
+
+Refinement in progress, #350048. User decision: the pin toggle shows only while New is selected, to the left of the mode pills; in Normal, Thread and Branch the bar does not change. Approved look from the mock in `/home/node/refine/ULT-188/` (ult188-desktop.png, ult188-phone.png), to attach after approval: a checkbox with a pin icon; when on, it takes the selected-pill highlight (`text-brand ring-1 ring-brand/40`), the hint reads `starts a pinned conversation`, the placeholder reads `Write a first message, or press ↵ to start an empty pinned conversation…`, and the Send button shows the pin icon. Rejected: show the toggle whenever New is offered, because it takes space in every mode and has no effect outside New.
 <!-- SECTION:NOTES:END -->
