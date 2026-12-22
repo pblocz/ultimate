@@ -565,15 +565,27 @@ it('starts the new chat on the chosen family and thinking level', async () => {
   toggle(40)
   targetOf(40)?.chooseFamily('fast')
   expect(state.configure).not.toHaveBeenCalled()
+  state.create.mockResolvedValue({ id: 99 })
+  state.submit.mockResolvedValue({ rev: 1 })
+  await modeOf(40)!.send('Hi', [])
+  expect(state.create.mock.calls[0]?.[0]).toEqual({ preset: 'fast', thinkingLevel: 'low' })
+})
+
+it('shows the chosen family and its thinking level on the model target', () => {
+  state.families = familiesFixture()
+  show(40, [chat(40)])
+  state.agent = { model: { provider: 'faux', modelId: 'base' }, thinkingLevel: 'high' }
+  state.family = 'lead'
+  state.selectedMode = 'agent.new'
+  toggle(40)
+  targetOf(40)?.chooseFamily('fast')
+  expect(state.configure).not.toHaveBeenCalled()
   expect(targetOf(40)).toMatchObject({
     family: 'fast',
     ref: { provider: 'openai-codex', modelId: 'gpt-6.1-sol' },
     thinking: 'low',
   })
-  state.create.mockResolvedValue({ id: 99 })
-  state.submit.mockResolvedValue({ rev: 1 })
-  await modeOf(40)!.send('Hi', [])
-  expect(state.create.mock.calls[0]?.[0]).toEqual({ preset: 'fast', thinkingLevel: 'low' })
+  toggle(40)
 })
 
 it('starts the new chat on the source model and thinking level when no family is named', async () => {
@@ -710,11 +722,15 @@ it('turns the pin toggle off after a successful Send', async () => {
   state.family = null
   state.selectedMode = 'agent.new'
   toggle(40)
-  expect(modeOf(40)!.hint).toBe('starts a pinned conversation')
+  const before = modeOf(40)!.hint
   state.create.mockResolvedValue({ id: 99 })
   state.submit.mockResolvedValue({ rev: 1 })
   await modeOf(40)!.send('Hi', [])
-  expect(modeOf(40)!.hint).toBe('starts a new conversation')
+  const after = modeOf(40)!.hint
+  expect([before, after]).toEqual([
+    'starts a pinned conversation',
+    'starts a new conversation',
+  ])
   expect(controlHtml(modeOf(40))).toContain('aria-checked="false"')
   expect(targetOf(40)).toBeUndefined()
 })
@@ -725,11 +741,15 @@ it('turns the pin toggle off when the user leaves New', () => {
   state.family = null
   state.selectedMode = 'agent.new'
   toggle(40)
-  expect(modeOf(40)!.hint).toBe('starts a pinned conversation')
+  const before = modeOf(40)!.hint
   state.selectedMode = undefined
   modeOf(40)
   state.selectedMode = 'agent.new'
-  expect(modeOf(40)!.hint).toBe('starts a new conversation')
+  const after = modeOf(40)!.hint
+  expect([before, after]).toEqual([
+    'starts a pinned conversation',
+    'starts a new conversation',
+  ])
 })
 
 it('keeps the pin toggle on and writes no pin when creating the pinned chat fails', async () => {
