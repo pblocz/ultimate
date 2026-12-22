@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T03:14:05Z'
+updated_date: '2026-12-22T03:20:23Z'
 labels:
   - ui
   - sidebar
@@ -300,4 +300,20 @@ Acceptance criteria evidence:
    Observed against the approved mock: pin checkbox left of pills only in New, brand ring/highlight when on, no toggle in Normal; console had 0 errors/warnings.
 15. Documents updated: `extensions/agent/README.md`, `extensions/sidebar/README.md`, `extensions/subagents/README.md`, `docs/extensions/renderers.md`.
 16. Code review pending.
+
+Before-change and base-revision evidence recorded for review:
+- Composer tests (updated test file run against base fefe1da48477081c1aca886048dfc5e59da0cb3a before the composer change): 24 existing tests passed, 2 new tests failed: "shows a chosen mode’s control left of the pills and keeps the hint in every mode" (expected html to contain data-test-control; missing) and "handles the control’s key in the composer editor only while its mode is chosen" (expected toggle once, got 0).
+- New mode tests (updated newmode.test.ts run against base extensions/agent/newmode.tsx before the New mode change): 7 existing New tests passed unchanged, 11 new tests failed (no control and no target on the mode; 11 failed | 7 passed).
+- After the change: pnpm test extensions/agent/ extensions/sidebar/ extensions/models/ test/web/composer.test.ts test/web/composer-modes.test.ts test/web/composer-send.test.ts -- --run passed (18 files, 103 tests), and after the review fix pnpm test test/web/composer.test.ts extensions/models/test/web/ui.test.ts extensions/agent/test/web/newmode.test.ts -- --run passed (52 tests).
+- Regression test for the review fix ("calls the latest control toggle when the mode provider replaces it") was run against the unfixed handler: failed with expected second toggle once, got 0; passes with the fix.
+- Static mutant on extensions/models/ui.tsx:18 is covered by extensions/models/test/web/ui.test.ts "re-exports FamilyDoc, LoginChanged and SetDefaultAction from the models refs" (added in c027c56c3). Static mutant on extensions/sidebar/ui.tsx:4 (usePins re-export) is covered through the real export by extensions/agent/test/web/newmode.test.ts.
+
+Review, #351237, range fefe1da48477081c1aca886048dfc5e59da0cb3a..04e23cb596939b79826a5687b9d462664121bb63: NEEDS CHANGES
+- [P2] The composer can call an outdated control callback, web/src/app/composer.tsx:627: fixed in c027c56c3 (key handler reads composerModes.mode(id) latest; regression test added).
+- [P2] Failure tests do not prove the draft stays, extensions/agent/test/web/newmode.test.ts:727: no code change: the composer integration tests test/web/composer.test.ts "keeps the pin toggle and the draft and writes no pin when creating the pinned chat fails" and "keeps the pin toggle and the draft and the pin when the pinned chat’s submit fails" exercise the real New mode through ComposerEditor and assert the draft text (editorValue 'Keep me'), the toggle state (pinned hint and aria-checked true) and the pins after both failures; the newmode.test tests cover the mode-level pins and toggle state.
+- [P2] Preview evidence missing from task notes, backlog/tasks/ult-188: no change: the six preview screenshot links are in the implementation notes above (assets ult188-preview-*.png); the reviewer read the worktree's stale copy of the ledger.
+- [P2] Per-criterion before/after evidence: recorded above (base runs 24+2 and 7+11; post-change passing runs and new regression failing run).
+- [P2] Mutation record omitted a test for the omitted FamilyDoc static mutant, extensions/models/ui.tsx:18: fixed in c027c56c3 with extensions/models/test/web/ui.test.ts.
+- Files outside the task Files list: web/src/app/composer-modes.ts and extensions/models/ui.tsx are recorded as drift in the implementation notes above; the reviewer read the worktree's stale ledger copy.
+Decisions: none
 <!-- SECTION:NOTES:END -->
