@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T10:49:07Z'
+updated_date: '2026-12-22T11:00:46Z'
 labels:
   - ui
   - sidebar
@@ -354,6 +354,9 @@ Review follow-up, #351237, range 1e7e930e8e8da4eb0222e5f4f548b20f607b9fec..78fcf
 - Earlier evidence finding fixed: the base run reaches the create-request and reset assertions; recorded base failures: 7 existing New tests pass, 18 new tests fail at behavior assertions. Post-change newmode.test.ts passes 25 tests; final mutation run 192 killed, 0 survived.
 - Whole covered range fefe1da48477081c1aca886048dfc5e59da0cb3a..78fcfb7a2c67f63a2dd41156d0e70c382389e62c is APPROVED by #351237. Blocking findings: none; non-blocking: none; unrecorded scope changes: none.
 Acceptance criteria 1-16: all verified in the evidence and preview notes above; criterion 16 review approved.
+
+Scope decision, #350497 (user message 3392): The landing gate blocked web/src/app/composer-modes.ts and extensions/models/ui.tsx as outside the Files list. The user approved both files for the ULT-188 scope.
+- User decision: Approve both files (recommended). Both are added to the task's Files list/scope: web/src/app/composer-modes.ts (refresh key tracks hint, emptySend label/icon and control key so the editor view updates) and extensions/models/ui.tsx (re-exports FamilyDoc for the import boundary so the agent extension reads the shown conversation's recorded family).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
