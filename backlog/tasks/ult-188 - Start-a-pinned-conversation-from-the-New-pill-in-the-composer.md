@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T10:47:29Z'
+updated_date: '2026-12-22T10:47:56Z'
 labels:
   - ui
   - sidebar
@@ -349,4 +349,9 @@ Review follow-up, #351237, range 1e7e930e8e8da4eb0222e5f4f548b20f607b9fec..78fcf
   After 78fcfb7a2: pnpm test extensions/agent/test/web/newmode.test.ts -- --run passes (25 tests). Final mutation run (changed ranges, --force, testFiles test/web/composer.test.ts,extensions/agent/test/web/newmode.test.ts,test/web/composer-modes.test.ts,extensions/models/test/web/ui.test.ts): 192 killed, 0 survived, 0 no coverage, 0 timeout.
 - Earlier findings remain fixed/resolved.
 Decisions: none
+
+Review follow-up, #351237, range 1e7e930e8e8da4eb0222e5f4f548b20f607b9fec..78fcfb7a2c67f63a2dd41156d0e70c382389e62c: APPROVED.
+- Earlier evidence finding fixed: the base run reaches the create-request and reset assertions; recorded base failures: 7 existing New tests pass, 18 new tests fail at behavior assertions. Post-change newmode.test.ts passes 25 tests; final mutation run 192 killed, 0 survived.
+- Whole covered range fefe1da48477081c1aca886048dfc5e59da0cb3a..78fcfb7a2c67f63a2dd41156d0e70c382389e62c is APPROVED by #351237. Blocking findings: none; non-blocking: none; unrecorded scope changes: none.
+Acceptance criteria 1-16: all verified in the evidence and preview notes above; criterion 16 review approved.
 <!-- SECTION:NOTES:END -->
