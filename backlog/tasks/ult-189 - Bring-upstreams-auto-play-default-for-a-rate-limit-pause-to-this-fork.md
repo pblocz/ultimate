@@ -1,10 +1,10 @@
 ---
 id: ULT-189
 title: Bring upstream's auto-play default for a rate-limit pause to this fork
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-22T11:14:51Z'
-updated_date: '2026-12-22T11:38:05Z'
+updated_date: '2026-12-22T11:43:25Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -24,14 +24,14 @@ On 2026-12-22 this instance paused for 7 h 18 min (03:26 to 10:45 UTC) after a 4
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With no `autoPlay` stored, a rate-limit pause reports `autoPlay: 30` and `autoPlayAt` 30 minutes after `since`. Advancing a fake clock through the scheduled timer keeps it paused at 29 minutes and plays it by itself at 30 minutes; the held run continues, one `pause.autoplay` entry records `minutes: 30` and the message "Play by itself after 30 min", the run's `pause.note` has `auto: true`, and a later due check does nothing. Check: one fast test in `extensions/pause/test/` that runs a rate-limit pause with no saved setting and advances a fake clock through the scheduled timer.
-- [ ] #2 Turning play-by-itself off with `null` stores `autoPlay: false` in the pause document and omits `autoPlay` and `autoPlayAt` from state; a rate-limit pause then does not play by itself when its timer is due a day later, and waits until Play. Check: one fast test in `extensions/pause/test/` that calls `autoPlay` with `null`, asserts the stored document has `false` and state omits the fields, starts a rate-limit pause, advances a fake clock a day, and sees it still paused until Play completes.
-- [ ] #3 A numeric setting still plays at that many minutes: setting 5 reports `autoPlay: 5` and `autoPlayAt` 5 minutes after `since`, and plays at 5 minutes. Check: one fast regression test in `extensions/pause/test/` that passes on the base revision and after the change.
-- [ ] #4 A pause the user pressed never plays by itself, also when a rate limit joins it and no setting was stored. Check: one fast regression test in `extensions/pause/test/` that presses Pause during a run, lets the response fail with a rate limit, and asserts no `autoPlayAt` and no play a day later; it passes on the base revision and after the change.
-- [ ] #5 The rate-limit card in @ultimate's transcript shows the effective setting: with the pause holding and no setting stored it reads "Plays by itself 30 min after the limit, or press Play"; with `autoPlay: false` it reads "Nothing retries until you press Play". Check: one fast web test under `extensions/pause/test/web/` that renders the `pause.limit` entry with each pause document and asserts those strings.
-- [ ] #6 The pause popover's Play by itself control maps the effective state to the control: with `autoPlay: 30` it is checked with value 30, and with `autoPlay` absent (off) it is unchecked. Check: one fast web regression test under `extensions/pause/test/web/` that renders the play-by-itself control in both states and asserts the checkbox and value; it passes on the base revision and after the change.
-- [ ] #7 `extensions/pause/README.md` states the new rule and stops saying a rate-limit pause waits for the user: play by itself is on at 30 minutes by default, turning it off stores `autoPlay: false` so an explicit off stays off, unset means the default, and a rate limit plays by itself after the grace period unless off or paused by the user. Check: read the Rate limits section; it contains these statements and no sentence saying a rate-limit pause stays paused until the user decides.
-- [ ] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 With no `autoPlay` stored, a rate-limit pause reports `autoPlay: 30` and `autoPlayAt` 30 minutes after `since`. Advancing a fake clock through the scheduled timer keeps it paused at 29 minutes and plays it by itself at 30 minutes; the held run continues, one `pause.autoplay` entry records `minutes: 30` and the message "Play by itself after 30 min", the run's `pause.note` has `auto: true`, and a later due check does nothing. Check: one fast test in `extensions/pause/test/` that runs a rate-limit pause with no saved setting and advances a fake clock through the scheduled timer.
+- [x] #2 Turning play-by-itself off with `null` stores `autoPlay: false` in the pause document and omits `autoPlay` and `autoPlayAt` from state; a rate-limit pause then does not play by itself when its timer is due a day later, and waits until Play. Check: one fast test in `extensions/pause/test/` that calls `autoPlay` with `null`, asserts the stored document has `false` and state omits the fields, starts a rate-limit pause, advances a fake clock a day, and sees it still paused until Play completes.
+- [x] #3 A numeric setting still plays at that many minutes: setting 5 reports `autoPlay: 5` and `autoPlayAt` 5 minutes after `since`, and plays at 5 minutes. Check: one fast regression test in `extensions/pause/test/` that passes on the base revision and after the change.
+- [x] #4 A pause the user pressed never plays by itself, also when a rate limit joins it and no setting was stored. Check: one fast regression test in `extensions/pause/test/` that presses Pause during a run, lets the response fail with a rate limit, and asserts no `autoPlayAt` and no play a day later; it passes on the base revision and after the change.
+- [x] #5 The rate-limit card in @ultimate's transcript shows the effective setting: with the pause holding and no setting stored it reads "Plays by itself 30 min after the limit, or press Play"; with `autoPlay: false` it reads "Nothing retries until you press Play". Check: one fast web test under `extensions/pause/test/web/` that renders the `pause.limit` entry with each pause document and asserts those strings.
+- [x] #6 The pause popover's Play by itself control maps the effective state to the control: with `autoPlay: 30` it is checked with value 30, and with `autoPlay` absent (off) it is unchecked. Check: one fast web regression test under `extensions/pause/test/web/` that renders the play-by-itself control in both states and asserts the checkbox and value; it passes on the base revision and after the change.
+- [x] #7 `extensions/pause/README.md` states the new rule and stops saying a rate-limit pause waits for the user: play by itself is on at 30 minutes by default, turning it off stores `autoPlay: false` so an explicit off stays off, unset means the default, and a rate limit plays by itself after the grace period unless off or paused by the user. Check: read the Rate limits section; it contains these statements and no sentence saying a rate-limit pause stays paused until the user decides.
+- [x] #8 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -209,3 +209,11 @@ Landing audit #352948 checked 076de9b: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 2016f15c68743ac2b76ffc70f17c9c012c0ef596 on ulti-agent-main (#24069), 2 commits.
+
+The pause extension now plays a rate-limit pause by itself 30 minutes after the limit when no autoPlay setting is stored, keeps a stored number, and stores autoPlay: false so an explicit off stays off. State, the timer, the pause.autoplay entry, the rate-limit card and the popover control all use the same effective value, and the pause README states the new rule. Checks and the mutation run passed, and one review of the tip approved it. The change has not landed or been pushed.
+<!-- SECTION:FINAL_SUMMARY:END -->
