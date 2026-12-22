@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T10:45:16Z'
+updated_date: '2026-12-22T10:47:29Z'
 labels:
   - ui
   - sidebar
@@ -339,5 +339,14 @@ Review follow-up, #351237, range c027c56c37611f351f50fed8a10d5f62c3977d2d..1e7e9
   - toggle on/off then Send: pinned-hint assertion failed before the Clear path.
   After 1e7e930e8: pnpm test extensions/agent/test/web/newmode.test.ts -- --run passes (24 tests). Final mutation run on changed ranges with --force and testFiles test/web/composer.test.ts,extensions/agent/test/web/newmode.test.ts,test/web/composer-modes.test.ts,extensions/models/test/web/ui.test.ts: 192 killed, 0 survived, 0 no coverage, 0 timeout.
 - Earlier findings: all remain fixed/resolved as recorded above.
+Decisions: none
+
+Review follow-up, #351237, range 1e7e930e8e8da4eb0222e5f4f548b20f607b9fec..78fcfb7a2c67f63a2dd41156d0e70c382389e62c:
+- [P2] Chosen-family create test stopped at the target assertion before the create request; both reset tests stopped at the pinned-hint assertion before Send or leaving New: fixed in 78fcfb7a2 (test-only, extensions/agent/test/web/newmode.test.ts).
+  - Split "shows the chosen family and its thinking level on the model target" from "starts the new chat on the chosen family and thinking level"; the create test now runs Send and fails on base at the create request assertion: expected undefined to deeply equal {preset:'fast', thinkingLevel:'low'}. The separate target test fails on base at expected undefined to match object {family:'fast', ref: ..., thinking:'low'}.
+  - Combined the before/after hint expectations in "turns the pin toggle off after a successful Send" and "turns the pin toggle off when the user leaves New" after the send/mode change: on base both fail with expected ['starts a new conversation','starts a new conversation'] to deeply equal ['starts a pinned conversation','starts a new conversation'].
+  Base run (updated newmode.test.ts against base fefe1da48 in a temporary worktree, removed after): 7 existing New tests pass unchanged; 18 new tests fail at behavior assertions (the 18: pin control aria-checked missing, pin listener not notified, standing create 0, moved away create 0, empty send create 0, ordinary chat create 0, chosen-family create request undefined, chosen-family target undefined, source-model create request undefined, target while on undefined, target base/later undefined, bare-family fallback undefined, pinned wording hint mismatch, reset after Send [new,new], reset after leaving New [new,new], failed create did not reject, failed submit pins [], toggle on/off then Send pinned hint mismatch).
+  After 78fcfb7a2: pnpm test extensions/agent/test/web/newmode.test.ts -- --run passes (25 tests). Final mutation run (changed ranges, --force, testFiles test/web/composer.test.ts,extensions/agent/test/web/newmode.test.ts,test/web/composer-modes.test.ts,extensions/models/test/web/ui.test.ts): 192 killed, 0 survived, 0 no coverage, 0 timeout.
+- Earlier findings remain fixed/resolved.
 Decisions: none
 <!-- SECTION:NOTES:END -->
