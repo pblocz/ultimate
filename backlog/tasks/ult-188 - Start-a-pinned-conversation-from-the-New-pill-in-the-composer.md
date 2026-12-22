@@ -4,6 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: To refine
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
+updated_date: '2026-12-22T02:10:57Z'
 labels:
   - ui
   - sidebar
@@ -37,3 +38,13 @@ Came from the refinement of ULT-144 (A branch with no clear goal asks the user f
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #350048. User decision: refine ULT-188 in #350048 without a separate refinement branch. Each design document that must change goes in the Files list, and the implementation branch writes it. The other refinement steps stay.
+
+Refinement in progress, #350048. Settled decisions from #350048 before refinement (user): the toggle sits with the New pill wherever New shows (the current standing conversation and ordinary chats); with the toggle on, Send creates a pinned ordinary chat seeded with the draft, or an empty one; Unpin is the only end action, because an ordinary chat has no Conclude and no worktree; the new chat uses the default persona and takes the family and thinking level of the composer; the toggle goes back to off after each Send; the keyboard shortcut is open.
+
+Related task (no order requirement): ULT-81, Move the ordinary chat list into an extension of its own, touches the same pin code in `extensions/sidebar`.
+<!-- SECTION:NOTES:END -->
