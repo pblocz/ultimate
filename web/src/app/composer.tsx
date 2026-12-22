@@ -624,7 +624,8 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
     }
   }
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    const control = legacy ? undefined : mode?.control?.key
+    // The offered mode's latest control, not the view's snapshot: a provider may replace its toggle with the same key.
+    const control = legacy ? undefined : (composerModes.mode(id) ?? mode)?.control?.key
     if (control && !sending && !event.nativeEvent.isComposing && modeKeyMatches(event, control)) {
       event.preventDefault()
       control.toggle()

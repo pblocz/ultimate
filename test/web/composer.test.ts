@@ -382,6 +382,33 @@ it('shows a chosen mode’s control left of the pills and keeps the hint in ever
   expect(harness.querySelector).toHaveBeenCalledWith('textarea[data-conversation="90"]')
 })
 
+it('calls the latest control toggle when the mode provider replaces it', () => {
+  const id = 93
+  const first = vi.fn<() => void>()
+  const second = vi.fn<() => void>()
+  const base = mode({
+    id: 'test.replace',
+    label: 'Replace',
+    control: { content: 'control', key: { code: 'KeyP', altKey: true, toggle: first } },
+  })
+  harness.mode = base
+  show(id)
+  composerModes.offer(id, [base])
+  composerModes.select(id, base.id)
+  render()
+  composerModes.offer(id, [
+    {
+      ...base,
+      control: { ...base.control!, key: { code: 'KeyP', altKey: true, toggle: second } },
+    },
+  ])
+  render()
+  const pressed = pressKey({ key: 'p', code: 'KeyP', altKey: true })
+  expect(second).toHaveBeenCalledTimes(1)
+  expect(first).not.toHaveBeenCalled()
+  expect(pressed.preventDefault).toHaveBeenCalledTimes(1)
+})
+
 it('gives each mode switch option a stable key', () => {
   const id = 92
   const first = mode({ id: 'test.one', label: 'One', order: 10 })
