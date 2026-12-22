@@ -243,7 +243,6 @@ export function useNewTarget(conversation: number | undefined): ModelTarget | un
     family: choice.family,
     chooseFamily: (name) =>
       updatePin(conversation!, (state) => ({ ...state, family: name, thinking: undefined })),
-    chooseThinking: (level) =>
-      updatePin(conversation!, (state) => ({ ...state, thinking: level })),
+    chooseThinking: (level) => updatePin(conversation!, (state) => ({ ...state, thinking: level })),
   }
 }

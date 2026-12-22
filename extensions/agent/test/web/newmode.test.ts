@@ -35,7 +35,10 @@ const state = vi.hoisted(() => ({
 
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
-  useSyncExternalStore: (subscribe: (listener: () => void) => () => void, snapshot: () => unknown) => {
+  useSyncExternalStore: (
+    subscribe: (listener: () => void) => () => void,
+    snapshot: () => unknown,
+  ) => {
     state.subscribes.push(subscribe)
     return snapshot()
   },
@@ -51,9 +54,9 @@ vi.mock('@ultimate/ext/models/ui.tsx', async () => {
   return {
     FamilyDoc: refs.FamilyDoc,
     ModelTargetPoint: { point: 'models.target' },
-  runsOn: (family: { model?: string; follows?: string }) => family.model ?? family.follows,
-  thinkingOf: (family: { model?: string; thinking?: string; followsThinking?: string }) =>
-    family.thinking ?? (family.model ? undefined : family.followsThinking),
+    runsOn: (family: { model?: string; follows?: string }) => family.model ?? family.follows,
+    thinkingOf: (family: { model?: string; thinking?: string; followsThinking?: string }) =>
+      family.thinking ?? (family.model ? undefined : family.followsThinking),
     useFamilies: () => state.families,
   }
 })
@@ -91,7 +94,12 @@ vi.mock('@/sdk', () => {
     definePoint: (point: string) => ({ point }),
     defineWebExtension: (facet: unknown) => facet,
     ErrorReport: { point: 'ultimate.errorReport' },
-    getConversation: (id?: number) => ({ id: id ?? state.shown, agent: state.agent, loading: false, busy: false }),
+    getConversation: (id?: number) => ({
+      id: id ?? state.shown,
+      agent: state.agent,
+      loading: false,
+      busy: false,
+    }),
     getState: snapshot,
     Header: () => null,
     insertIntoComposer: () => {},
@@ -205,7 +213,7 @@ function toggle(conversation: number) {
 const controlHtml = (mode: ComposerMode | undefined) =>
   renderToStaticMarkup(h('div', null, mode?.control?.content))
 
-const pins = () => ((state.ui.get('ext.conversations.pinned') as number[] | undefined) ?? [])
+const pins = () => (state.ui.get('ext.conversations.pinned') as number[] | undefined) ?? []
 
 beforeEach(() => {
   state.ui.clear()
@@ -489,12 +497,9 @@ it('creates, pins, sends to and opens a pinned ordinary chat as the newest pin o
   expect(state.create.mock.calls[0]?.[0]).not.toHaveProperty('definition')
   expect(state.action).not.toHaveBeenCalled()
   expect(pins()).toEqual([99])
-  expect(state.submit).toHaveBeenCalledWith(
-    'Review the ledger layout',
-    undefined,
-    99,
-    [{ ref: 'r1' }],
-  )
+  expect(state.submit).toHaveBeenCalledWith('Review the ledger layout', undefined, 99, [
+    { ref: 'r1' },
+  ])
   expect(state.switchConversation).toHaveBeenCalledWith(99)
 })
 
@@ -727,10 +732,7 @@ it('turns the pin toggle off after a successful Send', async () => {
   state.submit.mockResolvedValue({ rev: 1 })
   await modeOf(40)!.send('Hi', [])
   const after = modeOf(40)!.hint
-  expect([before, after]).toEqual([
-    'starts a pinned conversation',
-    'starts a new conversation',
-  ])
+  expect([before, after]).toEqual(['starts a pinned conversation', 'starts a new conversation'])
   expect(controlHtml(modeOf(40))).toContain('aria-checked="false"')
   expect(targetOf(40)).toBeUndefined()
 })
@@ -746,10 +748,7 @@ it('turns the pin toggle off when the user leaves New', () => {
   modeOf(40)
   state.selectedMode = 'agent.new'
   const after = modeOf(40)!.hint
-  expect([before, after]).toEqual([
-    'starts a pinned conversation',
-    'starts a new conversation',
-  ])
+  expect([before, after]).toEqual(['starts a pinned conversation', 'starts a new conversation'])
 })
 
 it('keeps the pin toggle on and writes no pin when creating the pinned chat fails', async () => {
@@ -759,9 +758,7 @@ it('keeps the pin toggle on and writes no pin when creating the pinned chat fail
   state.selectedMode = 'agent.new'
   toggle(40)
   state.create.mockRejectedValueOnce(new Error('Could not create the conversation'))
-  await expect(modeOf(40)!.send('Keep me', [])).rejects.toThrow(
-    'Could not create the conversation',
-  )
+  await expect(modeOf(40)!.send('Keep me', [])).rejects.toThrow('Could not create the conversation')
   expect(pins()).toEqual([])
   expect(modeOf(40)!.hint).toBe('starts a pinned conversation')
   expect(state.switchConversation).not.toHaveBeenCalled()

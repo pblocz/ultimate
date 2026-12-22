@@ -362,9 +362,7 @@ it('shows a chosen mode’s control left of the pills and keeps the hint in ever
   expect(selectedOption).toContain('bg-background shadow-xs')
   expect(selectedOption).toContain('text-brand ring-1 ring-brand/40')
   expect(optionTag(selected, 'normal')).toContain('aria-pressed="false"')
-  expect(optionTag(selected, 'normal')).toContain(
-    'text-muted-foreground/70 hover:text-foreground',
-  )
+  expect(optionTag(selected, 'normal')).toContain('text-muted-foreground/70 hover:text-foreground')
 
   clickOption(undefined)
   const normal = render()
@@ -418,7 +416,9 @@ it('gives each mode switch option a stable key', () => {
   show(id)
   composerModes.offer(id, [first, second])
   const options = collect((props) => typeof props['data-composer-mode-option'] === 'string')
-  expect(options.map((element) => [element.props['data-composer-mode-option'], element.key])).toEqual([
+  expect(
+    options.map((element) => [element.props['data-composer-mode-option'], element.key]),
+  ).toEqual([
     ['normal', 'normal'],
     ['test.one', 'test.one'],
     ['test.two', 'test.two'],
@@ -1193,9 +1193,7 @@ async function showAgentConversation(id: number) {
 }
 
 function readAgentMode(id: number): ComposerMode | undefined {
-  const provision = agentFacet.provides!.find(
-    (item) => item.point === 'ultimate.composerModes',
-  )!
+  const provision = agentFacet.provides!.find((item) => item.point === 'ultimate.composerModes')!
   const use = provision.use as (input: {
     conversation: number
     dock: boolean

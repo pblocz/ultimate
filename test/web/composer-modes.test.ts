@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest'
-import { composerModes, cyclesMode, modeKeyMatches, nextMode } from '../../web/src/app/composer-modes.ts'
+import {
+  composerModes,
+  cyclesMode,
+  modeKeyMatches,
+  nextMode,
+} from '../../web/src/app/composer-modes.ts'
 import type { ComposerMode } from '../../web/src/sdk/types.ts'
 
 const tab = {
