@@ -1,10 +1,10 @@
 ---
 id: ULT-188
 title: Start a pinned conversation from the New pill in the composer
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T11:03:06Z'
+updated_date: '2026-12-22T11:08:19Z'
 labels:
   - ui
   - sidebar
@@ -33,22 +33,22 @@ Came from the refinement of ULT-144 (A branch with no clear goal asks the user f
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The mode switch shows a mode's control to the left of the pills only while that mode is selected, and keeps the hint. Check: a fast composer test with a mode that has a control: the control renders with the mode selected and not with Normal selected, and the hint text renders in both; it fails before the change.
-- [ ] #2 The control's key works only in the composer that shows the control. Check: a fast composer test: `Alt+P` (`code: 'KeyP'`, `altKey`) on that composer's textarea calls the control's toggle and prevents the default; the same key on another input, or with the mode not selected, calls nothing.
-- [ ] #3 The New mode offers the pin toggle wherever it offers New, off by default, with a tooltip that names `Alt+P`. Check: a fast test: the New mode for a chat and for a current standing agent has the control with the toggle off and the tooltip text.
-- [ ] #4 With the toggle on, Send on a current standing agent creates an ordinary chat, pins it as the newest pin, submits the draft text and images to it, opens it, and never calls `clearConversation`. Check: a fast test with a mocked `api`: `createConversation` is called once, the pins end with the new id, `submit` gets the text and image references for the new id, the view switches to it, and `ClearConversationAction` is not called.
-- [ ] #5 With the toggle on, Send does not open the new chat when the user moved to another conversation while it was created. Check: a fast test that changes the shown conversation before `createConversation` resolves: the chat is created and pinned, and the view stays on the other conversation.
-- [ ] #6 With the toggle on, an empty Send creates, pins and opens an empty chat, and submits nothing. Check: a fast test: `createConversation`, the pin write and the switch happen; `submit` is not called.
-- [ ] #7 With the toggle on, Send on an ordinary chat takes the same path and leaves the source chat unchanged. Check: a fast test on a chat: `createConversation` with no `definition`, the pin, `submit` to the new id, the switch to it, and no `ClearConversationAction` or `configure` call for the source chat.
-- [ ] #8 The new chat gets the family or model and the thinking level that the controls show. Check: fast tests: with a family chosen, `createConversation` gets that `preset` and thinking level; from a source with a model and no family, it gets that `model`.
-- [ ] #9 While the toggle is on, the agent extension provides a model target that starts at the shown conversation's settings, and the composer's controls use it; a change does not configure the shown conversation. Check: a fast test that composes the New mode and the models provider: with the toggle off there is no target; with it on, the controls show the shown conversation's family and thinking level, and a thinking change calls no `api.configure`.
-- [ ] #10 With the toggle on, the hint reads `starts a pinned conversation`, the placeholder reads `Write a first message, or press ↵ to start an empty pinned conversation…`, and the empty-send label is `Start a pinned conversation` with the pin icon. With it off, they stay `starts a new conversation`, `Write a first message, or press ↵ to start empty…` and `Start a new conversation` with the plus icon. Check: a fast test on the returned mode in both states.
-- [ ] #11 The toggle goes back to off after a successful Send and when the user leaves New. Check: a fast test for each case: the toggle reads off afterwards.
-- [ ] #12 A failed create keeps the toggle on and the draft, and writes no pin; a failed submit after the create keeps the toggle on and the draft, and the created chat stays pinned. Check: a fast test for each failure point: the toggle state, the draft text and the pins afterwards.
-- [ ] #13 With the toggle off, New behaves as today. Check: the existing New tests pass unchanged before and after the change, and a new fast test that turns the toggle on and off again and then sends shows the `ClearConversationAction` call and no `createConversation` call.
-- [ ] #14 The look matches the approved mock at desktop width and at 390 px: the pin checkbox left of the pills while New is selected, the selected-pill highlight when on, no toggle in the other modes. Check: preview screenshots of the three states at both widths, recorded in the task notes.
-- [ ] #15 The documents describe the toggle and the contract field: `extensions/agent/README.md`, `extensions/sidebar/README.md`, `extensions/subagents/README.md` and `docs/extensions/renderers.md`. Check: read each file; each names the behaviour that this task adds.
-- [ ] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The mode switch shows a mode's control to the left of the pills only while that mode is selected, and keeps the hint. Check: a fast composer test with a mode that has a control: the control renders with the mode selected and not with Normal selected, and the hint text renders in both; it fails before the change.
+- [x] #2 The control's key works only in the composer that shows the control. Check: a fast composer test: `Alt+P` (`code: 'KeyP'`, `altKey`) on that composer's textarea calls the control's toggle and prevents the default; the same key on another input, or with the mode not selected, calls nothing.
+- [x] #3 The New mode offers the pin toggle wherever it offers New, off by default, with a tooltip that names `Alt+P`. Check: a fast test: the New mode for a chat and for a current standing agent has the control with the toggle off and the tooltip text.
+- [x] #4 With the toggle on, Send on a current standing agent creates an ordinary chat, pins it as the newest pin, submits the draft text and images to it, opens it, and never calls `clearConversation`. Check: a fast test with a mocked `api`: `createConversation` is called once, the pins end with the new id, `submit` gets the text and image references for the new id, the view switches to it, and `ClearConversationAction` is not called.
+- [x] #5 With the toggle on, Send does not open the new chat when the user moved to another conversation while it was created. Check: a fast test that changes the shown conversation before `createConversation` resolves: the chat is created and pinned, and the view stays on the other conversation.
+- [x] #6 With the toggle on, an empty Send creates, pins and opens an empty chat, and submits nothing. Check: a fast test: `createConversation`, the pin write and the switch happen; `submit` is not called.
+- [x] #7 With the toggle on, Send on an ordinary chat takes the same path and leaves the source chat unchanged. Check: a fast test on a chat: `createConversation` with no `definition`, the pin, `submit` to the new id, the switch to it, and no `ClearConversationAction` or `configure` call for the source chat.
+- [x] #8 The new chat gets the family or model and the thinking level that the controls show. Check: fast tests: with a family chosen, `createConversation` gets that `preset` and thinking level; from a source with a model and no family, it gets that `model`.
+- [x] #9 While the toggle is on, the agent extension provides a model target that starts at the shown conversation's settings, and the composer's controls use it; a change does not configure the shown conversation. Check: a fast test that composes the New mode and the models provider: with the toggle off there is no target; with it on, the controls show the shown conversation's family and thinking level, and a thinking change calls no `api.configure`.
+- [x] #10 With the toggle on, the hint reads `starts a pinned conversation`, the placeholder reads `Write a first message, or press ↵ to start an empty pinned conversation…`, and the empty-send label is `Start a pinned conversation` with the pin icon. With it off, they stay `starts a new conversation`, `Write a first message, or press ↵ to start empty…` and `Start a new conversation` with the plus icon. Check: a fast test on the returned mode in both states.
+- [x] #11 The toggle goes back to off after a successful Send and when the user leaves New. Check: a fast test for each case: the toggle reads off afterwards.
+- [x] #12 A failed create keeps the toggle on and the draft, and writes no pin; a failed submit after the create keeps the toggle on and the draft, and the created chat stays pinned. Check: a fast test for each failure point: the toggle state, the draft text and the pins afterwards.
+- [x] #13 With the toggle off, New behaves as today. Check: the existing New tests pass unchanged before and after the change, and a new fast test that turns the toggle on and off again and then sends shows the `ClearConversationAction` call and no `createConversation` call.
+- [x] #14 The look matches the approved mock at desktop width and at 390 px: the pin checkbox left of the pills while New is selected, the selected-pill highlight when on, no toggle in the other modes. Check: preview screenshots of the three states at both widths, recorded in the task notes.
+- [x] #15 The documents describe the toggle and the contract field: `extensions/agent/README.md`, `extensions/sidebar/README.md`, `extensions/subagents/README.md` and `docs/extensions/renderers.md`. Check: read each file; each names the behaviour that this task adds.
+- [x] #16 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -418,3 +418,11 @@ Landing audit #351651 checked 5023070: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 4b06bf253785e013778faff61d2b4e84d70683b8 on ulti-agent-main (#24069), 6 commits.
+
+The New mode gains a pin checkbox left of the mode pills, toggled by Alt+P in the composer. With it on, Send creates, pins, seeds and opens an ordinary pinned chat, and the model target starts at the shown conversation's settings. All 16 criteria have evidence in the commit messages, the task notes and the preview screenshots. The final commit 502307098 is formatting only, and review #351237 approved the range up to the tip. The user approved `web/src/app/composer-modes.ts` and `extensions/models/ui.tsx` as a scope addition in the task notes.
+<!-- SECTION:FINAL_SUMMARY:END -->
