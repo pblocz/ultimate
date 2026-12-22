@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T02:41:18Z'
+updated_date: '2026-12-22T03:14:05Z'
 labels:
   - ui
   - sidebar
@@ -257,4 +257,47 @@ Rejected: copy the shown conversation's family and thinking with no model target
 Rejected: Alt+P as a global command: web/src/app/keyboard.ts fires alt+ shortcuts in every input and dialog, and the user asked for the composer only.
 
 Refinement review outcome (refinement-review subagent, Draft 1): 7 evidence gaps fixed (criteria 2, 3, 5 to 13); failed-submit retry: no change, copies New today (non-goal, criterion 12); keyboard scope: fixed by a composer key handler (criterion 2); family resolution: fixed (preset or model, criterion 8); pin writer: answered (export usePins from extensions/sidebar/ui.tsx); excess detail removed. Documentation: the four documents are in the Files list with criterion 15. The full report is in the draft note.
+
+Implementation evidence, commit 04e23cb59.
+
+Drift:
+- Added `extensions/models/ui.tsx` re-export of `FamilyDoc` so `extensions/agent` reaches the models contract through `ui.tsx` (core lint `ultimate/api-only-imports`). No behavior change.
+- Updated `web/src/app/composer-modes.ts` refresh key to include `hint`, `emptySend.label`, `emptySend.icon` presence and `control.key` so the composer editor's view updates when a mode control or its wording changes. Not named in the Files list; required for the approved control field.
+- Pinned Send's model choices reset when the pin toggle turns off and after a successful Send, and `useNewTarget` supplies `defaultLabel: 'This conversation’s model'`. The approved plan required the default choice to return to the shown conversation's family or model.
+- `ComposerModeControl` is `{ content: ReactNode; key?: { code; altKey?; ctrlKey?; metaKey?; shiftKey?; toggle } }`.
+
+Checks run on the final tree before commit:
+- `pnpm exec vp check --no-fmt` on the 10 changed TS/TSX files: pass.
+- `pnpm exec vp check web/src/sdk/types.ts web/src/app/composer.tsx web/src/app/composer-modes.ts`: formats and passes.
+- `node scripts/deps.ts`: 55 extensions, 110 edges, no cycles.
+- `pnpm test extensions/agent/ extensions/sidebar/ extensions/models/ test/web/composer.test.ts test/web/composer-modes.test.ts test/web/composer-send.test.ts -- --run`: 18 files, 103 tests pass.
+- Pre-change failing runs: `pnpm test test/web/composer.test.ts -- --run` failed 2 new tests ("expected ... to contain 'data-test-control'", "expected vi.fn() to be called 1 times, but got 0 times"); `pnpm test extensions/agent/test/web/newmode.test.ts -- --run` failed 11 new tests (no control/target) before the implementation.
+
+Mutation run:
+`pnpm test:mutation:ranges fefe1da48477081c1aca886048dfc5e59da0cb3a` (working tree) then `pnpm test:mutation --force --mutate <changed ranges> --testFiles test/web/composer.test.ts,extensions/agent/test/web/newmode.test.ts,test/web/composer-modes.test.ts`: 191 killed, 0 survived, 0 no coverage, 0 timeout. Ignored static mutants on `extensions/models/ui.tsx:18` and `extensions/sidebar/ui.tsx:4` per `ignoreStatic: true`; `usePins` is exercised through the real `sidebar/ui.tsx` export in `extensions/agent/test/web/newmode.test.ts`.
+
+Acceptance criteria evidence:
+1. `test/web/composer.test.ts` → "shows a chosen mode’s control left of the pills and keeps the hint in every mode": selected control + hint; Normal hides control and keeps hint; labels/classes asserted. Failed before the change.
+2. `test/web/composer.test.ts` → "handles the control’s key in the composer editor only while its mode is chosen": Alt+P (code KeyP, altKey) calls toggle and preventDefault; Shift+Alt+P does not; file input has no handler; Normal calls nothing. Failed before the change.
+3. `extensions/agent/test/web/newmode.test.ts` → "offers the pin toggle off by default wherever New is offered, with a tooltip that names Alt+P": chat and standing agent control aria-checked false, title includes Alt+P, key KeyP altKey.
+4. newmode test "creates, pins, sends to and opens a pinned ordinary chat as the newest pin on a standing agent, never clearing it": createConversation once without definition, ClearConversationAction not called, pins [99], submit text + image ref to 99, switch to 99.
+5. newmode test "does not open the pinned chat when the user moved away while it was created": create + pin + submit; switchConversation not called.
+6. newmode test "creates, pins and opens an empty pinned chat and submits nothing on an empty Send".
+7. newmode test "takes the pinned path on an ordinary chat and leaves the source chat unchanged": create {model, thinkingLevel}, no definition, pin, submit, switch, no clear action, no configure.
+8. newmode test "starts the new chat on the chosen family and thinking level, or on the source model without a family": preset fast + thinking low; model-only source gets model + thinking medium.
+9. newmode tests "provides a model target for the new pinned chat while the toggle is on, and a change configures nothing", "starts the target at the shown conversation when no family is recorded, and at the chosen family when families load later", "falls back to the shown model and thinking for a chosen family without a model or thinking": target off → undefined; on shows family/ref/thinking; useCurrentModel reads the override; chooseThinking/chooseFamily call no api.configure.
+10. newmode test "changes the hint, placeholder and empty-send label and icon with the pin toggle": exact on/off hint, placeholder, labels and Plus/Pin icons plus on/off control classes.
+11. newmode test "turns the pin toggle off after a successful Send and when the user leaves New".
+12. newmode test "keeps the pin toggle on and writes no pin when the create fails, and keeps it on with the chat pinned when the submit fails"; composer integration tests "keeps the pin toggle and the draft and writes no pin when creating the pinned chat fails" and "keeps the pin toggle and the draft and the pin when the pinned chat’s submit fails" (editor draft text, aria-checked/pinned hint, uiState pins).
+13. Existing New tests pass unchanged; newmode test "clears the conversation when the pin toggle is turned on and off again before Send" shows ClearConversationAction and no createConversation.
+14. Preview screenshots at 1280x720 and 390x844, dark theme, from the running worktree preview (instance preview server on :4799, @ultimate conversation #49):
+   - Desktop New selected pin off: [ult188-preview-desktop-new-off.png](../assets/ULT-188/ult188-preview-desktop-new-off.png)
+   - Desktop New selected pin on: [ult188-preview-desktop-new-on.png](../assets/ULT-188/ult188-preview-desktop-new-on.png)
+   - Desktop Normal selected: [ult188-preview-desktop-normal.png](../assets/ULT-188/ult188-preview-desktop-normal.png)
+   - Phone 390 New selected pin off: [ult188-preview-phone-new-off.png](../assets/ULT-188/ult188-preview-phone-new-off.png)
+   - Phone 390 New selected pin on: [ult188-preview-phone-new-on.png](../assets/ULT-188/ult188-preview-phone-new-on.png)
+   - Phone 390 Normal selected: [ult188-preview-phone-normal.png](../assets/ULT-188/ult188-preview-phone-normal.png)
+   Observed against the approved mock: pin checkbox left of pills only in New, brand ring/highlight when on, no toggle in Normal; console had 0 errors/warnings.
+15. Documents updated: `extensions/agent/README.md`, `extensions/sidebar/README.md`, `extensions/subagents/README.md`, `docs/extensions/renderers.md`.
+16. Code review pending.
 <!-- SECTION:NOTES:END -->
