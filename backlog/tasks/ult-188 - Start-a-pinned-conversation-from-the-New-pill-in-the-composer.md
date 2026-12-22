@@ -4,7 +4,7 @@ title: Start a pinned conversation from the New pill in the composer
 status: In progress
 assignee: []
 created_date: '2026-12-22T01:48:37Z'
-updated_date: '2026-12-22T11:02:46Z'
+updated_date: '2026-12-22T11:03:06Z'
 labels:
   - ui
   - sidebar
@@ -390,6 +390,31 @@ Landing audit #351651 checked 78fcfb7: blocked.
 - Criterion 16: met. Review follow-up #351237, range 1e7e930e8..78fcfb7a2, gives APPROVED and covers the tip; every P0 to P2 finding has a result.
 - web/src/app/composer-modes.ts: extra file. The Files list names web/src/app/composer.tsx, not this file. The drift note records the change, but the task notes hold no decision of the user that approves it.
 - extensions/models/ui.tsx: extra file. The Files list does not cover extensions/models/. The drift note records the FamilyDoc re-export, but the task notes hold no decision of the user that approves it.
+
+---
+
+author: landing-audit
+created: 2026-12-22T11:03:06Z
+
+---
+
+Landing audit #351651 checked 5023070: passed.
+- Criterion 1: met. Commit 04e23cb59 records that 'shows a chosen mode’s control left of the pills and keeps the hint in every mode' in test/web/composer.test.ts failed on base and passes after the change. Commit 502307098 reformats the test only.
+- Criterion 2: met. Commit 04e23cb59 records the base failure and passing run of 'handles the control’s key in the composer editor only while its mode is chosen'; c027c56c3 adds the test for a replaced toggle.
+- Criterion 3: met. extensions/agent/test/web/newmode.test.ts 'offers the pin toggle off by default wherever New is offered, with a tooltip that names Alt+P' fails on base and passes after 04e23cb59. Commit 502307098 reformats the test only.
+- Criterion 4: met. newmode test 'creates, pins, sends to and opens a pinned ordinary chat as the newest pin on a standing agent, never clearing it' covers createConversation, pins, submit, switch and no ClearConversationAction; the review note records its base failure at create.
+- Criterion 5: met. newmode test 'does not open the pinned chat when the user moved away while it was created' covers the create, the pin and that no switch happens.
+- Criterion 6: met. newmode test 'creates, pins and opens an empty pinned chat and submits nothing on an empty Send' covers the create, the pin, the switch and no submit call.
+- Criterion 7: met. newmode test 'takes the pinned path on an ordinary chat and leaves the source chat unchanged' checks createConversation without definition, the pin, submit, switch, no clear call and no configure call.
+- Criterion 8: met. Tests 'starts the new chat on the chosen family and thinking level' and 'starts the new chat on the source model and thinking level when no family is named' check the preset with thinking, and the model with thinking; 78fcfb7a2 records their base failures.
+- Criterion 9: met. Tests 'provides a model target for the new pinned chat while the toggle is on, and a change configures nothing', 'starts the target at the shown conversation when no family is recorded, and at the chosen family when families load later' and 'falls back to the shown model and thinking for a chosen family without a model or thinking' cover the target and no api.configure call.
+- Criterion 10: met. newmode test 'changes the hint, placeholder and empty-send label and icon with the pin toggle' checks the exact on and off hint, placeholder, labels and icons.
+- Criterion 11: met. Tests 'turns the pin toggle off after a successful Send' and 'turns the pin toggle off when the user leaves New' cover both resets; 78fcfb7a2 records their base failures.
+- Criterion 12: met. The newmode failure tests and test/web/composer.test.ts integration tests 'keeps the pin toggle and the draft and writes no pin when creating the pinned chat fails' and 'keeps the pin toggle and the draft and the pin when the pinned chat’s submit fails' check the toggle, the draft and the pins.
+- Criterion 13: met. The review note records that 7 existing New tests pass unchanged on base and after the change; newmode test 'clears the conversation when the pin toggle is turned on and off again before Send' checks ClearConversationAction and no createConversation.
+- Criterion 14: met. The task notes link six preview screenshots of the three states at 1280x720 and 390x844, and the files exist under backlog/assets/ULT-188/.
+- Criterion 15: met. The diff of extensions/agent/README.md, extensions/sidebar/README.md, extensions/subagents/README.md and docs/extensions/renderers.md describes the pin toggle, the pinned Send and the ComposerMode control field.
+- Criterion 16: met. Review follow-up #351237, range 78fcfb7a2..502307098, gives APPROVED and covers the tip; every P0 to P2 finding has a result.
 
 ---
 <!-- COMMENTS:END -->
