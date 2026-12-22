@@ -36,6 +36,32 @@ export function nextMode(selected: string | undefined, ids: readonly string[]) {
   return at === -1 ? undefined : ids[at + 1]
 }
 
+/** Whether a composer editor key event is the mode control's key: its physical key and exactly its modifiers. */
+export function modeKeyMatches(
+  event: {
+    code: string
+    altKey: boolean
+    ctrlKey: boolean
+    metaKey: boolean
+    shiftKey: boolean
+  },
+  key: {
+    code: string
+    altKey?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+    shiftKey?: boolean
+  },
+) {
+  return (
+    event.code === key.code &&
+    event.altKey === !!key.altKey &&
+    event.ctrlKey === !!key.ctrlKey &&
+    event.metaKey === !!key.metaKey &&
+    event.shiftKey === !!key.shiftKey
+  )
+}
+
 /** What the editor reads: the chosen mode while offered, or the label of a chosen one that went away. */
 interface ModeView {
   selected?: string
@@ -79,9 +105,13 @@ function refresh(conversation: number | undefined) {
     current.modes.map((candidate) => [
       candidate.id,
       candidate.placeholder,
+      candidate.hint,
       candidate.blocked,
       candidate.files,
       candidate.ownModel,
+      candidate.emptySend?.label,
+      candidate.emptySend?.icon ? 1 : 0,
+      candidate.control ? (candidate.control.key ?? {}) : null,
     ]),
   ])
   if (key === current.key) return

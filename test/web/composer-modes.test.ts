@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { composerModes, cyclesMode, nextMode } from '../../web/src/app/composer-modes.ts'
+import { composerModes, cyclesMode, modeKeyMatches, nextMode } from '../../web/src/app/composer-modes.ts'
 import type { ComposerMode } from '../../web/src/sdk/types.ts'
 
 const tab = {
@@ -22,6 +22,19 @@ it('cycles the mode on a bare Tab nothing else claimed', () => {
   expect(cyclesMode({ ...tab, key: 'Enter' }, false)).toBe(false)
   // An open autocomplete or mention popup owns Tab.
   expect(cyclesMode(tab, true)).toBe(false)
+})
+
+it('matches a control key only on its physical key and exact modifiers', () => {
+  const key = { code: 'KeyP', altKey: true }
+  const event = { code: 'KeyP', altKey: true, ctrlKey: false, metaKey: false, shiftKey: false }
+  expect(modeKeyMatches(event, key)).toBe(true)
+  expect(modeKeyMatches({ ...event, code: 'KeyQ' }, key)).toBe(false)
+  expect(modeKeyMatches({ ...event, altKey: false }, key)).toBe(false)
+  expect(modeKeyMatches({ ...event, ctrlKey: true }, key)).toBe(false)
+  expect(modeKeyMatches({ ...event, metaKey: true }, key)).toBe(false)
+  expect(modeKeyMatches({ ...event, shiftKey: true }, key)).toBe(false)
+  expect(modeKeyMatches({ ...event, altKey: false }, { code: 'KeyP' })).toBe(true)
+  expect(modeKeyMatches(event, { code: 'KeyP' })).toBe(false)
 })
 
 it('cycles Normal, then each mode, back to Normal', () => {
@@ -71,5 +84,42 @@ it('sends to the chosen mode and never falls back when it goes away', async () =
   composerModes.sending(7, false)
   composerModes.select(7, undefined)
   expect(composerModes.view(7).selected).toBeUndefined()
+  stop()
+})
+
+it('refreshes the editor view when a mode’s hint, empty send or control changes', () => {
+  const base = mode('c', 10)
+  const id = 12
+  composerModes.offer(id, [base])
+  composerModes.select(id, 'c')
+  const heard: string[] = []
+  const stop = composerModes.subscribe(id, () => heard.push('changed'))
+  composerModes.offer(id, [{ ...base, hint: 'other' }])
+  expect(heard).toHaveLength(1)
+  expect(composerModes.view(id).mode?.hint).toBe('other')
+  const icon = () => null
+  composerModes.offer(id, [{ ...base, hint: 'other', emptySend: { label: 'Start', icon } }])
+  expect(composerModes.view(id).mode?.emptySend?.label).toBe('Start')
+  composerModes.offer(id, [{ ...base, hint: 'other', emptySend: { label: 'Start' } }])
+  expect(composerModes.view(id).mode?.emptySend?.icon).toBeUndefined()
+  composerModes.offer(id, [
+    {
+      ...base,
+      hint: 'other',
+      control: { content: null, key: { code: 'KeyP', altKey: true, toggle: () => {} } },
+    },
+  ])
+  expect(composerModes.view(id).mode?.control?.key?.code).toBe('KeyP')
+  composerModes.offer(id, [
+    {
+      ...base,
+      hint: 'other',
+      control: { content: null, key: { code: 'KeyQ', altKey: true, toggle: () => {} } },
+    },
+  ])
+  expect(composerModes.view(id).mode?.control?.key?.code).toBe('KeyQ')
+  heard.length = 0
+  composerModes.offer(id, [composerModes.view(id).mode!])
+  expect(heard).toEqual([])
   stop()
 })

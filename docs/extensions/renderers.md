@@ -177,8 +177,11 @@ as fallback. These renderers can use `useTranscript()` for the shown conversatio
 `workspaces` uses this to replace the composer of a lander's conversation, which is its landing log, with one line
 saying what it is.
 To let the user send elsewhere, provide the SDK's `ComposerModes` point: return a `ComposerMode` (`id`, `label`,
-`placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `files`, `ownModel`, `emptySend`, `blocked`)
-for the composers where it applies, else undefined. The core shows a Normal / mode switch above the editor and cycles
+`placeholder`, `hint`, `send`, and optionally `icon`, `order`, `aside`, `control`, `files`, `ownModel`, `emptySend`,
+`blocked`) for the composers where it applies, else undefined. A mode's `control` (`{ content, key? }`) shows its
+`content` to the left of the mode pills only while the mode is chosen, and keeps the hint; `key` names a physical key
+`code` and exact modifiers (`altKey`, `ctrlKey`, `metaKey`, `shiftKey`) with a `toggle` callback. The composer editor
+handles that key only while the mode is chosen in that composer, calls `toggle` and prevents the default. The core shows a Normal / mode switch above the editor and cycles
 it with a bare Tab in the editor; while a mode is chosen, Enter and the send button upload each attached image once
 and call its `send(text, images)` with the draft's text and uploaded image references in the draft's order, with the
 same draft, error and sending states. Inline images go along to every offered mode. A success clears the draft's

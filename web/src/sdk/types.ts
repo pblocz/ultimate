@@ -389,6 +389,10 @@ export interface ComposerMode {
   hint: string
   /** Shown left of the switch whichever mode is chosen. */
   aside?: ReactNode
+  /**
+   * The mode's own control, shown to the left of the mode switch only while the mode is chosen; the hint stays.
+   */
+  control?: ComposerModeControl
   /** Uploaded files go along as their paths; without it Send refuses a draft with files. */
   files?: boolean
   /** The mode runs its own model: the conversation's missing model does not stop Send. */
@@ -401,6 +405,25 @@ export interface ComposerMode {
   /** Why Send is off in this mode. */
   blocked?: string
   send: (text: string, images: SubmitImageReference[]) => Promise<unknown>
+}
+/**
+ * A mode's own control, such as the New mode's pin toggle. The mode switch shows `content` to the left of the pills
+ * only while the mode is chosen, and keeps the hint. The composer editor handles `key` while the mode is chosen: it
+ * matches the physical key `code` and the modifiers, calls `toggle` and prevents the default.
+ */
+export interface ComposerModeControl {
+  /** The control element, such as a checkbox. */
+  content: ReactNode
+  /** A key that toggles the control while the mode is chosen in the composer's editor. */
+  key?: {
+    /** The physical key (`KeyboardEvent.code`), so macOS shortcuts do not type a character. */
+    code: string
+    altKey?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+    shiftKey?: boolean
+    toggle: () => void
+  }
 }
 /**
  * The modes the composer of `conversation` offers; each extension returns its mode or undefined where it does not

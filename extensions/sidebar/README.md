@@ -75,7 +75,9 @@ server facet (`server.ts`, `reloadOnSettings = true`) exposes `config` (`ConfigA
 ## Pinned chats
 
 A chat the user returns to stays at the top of the sidebar until they unpin it. `Pin to top` in its `…` menu pins it
-and `Unpin` releases it; both go through `pinToggle` (`chats.ts`).
+and `Unpin` releases it; both go through `pinToggle` (`chats.ts`). A chat can also start pinned from the composer: while
+New is chosen, its pin toggle creates an ordinary chat and adds it as the newest pin through `usePins`, which `ui.tsx`
+exports for other extensions.
 
 The group (`PinnedConversations`, `pinned.tsx`) is the `sidebar.pinned` contribution in `sidebar.main`, between
 Automations and In flight, and draws nothing while no chat is pinned. A pinned id whose conversation is gone, or is no
@@ -90,7 +92,8 @@ second click. It also renders `conversations.under-row` for its conversation.
 
 The pins are the user's own sidebar state, `ext.conversations.pinned` in `state.tsx` (`usePins`): a `number[]` whose
 last entry is the newest pin. They survive a reload like `ext.conversations.seen` and `ext.conversations.openSections`,
-and no settings key holds them.
+and no settings key holds them. `ui.tsx` exports `usePins` so another extension, such as the composer's New mode, can
+pin a chat it starts.
 
 ## A folding section
 
@@ -105,8 +108,8 @@ stays. It never creates `@ultimate`, starts a model turn, or selects conversatio
 
 ## Points
 
-`ui.tsx` exports `useShell` and `useSidebarState` (`state.tsx`: switch conversations and surfaces, run commands) and
-two points:
+`ui.tsx` exports `usePins`, `useShell` and `useSidebarState` (`state.tsx`: the pins, switch conversations and surfaces,
+run commands) and two points:
 
 - `sidebar.layout` (`SidebarLayout`): a map of contribution id to priority for the sidebar sections. A provider adds a
   new id or overrides a built-in id; a later provider in discovery order wins an id. Contributions without an entry

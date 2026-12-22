@@ -189,7 +189,9 @@ conversation, moves the `@name` address to the fresh conversation, sends the tex
 first message, and opens it. An image-only New draft submits empty text with its images; without images the submit call
 stays unchanged, and the fresh conversation's model image limits refuse over-limit images with the model's message. On
 an ordinary chat, the fresh chat keeps the persona, model and thinking. With an empty draft, Send clears and opens the
-empty fresh conversation in Normal. On both, the old conversation keeps its history in the sidebar.
+empty fresh conversation in Normal. On both, the old conversation keeps its history in the sidebar. The New pill also
+has a pin toggle to its left: with the toggle on, Send creates and pins an ordinary chat with the draft instead, and
+does not clear the standing agent or move its `@name` address.
 
 ## Sidebar and points
 

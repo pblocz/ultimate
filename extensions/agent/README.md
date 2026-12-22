@@ -25,3 +25,17 @@ conversation's model image limits refuse over-limit images with the model's mess
 Send stays enabled as `Start a new conversation`, clears the conversation, and opens the empty fresh conversation in
 Normal without sending input. On a standing agent, the `@name` address moves to the fresh conversation; on an ordinary
 chat, the fresh chat keeps the persona, model and thinking. The old conversation keeps its history in the sidebar.
+
+While New is chosen, a pin checkbox sits to the left of the mode pills, off by default; its tooltip names `Alt+P`, and
+`Alt+P` toggles it only in that composer's editor. With the toggle on, the hint reads `starts a pinned conversation`, the
+placeholder names an empty pinned conversation, and the empty-send button shows the pin icon and `Start a pinned
+conversation`. Send creates an ordinary chat with `api.createConversation` (no persona; the chosen family as `preset`,
+or the shown conversation's recorded family or model, with the thinking level the controls show), adds it as the newest
+pin through the sidebar's `usePins`, submits the draft text and images to it, and opens it unless the user moved away.
+It never calls Clear conversation, so a standing agent keeps its `@name` address and an ordinary chat stays unchanged.
+An empty Send creates and opens an empty pinned chat and submits nothing. The toggle goes back to off after a
+successful Send and when the user leaves New. A failed create keeps the toggle and the draft and writes no pin; a failed
+submit after the create keeps the toggle and the draft, and the created chat stays pinned. While the toggle is on, the
+extension provides the models target (`ModelTargetPoint`): the family and thinking controls start at the shown
+conversation's family or model and thinking level, and change only the new pinned chat's settings, never configuring the
+shown conversation.

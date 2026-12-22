@@ -39,7 +39,7 @@ import { AllProvided, ExtensionBoundary, Provided, Slot } from './boundary.tsx'
 import { composerRenderers, inboxRenderer } from '../sdk/registry.ts'
 import { ComposerModes, FileUpload } from '../sdk/types.ts'
 import type { ComposerMode } from '../sdk/types.ts'
-import { composerModes, cyclesMode, nextMode } from './composer-modes.ts'
+import { composerModes, cyclesMode, modeKeyMatches, nextMode } from './composer-modes.ts'
 import { composerSend } from './composer-send.ts'
 import { column } from './layout.ts'
 import { splitAttachments, withAttachments } from './attachments.ts'
@@ -348,6 +348,7 @@ function ModeSwitch({
   const chosen = sorted.find((mode) => mode.id === view.selected)
   const next = sorted.find((mode) => mode.id === nextMode(view.selected, view.ids))
   const asides = sorted.flatMap((mode) => (mode.aside ? [mode.aside] : []))
+  const control = chosen?.control?.content
   const segments = [{ id: undefined, label: 'Normal', icon: undefined }, ...sorted]
   return (
     <div
@@ -381,6 +382,7 @@ function ModeSwitch({
           </span>
         )}
       </div>
+      {control && <span className="ml-auto shrink-0">{control}</span>}
       <div
         aria-label="Composer sends to · Tab switches"
         className="flex h-5 shrink-0 items-center rounded-full bg-muted/60 p-0.5 font-mono text-[10.5px]"
@@ -622,6 +624,12 @@ function ComposerEditor({ dock, upload }: { dock?: boolean; upload: Upload }) {
     }
   }
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    const control = legacy ? undefined : mode?.control?.key
+    if (control && !sending && !event.nativeEvent.isComposing && modeKeyMatches(event, control)) {
+      event.preventDefault()
+      control.toggle()
+      return
+    }
     if (event.key === 'Tab' && !legacy && modes.ids.length > 0 && !sending) {
       const popup = event.currentTarget.getAttribute('aria-expanded') === 'true'
       const pressed = {
