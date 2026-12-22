@@ -4,7 +4,7 @@ title: A branch with no clear goal asks the user for the goal before it conclude
 status: To refine
 assignee: []
 created_date: '2026-12-17T00:46:57Z'
-updated_date: '2026-12-21T19:43:56Z'
+updated_date: '2026-12-22T01:48:44Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -66,4 +66,6 @@ Internal research: #264792, the ordinary conversation that led to ULT-144, began
 Web research: VS Code recommends the same session for follow-ups on the same task, a side chat for a tangent, and a separate worktree when files need isolation (https://code.visualstudio.com/docs/copilot/chat/chat-sessions#start-a-new-or-related-conversation). Claude Code recommends an exploratory discussion to form a spec when the goal is not clear, then a fresh session to build the spec (https://code.claude.com/docs/en/best-practices#brainstorm-with-claude-first). Codex documents a handoff that moves the same chat between Local and a worktree when the file work changes (https://developers.openai.com/codex/app/worktrees). These are examples, not requirements for Ultimate. They support a distinction between the discussion and the need for coordinated or isolated work.
 
 Refinement in progress, #349000. The user identified two benefits of Branch mode for a topic: `Tab`, `Tab` and Send start it from the composer, and the branch remains in In flight until conclusion. The user rejected a rule that keeps every composer-started branch open until manual conclusion or a landing. They said a branch can conclude on its own when it completes work such as an investigation or a report for a standing agent. The start path alone must not decide when a branch concludes. The boundary between an assigned result and an open discussion is the remaining decision.
+
+Refinement paused, #350048. The user concluded the refinement branch #349000. The user filed ULT-188, Start a pinned conversation from the New pill in the composer, for open topics. ULT-144 stays in To refine until the user tests the ULT-188 workflow and decides if a branch rule is still necessary.
 <!-- SECTION:NOTES:END -->
