@@ -4,6 +4,7 @@ title: Bring upstream's auto-play default for a rate-limit pause to this fork
 status: To refine
 assignee: []
 created_date: '2026-12-22T11:14:51Z'
+updated_date: '2026-12-22T11:17:04Z'
 labels: []
 milestone: m-2
 dependencies: []
@@ -28,3 +29,9 @@ On 2026-12-22 this instance paused for 7 h 18 min (03:26 to 10:45 UTC) after a 4
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #352047. Investigation: upstream commit 87d812830 ("Pause: play a rate-limit pause by itself after 30 minutes by default") is on `remotes/upstream-check/main` and not in `ulti-agent-main`. In this fork, `extensions/pause/server.ts` reads `doc.autoPlay` directly and `setAutoPlay(null)` deletes the field, so unset means off; `extensions/pause/web.tsx` reads `doc.autoPlay` directly in the rate-limit card (`Limit`). The upstream commit cannot be cherry-picked cleanly because this fork's pause extension has its own `web.tsx` and `server.ts`; the change is ported. Its behavior: effective minutes are 30 when `autoPlay` is unset, the stored number when set, and off when `autoPlay: false`; `autoPlay(null)` stores `false`; state reports the effective minutes and omits them when off. Related open tasks: ULT-23 and ULT-24 touch the same pause folder and `autoPlay` setting without an order requirement; ULT-24's description still says off by default and must account for the new default when refined. Milestone m-2 fits.
+<!-- SECTION:NOTES:END -->
