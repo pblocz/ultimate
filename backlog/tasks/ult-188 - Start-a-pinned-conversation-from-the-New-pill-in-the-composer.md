@@ -1,0 +1,39 @@
+---
+id: ULT-188
+title: Start a pinned conversation from the New pill in the composer
+status: To refine
+assignee: []
+created_date: '2026-12-22T01:48:37Z'
+labels:
+  - ui
+  - sidebar
+  - conversations
+milestone: m-6
+dependencies: []
+type: feature
+ordinal: 225000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+User's words: "what about adding an option to branch or new that we can start a conversation as pinned. That would be similar to the flow for branches, but keeping them separate. In that case the equivalent of concluding it is unpinning"
+
+"ordinary conversations do not have a conclude action, as far as I know, nor they are isolated, so there is no real need of concluding them."
+
+"for the standing coordinators where + New is already there, to just add a tickbox you can tick a new pinned conversation, (maybe just the icon of a pin and a checkbox to save space), that way we have both behaviours without oversaturating the pills (there are already 4) in ultimate. The behaviour of the pinned tick would be consistent in all, create a pinned conversation, seeded with the message, or just empty if you click +"
+
+"I would just leave it the default behavior for the persona that I think right now is no persona. This is to be fair an open point that we need to decide at some point, but for now it's fine. And just the family and the thinking that you can select, those should go to the new conversation." The tick goes back to off after a send.
+
+Open: the keyboard shortcut for the tick.
+
+Came from the refinement of ULT-144 (A branch with no clear goal asks the user for the goal before it concludes) in #349000 and the discussion in #350048. ULT-144 stays open until the user tests this workflow.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
