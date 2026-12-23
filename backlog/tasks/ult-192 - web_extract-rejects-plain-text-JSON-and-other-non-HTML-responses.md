@@ -4,6 +4,7 @@ title: web_extract rejects plain-text, JSON and other non-HTML responses
 status: To refine
 assignee: []
 created_date: '2026-12-23T10:37:06Z'
+updated_date: '2026-12-23T10:58:39Z'
 labels:
   - tools
   - web
@@ -34,3 +35,9 @@ The user's words: "I assume that web extracts should extract like anything. If f
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #354997. Decision (user): binary responses such as PDFs, images, archives and `application/octet-stream`, and responses without a content type, still fail with an error that names the content type. `web_extract` returns text-based non-HTML responses unchanged and keeps the Readability HTML extraction. Reason: the user chose to keep binary as an error.
+<!-- SECTION:NOTES:END -->
