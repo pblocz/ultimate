@@ -161,6 +161,8 @@ export const MessageResponse = memo(
         plugins={plugins}
         remarkPlugins={remarkPlugins}
         shikiTheme={codePlugin.getThemes()}
+        // Show every row: Streamdown's 300px default adds a vertical scroll inside the table.
+        tableMaxHeight={0}
         {...props}
       />
     )
