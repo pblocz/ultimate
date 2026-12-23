@@ -1,4 +1,4 @@
-/** The built-in readability extract provider: fetch an HTML page, extract its article and convert it to Markdown. */
+/** The built-in readability extract provider: fetch an HTML page and extract its article as Markdown, or return accepted text responses unchanged. */
 import { Readability } from '@mozilla/readability'
 import { parseHTML } from 'linkedom'
 import TurndownService from 'turndown'
@@ -58,6 +58,22 @@ export function articleToMarkdown(article: {
   return article.title ? `# ${article.title}\n\n${markdown}` : markdown
 }
 
+type ContentTypeKind = 'html' | 'text'
+
+/** Classify a response by its media type before `;`, ignoring case. */
+function contentTypeKind(contentType: string): ContentTypeKind | undefined {
+  const mediaType = contentType.split(';')[0].toLowerCase()
+  if (mediaType === 'text/html' || mediaType === 'application/xhtml+xml') return 'html'
+  if (mediaType.startsWith('text/')) return 'text'
+  if (
+    /^application\/(?:json|xml|[^/]+\+json|[^/]+\+xml|javascript|ecmascript|yaml|x-yaml|toml)$/.test(
+      mediaType,
+    )
+  )
+    return 'text'
+  return undefined
+}
+
 /** Build the readability provider; tests pass a fake `fetch` and a short `timeoutMs`. */
 export function readabilityProvider(deps: {
   fetch: typeof fetch
@@ -79,12 +95,14 @@ export function readabilityProvider(deps: {
         async (response) => {
           if (!response.ok) throw new Error(`Page fetch failed with HTTP ${response.status}`)
           const contentType = response.headers.get('content-type') || 'none'
-          if (!/^(text\/html|application\/xhtml\+xml)\b/i.test(contentType))
+          const kind = contentTypeKind(contentType)
+          if (!kind)
             throw new Error(
-              `Page response has unsupported content type ${contentType}: expected HTML`,
+              `Page response has unsupported content type ${contentType}: expected HTML or text`,
             )
-          const html = await readResponseText(response, MAX_RESPONSE_BYTES)
-          const article = new Readability(parseHTML(html).document).parse()
+          const body = await readResponseText(response, MAX_RESPONSE_BYTES)
+          if (kind === 'text') return truncateExtract(body)
+          const article = new Readability(parseHTML(body).document).parse()
           if (!article) throw new Error('No article was found on the page')
           return truncateExtract(articleToMarkdown(article))
         },
