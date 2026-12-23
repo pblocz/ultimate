@@ -1,6 +1,7 @@
-// Load `~/.ultimate/env` and a trusted `<project>/.ultimate/env` into the server process environment at startup.
+// Load `~/.ultimate/env` and a trusted `<project>/.ultimate/env` into the server process environment at startup,
+// and reload them live when the env files, a referenced secret or project trust changes.
 import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { parseEnv } from 'node:util'
 import { readSecret } from './secrets.ts'
 import type { Notice } from '../shared/protocol.ts'
@@ -172,6 +173,69 @@ async function readEnvFile(options: {
   return resolved
 }
 
+/** How long watcher events coalesce before one reload. */
+export const ENV_RELOAD_DEBOUNCE_MS = 100
+
+/** Events the server watcher emits for files: created, changed and removed. */
+export type EnvWatcherEvent = 'add' | 'change' | 'unlink'
+
+export interface EnvWatcher {
+  add(paths: string[]): unknown
+  on(event: 'all', listener: (event: string, path: string) => void): unknown
+  off(event: 'all', listener: (event: string, path: string) => void): unknown
+}
+
+/** The server's watch seam: `attach` connects to the current watcher and returns its cleanup. */
+export type EnvWatch = (attach: (watcher: EnvWatcher) => () => void) => () => void
+
+interface Layer {
+  /** Effective values the env files set, without the PATH composition keys. */
+  keys: Map<string, string>
+  /** Composed PATH when PATH_PREPEND or PATH_APPEND has an entry. */
+  path?: string
+}
+
+async function loadLayer(options: {
+  base: NodeJS.ProcessEnv
+  userHome: string
+  projectRoot: string
+  trusted: () => boolean | Promise<boolean>
+  report?: Report
+}): Promise<Layer> {
+  const { base, userHome, projectRoot, trusted, report } = options
+  const merged = await readEnvFile({
+    file: join(userHome, '.ultimate/env'),
+    base,
+    userHome,
+    report,
+  })
+  if (await trusted()) {
+    const project = await readEnvFile({
+      file: join(projectRoot, '.ultimate/env'),
+      base,
+      userHome,
+      report,
+    })
+    for (const [key, value] of project) merged.set(key, value)
+  }
+  const keys = new Map<string, string>()
+  for (const [key, value] of merged) if (!PATH_KEYS.has(key)) keys.set(key, value)
+  const prepend = splitPath(merged.get('PATH_PREPEND'))
+  const append = splitPath(merged.get('PATH_APPEND'))
+  let path: string | undefined
+  if (prepend.length > 0 || append.length > 0) {
+    const inherited = base.PATH ? [base.PATH] : []
+    path = [...prepend, ...inherited, ...append].join(':')
+  }
+  return { keys, path }
+}
+
+function sameLayer(a: Layer, b: Layer): boolean {
+  if (a.path !== b.path || a.keys.size !== b.keys.size) return false
+  for (const [key, value] of a.keys) if (b.keys.get(key) !== value) return false
+  return true
+}
+
 /**
  * Apply the merged user and trusted project env files to `process.env`. A preview inherits the parent
  * environment and does nothing here. A blocked key keeps its inherited value and reports a warning; an
@@ -186,29 +250,194 @@ export async function loadEnvFiles(options: {
   const { userHome, projectRoot, trusted, report } = options
   if (process.env.ULTIMATE_INSTANCE_OWNER) return
   const base = { ...process.env }
-  const merged = await readEnvFile({
-    file: join(userHome, '.ultimate/env'),
+  const layer = await loadLayer({
     base,
     userHome,
+    projectRoot,
+    trusted: () => trusted,
     report,
   })
-  if (trusted) {
-    const project = await readEnvFile({
-      file: join(projectRoot, '.ultimate/env'),
+  for (const [key, value] of layer.keys) process.env[key] = value
+  if (layer.path !== undefined) process.env.PATH = layer.path
+}
+
+export interface EnvControllerOptions {
+  userHome: string
+  projectRoot: string
+  /** Reads project trust for each load; callers skip it when the project has no env file. */
+  trusted: () => boolean | Promise<boolean>
+  report?: Report
+}
+
+export interface EnvController {
+  /** Re-read the env files, secrets and trust, and apply their diff to `process.env`. */
+  reload(): Promise<void>
+  /** Attach the env watcher through the server watch seam. Returns the cleanup function. */
+  watch(watch: EnvWatch): () => void
+  /** Whether the effective PATH or the keys the env layer sets differ from their boot values. */
+  changed(): boolean
+  /** Stop watching and cancel pending reload work. */
+  close(): Promise<void>
+  /** Reloads applied since boot. */
+  readonly reloads: number
+}
+
+/**
+ * Load the env files and watch them, the Secrets panel store and the project trust store for live reload.
+ * Each reload rebuilds the layer from the fixed base environment and applies only the keys the layer owns,
+ * restoring a removed, skipped or blocked key to its base value. A reload whose effective values change
+ * reports one info notice; identical warnings and errors from consecutive reloads report once.
+ */
+export async function createEnvController(options: EnvControllerOptions): Promise<EnvController> {
+  const { userHome, projectRoot, trusted, report } = options
+  const base = { ...process.env }
+  const preview = Boolean(process.env.ULTIMATE_INSTANCE_OWNER)
+  let applied: Layer = { keys: new Map(), path: undefined }
+  let boot: Layer = applied
+  let previousNotices = new Set<string>()
+  let closed = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let pending: boolean | undefined
+  let running: Promise<void> | undefined
+  let stopWatch: (() => void) | undefined
+  let reloadCount = 0
+
+  const noticeKey = (notice: Notice) => `${notice.level}\0${notice.message}`
+  const effectivePath = (layer: Layer) => layer.path ?? base.PATH
+
+  const applyLayer = (layer: Layer) => {
+    for (const key of new Set([...applied.keys.keys(), ...layer.keys.keys()])) {
+      const next = layer.keys.get(key)
+      if (next !== undefined) {
+        process.env[key] = next
+        continue
+      }
+      const inherited = base[key]
+      if (inherited !== undefined) process.env[key] = inherited
+      else delete process.env[key]
+    }
+    if (layer.path !== undefined) process.env.PATH = layer.path
+    else if (applied.path !== undefined) {
+      if (base.PATH !== undefined) process.env.PATH = base.PATH
+      else delete process.env.PATH
+    }
+    applied = layer
+  }
+
+  const loadOnce = async (initial: boolean) => {
+    const current = new Set<string>()
+    const layer = await loadLayer({
       base,
       userHome,
-      report,
+      projectRoot,
+      trusted,
+      report: (notice) => {
+        const key = noticeKey(notice)
+        current.add(key)
+        if (initial || (!closed && !previousNotices.has(key))) report?.(notice)
+      },
     })
-    for (const [key, value] of project) merged.set(key, value)
+    if (closed) return
+    if (initial) {
+      applyLayer(layer)
+      boot = layer
+      previousNotices = current
+      return
+    }
+    const valuesChanged = !sameLayer(layer, applied)
+    applyLayer(layer)
+    previousNotices = current
+    reloadCount++
+    if (valuesChanged)
+      report?.({ level: 'info', message: 'Environment variables reloaded from the env files' })
   }
-  const prepend = splitPath(merged.get('PATH_PREPEND'))
-  const append = splitPath(merged.get('PATH_APPEND'))
-  for (const [key, value] of merged) {
-    if (PATH_KEYS.has(key)) continue
-    process.env[key] = value
+
+  const runLoop = async () => {
+    let again = true
+    while (again) {
+      pending = false
+      await loadOnce(false)
+      again = pending && !closed
+    }
   }
-  if (prepend.length > 0 || append.length > 0) {
-    const inherited = base.PATH ? [base.PATH] : []
-    process.env.PATH = [...prepend, ...inherited, ...append].join(':')
+
+  const launch = (): Promise<void> => {
+    let done: Promise<void>
+    done = runLoop().finally(() => {
+      running = undefined
+    })
+    running = done
+    return done
+  }
+
+  const start = (): Promise<void> => {
+    if (running) {
+      pending = true
+      return running
+    }
+    return launch()
+  }
+
+  const schedule = () => {
+    if (running) {
+      pending = true
+      return
+    }
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      timer = undefined
+      running = launch()
+    }, ENV_RELOAD_DEBOUNCE_MS)
+  }
+
+  if (!preview) await loadOnce(true)
+
+  return {
+    get reloads() {
+      return reloadCount
+    },
+    reload() {
+      if (preview || closed) return Promise.resolve()
+      clearTimeout(timer)
+      timer = undefined
+      return start()
+    },
+    changed() {
+      if (effectivePath(applied) !== effectivePath(boot)) return true
+      for (const key of new Set([...boot.keys.keys(), ...applied.keys.keys()]))
+        if (boot.keys.get(key) !== applied.keys.get(key)) return true
+      return false
+    },
+    watch(watchSeam) {
+      if (preview || closed || stopWatch) return stopWatch ?? (() => {})
+      const targets = new Set(
+        [
+          join(userHome, '.ultimate/env'),
+          join(projectRoot, '.ultimate/env'),
+          join(userHome, '.ultimate/secrets.json'),
+          join(userHome, '.ultimate/trust.json'),
+        ].map((path) => resolve(path)),
+      )
+      const onPath = (_event: string, path: string) => {
+        if (targets.has(resolve(path))) schedule()
+      }
+      const stop = watchSeam((watcher) => {
+        watcher.add([...targets])
+        watcher.on('all', onPath)
+        return () => watcher.off('all', onPath)
+      })
+      stopWatch = () => {
+        stopWatch = undefined
+        stop()
+      }
+      return stopWatch
+    },
+    async close() {
+      closed = true
+      clearTimeout(timer)
+      timer = undefined
+      stopWatch?.()
+      await running
+    },
   }
 }

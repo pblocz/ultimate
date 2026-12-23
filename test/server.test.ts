@@ -660,6 +660,35 @@ export default host => { host.resource('cleanup.process',()=>{
       await prepared.close()
     }
   })
+  it('reloads env files through the server watcher and stops the env watcher on close', async () => {
+    const { server: existing, options } = await fixture()
+    servers.splice(servers.indexOf(existing), 1)
+    await existing.close()
+    const userEnv = join(options.userHome, '.ultimate/env')
+    await writeFile(userEnv, 'ENV_SERVER_RELOAD=one\n')
+    const prepared = await prepareServer({
+      ...options,
+      home: join(options.home, 'env-candidate'),
+    })
+    try {
+      await prepared.go()
+      expect(process.env.ENV_SERVER_RELOAD).toBe('one')
+      await writeFile(userEnv, 'ENV_SERVER_RELOAD=two\n')
+      await until(() => process.env.ENV_SERVER_RELOAD === 'two', 5000)
+      const projectEnv = join(options.projectRoot, '.ultimate/env')
+      await writeFile(projectEnv, 'ENV_SERVER_PROJECT=project\n')
+      await until(() => process.env.ENV_SERVER_PROJECT === 'project', 5000)
+      await prepared.close()
+      await writeFile(userEnv, 'ENV_SERVER_RELOAD=three\n')
+      await prepared.host.envFiles.reload()
+      expect(process.env.ENV_SERVER_RELOAD).toBe('two')
+    } finally {
+      await prepared.close()
+      delete process.env.ENV_SERVER_RELOAD
+      delete process.env.ENV_SERVER_PROJECT
+    }
+  })
+
   it('streams a SQLite tool turn as ops that exactly replicate the committed view', async () => {
     const { server } = await fixture()
     const stream = await attach(server)
