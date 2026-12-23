@@ -4,6 +4,7 @@ title: Refactor the status line into owned parts
 status: To refine
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
+updated_date: '2026-12-23T17:03:04Z'
 labels:
   - ui
 milestone: m-4
@@ -37,3 +38,9 @@ Expected direction, like the sidebar refactor ULT-80:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #354460: The user chose that `status-line` becomes the core-tier owner of the status line (option 1a): add `export const tier = 'core'` to its `api.ts`, make it always enabled, and let it own the line and layout. It keeps its current usage and Connection parts. The core shell keeps the footer frame and phone Views button; this task must settle the boundary and contribution table before ULT-191.3 adds its environment item.
+<!-- SECTION:NOTES:END -->
