@@ -4,7 +4,7 @@ title: web_extract rejects plain-text, JSON and other non-HTML responses
 status: In progress
 assignee: []
 created_date: '2026-12-23T10:37:06Z'
-updated_date: '2026-12-23T11:30:18Z'
+updated_date: '2026-12-23T11:40:58Z'
 labels:
   - tools
   - web
@@ -242,4 +242,34 @@ Refinement review outcome:
 - Non-ASCII UTF-8 decoding (minor): Fixed in criterion 1.
 - README Providers section (minor): Fixed in criterion 9.
 - Documentation gaps: none. Excess detail: none.
+
+Implementation, #355594
+
+Commits: b407d3810 Accept text responses in web_extract readability provider; 70840e10b Trim the media type before classifying web_extract responses. No drift from the approved plan: one branch, extensions/web-search only, no dependency or setting change, provider ID and order unchanged. Updated extensions/web-search/README.md (Tools and Providers), the web_extract description in server.ts, the extract comment in api.ts, and the provider header comment. Added extensions/web-search/test/content-types.test.ts and tools.test.ts XHTML/whitespace tests; removed two obsolete tools.test.ts rejection tests (text/plain and application/json; type=text/html) whose behavior is now accepted.
+
+Acceptance evidence at tip 70840e10b:
+1. Met: content-types.test.ts > 'returns a plain-text body unchanged for standard and mixed-case media types' asserts non-ASCII UTF-8 Python snippet equals output for text/plain; charset=utf-8 and Text/Plain; Charset=UTF-8. Failed at base cf24a3748 with the old unsupported content type error; passed at tip.
+2. Met: content-types.test.ts > 'returns a JSON body unchanged for JSON and structured JSON media types' covers application/json; charset=utf-8, application/ld+json and application/json; type=text/html and asserts exact body. Failed at base; passed at tip.
+3. Met: content-types.test.ts > 'returns other accepted text bodies unchanged' covers text/markdown, text/csv, application/xml, application/atom+xml, application/javascript, application/ecmascript, application/yaml, application/x-yaml and application/toml with exact body. Failed at base; passed at tip.
+4. Met: existing tools.test.ts text/html extraction, no-title, no-article and long-output tests passed on base cf24a3748 and at tip; new tools.test.ts > 'extracts Markdown from an application/xhtml+xml page with Readability' passed on base and at tip. Review regression test tools.test.ts > 'extracts Markdown when the HTML content type has whitespace before its parameters' covers text/html ; charset=utf-8 and passed at tip.
+5. Met: content-types.test.ts > 'rejects binary, unsupported and missing content types and names the type' covers image/png, application/pdf, application/octet-stream, application/x-protobuf, fooapplication/json, application/json-seq and missing content type; each rejects with the exact Page response has unsupported content type <type>: expected HTML or text (none when missing). Failed at base because old message said expected HTML; passed at tip. tools.test.ts missing-type test updated to expected HTML or text and passed.
+6. Met: content-types.test.ts > 'fails a stalled text response body at the fetch deadline' uses fake timers, stalled text/plain body and timeout 20 ms; rejects Page fetch timed out after 20 ms. Failed at base because the old code rejected the content type immediately; passed at tip.
+7. Met: content-types.test.ts > 'rejects a text response over the 5 MB limit' returns a 6 MB text/plain body and rejects Page response exceeds the 5 MB limit (5242880 bytes). Failed at base; passed at tip.
+8. Met: content-types.test.ts > 'cuts a long text response to 50,000 characters with a truncation note' returns a 50,010-char text/plain body and asserts 50,000 chars plus \n[Output truncated at 50000 characters]. Failed at base; passed at tip.
+9. Met: Read extensions/web-search/README.md Tools and Providers sections at tip: they state readability returns HTML article Markdown for text/html and application/xhtml+xml, returns accepted text types as decoded UTF-8 body unchanged under the 5 MB limit and 50,000-character truncation, and fails for binary, unsupported or missing content types with Page response has unsupported content type <type>: expected HTML or text (none when missing). Read the web_extract description in server.ts and extract comment in api.ts at tip: both state article Markdown and text body output shapes, qualify text responses by provider support and do not claim every provider accepts text URLs.
+10. Met: Review sections below record #355820 on cf24a3748..b407d3810 and follow-up on b407d3810..70840e10b; all P2 findings fixed; whole range cf24a3748..70840e10b approved.
+
+Checks at tip 70840e10b: pnpm test --run extensions/web-search/ -> 6 files, 84 tests passed; pnpm exec vp check extensions/web-search -> 17 files formatted, 15 files with no warnings, lint errors or type errors. Failing run at base cf24a3748 with new tests present: content-types.test.ts 7 failed with old expected HTML errors; tools.test.ts 56 passed including XHTML and existing HTML/no-article tests. Mutation: pnpm test:mutation --force --mutate extensions/web-search/readability.ts:61-76,extensions/web-search/readability.ts:98-99,extensions/web-search/readability.ts:101-101,extensions/web-search/readability.ts:103-105,extensions/web-search/server.ts:88-88,extensions/web-search/api.ts:32-32 --testFiles extensions/web-search/test/content-types.test.ts,extensions/web-search/test/tools.test.ts,extensions/web-search/test/readability.test.ts -> 36 killed, 0 survived, 0 timeout, 0 no coverage, 100% covered score (readability.ts 35, server.ts 1). Follow-up fix mutation on readability.ts:65-65 with the same test files -> line 65 mutants all killed (trim removal, upper-case and split pruning); report 36 killed, 0 survived, 0 timeout, 0 no coverage, 100% covered score.
+
+Review, #355820, range cf24a37489ccbc52c04909c73b20efb64c0d9f6a..b407d381049a5d09aa644d43bc8bf0999ad14c3c: NEEDS CHANGES
+- [P2] HTML responses can bypass article extraction, extensions/web-search/readability.ts:65-67: fixed in 70840e10bf502ff2e131f2bafd24333d9dc6cbb0 (trim the media type before classifying; add the spaced HTML content-type regression test)
+- [P2] The task notes do not record a code review of the submitted tip, backlog/tasks/ult-192 - web_extract-rejects-plain-text-JSON-and-other-non-HTML-responses.md, Implementation Notes: fixed in this notes edit (records both review rounds)
+Decisions: none
+
+Review follow-up, #355820, range b407d381049a5d09aa644d43bc8bf0999ad14c3c..70840e10bf502ff2e131f2bafd24333d9dc6cbb0:
+- [P2] HTML responses can bypass article extraction: fixed in 70840e10bf502ff2e131f2bafd24333d9dc6cbb0, verified by the new whitespace regression test and mutation run.
+- [P2] The task notes do not record a code review of the submitted tip: fixed in this notes edit.
+- New findings: none.
+- Verdict: APPROVED; reviews cover cf24a37489ccbc52c04909c73b20efb64c0d9f6a..70840e10bf502ff2e131f2bafd24333d9dc6cbb0.
+Decisions: none
 <!-- SECTION:NOTES:END -->
