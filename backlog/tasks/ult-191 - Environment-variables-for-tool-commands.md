@@ -4,7 +4,7 @@ title: Environment variables for tool commands
 status: To refine
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
-updated_date: '2026-12-23T11:54:25Z'
+updated_date: '2026-12-23T11:55:55Z'
 labels:
   - tools
 milestone: m-4
@@ -55,4 +55,45 @@ Refinement in progress, #354460: Correction: automations are in scope, not out. 
 Refinement in progress, #354460: The user chose the loading model: inject the merged env files into the server process environment at startup, and re-read the files live so new reads and commands get updated values without a restart. Values already read and cached need a restart; the user wants a status-line warning with a restart action like the core-changed indicator, while bash and other commands see new values quickly. The env layer covers all extensions and code through the server environment, including automations.
 
 Refinement in progress, #354460: The user agreed ULT-191 should be an epic but asked for a finer split of two to four children, with a working MVP first. Proposed cut: child 1, "Env files applied at server start" (dotenv loader with interpolation, Secrets panel fallback, PATH keys, blocklist, trust gating, startup injection, docs and fast tests); child 2, "Live reload env files" (watch files, secrets and trust; re-read into the server environment; keep the last good environment on a bad edit); child 3, "Restart warning in the status line" (warning with restart action after a reload changed values since boot). An alternative adds a separate child for `${NAME}` interpolation and Secrets panel references. The user's choice is open.
+
+Draft 1 (unapproved), #354460: Epic plan for ULT-191
+
+### Problem
+
+Skills, extensions and automations hard-code absolute paths and values, and commands, automations and extensions each read the server process environment separately. A user has no one place to define a value for all of them.
+
+**Why:** "The really important part is that it needs to be compatible with a normal `.env` file, so it can't be its own thing." The user wants a `.env` file that is loaded into the environment, so anything that uses the environment sees its values. "If you have an automation that is running code or anything else that expects anything from the environment, we should try to load it." Success: one `~/.ultimate/env` and one trusted `<project>/.ultimate/env` define values for every extension, command and automation.
+
+### Outcome
+
+The server loads `~/.ultimate/env` and the trusted `<project>/.ultimate/env` into its process environment at startup and re-reads them live, so every extension, command and automation uses the same values without a restart; values already read before a change show a restart warning.
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. Env files applied at server start: `~/.ultimate/env` and a trusted `<project>/.ultimate/env` load into the server process environment at startup, in normal `.env` syntax with `${NAME}` interpolation and Secrets panel fallback, `PATH_PREPEND`/`PATH_APPEND`, the blocklist drop and warning, project over user, and trust gating; every extension and command sees the values; docs and fast tests.
+2. Live reload env files: edits to the env files, referenced secrets or project trust re-read and update the server environment without a restart, and a bad edit keeps the last good environment with a warning. Waits on: child 1.
+3. Restart warning in the status line: after a live reload changed values since boot, the status line shows a warning with a restart action, and a restart clears it. Waits on: child 2.
+
+**Why this cut:** the work spans the core environment layer, live watching, and the status-line UI. Each child has a different concern and lands working alone. The user rejected a finer four-child cut that separated interpolation and Secrets panel references, because the startup env layer is one coherent piece.
+
+### Non-goals
+
+- Do not read a project root `.env` in this epic; the format keeps that extension possible later.
+- Do not add variable declarations to skill frontmatter.
+- Do not build the local workspace-extension stopgap.
+- Do not strip the server environment down to a Nanobot-style allowlist.
+- Do not persist shell exports between commands.
+- Do not add a Settings UI or a `settings.json` key for the env files.
+
+### Decisions
+
+1. Paths: keep `~/.ultimate/env` and `<project>/.ultimate/env`, not a project root `.env`. [user]
+2. Format: normal `.env` file syntax; compatibility is about the format, not normal parsing semantics; `${NAME}` resolves from an earlier line in the file, then the server environment, then the Secrets panel. [user]
+3. PATH: keep both `PATH_PREPEND` and `PATH_APPEND`. [user]
+4. Blocklist: `PATH` direct, `HOME`, `SHELL`, `USER`, `LOGNAME`, `PWD`, `OLDPWD`, `SHLVL`, `IFS`, `ULTIMATE_*`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*`, `GIT_CONFIG_VALUE_*`; a blocked env-file value is dropped and warned, and the command keeps the inherited server value. [user]
+5. Loading model: inject at server startup into the server process environment, then re-read live; cached values need a restart, shown in the status line. [user]
+6. Scope: all extensions, commands and automations, including server config env reads, `workspaces` commands, server-side Git and automation scripts. [user]
+7. Split: three children as listed. [user]
 <!-- SECTION:NOTES:END -->
