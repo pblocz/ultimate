@@ -551,6 +551,18 @@ it('extracts Markdown from an application/xhtml+xml page with Readability', asyn
   expect(markdown).not.toContain('SCRIPTMARKER')
 })
 
+it('extracts Markdown when the HTML content type has whitespace before its parameters', async () => {
+  const f = await fixture({
+    fetch: async () =>
+      new Response(sampleHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html ; charset=utf-8' },
+      }),
+  })
+  const markdown = extractBody(await f.extract({ url: 'https://example.com/spaced' }))
+  expect(markdown.startsWith('# Sample Article')).toBe(true)
+})
+
 it('returns Markdown without a title when Readability finds no title', async () => {
   const paragraphs = `<p>${'Article text without a title. '.repeat(30)}</p>`
   const html = `<html><body><article>${paragraphs}</article></body></html>`

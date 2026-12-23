@@ -62,7 +62,7 @@ type ContentTypeKind = 'html' | 'text'
 
 /** Classify a response by its media type before `;`, ignoring case. */
 function contentTypeKind(contentType: string): ContentTypeKind | undefined {
-  const mediaType = contentType.split(';')[0].toLowerCase()
+  const mediaType = contentType.split(';')[0].trim().toLowerCase()
   if (mediaType === 'text/html' || mediaType === 'application/xhtml+xml') return 'html'
   if (mediaType.startsWith('text/')) return 'text'
   if (
