@@ -85,7 +85,7 @@ export default function webSearch(host: ExtensionHost, options: WebSearchOptions
       defineTool({
         name: 'web_extract',
         description:
-          'Fetch a web page and return a Provider: <id> line, a blank line, then its main article as Markdown.',
+          'Fetch a web page and return a Provider: <id> line, a blank line, then its main article as Markdown, or for a text response whose provider supports it, the decoded body unchanged.',
         parameters: obj({
           url: str({ description: 'The http or https URL to extract.' }),
           provider: opt(str({ description: providerDescription })),

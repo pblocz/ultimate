@@ -29,7 +29,7 @@ export type ExtractInput = {
 export type WebSearchProvider = {
   /** Search the web and return at most `input.maxResults` results. Omit it when the provider cannot search. */
   search?(input: SearchInput): Promise<SearchResult[]>
-  /** Extract a page as Markdown. Omit it when the provider cannot extract. */
+  /** Extract a URL as its main article in Markdown or, when the provider supports text responses, as the decoded body unchanged. Omit it when the provider cannot extract. */
   extract?(input: ExtractInput): Promise<string>
 }
 

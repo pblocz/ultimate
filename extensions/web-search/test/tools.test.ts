@@ -91,7 +91,7 @@ it('registers the web_search and web_extract tools with their schemas', async ()
   })
   const extract = f.extension.tools!.find((tool) => tool.name === 'web_extract')!
   expect(extract.description).toBe(
-    'Fetch a web page and return a Provider: <id> line, a blank line, then its main article as Markdown.',
+    'Fetch a web page and return a Provider: <id> line, a blank line, then its main article as Markdown, or for a text response whose provider supports it, the decoded body unchanged.',
   )
   expect(extract.parameters).toEqual({
     type: 'object',
@@ -537,6 +537,32 @@ it('extracts Markdown with the default provider list through readability', async
   expect(markdown).not.toContain('Navigation menu should not be in output')
 })
 
+it('extracts Markdown from an application/xhtml+xml page with Readability', async () => {
+  const f = await fixture({
+    fetch: async () =>
+      new Response(sampleHtml, {
+        status: 200,
+        headers: { 'content-type': 'application/xhtml+xml' },
+      }),
+  })
+  const markdown = extractBody(await f.extract({ url: 'https://example.com/xhtml' }))
+  expect(markdown.startsWith('# Sample Article')).toBe(true)
+  expect(markdown).toContain('EXTRACTMARKER')
+  expect(markdown).not.toContain('SCRIPTMARKER')
+})
+
+it('extracts Markdown when the HTML content type has whitespace before its parameters', async () => {
+  const f = await fixture({
+    fetch: async () =>
+      new Response(sampleHtml, {
+        status: 200,
+        headers: { 'content-type': 'text/html ; charset=utf-8' },
+      }),
+  })
+  const markdown = extractBody(await f.extract({ url: 'https://example.com/spaced' }))
+  expect(markdown.startsWith('# Sample Article')).toBe(true)
+})
+
 it('returns Markdown without a title when Readability finds no title', async () => {
   const paragraphs = `<p>${'Article text without a title. '.repeat(30)}</p>`
   const html = `<html><body><article>${paragraphs}</article></body></html>`
@@ -572,30 +598,6 @@ it('rejects a non-HTTP URL and names its scheme without calling fetch', async ()
   expect(calls).toEqual([])
 })
 
-it('rejects a page response with a non-HTML content type and names the type', async () => {
-  const f = await fixture({
-    fetch: async () =>
-      new Response('plain text', {
-        status: 200,
-        headers: { 'content-type': 'text/plain; charset=utf-8' },
-      }),
-  })
-  await expect(f.extract({ url: 'https://example.com/text' })).rejects.toThrow(/text\/plain/)
-})
-
-it('rejects a non-HTML content type that contains an HTML type later in the header', async () => {
-  const f = await fixture({
-    fetch: async () =>
-      new Response('plain', {
-        status: 200,
-        headers: { 'content-type': 'application/json; type=text/html' },
-      }),
-  })
-  await expect(f.extract({ url: 'https://example.com/prefixed' })).rejects.toThrow(
-    /application\/json; type=text\/html/,
-  )
-})
-
 it('rejects a page response without a content type', async () => {
   const f = await fixture({
     fetch: async () => {
@@ -605,7 +607,7 @@ it('rejects a page response without a content type', async () => {
     },
   })
   await expect(f.extract({ url: 'https://example.com/no-type' })).rejects.toThrow(
-    /unsupported content type none: expected HTML/,
+    /unsupported content type none: expected HTML or text/,
   )
 })
 
