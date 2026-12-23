@@ -4,7 +4,7 @@ title: Guide agents on configuring environment variables for skills and tools
 status: In progress
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:55:25Z'
+updated_date: '2026-12-23T18:56:05Z'
 labels:
   - docs
   - tools
@@ -214,3 +214,21 @@ Review, #362536, range 766e109a3..01777be37: APPROVED
 - No findings (P0 to P3: none).
 Decisions: none. Unapproved decisions: none. Divergence from the task: none.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-23T18:56:05Z
+
+---
+
+Landing audit #362630 checked 01777be: passed.
+- Criterion 1: met. extensions/prompt/test/environment-section.test.ts renders the environment section for cwd=/home/test-user/another-checkout and asserts join(userHome, '.ultimate/env') and join(projectRoot, '.ultimate/env') appear and join(cwd, '.ultimate/env') does not. The commit message records that this test failed at base 766e109a3 and passed after the change.
+- Criterion 2: met. The new test asserts 'only when the project is trusted', 'Secrets panel (⌘K → Secrets)', '${SECRET_NAME}', 'Direct PATH is blocked', PATH_PREPEND, PATH_APPEND and join(ultimateRoot, 'docs/settings.md') + '#environment-files'. The commit message records that it passed.
+- Criterion 3: met. Commit 01777be37 does not change the existing assertions in test/prompt.test.ts and test/profile-prompt.test.ts. Its message records that pnpm test --run extensions/prompt/ test/prompt.test.ts test/profile-prompt.test.ts passed, 8 files and 32 tests.
+- Criterion 4: met. extensions/prompt/README.md in commit 01777be37 states that the environment section names the user and project env files and points to docs/settings.md#environment-files for the full rules.
+- Criterion 5: met. The task notes hold 'Review, #362536, range 766e109a3..01777be37: APPROVED' with no findings. The range ends at the submitted tip 01777be37.
+
+---
+<!-- COMMENTS:END -->
