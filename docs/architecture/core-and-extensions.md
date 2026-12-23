@@ -97,6 +97,14 @@ cached prompt prefix. The reason is that providers enforce different per-model i
 and other readers of the entry need every image. The policy stays in the core so every conversation gets the same
 guard and no optional extension can remove it.
 
+## The host owns the shared process environment
+
+The host loads `~/.ultimate/env` and a trusted project's `.ultimate/env` into the server process environment at startup, in `server/harness.ts` through `lib/env.ts`, after the project trust decision and before extensions load. Every extension, tool, automation, workspace command, server-side Git command, MCP server, build and preview already inherits `process.env`, so this one startup load reaches all of them without a service, contract or consumer change. A preview inherits the parent server environment and skips the load when `ULTIMATE_INSTANCE_OWNER` is set; it does not apply the user or project env files again in its own home.
+
+The core blocklist protects only names the host process or the operating system and Git interfaces own, such as `ULTIMATE_HOME`, `HOME`, `PATH` and `NODE_ENV`. Extension-owned names such as `ULTIMATE_BASH_TIMEOUT`, `ULTIMATE_CLOUD_*`, `ULTIMATE_PREVIEW_BRANCH` and `ULTIMATE_MODEL` stay outside the core blocklist. The core does not know which optional extensions are enabled, and naming their variables in a core blocklist would make core depend on optional features and stop those extensions from being configured through env files. Extensions can register their own env settings or blocklists later through an extension point; the core keeps only its own names now.
+
+[Environment files](../settings.md#environment-files) states the paths, syntax, precedence, PATH keys, blocklist and notices.
+
 ## Where helpers belong
 
 Use `lib/` for general utilities and helpers that implement core behavior. A helper in `lib/` must not import an extension. A general helper keeps process state in the host resource (`host.resource`), not in a module-level variable, so the state lasts until server shutdown and survives facet reloads. `readLayeredSetting` in `lib/settings.ts` keeps its reported notices there. If a helper implements behavior that an extension owns, keep it in that extension, even when other extensions use it.

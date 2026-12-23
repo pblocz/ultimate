@@ -33,6 +33,16 @@
 - Closing a server runs the extensions' release callbacks, then closes the Harness before disposing them, so work running at shutdown stays pending and resumes
   on the next open instead of faulting on a disposed extension.
 
+## Environment files
+
+At startup, before extensions load, the server loads `~/.ultimate/env` and, for a trusted project, `<project>/.ultimate/env` into its process environment. Extensions, commands, automations, workspace commands, server-side Git commands, MCP servers, builds and previews inherit the values. A project root `.env` is not read. The full reference is in [Environment files](settings.md#environment-files).
+
+Both files use Node's `.env` syntax (`util.parseEnv`). A `${NAME}` reference resolves from an earlier key in the same file, then the server environment captured before loading, then the Secrets panel. Bare `$NAME` and `${NAME:-x}` stay literal. The user file applies in every project; a trusted project's file overrides it for the same keys, and both override the inherited server environment. An untrusted project's file is ignored without a notice.
+
+Direct `PATH` is blocked. `PATH_PREPEND` and `PATH_APPEND` compose the inherited `PATH` as prepend, inherited, append, with empty segments dropped, and neither key is exported. Blocked keys are direct `PATH`, `HOME`, `SHELL`, `USER`, `LOGNAME`, `PWD`, `OLDPWD`, `SHLVL`, `IFS`, `NODE_ENV`, the core runtime `ULTIMATE_*` names (`ULTIMATE_HOME`, `ULTIMATE_USER_HOME`, `ULTIMATE_PROJECT`, `ULTIMATE_PORT`, `ULTIMATE_HOST`, `ULTIMATE_SUPERVISED`, `ULTIMATE_GENERATION`, `ULTIMATE_PREVIOUS_BUILD`, `ULTIMATE_INSTANCE_OWNER`, `ULTIMATE_NO_OPEN`, `ULTIMATE_PREPARE_TIMEOUT_MS`, `ULTIMATE_PUBLIC_URL`) and `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*`, `GIT_CONFIG_VALUE_*`. A blocked key is dropped with a warning naming the file and key, and its inherited value remains. Extension-owned names such as `ULTIMATE_BASH_TIMEOUT`, `ULTIMATE_CLOUD_*`, `ULTIMATE_PREVIEW_BRANCH` and `ULTIMATE_MODEL` are allowed.
+
+An unreadable env file reports an error naming the file and contributes no entries; other entries and the other file still apply. An unresolved reference is skipped with an error naming the file and reference. Notices never contain a value. A preview inherits the parent process environment and does not apply env files again when `ULTIMATE_INSTANCE_OWNER` is set. Env files load only at startup, so restart the server after a change.
+
 ## Workspace and state paths
 
 The workspace argument, user configuration, and runtime state have separate purposes:

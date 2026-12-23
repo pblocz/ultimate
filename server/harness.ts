@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, realpath } from 'node:fs/promises'
+import { lstat, mkdir, realpath } from 'node:fs/promises'
 import { runtimePaths } from './project.ts'
 import type { Source } from './project.ts'
 import { compareExtensions } from './discovery.ts'
@@ -17,6 +17,7 @@ import { guardToolArguments, modelTrace } from './tool-arguments.ts'
 import { imageBudget } from './image-budget.ts'
 import { readFamilies } from '../lib/families-settings.ts'
 import { createProjectAccess, loadProjectIdentity, projectSettings } from './project-setup.ts'
+import { loadEnvFiles } from '../lib/env.ts'
 import { callTrace, readTraceRetention } from './trace.ts'
 import { writeProject } from './project.ts'
 import { requestSwap } from './supervisor-protocol.ts'
@@ -134,6 +135,18 @@ export async function prepareHarness(options: HostOptions) {
     userHome,
     await loadProjectIdentity(ultimateRoot),
   )
+  const projectEnv = join(projectRoot, '.ultimate/env')
+  const projectEnvPresent = await lstat(projectEnv).then(
+    () => true,
+    (error: NodeJS.ErrnoException) => error.code !== 'ENOENT',
+  )
+  await loadEnvFiles({
+    userHome,
+    projectRoot,
+    // Skip the trust read when the project has no env file: the trust store creates `~/.ultimate` for its lock.
+    trusted: projectEnvPresent && projectAccess.trusted(),
+    report: options.report,
+  })
   const builds = createBuild(ultimateRoot)
   await mkdir(home, { recursive: true })
   const database = join(home, 'state.sqlite')
