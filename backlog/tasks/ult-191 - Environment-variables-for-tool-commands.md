@@ -4,7 +4,7 @@ title: Environment variables for tool commands
 status: To refine
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
-updated_date: '2026-12-23T11:27:26Z'
+updated_date: '2026-12-23T11:41:14Z'
 labels:
   - tools
 milestone: m-4
@@ -51,4 +51,6 @@ Refinement in progress, #354460: The user chose the sanitizing behavior for the 
 Refinement in progress, #354460: The user chose the combined `${NAME}` rule: resolve from an earlier line in the env file, then the server environment, then the Secrets panel. Normal dotenv interpolation now applies, and the Secrets panel is the fallback for names those do not define.
 
 Refinement in progress, #354460: Correction: automations are in scope, not out. The user expects an automation script to get the same environment as a CLI command. The user selected server config env reads, `workspaces` commands and server-side Git commands, and wants one unified environment layer for all extensions and code instead of each place reading `process.env` or spawning directly. The user asked to check Hermes as the baseline and raised startup injection into the server environment with a restart on change. The loading model is open. This replaces the earlier note that other command runners stay out.
+
+Refinement in progress, #354460: The user chose the loading model: inject the merged env files into the server process environment at startup, and re-read the files live so new reads and commands get updated values without a restart. Values already read and cached need a restart; the user wants a status-line warning with a restart action like the core-changed indicator, while bash and other commands see new values quickly. The env layer covers all extensions and code through the server environment, including automations.
 <!-- SECTION:NOTES:END -->
