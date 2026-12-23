@@ -1,10 +1,10 @@
 ---
 id: ULT-192
 title: web_extract rejects plain-text, JSON and other non-HTML responses
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-23T10:37:06Z'
-updated_date: '2026-12-23T11:29:33Z'
+updated_date: '2026-12-23T11:30:18Z'
 labels:
   - tools
   - web
