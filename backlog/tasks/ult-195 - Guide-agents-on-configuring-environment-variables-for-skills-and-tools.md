@@ -4,7 +4,7 @@ title: Guide agents on configuring environment variables for skills and tools
 status: To refine
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:27:14Z'
+updated_date: '2026-12-23T18:30:48Z'
 labels:
   - docs
   - tools
@@ -40,4 +40,10 @@ Refinement in progress, #361012: The user chose the placement: a short always-on
 Refinement in progress, #361012: Correction from the user on the prompt text. The draft paragraph had too much detail because the text loads in every prompt: drop live reload and restart behavior, the skill/extension reading rule, and other details that the installed `docs/settings.md#environment-files` already holds. The paragraph should stay minimal: say that the environment files exist, give the path caveats (trusted project file, project root `.env` not read, PATH keys), add a short note about Secrets, and point to the documentation for the rest.
 
 Refinement in progress, #361012: The user corrected the prompt text again: remove the "A project root `.env` is not read." sentence completely; the paragraph already names the files to use. Final prompt text has five sentences: the two env files with the trust condition, the Secrets panel `${SECRET_NAME}` reference, the blocked direct `PATH` with `PATH_PREPEND` and `PATH_APPEND`, and the installed `docs/settings.md#environment-files` link.
+
+Refinement in progress, #361012: Independent refinement review of Draft 1 (refinement-review agent). Evidence gaps: 0. The review confirmed `host.userHome` and `host.projectRoot` match `server/harness.ts`, the anchor exists, the text stays cacheable, and criteria 1 and 2 use the direct section render boundary.
+- Minor 1, fixed in the draft: criterion 2 names the facts to assert (trust words, `${SECRET_NAME}`, `PATH_PREPEND`, `PATH_APPEND`, joined `docs/settings.md#environment-files` path) so surviving string mutants are visible in the mutation run.
+- Minor 2, no change: the paragraph stays in the section for an agent with no file reader; the user chose a fixed short text for prompt caching.
+- Too much 1, fixed in the draft: removed the test file name from Choices and from criteria 1 and 2; they now say "a fast test of the rendered `environment` section".
+- Documentation gap 1 (the user): propose a lasting rule in `docs/architecture/patterns.md` under "Text that models read" that a core feature every agent must know gets a short pointer in an always-on core prompt section, with the rules in the installed docs.
 <!-- SECTION:NOTES:END -->
