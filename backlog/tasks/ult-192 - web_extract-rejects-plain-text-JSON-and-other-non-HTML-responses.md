@@ -4,7 +4,7 @@ title: web_extract rejects plain-text, JSON and other non-HTML responses
 status: To refine
 assignee: []
 created_date: '2026-12-23T10:37:06Z'
-updated_date: '2026-12-23T10:58:39Z'
+updated_date: '2026-12-23T11:25:34Z'
 labels:
   - tools
   - web
@@ -40,4 +40,6 @@ The user's words: "I assume that web extracts should extract like anything. If f
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #354997. Decision (user): binary responses such as PDFs, images, archives and `application/octet-stream`, and responses without a content type, still fail with an error that names the content type. `web_extract` returns text-based non-HTML responses unchanged and keeps the Readability HTML extraction. Reason: the user chose to keep binary as an error.
+
+Refinement in progress, #354997. Decision (user): the accepted text-based content types are `text/*`, `application/json` and `application/*+json`, `application/xml` and `application/*+xml` (except `application/xhtml+xml`, which stays on the HTML path), `application/javascript`, `application/ecmascript`, `application/yaml`, `application/x-yaml` and `application/toml`. Other content types fail with the unsupported content type error. Reason: the user chose the common text types option.
 <!-- SECTION:NOTES:END -->
