@@ -4,7 +4,7 @@ title: Refactor the status line into owned parts
 status: To refine
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
-updated_date: '2026-12-23T17:51:08Z'
+updated_date: '2026-12-23T17:51:37Z'
 labels:
   - ui
 milestone: m-4
@@ -415,4 +415,6 @@ The `phone: true` contributions stay on the phone row: `pause.item`, `pause.play
 8. The `workspaces` provider returns its workspace entry for the requested conversation id and `undefined` for any other id. Check: one fast test in `extensions/workspaces/test/` calls the provision with a conversations map and asserts both cases.
 9. `docs/extensions/slots.md` names the `statusline` slot, the two section slots, every default table id, the `status-line.layout` point and the mapped/unlisted rules; `docs/extensions/core-tier.md` adds `status-line` to Today's core tier, layer 4 alongside `subagents`, and lists both points; `docs/extensions/surfaces.md`, `docs/architecture/patterns.md`, `docs/architecture/core-and-extensions.md`, `extensions/status-line/README.md` and `extensions/workspaces/README.md` state the owner body/frame boundary, the pattern and the two points; no document claims core renders the left/right layout. Check: grep/read those files and confirm the named entries and the absent core-owned layout claim.
 10. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+Final criteria check: criterion 2's check is one fast structural test in `extensions/status-line/test/web/` that renders the core wrappers and owner bodies and asserts the element order and wrapper classes; it is one test, not two folders. No other criterion mixes evidence kinds or needs a post-landing check.
 <!-- SECTION:NOTES:END -->
