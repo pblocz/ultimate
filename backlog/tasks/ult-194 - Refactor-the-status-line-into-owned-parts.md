@@ -1,10 +1,10 @@
 ---
 id: ULT-194
 title: Refactor the status line into owned parts
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
-updated_date: '2026-12-23T19:45:46Z'
+updated_date: '2026-12-23T19:46:08Z'
 labels:
   - ui
 milestone: m-4
