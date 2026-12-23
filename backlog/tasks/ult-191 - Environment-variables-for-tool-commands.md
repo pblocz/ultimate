@@ -4,6 +4,7 @@ title: Environment variables for tool commands
 status: To refine
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
+updated_date: '2026-12-23T10:39:39Z'
 labels:
   - tools
 milestone: m-4
@@ -31,3 +32,9 @@ The user's words: "Create a task to refine the approach. It should be considered
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #354460: The user chose the paths `~/.ultimate/env` and `<project>/.ultimate/env` (decision 1a, "Keep `.ultimate/env`"). The user also requires the file to be compatible with a normal `.env` file, so the mechanism can extend later to a project root `.env`; it cannot be its own format. Read the Hermes and Nanobot sources at current `main`: Hermes's session export persistence, secret stripping/passthrough allowlist, and skill declarations stay out of this task, as do Nanobot's shell env allowlist and config-file env substitution.
+<!-- SECTION:NOTES:END -->
