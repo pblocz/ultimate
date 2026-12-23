@@ -4,7 +4,7 @@ title: Environment variables for tool commands
 status: To refine
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
-updated_date: '2026-12-23T10:50:48Z'
+updated_date: '2026-12-23T10:58:23Z'
 labels:
   - tools
 milestone: m-4
@@ -43,4 +43,6 @@ Refinement in progress, #354460: The user clarified that compatibility with a no
 Refinement in progress, #354460: The user confirmed the updated scope: `~/.ultimate/env` and a trusted project's `<project>/.ultimate/env` in normal `.env` syntax, project over user, PATH keys, `${SECRET_NAME}` from the Secrets panel, trust gating, applied to bash and process commands, with docs and fast tests; skill declarations, the stopgap, the allowlist, Settings UI and a project root `.env` stay out. The user then asked what `PATH_PREPEND` and `PATH_APPEND` are, so that scope point is still open. The user also raised the idea that `${NAME}` could use normal dotenv interpolation first and fall back to the Secrets panel; not settled yet.
 
 Refinement in progress, #354460: The user kept both `PATH_PREPEND` and `PATH_APPEND`. The user asked for a blocklist of system variables that env files must not hard-replace; the exact list and error behavior are open. The user's `${NAME}` interpolation idea remains open too.
+
+Refinement in progress, #354460: The user chose the blocklist "basics and tool internals": `PATH` (only through `PATH_PREPEND`/`PATH_APPEND`), `HOME`, `SHELL`, `USER`, `LOGNAME`, `PWD`, `OLDPWD`, `SHLVL`, `IFS`, `ULTIMATE_*`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*` and `GIT_CONFIG_VALUE_*`. The user then rejected failing the command for a blocked name. The user wants the variables sanitized and a warning shown, similar to Nanobot. The exact sanitization scope is open: drop only the env-file assignment, or strip the names from the command environment too.
 <!-- SECTION:NOTES:END -->
