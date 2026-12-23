@@ -4,7 +4,7 @@ title: Environment variables for tool commands
 status: To refine
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
-updated_date: '2026-12-23T11:03:24Z'
+updated_date: '2026-12-23T11:27:26Z'
 labels:
   - tools
 milestone: m-4
@@ -49,4 +49,6 @@ Refinement in progress, #354460: The user chose the blocklist "basics and tool i
 Refinement in progress, #354460: The user chose the sanitizing behavior for the blocklist: an env-file assignment for a blocked name is dropped, the command runs with the inherited server value (`PATH` composed by `PATH_PREPEND`/`PATH_APPEND`), and a warning names the file, line and name. Blocked names are not stripped from the inherited server environment. The `${NAME}` interpolation and Secrets panel fallback idea is still open.
 
 Refinement in progress, #354460: The user chose the combined `${NAME}` rule: resolve from an earlier line in the env file, then the server environment, then the Secrets panel. Normal dotenv interpolation now applies, and the Secrets panel is the fallback for names those do not define.
+
+Refinement in progress, #354460: Correction: automations are in scope, not out. The user expects an automation script to get the same environment as a CLI command. The user selected server config env reads, `workspaces` commands and server-side Git commands, and wants one unified environment layer for all extensions and code instead of each place reading `process.env` or spawning directly. The user asked to check Hermes as the baseline and raised startup injection into the server environment with a restart on change. The loading model is open. This replaces the earlier note that other command runners stay out.
 <!-- SECTION:NOTES:END -->
