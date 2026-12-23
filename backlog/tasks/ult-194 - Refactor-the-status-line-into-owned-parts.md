@@ -1,10 +1,10 @@
 ---
 id: ULT-194
 title: Refactor the status line into owned parts
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
-updated_date: '2026-12-23T20:07:53Z'
+updated_date: '2026-12-23T20:13:14Z'
 labels:
   - ui
 milestone: m-4
@@ -33,16 +33,16 @@ Expected direction, like the sidebar refactor ULT-80:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 With the built-in extensions, every contribution registers its agreed id in the agreed section with the expected `phone` flag, and the ordered ids from the slots follow the default table: `status-line.usage` in `statusline.left`; `pause.item`, `pause.play`, `automations.chip`, `mcp.chip`, `project-git.chip`, `push.bell`, `sounds.control`, `cloud.status`, `extensions.undecided`, `limits.chip`, `self.restart`, `setup.issues`, `status-line.connection`, `self.rebuild`, `self.build` in `statusline.right`. The order stays the same when the facets are listed in reverse discovery order, and with `project-git` absent `project-git.chip` is missing while the remaining order holds. Check: one fast test in `extensions/status-line/test/web/` composes the real facets, asserts each id, section and phone flag, and asserts the ordered ids in the normal, reversed and project-git-absent cases.
-- [ ] #2 Core `StatusLine` and `PhoneStatusLine` render the footer frame and the `statusline` slot with no section slots; the phone frame renders the Views children and the owner body; the owner renders the existing desktop left/right wrapper `div`s with their gap and overflow classes, and the phone middle group and More button as the footer's direct children with no extra wrapper. Check: one fast structural test in `extensions/status-line/test/web/` renders the core wrappers and owner bodies and asserts the element structure and wrapper class strings (no footer class or attribute assertion).
-- [ ] #3 `status-line` declares `tier = 'core'`; the extension graph marks it core and has no import or want edge from `status-line` to an optional extension; `workspaces` has the provider edge to the core-tier `status-line.cwd` point. Check: one fast test in `test/` reads the built-in extension graph/tier and asserts the core membership and the edge directions.
-- [ ] #4 A `status-line.layout` provider adds a new contribution id or overrides a built-in id's priority; later providers win an id; mapped contributions sort by priority and an unlisted id comes after them in its own `order`. Check: one fast test in `extensions/status-line/test/web/` with a provided map places a new id between two built-ins, moves an overridden id, lets a later provider win, and puts an unlisted contribution last.
-- [ ] #5 On a phone, the `phone: true` items render in the agreed order, the other items render in the More popover in the agreed order, the target sits before the section items, and the Views button and More control keep their current labels and placement around the owner body. Check: one fast test in `extensions/status-line/test/web/` renders the phone body and frame with mocked viewport and asserts the row, target, More content and frame children.
-- [ ] #6 The phone status-target primitive renders an element whose ref registers it with the composer target store. Check: one fast test in `test/` asserts the primitive's element ref is the target setter.
-- [ ] #7 The composer-status `Cwd` item renders `#id · folder` and its path/branch tooltip from a provided `status-line.cwd` value; with no provider or value it keeps the current shortened cwd and repository branch output. Check: one fast test in `extensions/status-line/test/web/` renders `Cwd` with a provider value and with no provider.
-- [ ] #8 The `workspaces` provider returns its workspace entry for the requested conversation id and `undefined` for any other id. Check: one fast test in `extensions/workspaces/test/` calls the provision with a conversations map and asserts both cases.
-- [ ] #9 `docs/extensions/slots.md` names the `statusline` slot, the two section slots, every default table id, the `status-line.layout` point and the mapped/unlisted rules; `docs/extensions/core-tier.md` adds `status-line` to Today's core tier, layer 4 alongside `subagents`, and lists both points; `docs/extensions/surfaces.md`, `docs/architecture/patterns.md`, `docs/architecture/core-and-extensions.md`, `extensions/status-line/README.md` and `extensions/workspaces/README.md` state the owner body/frame boundary, the pattern and the two points; no document claims core renders the left/right layout. Check: grep/read those files and confirm the named entries and the absent core-owned layout claim.
-- [ ] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 With the built-in extensions, every contribution registers its agreed id in the agreed section with the expected `phone` flag, and the ordered ids from the slots follow the default table: `status-line.usage` in `statusline.left`; `pause.item`, `pause.play`, `automations.chip`, `mcp.chip`, `project-git.chip`, `push.bell`, `sounds.control`, `cloud.status`, `extensions.undecided`, `limits.chip`, `self.restart`, `setup.issues`, `status-line.connection`, `self.rebuild`, `self.build` in `statusline.right`. The order stays the same when the facets are listed in reverse discovery order, and with `project-git` absent `project-git.chip` is missing while the remaining order holds. Check: one fast test in `extensions/status-line/test/web/` composes the real facets, asserts each id, section and phone flag, and asserts the ordered ids in the normal, reversed and project-git-absent cases.
+- [x] #2 Core `StatusLine` and `PhoneStatusLine` render the footer frame and the `statusline` slot with no section slots; the phone frame renders the Views children and the owner body; the owner renders the existing desktop left/right wrapper `div`s with their gap and overflow classes, and the phone middle group and More button as the footer's direct children with no extra wrapper. Check: one fast structural test in `extensions/status-line/test/web/` renders the core wrappers and owner bodies and asserts the element structure and wrapper class strings (no footer class or attribute assertion).
+- [x] #3 `status-line` declares `tier = 'core'`; the extension graph marks it core and has no import or want edge from `status-line` to an optional extension; `workspaces` has the provider edge to the core-tier `status-line.cwd` point. Check: one fast test in `test/` reads the built-in extension graph/tier and asserts the core membership and the edge directions.
+- [x] #4 A `status-line.layout` provider adds a new contribution id or overrides a built-in id's priority; later providers win an id; mapped contributions sort by priority and an unlisted id comes after them in its own `order`. Check: one fast test in `extensions/status-line/test/web/` with a provided map places a new id between two built-ins, moves an overridden id, lets a later provider win, and puts an unlisted contribution last.
+- [x] #5 On a phone, the `phone: true` items render in the agreed order, the other items render in the More popover in the agreed order, the target sits before the section items, and the Views button and More control keep their current labels and placement around the owner body. Check: one fast test in `extensions/status-line/test/web/` renders the phone body and frame with mocked viewport and asserts the row, target, More content and frame children.
+- [x] #6 The phone status-target primitive renders an element whose ref registers it with the composer target store. Check: one fast test in `test/` asserts the primitive's element ref is the target setter.
+- [x] #7 The composer-status `Cwd` item renders `#id · folder` and its path/branch tooltip from a provided `status-line.cwd` value; with no provider or value it keeps the current shortened cwd and repository branch output. Check: one fast test in `extensions/status-line/test/web/` renders `Cwd` with a provider value and with no provider.
+- [x] #8 The `workspaces` provider returns its workspace entry for the requested conversation id and `undefined` for any other id. Check: one fast test in `extensions/workspaces/test/` calls the provision with a conversations map and asserts both cases.
+- [x] #9 `docs/extensions/slots.md` names the `statusline` slot, the two section slots, every default table id, the `status-line.layout` point and the mapped/unlisted rules; `docs/extensions/core-tier.md` adds `status-line` to Today's core tier, layer 4 alongside `subagents`, and lists both points; `docs/extensions/surfaces.md`, `docs/architecture/patterns.md`, `docs/architecture/core-and-extensions.md`, `extensions/status-line/README.md` and `extensions/workspaces/README.md` state the owner body/frame boundary, the pattern and the two points; no document claims core renders the left/right layout. Check: grep/read those files and confirm the named entries and the absent core-owned layout claim.
+- [x] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -590,3 +590,11 @@ Landing audit #364157 checked 5286959: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as bdcb4717f4065e406532b7228c3bc0c6b924336d on ulti-agent-main (#24069), 2 commits.
+
+The branch refactors the status line so the core-tier status-line extension owns the body through the new statusline slot. Core keeps the footer frames, the phone Views button and the StatusTarget primitive. The twelve contributors use named ids and phone flags, workspaces provides status-line.cwd, and the documents record the pattern and points. The implementation record shows passing fast tests, lint and mutation checks for each criterion, and review #364022 covers the submitted tip with no blocking findings.
+<!-- SECTION:FINAL_SUMMARY:END -->
