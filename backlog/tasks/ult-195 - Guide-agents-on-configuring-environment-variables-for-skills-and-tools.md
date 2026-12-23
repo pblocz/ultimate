@@ -4,7 +4,7 @@ title: Guide agents on configuring environment variables for skills and tools
 status: To refine
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:13:03Z'
+updated_date: '2026-12-23T18:19:21Z'
 labels:
   - docs
   - tools
@@ -36,4 +36,6 @@ A direct attempt earlier added a skill and README edit without a task; both that
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #361012: The user chose the placement: a short always-on paragraph in the core `prompt` extension's `environment` section (`extensions/prompt/server.ts`), with the installed `docs/settings.md#environment-files` as the full reference. The user asked for an Opus 5.5 review first; it recommended this placement over a skill in `self` (optional, so disabling `self` would remove the guidance while env files still load; an agent that does not know the feature exists will not open a skill), a pointer plus a skill, an existing skill, a new guidance-only extension, the `secrets` section, docs only, or the repository `AGENTS.md`. The paragraph has fixed text and computed paths so the prompt stays cached.
+
+Refinement in progress, #361012: Correction from the user on the prompt text. The draft paragraph had too much detail because the text loads in every prompt: drop live reload and restart behavior, the skill/extension reading rule, and other details that the installed `docs/settings.md#environment-files` already holds. The paragraph should stay minimal: say that the environment files exist, give the path caveats (trusted project file, project root `.env` not read, PATH keys), add a short note about Secrets, and point to the documentation for the rest.
 <!-- SECTION:NOTES:END -->
