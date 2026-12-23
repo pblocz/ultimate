@@ -4,7 +4,7 @@ title: Environment variables for tool commands
 status: To refine
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
-updated_date: '2026-12-23T10:58:23Z'
+updated_date: '2026-12-23T11:00:37Z'
 labels:
   - tools
 milestone: m-4
@@ -45,4 +45,6 @@ Refinement in progress, #354460: The user confirmed the updated scope: `~/.ultim
 Refinement in progress, #354460: The user kept both `PATH_PREPEND` and `PATH_APPEND`. The user asked for a blocklist of system variables that env files must not hard-replace; the exact list and error behavior are open. The user's `${NAME}` interpolation idea remains open too.
 
 Refinement in progress, #354460: The user chose the blocklist "basics and tool internals": `PATH` (only through `PATH_PREPEND`/`PATH_APPEND`), `HOME`, `SHELL`, `USER`, `LOGNAME`, `PWD`, `OLDPWD`, `SHLVL`, `IFS`, `ULTIMATE_*`, `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_*` and `GIT_CONFIG_VALUE_*`. The user then rejected failing the command for a blocked name. The user wants the variables sanitized and a warning shown, similar to Nanobot. The exact sanitization scope is open: drop only the env-file assignment, or strip the names from the command environment too.
+
+Refinement in progress, #354460: The user chose the sanitizing behavior for the blocklist: an env-file assignment for a blocked name is dropped, the command runs with the inherited server value (`PATH` composed by `PATH_PREPEND`/`PATH_APPEND`), and a warning names the file, line and name. Blocked names are not stripped from the inherited server environment. The `${NAME}` interpolation and Secrets panel fallback idea is still open.
 <!-- SECTION:NOTES:END -->
