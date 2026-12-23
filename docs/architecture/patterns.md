@@ -220,6 +220,10 @@ refs, point names and facet ids follow the new owner, with no alias. See
   it is valid. Give a misplaced field a targeted error from a `prepareArguments` hook, not a second field list (ULT-85).
 - State the rules of a skill as what to do. To take an option away, remove the option from the skill. Do not add a
   prohibition (ULT-93).
+- When every agent must know that a core feature exists, an always-on core prompt section names the feature, where
+  to set or read its value, and the installed documentation for the full rules. Keep the rules in the documentation.
+  A skill in an optional extension disappears when that extension is disabled, and an agent does not look for a
+  skill it does not know exists.
 
 ## Where decisions are recorded
 
