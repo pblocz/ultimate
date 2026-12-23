@@ -1,10 +1,10 @@
 ---
 id: ULT-192
 title: web_extract rejects plain-text, JSON and other non-HTML responses
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-23T10:37:06Z'
-updated_date: '2026-12-23T11:41:49Z'
+updated_date: '2026-12-23T11:47:30Z'
 labels:
   - tools
   - web
@@ -30,16 +30,16 @@ The user's words: "I assume that web extracts should extract like anything. If f
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A plain-text response returns its decoded body unchanged, including a mixed-case media type and non-ASCII UTF-8 text. Check: one fast test in `extensions/web-search/` with a fake fetch returning a Python source snippet with non-ASCII UTF-8 text and `content-type: text/plain; charset=utf-8`, and a second case with `Text/Plain; Charset=UTF-8`; both output bodies equal the snippet. Fails before the change with the unsupported-content-type error and passes after it.
-- [ ] #2 A JSON response returns its decoded body unchanged. Check: one fast test with a fake fetch returning a JSON object with `application/json; charset=utf-8`, `application/ld+json`, and `application/json; type=text/html`; each output body equals the response body. Fails before the change with the unsupported-content-type error and passes after it.
-- [ ] #3 Other accepted text types return their decoded bodies unchanged. Check: one fast test with a fake fetch for `text/markdown`, `text/csv`, `application/xml`, `application/atom+xml`, `application/javascript`, `application/ecmascript`, `application/yaml`, `application/x-yaml` and `application/toml`; each output body equals the response body. Fails before the change with the unsupported-content-type error and passes after it.
-- [ ] #4 HTML responses keep Readability extraction: `text/html` and `application/xhtml+xml` return the article as Markdown with `# <title>` when Readability finds a title, and an HTML page with no article still fails with the no-article error. Check: the existing `text/html` and no-article fast tests pass unchanged on the base revision and on the change, and a new `application/xhtml+xml` fast test returns the article Markdown on both the base revision and the change.
-- [ ] #5 Binary and unsupported content types fail with the unsupported content-type error. Check: one fast test with a fake fetch for `image/png`, `application/pdf`, `application/octet-stream`, `application/x-protobuf` and a missing content type; each call rejects with `Page response has unsupported content type <type>: expected HTML or text` (`none` when missing). Fails before the change because the old error says `expected HTML`; passes after it.
-- [ ] #6 A text response whose body stalls fails at the fetch deadline. Check: one fast test with fake timers and a stalled `text/plain` response body, timeout 20 ms; the call rejects with `Page fetch timed out after 20 ms`. Fails before the change because the old code rejects the content type immediately; passes after it.
-- [ ] #7 A text response over 5 MB fails with the 5 MB limit error. Check: one fast test with a fake fetch returning a 6 MB `text/plain` body; the call rejects with the 5 MB limit message. Fails before the change with the unsupported-content-type error and passes after it.
-- [ ] #8 A text response over 50,000 characters is cut to 50,000 characters and ends with the truncation note. Check: one fast test with a fake fetch returning a longer `text/plain` body; the output body has the cut text and ends with `\n[Output truncated at 50000 characters]`. Fails before the change with the unsupported-content-type error and passes after it.
-- [ ] #9 The documentation states the new behavior. Check: read `extensions/web-search/README.md`; its Tools and Providers sections state the `readability` provider returns HTML article Markdown, returns accepted text types as the decoded body unchanged with the limits, and fails for unsupported or missing content types with the named error. Read the `web_extract` description in `extensions/web-search/server.ts` and the `extract` comment in `extensions/web-search/api.ts`; they describe the article Markdown and text body output shapes and do not claim every provider accepts text URLs.
-- [ ] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A plain-text response returns its decoded body unchanged, including a mixed-case media type and non-ASCII UTF-8 text. Check: one fast test in `extensions/web-search/` with a fake fetch returning a Python source snippet with non-ASCII UTF-8 text and `content-type: text/plain; charset=utf-8`, and a second case with `Text/Plain; Charset=UTF-8`; both output bodies equal the snippet. Fails before the change with the unsupported-content-type error and passes after it.
+- [x] #2 A JSON response returns its decoded body unchanged. Check: one fast test with a fake fetch returning a JSON object with `application/json; charset=utf-8`, `application/ld+json`, and `application/json; type=text/html`; each output body equals the response body. Fails before the change with the unsupported-content-type error and passes after it.
+- [x] #3 Other accepted text types return their decoded bodies unchanged. Check: one fast test with a fake fetch for `text/markdown`, `text/csv`, `application/xml`, `application/atom+xml`, `application/javascript`, `application/ecmascript`, `application/yaml`, `application/x-yaml` and `application/toml`; each output body equals the response body. Fails before the change with the unsupported-content-type error and passes after it.
+- [x] #4 HTML responses keep Readability extraction: `text/html` and `application/xhtml+xml` return the article as Markdown with `# <title>` when Readability finds a title, and an HTML page with no article still fails with the no-article error. Check: the existing `text/html` and no-article fast tests pass unchanged on the base revision and on the change, and a new `application/xhtml+xml` fast test returns the article Markdown on both the base revision and the change.
+- [x] #5 Binary and unsupported content types fail with the unsupported content-type error. Check: one fast test with a fake fetch for `image/png`, `application/pdf`, `application/octet-stream`, `application/x-protobuf` and a missing content type; each call rejects with `Page response has unsupported content type <type>: expected HTML or text` (`none` when missing). Fails before the change because the old error says `expected HTML`; passes after it.
+- [x] #6 A text response whose body stalls fails at the fetch deadline. Check: one fast test with fake timers and a stalled `text/plain` response body, timeout 20 ms; the call rejects with `Page fetch timed out after 20 ms`. Fails before the change because the old code rejects the content type immediately; passes after it.
+- [x] #7 A text response over 5 MB fails with the 5 MB limit error. Check: one fast test with a fake fetch returning a 6 MB `text/plain` body; the call rejects with the 5 MB limit message. Fails before the change with the unsupported-content-type error and passes after it.
+- [x] #8 A text response over 50,000 characters is cut to 50,000 characters and ends with the truncation note. Check: one fast test with a fake fetch returning a longer `text/plain` body; the output body has the cut text and ends with `\n[Output truncated at 50000 characters]`. Fails before the change with the unsupported-content-type error and passes after it.
+- [x] #9 The documentation states the new behavior. Check: read `extensions/web-search/README.md`; its Tools and Providers sections state the `readability` provider returns HTML article Markdown, returns accepted text types as the decoded body unchanged with the limits, and fails for unsupported or missing content types with the named error. Read the `web_extract` description in `extensions/web-search/server.ts` and the `extract` comment in `extensions/web-search/api.ts`; they describe the article Markdown and text body output shapes and do not claim every provider accepts text URLs.
+- [x] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -296,3 +296,11 @@ Landing audit #356011 checked 70840e1: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as cc44c6a222db60c7fb92ceae1a99e0d8d15a010c on ulti-agent-main (#24069), 3 commits.
+
+The readability provider in `extensions/web-search/readability.ts` now classifies the response media type before it reads the body. HTML and XHTML responses keep Readability article extraction. Accepted text types return the decoded UTF-8 body unchanged under the existing 5 MB limit, 30 s deadline and 50,000-character truncation. Binary, unsupported and missing content types fail with `expected HTML or text`. The README, the `web_extract` tool description and the provider contract comment describe the new behavior. New fast tests in `content-types.test.ts` and `tools.test.ts` prove criteria 1 to 8, and the committed runs show they fail at the base revision and pass at the tip. The two review rounds cover the range to the tip and approve it. The landing and the push have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
