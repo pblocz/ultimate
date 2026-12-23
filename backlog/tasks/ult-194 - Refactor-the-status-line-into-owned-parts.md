@@ -1,10 +1,10 @@
 ---
 id: ULT-194
 title: Refactor the status line into owned parts
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
-updated_date: '2026-12-23T17:51:37Z'
+updated_date: '2026-12-23T19:45:46Z'
 labels:
   - ui
 milestone: m-4
@@ -31,6 +31,20 @@ Expected direction, like the sidebar refactor ULT-80:
 - The refactor lands with no visible change, before ULT-191.3 adds the environment restart warning.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 With the built-in extensions, every contribution registers its agreed id in the agreed section with the expected `phone` flag, and the ordered ids from the slots follow the default table: `status-line.usage` in `statusline.left`; `pause.item`, `pause.play`, `automations.chip`, `mcp.chip`, `project-git.chip`, `push.bell`, `sounds.control`, `cloud.status`, `extensions.undecided`, `limits.chip`, `self.restart`, `setup.issues`, `status-line.connection`, `self.rebuild`, `self.build` in `statusline.right`. The order stays the same when the facets are listed in reverse discovery order, and with `project-git` absent `project-git.chip` is missing while the remaining order holds. Check: one fast test in `extensions/status-line/test/web/` composes the real facets, asserts each id, section and phone flag, and asserts the ordered ids in the normal, reversed and project-git-absent cases.
+- [ ] #2 Core `StatusLine` and `PhoneStatusLine` render the footer frame and the `statusline` slot with no section slots; the phone frame renders the Views children and the owner body; the owner renders the existing desktop left/right wrapper `div`s with their gap and overflow classes, and the phone middle group and More button as the footer's direct children with no extra wrapper. Check: one fast structural test in `extensions/status-line/test/web/` renders the core wrappers and owner bodies and asserts the element structure and wrapper class strings (no footer class or attribute assertion).
+- [ ] #3 `status-line` declares `tier = 'core'`; the extension graph marks it core and has no import or want edge from `status-line` to an optional extension; `workspaces` has the provider edge to the core-tier `status-line.cwd` point. Check: one fast test in `test/` reads the built-in extension graph/tier and asserts the core membership and the edge directions.
+- [ ] #4 A `status-line.layout` provider adds a new contribution id or overrides a built-in id's priority; later providers win an id; mapped contributions sort by priority and an unlisted id comes after them in its own `order`. Check: one fast test in `extensions/status-line/test/web/` with a provided map places a new id between two built-ins, moves an overridden id, lets a later provider win, and puts an unlisted contribution last.
+- [ ] #5 On a phone, the `phone: true` items render in the agreed order, the other items render in the More popover in the agreed order, the target sits before the section items, and the Views button and More control keep their current labels and placement around the owner body. Check: one fast test in `extensions/status-line/test/web/` renders the phone body and frame with mocked viewport and asserts the row, target, More content and frame children.
+- [ ] #6 The phone status-target primitive renders an element whose ref registers it with the composer target store. Check: one fast test in `test/` asserts the primitive's element ref is the target setter.
+- [ ] #7 The composer-status `Cwd` item renders `#id · folder` and its path/branch tooltip from a provided `status-line.cwd` value; with no provider or value it keeps the current shortened cwd and repository branch output. Check: one fast test in `extensions/status-line/test/web/` renders `Cwd` with a provider value and with no provider.
+- [ ] #8 The `workspaces` provider returns its workspace entry for the requested conversation id and `undefined` for any other id. Check: one fast test in `extensions/workspaces/test/` calls the provision with a conversations map and asserts both cases.
+- [ ] #9 `docs/extensions/slots.md` names the `statusline` slot, the two section slots, every default table id, the `status-line.layout` point and the mapped/unlisted rules; `docs/extensions/core-tier.md` adds `status-line` to Today's core tier, layer 4 alongside `subagents`, and lists both points; `docs/extensions/surfaces.md`, `docs/architecture/patterns.md`, `docs/architecture/core-and-extensions.md`, `extensions/status-line/README.md` and `extensions/workspaces/README.md` state the owner body/frame boundary, the pattern and the two points; no document claims core renders the left/right layout. Check: grep/read those files and confirm the named entries and the absent core-owned layout claim.
+- [ ] #10 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -38,6 +52,107 @@ Expected direction, like the sidebar refactor ULT-80:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+The sidebar was refactored so `sidebar` owns its column and sections and other extensions contribute named parts. The status line still has the old coupling. Core `web/src/app/primitives.tsx` owns `<StatusLine>` and `<PhoneStatusLine>`, the footer split, the hard-coded `statusline.left` and `statusline.right` slots, the phone cut-off and the `⋯` More popover. `web/src/sdk/types.ts` defines those slot names. `extensions/status-line` only contributes usage and `Connection`; it does not own the line.
+
+Twelve extensions contribute items directly to the core slots with `order` and `phone`: `status-line`, `self`, `setup`, `limits`, `sounds`, `automations`, `mcp`, `push`, `cloud`, `extensions`, `pause` and `project-git`. `extensions/self` relies on discovery order before `status-line` to place `core changed · restart` left of `live · gen N`. ULT-191.3 needs a new restart-warning item in the same line, so this coupling must be removed first.
+
+**Why:** the user's words: "Who owns the status line? It seems to me that this is back to the sidebar. So we already refactored the sidebar to remove this kind of dependencies, like hard-coded dependencies on the structure of the UI on extensions later. So it seems to me that this might be the same case and we just need to refactor the status line to make this work correctly." Success: `status-line` owns the line and its parts; contributors use named ids and one layout point; no extension depends on another extension's folder order or the core slot structure.
+
+### Outcome
+
+`status-line` is a core-tier extension that owns the status-line body: its left and right section slots, default layout table, `status-line.layout` point and phone grouping. Core keeps only the footer frame and the phone Views button. Every existing status-line contribution has a named id and keeps its current place, label and phone behavior. No visible change lands before ULT-191.3 adds the environment restart warning.
+
+### Approach
+
+**Core frame.** `StatusLine` renders the desktop footer frame with `data-ui="status-line"` and one new `statusline` slot, and still returns null on a phone. `PhoneStatusLine` renders the phone footer frame around the core Views button (its children) and the same `statusline` slot. Core keeps the footer classes, safe-area CSS, swipe row and `data-ui` attribute, and removes the left/right layout and More popover from `web/src/app/primitives.tsx`. `StatusLine` and `PhoneStatusLine` import no extension. Core exports a small SDK primitive for the phone status target (the element the composer status items portal into); the existing `useStatusTarget` composer path stays core.
+
+**Owner body.** `status-line` adds `api.ts` with `export const tier = 'core'`, registers its column in the new `statusline` slot, and keeps its current usage and `Connection` parts. The column renders the desktop body (the `statusline.left` and `statusline.right` section slots) or the phone body (the core status-target primitive, the phone section items, then the More popover for non-phone items). The `statusline.left` and `statusline.right` slot names stay. `extensions/status-line/ui.tsx` exports the `status-line.layout` web point: input `null`, value `Record<contributionId, priority>`. The owner column holds the default table and merges provider maps in discovery order; a later provider wins an id. Mapped contributions come first by priority; an unlisted contribution comes after them in its own `order`, like `sidebar.layout`.
+
+`status-line` also declares `status-line.cwd`, a web point with input conversation id and value `{ path: string; branch: string; folder?: string } | undefined`. The composer-status `Cwd` item renders through it so `status-line` does not import the optional `workspaces` extension. `workspaces` fills the point with the shown conversation's workspace; without a provider, `Cwd` keeps its current plain cwd and branch rendering. `status-line` imports only the core-tier `conversations` extension (for `ContextDoc`), so it belongs to layer 4 alongside `subagents` above `conversations`; the optional `workspaces` extension imports the core-tier point in the allowed direction.
+
+**Default layout.** The table preserves the current order and assigns every current contribution an id starting with its extension's folder name:
+
+| Section | Id | Owner |
+| --- | --- | --- |
+| `statusline.left` | `status-line.usage` | `status-line`: token rates, running agents, spend |
+| `statusline.right` | `pause.item` | `pause`: pause or rate-limit item |
+| | `pause.play` | `pause`: Play while paused |
+| | `automations.chip` | `automations` |
+| | `mcp.chip` | `mcp` |
+| | `project-git.chip` | `project-git` |
+| | `push.bell` | `push` |
+| | `sounds.control` | `sounds` |
+| | `cloud.status` | `cloud` |
+| | `extensions.undecided` | `extensions`: project setup reminder |
+| | `limits.chip` | `limits` |
+| | `self.restart` | `self`: restart-needed item |
+| | `setup.issues` | `setup` |
+| | `status-line.connection` | `status-line`: live state and generation |
+| | `self.rebuild` | `self`: web bundle rebuild state |
+| | `self.build` | `self`: build id |
+
+The `phone: true` contributions stay on the phone row: `pause.item`, `pause.play`, `extensions.undecided`, `self.restart`, `self.rebuild`, `setup.issues` and `status-line.connection`. The rest go in the More popover as today. The `phone` flag keeps its meaning; only the owner renders and filters sections now.
+
+**Contributors.** Each of the twelve extensions (including `status-line` itself) updates its section registration to `{ id, component }` and the `phone` flag where it applies, and removes `order` where the default map positions it. The owner's contribution to `statusline` is the column itself; its usage and connection parts are ordinary named contributions to its own sections. The ordinary web fixture inventory includes `status-line`.
+
+### Scope
+
+**Size:** one branch across core web/sdk, `extensions/status-line`, the twelve status-line contributor extensions and `extensions/workspaces` for the `status-line.cwd` provider. It spans many modules but is one mechanical ownership refactor; a partial migration would leave the status line broken or need an old-slot compatibility shim. No valid cut: the core contract, owner column, contributors and Cwd provider switch together. Like ULT-80, it stays one task.
+
+**Non-goals:**
+- Do not change the look, order, labels, spacing, phone item split or More popover content.
+- Do not add the ULT-191.3 environment warning or its item; that task follows this refactor.
+- Do not change the visible Cwd, Tokens or Context composer-status items, the status-line rate sampling, `RatesAction` or `messageDetails`; Cwd only stops importing workspaces and reads the point.
+- Do not change `phone` contribution semantics or add a user layout setting; the layout point is the extension contract.
+- Do not move the phone Views navigation or composer status folding out of core.
+- Do not add a new extension, fallback line or error handling when the owner is disabled; `status-line` is core-tier and always on.
+- Do not make other extensions import `status-line` except the optional `workspaces` provider for `status-line.cwd`; contributors use section slots and the layout point.
+
+**Files:**
+- `web/src/app/primitives.tsx`: desktop and phone footer frames, the `statusline` slot and the status-target primitive; remove left/right layout and More.
+- `web/src/sdk/types.ts`, `web/src/sdk/index.ts`: add the `statusline` slot name and export the status-target primitive; keep section slot names.
+- `extensions/status-line/`: add `api.ts` core tier and `ui.tsx` with the `status-line.layout` and `status-line.cwd` points; owner body, default table, phone grouping and More; README and tests.
+- `extensions/workspaces/`: provide `status-line.cwd` from the workspace map; README and tests.
+- `extensions/automations/`, `extensions/cloud/`, `extensions/extensions/`, `extensions/limits/`, `extensions/mcp/`, `extensions/pause/`, `extensions/project-git/`, `extensions/push/`, `extensions/self/`, `extensions/setup/`, `extensions/sounds/`: named contributions, remove stale order and discovery-order comments.
+- `docs/extensions/slots.md`: `statusline`, sections, default table, `status-line.layout`, unmapped contributions and phone More.
+- `docs/extensions/core-tier.md`: add `status-line` to Today's core tier, layer 4 alongside `subagents`, and `status-line.layout`/`status-line.cwd` to the points list.
+- `docs/extensions/surfaces.md`: `<StatusLine />` primitive and the core frame/owner boundary.
+- `docs/architecture/patterns.md`: name the owner-sections/layout pattern and add its decision-guide row.
+- `docs/architecture/core-and-extensions.md`: status-line ownership boundary and core-tier status.
+- `extensions/status-line/README.md`, `extensions/workspaces/README.md`: owner contract, phone grouping, layout and Cwd points; workspaces provider.
+
+**Related tasks:**
+- ULT-191.3 Restart warning in the status line: depends on this task and adds the environment warning after the layout refactor; no warning lands here.
+
+### Decisions
+
+1. `status-line` becomes a core-tier extension, always on, owning the status-line body. [user]
+2. Core keeps the footer frame, safe-area classes and phone Views button; `status-line` owns the inner desktop and phone body, sections, layout, phone split, More and target. [user]
+3. The layout pattern is the sidebar's: named ids in section slots, a default layout table in the owner, and a `status-line.layout` point merged over it. [user]
+4. Keep the current look and order, the `phone` flag, the section slots `statusline.left/right`, the Views button, swipe behavior, More popover and composer status folding. [user]
+5. `status-line` core tier cannot import optional `workspaces`; `status-line.cwd` lets optional `workspaces` provide the shown conversation's workspace to `Cwd`. [user]
+
+### Choices I made
+
+- The new owner slot is `statusline`; section slot names stay `statusline.left` and `statusline.right`.
+- `extensions/status-line/ui.tsx` declares both new points: `status-line.layout` (input null; value `Record<contributionId, priority>`) and `status-line.cwd` (input conversation id; value `{ path, branch, folder? } | undefined`).
+- `status-line.cwd` is optional: without a provider, `Cwd` uses the same cwd and branch fallback it has when no workspace entry exists. The optional provider imports the core-tier point; `status-line` never imports `workspaces`.
+- `status-line` keeps its current usage and `Connection` parts as its own named contributions; the rate action and sampling stay unchanged.
+- Core exposes a small SDK primitive for the phone status target so the owner does not import core shell internals; the existing `useStatusTarget` composer path stays core.
+- The default table priorities keep the current sorted order; the owner merges provider maps in discovery order and a later provider wins; mapped items come first, an unlisted id comes after mapped items in its own `order`.
+- A contribution without a mapped id comes after mapped contributions even when its `order` is lower; this is the sidebar's rule and is stated in `docs/extensions/slots.md`.
+- `status-line` sits in layer 4 of the core-tier document alongside `subagents`, above `conversations`; the optional `workspaces` provider edge points into it. Contributors still use only core web slots/types, not imports of `status-line`.
+- The core footer keeps its `data-ui="status-line"` and CSS; the owner adds no extra wrapper on a phone so the existing `gap-2` layout and `gap-4` desktop gaps stay.
+- `test/ordinary-web-fixture.ts` includes `status-line` so fixture pages still show the line.
+- No user setting for ordering; `status-line.layout` is for extensions.
+- The size-check signal is present (more than three modules), but the migration is one mechanical contract change with no valid cut, so it stays one task.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -417,4 +532,8 @@ The `phone: true` contributions stay on the phone row: `pause.item`, `pause.play
 10. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 
 Final criteria check: criterion 2's check is one fast structural test in `extensions/status-line/test/web/` that renders the core wrappers and owner bodies and asserts the element order and wrapper classes; it is one test, not two folders. No other criterion mixes evidence kinds or needs a post-landing check.
+
+Approved by the user on 2026-12-23 in #354460. Approved plan: Draft 3 (unapproved), #354460. Milestone m-4; dependencies none; ULT-191.3 depends on this task.
+Rejected: keeping `status-line` optional as owner: disabling it would remove the whole line including other extensions' items; the user chose core-tier owner. Rejected: adding a new core-tier owner extension: the user chose `status-line` itself. Rejected: owner rendering the whole footer: the user chose core keeping the footer frame, safe-area classes and phone Views button while the owner renders the body. Rejected: keeping the optional `workspaces` import or moving workspace data into core: the user chose the `status-line.cwd` point filled by `workspaces`. Rejected: fixed-term screenshot comparison as proof: structure and class strings are asserted by fast tests; screenshots are optional extra checks. Rejected: seeding conditional states in the composed id/order test: the test asserts ids, sections, phone flags and ordered ids; reverse facet order and absent `project-git` are cases in the same suite.
+Refinement review Draft 1 outcome: fixed the optional-import core-tier blocker via `status-line.cwd`; fixed the unlisted-contribution docs/choice; fixed the ordinary web fixture inventory; made the composed test assert ids/sections/order rather than conditional rendering; limited the core-wrapper test to frame/slot/Views; kept core-tier graph/tier checks; named the absent contributor and visible seeds; tightened docs checks; added `docs/architecture/patterns.md` and `docs/extensions/core-tier.md` layer/point updates; removed `docs/extensions/sdk.md`, internal names, the mermaid diagram and excess detail. Draft 2 outcome: added `Cwd` and `workspaces` provider tests; replaced screenshot proof with structural/class assertions and optional extra screenshots; removed conditional-state seeding from criterion 1; simplified the target-ref test; fixed the Cwd non-goal; fixed the layer to layer 4 alongside `subagents`; folded reverse-order and absent-contributor into criterion 1 and removed extra criteria for the same composed suite. The unlisted-last effect on outside extensions was reviewed and kept as the sidebar rule, documented in `docs/extensions/slots.md`. No post-landing check, e2e test, full server start or new user decision is required. No documentation landed from this refinement branch; all lasting documents are in Files with criteria.
 <!-- SECTION:NOTES:END -->
