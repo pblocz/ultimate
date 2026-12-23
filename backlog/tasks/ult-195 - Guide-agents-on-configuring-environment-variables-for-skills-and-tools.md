@@ -4,7 +4,7 @@ title: Guide agents on configuring environment variables for skills and tools
 status: In progress
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:49:32Z'
+updated_date: '2026-12-23T18:55:25Z'
 labels:
   - docs
   - tools
@@ -185,4 +185,32 @@ Rejected: a new skill in `self`, because `self` is optional and an agent does no
 Refinement review (Draft 1 to Draft 2, #361012): Evidence gaps: none. Documentation gap 1 (the user): fixed by the user's agreement to add the lasting placement rule to `docs/architecture/patterns.md` under "Text that models read", committed as `88d926dbc` on this refinement branch. Minor 1 (criterion 2 assertions): fixed; criterion 2 names the facts to assert. Minor 2 (agents with no file reader): no change; the short fixed paragraph stays for prompt caching and is in Choices I made. Too much 1 (test file name): fixed; Choices and criteria 1 and 2 name the rendered `environment` section instead of a test file.
 
 This refinement branch lands only `docs/architecture/patterns.md` in commit `88d926dbc` (the agreed lasting rule). The task's code changes follow in its implementation branch.
+
+Implementation, #362018:
+
+Commit `01777be37fbc9049829e6a5ee48b9f2225f10e62` ("Name the env files in the prompt environment section") on branch `ultimate/2d418b-362018`.
+
+Files changed:
+- `extensions/prompt/server.ts:420`: appended the fixed Environment files paragraph to the `environment` section, with computed paths from `host.userHome`, `host.projectRoot` and `host.ultimateRoot`, the trust wording, the Secrets panel `${SECRET_NAME}` reference, blocked direct `PATH` with `PATH_PREPEND`/`PATH_APPEND`, and the installed `docs/settings.md#environment-files` reference.
+- `extensions/prompt/README.md`: describes the env-file pointer in the `environment` section and names `docs/settings.md#environment-files` as the full reference.
+- `extensions/prompt/test/environment-section.test.ts`: new fast test of the rendered `environment` section at the extension boundary.
+
+Acceptance evidence:
+1. `extensions/prompt/test/environment-section.test.ts` "names the user home and shared workspace env files, not the working folder one" renders the section for `cwd=/home/test-user/another-checkout` and asserts `join(userHome, '.ultimate/env')` and `join(projectRoot, '.ultimate/env')` appear and `join(cwd, '.ultimate/env')` does not. Failed at base `766e109a3` (2 tests failed: expected `/home/test-user/.ultimate/env`, and expected `only when the project is trusted`); passed after the change.
+2. Same file, "states trust, secrets, blocked PATH and the installed env reference" asserts `only when the project is trusted`, `Secrets panel (⌘K → Secrets)`, `${SECRET_NAME}`, `Direct PATH is blocked`, `PATH_PREPEND`, `PATH_APPEND` and `join(ultimateRoot, 'docs/settings.md') + '#environment-files'`. Passed after the change (3/3 in the file).
+3. `pnpm test --run extensions/prompt/ test/prompt.test.ts test/profile-prompt.test.ts` passed (8 files, 32 tests); `pnpm test --run test/server.test.ts -t "names its own web URL in the prompt"` passed (1 test). Existing assertions for the effective working directory, shared workspace, installed application, server process environment sentence and UI line stayed unchanged and pass.
+4. `extensions/prompt/README.md` was edited and read; it states that the section names the user and project env files and points to `docs/settings.md#environment-files` for the full rules.
+5. Review recorded below.
+
+Checks:
+- Failing run (base `766e109a3` + new test): `pnpm test --run extensions/prompt/test/environment-section.test.ts` -> 2 failed.
+- Passing run: `pnpm test --run extensions/prompt/ test/prompt.test.ts test/profile-prompt.test.ts` -> 8 files, 32 passed; targeted `test/server.test.ts` test -> 1 passed.
+- `pnpm exec vp check --no-fmt extensions/prompt/server.ts extensions/prompt/test/environment-section.test.ts` -> pass (no lint errors, no type errors).
+- Mutation: `pnpm test:mutation --mutate extensions/prompt/server.ts:420-420 --testFiles extensions/prompt/test/environment-section.test.ts,test/prompt.test.ts,test/profile-prompt.test.ts,test/server.test.ts` -> 6 killed, 0 survived, 100% score. A first run had one survivor: StringLiteral at `extensions/prompt/server.ts:420:202` (`''` fallback became `"Stryker was here!"`). Fixed by adding the fast test "leaves out the UI line when the host serves no web channel" in `extensions/prompt/test/environment-section.test.ts`; rerun killed it. Static mutants are ignored by `ignoreStatic: true`; the changed line has no static mutant.
+
+Drift from the approved plan: none. The change matches the chosen placement, prompt text and files. One additional regression test in the task's test file covers the no-UI fallback that the mutation run exposed; tests serving the task need no scope approval.
+
+Review, #362536, range 766e109a3..01777be37: APPROVED
+- No findings (P0 to P3: none).
+Decisions: none. Unapproved decisions: none. Divergence from the task: none.
 <!-- SECTION:NOTES:END -->
