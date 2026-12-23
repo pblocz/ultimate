@@ -4,7 +4,7 @@ title: Refactor the status line into owned parts
 status: In progress
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
-updated_date: '2026-12-23T20:05:03Z'
+updated_date: '2026-12-23T20:07:20Z'
 labels:
   - ui
 milestone: m-4
@@ -559,4 +559,11 @@ Checks run:
 - `pnpm exec vp check` on changed source/test files: pass (no warnings, lint or type errors).
 - `pnpm exec vitest run` focused suites: extensions/status-line (web + server), workspaces facet, contributor web suites, extensions enablement/discovery/folders, test/deps, test/web/primitives, registry/points: 196 tests passed; post-mutation added assertions: 11 tests passed.
 - Mutation: `pnpm test:mutation:ranges e4f4473... HEAD`; `pnpm test:mutation --mutate <ranges> --testFiles <composed,cwd,primitives,workspaces facet,automations facet,extensions statusline,pause autoplay,sounds popover + contributor web suites>`: 69 Killed, 48 Ignored, 0 Survived, 0 NoCoverage (report `reports/mutation.json`). Ignored static mutants on changed lines: contributor slot tables (cloud, limits, mcp, project-git, push, self, setup, status-line web.tsx) and status-line/column.tsx DEFAULT_LAYOUT, asserted by `extensions/status-line/test/web/composed.test.ts`; status-line/api.ts core tier line ignored by contract-text, asserted by `test/deps.test.ts`.
+
+Review, #364022, range e4f4473f68ac4b3b26f3cacce48da12a3827d2b7..5286959f2954bdca0ecc112753860aac65537e15: APPROVED
+- [P3] Duplicated Slot/AllProvided/Provided mock factories in extensions/status-line/test/web/composed.test.ts: no change: non-blocking test maintainability; behavior and mutation coverage are complete.
+- [P3] Desktop wrappers not asserted as direct children of the footer in the structural test: no change: the test asserts the wrapper class strings and order; the phone structure test asserts direct children with no extra wrapper; non-blocking.
+- [P3] Long line and awkward pattern wording in the added docs/extensions/surfaces.md paragraph: no change: facts are correct and complete; non-blocking.
+Decisions: none
+Acceptance criterion 10 now met: review covers the submitted tip 5286959f2954bdca0ecc112753860aac65537e15; no P0-P2 findings.
 <!-- SECTION:NOTES:END -->
