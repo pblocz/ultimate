@@ -4,7 +4,7 @@ title: Environment variables for tool commands
 status: To refine
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
-updated_date: '2026-12-23T11:41:14Z'
+updated_date: '2026-12-23T11:54:25Z'
 labels:
   - tools
 milestone: m-4
@@ -53,4 +53,6 @@ Refinement in progress, #354460: The user chose the combined `${NAME}` rule: res
 Refinement in progress, #354460: Correction: automations are in scope, not out. The user expects an automation script to get the same environment as a CLI command. The user selected server config env reads, `workspaces` commands and server-side Git commands, and wants one unified environment layer for all extensions and code instead of each place reading `process.env` or spawning directly. The user asked to check Hermes as the baseline and raised startup injection into the server environment with a restart on change. The loading model is open. This replaces the earlier note that other command runners stay out.
 
 Refinement in progress, #354460: The user chose the loading model: inject the merged env files into the server process environment at startup, and re-read the files live so new reads and commands get updated values without a restart. Values already read and cached need a restart; the user wants a status-line warning with a restart action like the core-changed indicator, while bash and other commands see new values quickly. The env layer covers all extensions and code through the server environment, including automations.
+
+Refinement in progress, #354460: The user agreed ULT-191 should be an epic but asked for a finer split of two to four children, with a working MVP first. Proposed cut: child 1, "Env files applied at server start" (dotenv loader with interpolation, Secrets panel fallback, PATH keys, blocklist, trust gating, startup injection, docs and fast tests); child 2, "Live reload env files" (watch files, secrets and trust; re-read into the server environment; keep the last good environment on a bad edit); child 3, "Restart warning in the status line" (warning with restart action after a reload changed values since boot). An alternative adds a separate child for `${NAME}` interpolation and Secrets panel references. The user's choice is open.
 <!-- SECTION:NOTES:END -->
