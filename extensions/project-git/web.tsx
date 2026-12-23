@@ -433,7 +433,10 @@ function Chip() {
 }
 
 export default defineWebExtension({
-  slots: { 'statusline.right': [{ component: Chip, order: -1 }], overlay: [AskDialog] },
+  slots: {
+    'statusline.right': [{ id: 'project-git.chip', component: Chip }],
+    overlay: [AskDialog],
+  },
   panels: [{ id: 'git', title: 'Git', icon: GitBranchIcon, component: GitPanel, order: 2.6 }],
   commands: [
     {

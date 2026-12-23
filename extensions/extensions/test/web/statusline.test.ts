@@ -68,7 +68,9 @@ async function statusLine(project: { config: boolean; decision: boolean | null }
   state.records.length = 0
   state.surfaces.length = 0
   const facet = (await import('../../web.tsx')).default as unknown as {
-    slots: { 'statusline.right': { component: ComponentType }[] }
+    slots: {
+      'statusline.right': { id?: string; component: ComponentType; phone?: boolean }[]
+    }
   }
   return facet.slots['statusline.right']
     .map(({ component }) => renderToStaticMarkup(createElement(component)))
@@ -79,6 +81,12 @@ const reminder = () => state.records.find((item) => item.type === 'button')
 it('keeps the undecided project reminder until the project is decided', async () => {
   // A project with its own `.ultimate/` and no decision.
   expect(await statusLine({ config: true, decision: null })).toContain('project setup')
+  const facet = (await import('../../web.tsx')).default as unknown as {
+    slots: { 'statusline.right': { id?: string; phone?: boolean }[] }
+  }
+  expect(facet.slots['statusline.right']).toMatchObject([
+    { id: 'extensions.undecided', phone: true },
+  ])
   // Decided either way: the Extensions section no longer needs the reminder.
   expect(await statusLine({ config: true, decision: true })).toBe('')
   expect(await statusLine({ config: true, decision: false })).toBe('')

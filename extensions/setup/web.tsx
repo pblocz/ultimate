@@ -119,7 +119,7 @@ function Setup() {
 
 export default defineWebExtension({
   // Shown only while something needs setting up, so it stays on a phone's line too.
-  slots: { 'statusline.right': [{ component: Setup, phone: true }] },
+  slots: { 'statusline.right': [{ id: 'setup.issues', component: Setup, phone: true }] },
   // The agent's note about setup changes; the user sees setup in the status line.
   entries: { 'setup.note': () => null },
 })

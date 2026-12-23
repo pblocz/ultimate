@@ -16,7 +16,7 @@ dependent stays enabled, the host reports the missing provider. It does not enab
 provider automatically. `test/e2e/disable-each.test.ts` checks both cases.
 
 Today's core tier: agent, prompt, coding-tools, conversations, models, documents, notices, secrets, settings,
-extensions, theme, subagents, messages, and sidebar.
+extensions, theme, subagents, messages, sidebar and status-line.
 
 `settings` is the page: one full-screen surface that collects configuration, and nothing else. It is core because a
 person reaches every setting there, and because it imports no extension: each section arrives through its
@@ -34,7 +34,8 @@ extension depending on an optional one. The core layers, lowest first, each depe
 1. prompt, coding-tools, documents, notices, secrets, settings, theme: stand alone.
 2. models.
 3. conversations: titles, summaries, overview, concluding; `ConversationRef`, `FeatureTag`, `AgentMark`.
-4. subagents: child conversations and standing agents.
+4. subagents and status-line: child conversations and standing agents; the status-line body, its sections and the
+   `status-line.layout` and `status-line.cwd` points.
 5. messages: delivery, replies, and optional points.
 6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
    settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list and the panel it
@@ -49,7 +50,8 @@ conversations, `lineage.branch-work` from lineage, `messages.workflow` and `mess
 `subagents.workflow` and `subagents.child-operations` from subagents), web points (`conversations.phase`,
 `conversations.under-row`, `conversations.listed`, `messages.answers`, `memory.header`, `lineage.branch-row`,
 `workspaces.review`, `subagents.child-badge`, `subagents.child-result`, `subagents.child-isolated`,
-`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.layout`), or durable
+`messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.layout`,
+`status-line.layout`, `status-line.cwd`), or durable
 events
 (`workspaces.landed`, `models.login-changed`). Optional extensions plug into the
 core the same way: questions, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A

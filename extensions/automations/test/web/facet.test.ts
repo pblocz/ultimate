@@ -38,6 +38,9 @@ it('contributes automations.section to sidebar.main and registers no removed sid
   expect(facet.slots?.['sidebar.main']).toEqual([
     { id: 'automations.section', component: expect.any(Function) },
   ])
+  expect(facet.slots?.['statusline.right']).toEqual([
+    { id: 'automations.chip', component: expect.any(Function) },
+  ])
   expect((facet.provides ?? []).map((item) => item.point)).toContain('ultimate.inputSummary')
   const removed = [
     'sidebar.top',

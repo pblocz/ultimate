@@ -62,12 +62,23 @@ const limit = {
 const facet = async () =>
   (await import('../../web.tsx')).default as unknown as {
     entries: Record<string, (props: { entry: EntryRecord }) => ReactNode>
-    slots: { 'statusline.right': { component: (props: Record<string, never>) => ReactNode }[] }
+    slots: {
+      'statusline.right': {
+        id?: string
+        component: (props: Record<string, never>) => ReactNode
+        phone?: boolean
+      }[]
+    }
   }
 
 it('shows the effective play-by-itself time on the rate-limit card', async () => {
   const entry = { data: limit } as unknown as EntryRecord
-  const Card = (await facet()).entries['pause.limit']
+  const pause = await facet()
+  expect(pause.slots['statusline.right']).toMatchObject([
+    { id: 'pause.item', phone: true },
+    { id: 'pause.play', phone: true },
+  ])
+  const Card = pause.entries['pause.limit']
   state.doc = { paused: true, since: 500, limit }
   expect(renderToStaticMarkup(createElement(Card, { entry }))).toContain(
     'Plays by itself 30 min after the limit, or press Play',

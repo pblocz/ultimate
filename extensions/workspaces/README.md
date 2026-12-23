@@ -164,6 +164,9 @@ The extension owns the lander UI and the worktree state of branch rows. Its web 
   isolated-checkout icon of a child row).
 - `ultimate.inputSummary`: the lander report's input strip line: label `lander`, the outcome tone in fill, edge, icon
   and label (green check landed, amber triangle push failed, red cross not landed), and the landing headline.
+- `status-line.cwd` (`StatusLineCwd` in `extensions/status-line/ui.tsx`): the workspace entry of the requested
+  conversation id from the `ultimate.workspaces` document, or `undefined` for another id. The composer's `Cwd` item
+  renders `#id · folder` and the path and branch tooltip from it.
 
 The server facet fills `lineage.branch-work` with `submitting` and `queued` (the lander queue conversation ids), so
 `lineage` answers `working` and `queued` for the watchdog. The lander reads the starter from `Started.by` in `messages`,

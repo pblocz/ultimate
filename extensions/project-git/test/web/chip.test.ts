@@ -328,12 +328,12 @@ it('carries on after an answer with a reason and no ask', async () => {
   expect(askDialog()).toBe('')
 })
 
-it('puts one item before the others in statusline.right, in the popover on a phone', () => {
+it('registers its chip in statusline.right, in the popover on a phone', () => {
   const items = web.slots?.['statusline.right'] as
-    | { component: ComponentType; order?: number; phone?: boolean }[]
+    | { id?: string; component: ComponentType; phone?: boolean }[]
     | undefined
   expect(items).toHaveLength(1)
-  expect(items?.[0]?.order).toBe(-1)
+  expect(items?.[0]?.id).toBe('project-git.chip')
   expect(items?.[0]?.phone).not.toBe(true)
 })
 

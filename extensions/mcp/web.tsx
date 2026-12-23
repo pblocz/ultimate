@@ -175,6 +175,6 @@ function useDetails(name: string) {
 }
 
 export default defineWebExtension({
-  slots: { 'statusline.right': [{ component: Chip, order: -2 }] },
+  slots: { 'statusline.right': [{ id: 'mcp.chip', component: Chip }] },
   provides: [provide(ExtensionDetails, useDetails)],
 })

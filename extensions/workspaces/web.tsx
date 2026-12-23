@@ -24,6 +24,8 @@ import { headline, LanderLogEntry, LanderReport, toneOf, WorkspaceCall } from '.
 import { compareUrl } from '@ultimate/lib/compare.ts'
 import { AgentName } from '@ultimate/ext/messages/ui.tsx'
 import { ChildBadge, ChildIsolated, ChildResult } from '@ultimate/ext/subagents/ui.tsx'
+import { StatusLineCwd } from '@ultimate/ext/status-line/ui.tsx'
+import type { StatusLineCwdValue } from '@ultimate/ext/status-line/ui.tsx'
 import type { InputLine } from '@/sdk'
 import type { WorkspaceIndex } from './types.ts'
 import { IsolateBadge, IsolatedIcon, Landed } from './child.tsx'
@@ -196,6 +198,11 @@ const landerTones = {
   },
 } as const
 
+/** The workspace of conversation `id` for the composer's `Cwd` item. */
+function useStatusLineCwd(id: number): StatusLineCwdValue | undefined {
+  return useWorkspaceIndex().items[String(id)]
+}
+
 /** The strip row of a lander report: its outcome tone, icon, label and headline. */
 function landerInput(entry: EntryRecord): InputLine | undefined {
   if (entry.kind !== 'workspaces.lander-report') return undefined
@@ -231,6 +238,7 @@ export default defineWebExtension({
     provide(BranchRow, useBranchRow),
     provide(ConversationsListed, useLanderListed),
     provide(InputSummary, landerInput),
+    provide(StatusLineCwd, useStatusLineCwd),
   ],
   tools: { workspace: WorkspaceCall },
   entries: {

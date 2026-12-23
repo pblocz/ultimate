@@ -473,8 +473,8 @@ export default defineWebExtension({
   provides: [provide(ParkedRuns, useParked)],
   slots: {
     'statusline.right': [
-      { component: Item, order: -3, phone: true },
-      { component: Play, order: -3, phone: true },
+      { id: 'pause.item', component: Item, phone: true },
+      { id: 'pause.play', component: Play, phone: true },
     ],
     'composer.status': [Hint],
   },
