@@ -4,7 +4,7 @@ title: web_extract rejects plain-text, JSON and other non-HTML responses
 status: In progress
 assignee: []
 created_date: '2026-12-23T10:37:06Z'
-updated_date: '2026-12-23T11:40:58Z'
+updated_date: '2026-12-23T11:41:49Z'
 labels:
   - tools
   - web
@@ -273,3 +273,26 @@ Review follow-up, #355820, range b407d381049a5d09aa644d43bc8bf0999ad14c3c..70840
 - Verdict: APPROVED; reviews cover cf24a37489ccbc52c04909c73b20efb64c0d9f6a..70840e10bf502ff2e131f2bafd24333d9dc6cbb0.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-23T11:41:49Z
+
+---
+
+Landing audit #356011 checked 70840e1: passed.
+- Criterion 1: met. `content-types.test.ts` asserts the non-ASCII UTF-8 Python snippet equals the output for `text/plain; charset=utf-8` and `Text/Plain; Charset=UTF-8`. Commit `b407d3810` records the failing run at base `cf24a3748` and the passing run at the tip.
+- Criterion 2: met. `content-types.test.ts` asserts the exact JSON body for `application/json; charset=utf-8`, `application/ld+json` and `application/json; type=text/html`. Commit `b407d3810` records the failing run at base and the passing run at the tip.
+- Criterion 3: met. `content-types.test.ts` covers all nine listed types and asserts the exact body. Commit `b407d3810` records the failing run at base and the passing run at the tip.
+- Criterion 4: met. Commit `b407d3810` records that the existing `text/html` and no-article tests in `tools.test.ts` and the new `application/xhtml+xml` extraction test passed at base `cf24a3748` and at the tip. Commit `70840e10b` adds the spaced `text/html` content-type regression test.
+- Criterion 5: met. `content-types.test.ts` covers the four binary types, `application/x-protobuf` and a missing content type, and asserts `Page response has unsupported content type <type>: expected HTML or text`. Commit `b407d3810` records the failing run at base with the old message and the passing run at the tip.
+- Criterion 6: met. The stalled `text/plain` test uses fake timers with a 20 ms timeout and expects `Page fetch timed out after 20 ms`. Commit `b407d3810` records the failing run at base and the passing run at the tip.
+- Criterion 7: met. The 6 MB `text/plain` test expects `Page response exceeds the 5 MB limit (5242880 bytes)`. Commit `b407d3810` records the failing run at base and the passing run at the tip.
+- Criterion 8: met. The 50,010-character `text/plain` test expects the 50,000-character output with `\n[Output truncated at 50000 characters]`. Commit `b407d3810` records the failing run at base and the passing run at the tip.
+- Criterion 9: met. I read `extensions/web-search/README.md` Tools and Providers sections, the `web_extract` description in `server.ts` and the `extract` comment in `api.ts` at the tip. They state the HTML article Markdown output, the accepted text types as the decoded body unchanged with the limits, and the named error. The tool description and the comment qualify text output by provider support.
+- Criterion 10: met. The task notes hold `Review, #355820, range cf24a37489ccbc52c04909c73b20efb64c0d9f6a..b407d381049a5d09aa644d43bc8bf0999ad14c3c` and `Review follow-up, #355820, range b407d381049a5d09aa644d43bc8bf0999ad14c3c..70840e10bf502ff2e131f2bafd24333d9dc6cbb0`. Together they cover the tip. Both P2 findings have results and the follow-up approves the range.
+
+---
+<!-- COMMENTS:END -->
