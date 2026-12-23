@@ -1,10 +1,10 @@
 ---
 id: ULT-195
 title: Guide agents on configuring environment variables for skills and tools
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:43:55Z'
+updated_date: '2026-12-23T18:49:32Z'
 labels:
   - docs
   - tools
