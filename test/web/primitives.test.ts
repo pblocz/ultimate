@@ -37,10 +37,16 @@ vi.mock('../../web/src/app/composer.tsx', () => ({ Composer: () => null }))
 vi.mock('../../web/src/app/header.tsx', () => ({ IconButton: () => null }))
 vi.mock('../../web/src/app/transcript.tsx', () => ({ Transcript: () => null }))
 
-const { Sidebar } = await import('../../web/src/app/primitives.tsx')
+const { Sidebar, StatusTarget } = await import('../../web/src/app/primitives.tsx')
+const { setStatusTarget } = await import('../../web/src/app/status-target.ts')
 
 it('keeps the docked sidebar at its 18 rem width', () => {
   const html = renderToStaticMarkup(createElement(Sidebar))
   expect(html).toContain('w-72')
   expect(html).toContain('sidebar content')
+})
+
+it('registers the phone status target element with the composer target store', () => {
+  const element = StatusTarget() as { props?: { ref?: unknown } }
+  expect(element.props?.ref).toBe(setStatusTarget)
 })

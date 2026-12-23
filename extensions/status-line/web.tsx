@@ -8,6 +8,7 @@ import {
   formatDuration,
   formatTime,
   formatTokens,
+  Provided,
   shortenPath,
   useConnection,
   useConversation,
@@ -18,8 +19,9 @@ import {
   useTranscript,
 } from '@/sdk'
 import type { AssistantMessage, EntryRecord, Usage } from '@/sdk'
-import { useWorkspaces } from '@ultimate/ext/workspaces/ui.tsx'
 import { ContextDoc } from '@ultimate/ext/conversations/ui.tsx'
+import { StatusLineColumn } from './column.tsx'
+import { StatusLineCwd } from './ui.tsx'
 import { lastAssistant, promptTokens as prompt } from '@ultimate/lib/context-usage.ts'
 import { usageTotals } from './context.ts'
 import { RatesAction } from './refs.ts'
@@ -51,39 +53,44 @@ function Item({
 function Cwd() {
   const system = useSystem()
   const { agent, id } = useConversation()
-  const workspace = useWorkspaces()[String(id)]
   if (!system) return null
-  const cwd = agent.cwd ?? system.execution.defaultCwd
-  // A checkout of another repository than the project's names it.
-  const shown = workspace
-    ? `#${id}${workspace.folder ? ` · ${workspace.folder}` : ''}`
-    : shortenPath(cwd, { home: system.machine.home })
-  const { branch, dirty, sha } = system.code
-  const inRepo = !workspace && cwd === system.code.ultimateRoot
   return (
-    <Item
-      className="min-w-0 overflow-hidden text-foreground/80"
-      tip={
-        <>
-          {workspace?.path ?? cwd}
-          {workspace && <div>{workspace.branch}</div>}
-          {inRepo && branch && (
-            <div>
-              {branch} @ {sha}
-              {dirty ? ' · uncommitted changes' : ''}
-            </div>
-          )}
-        </>
-      }
-    >
-      <span className="truncate">{elidePath(shown, 40)}</span>
-      {inRepo && branch && (
-        <span className="max-w-96 shrink-[9] truncate text-muted-foreground">
-          ({branch}
-          {dirty && <span className="text-warning">*</span>})
-        </span>
-      )}
-    </Item>
+    <Provided point={StatusLineCwd} input={id}>
+      {(workspace) => {
+        const cwd = agent.cwd ?? system.execution.defaultCwd
+        // A checkout of another repository than the project's names it.
+        const shown = workspace
+          ? `#${id}${workspace.folder ? ` · ${workspace.folder}` : ''}`
+          : shortenPath(cwd, { home: system.machine.home })
+        const { branch, dirty, sha } = system.code
+        const inRepo = !workspace && cwd === system.code.ultimateRoot
+        return (
+          <Item
+            className="min-w-0 overflow-hidden text-foreground/80"
+            tip={
+              <>
+                {workspace?.path ?? cwd}
+                {workspace && <div>{workspace.branch}</div>}
+                {inRepo && branch && (
+                  <div>
+                    {branch} @ {sha}
+                    {dirty ? ' · uncommitted changes' : ''}
+                  </div>
+                )}
+              </>
+            }
+          >
+            <span className="truncate">{elidePath(shown, 40)}</span>
+            {inRepo && branch && (
+              <span className="max-w-96 shrink-[9] truncate text-muted-foreground">
+                ({branch}
+                {dirty && <span className="text-warning">*</span>})
+              </span>
+            )}
+          </Item>
+        )
+      }}
+    </Provided>
   )
 }
 
@@ -372,8 +379,9 @@ function Connection() {
 export default defineWebExtension({
   messageDetails: [MessageUsage],
   slots: {
+    statusline: [{ component: StatusLineColumn }],
     'composer.status': [Cwd, Tokens, Context],
-    'statusline.left': [GlobalUsage],
-    'statusline.right': [{ component: Connection, phone: true }],
+    'statusline.left': [{ id: 'status-line.usage', component: GlobalUsage }],
+    'statusline.right': [{ id: 'status-line.connection', component: Connection, phone: true }],
   },
 })

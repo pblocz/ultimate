@@ -229,4 +229,6 @@ function Chip() {
   )
 }
 
-export default defineWebExtension({ slots: { 'statusline.right': [Chip] } })
+export default defineWebExtension({
+  slots: { 'statusline.right': [{ id: 'limits.chip', component: Chip }] },
+})

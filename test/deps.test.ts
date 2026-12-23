@@ -89,3 +89,13 @@ it('keeps subagents clear of supercoordinator, workspaces, lineage, inbox and si
     expect(deps).not.toContain(name)
   expect(problems(graph)).toEqual([])
 })
+
+it('keeps status-line core tier with no optional dependency, and workspaces providing its cwd point', () => {
+  const graph = extensionGraph(resolve('extensions'))
+  const statusLine = graph.get('status-line')!
+  expect(statusLine.core).toBe(true)
+  expect([...statusLine.deps.keys()].filter((target) => !graph.get(target)!.core)).toEqual([])
+  expect(statusLine.deps.has('workspaces')).toBe(false)
+  expect(graph.get('workspaces')!.deps.get('status-line')?.has('import')).toBe(true)
+  expect(problems(graph)).toEqual([])
+})

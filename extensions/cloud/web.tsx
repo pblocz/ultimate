@@ -278,7 +278,10 @@ function CloudStatus() {
 }
 
 export default defineWebExtension({
-  slots: { 'statusline.right': [CloudStatus], overlay: [JoinDialog] },
+  slots: {
+    'statusline.right': [{ id: 'cloud.status', component: CloudStatus }],
+    overlay: [JoinDialog],
+  },
   commands: [
     { id: 'cloud.join', title: 'Join cloud backups', run: (context) => context.open(joinDialog) },
   ],

@@ -31,6 +31,7 @@ export const ordinaryExtensions = [
   'prompt',
   'agent',
   'sidebar',
+  'status-line',
   'onboarding',
   'settings',
   'documents',

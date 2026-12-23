@@ -13,30 +13,31 @@ Renderers (`tools`, `toolLines`, `entries`, `link`, `inlineCode`, `codeBlocks`, 
 Components mounted in named places of the shell, on every surface that renders the primitive holding them, and in the
 title bar the host shows above every surface.
 
-| Slot                    | Where                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `sidebar`               | Left column (`<Sidebar />`); it disappears while nothing is in it                                            |
-| `sidebar.header`        | Top of the sidebar column: the title row, @ultimate, Inbox, the lander and standing agents                   |
-| `sidebar.main`          | Middle of the sidebar column, taking its free height: Automations, pinned chats, In flight and the summary   |
-| `sidebar.footer`        | Bottom of the sidebar column: Earlier and Concluded, then the ordinary conversation list                     |
-| `sidebar.title.actions` | Right of the project title row: the memory button                                                            |
-| `titlebar.brand`        | Title bar, the wordmark beyond a phone; render `Wordmark` from `@/sdk` with an `onClick`                     |
-| `titlebar.project`      | Title bar, in place of the project chip; render `ProjectChip` from `@/sdk` with a menu                       |
-| `titlebar.left`         | Title bar above every surface, after the project chip; monospace, one line                                   |
-| `titlebar.right`        | Title bar, right, before the palette button                                                                  |
-| `header.right`          | Right side of the header, before the panel toggle (`<Header>`)                                               |
-| `statusline.left`       | Bottom status line, left; monospace, one line (`<StatusLine />`)                                             |
-| `statusline.right`      | Bottom status line, right (`<StatusLine />`); on a phone only `phone: true` items stay, the rest go behind ⋯ |
-| `composer.toolbar`      | Left of the composer's footer; a size container, condense with `@max-md:` (`<Conversation />`)               |
-| `composer.status`       | Line under the composer; conversation-specific, monospace, one line (`<Conversation />`)                     |
-| `composer.actions`      | Composer footer, beside Send; input helpers that write into the draft with `insertIntoComposer`              |
-| `conversation.overlay`  | Over the transcript and the composer (`<Conversation />`); position it `absolute inset-0`                    |
-| `transcript.top`        | At the top of a transcript's view as it scrolls, over its rows; `useTranscript()`, `useTranscriptScroll()`   |
-| `transcript.start`      | Above a transcript's first row once its whole history is loaded; `useTranscript()` inside                    |
-| `transcript.end`        | After a transcript's last row, before the working line: a turn still forming, such as live speech            |
-| `overlay`               | Always mounted at the root, above every surface: dialogs, toasts, global effects                             |
-| `shell.rail`            | Full-height column at the window's left edge, beside the title bar and every surface; not in a frame         |
-| `views.menu`            | Inside the phone Views menu content, as a column beside the Views grid                                       |
+| Slot                    | Where                                                                                                      |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `sidebar`               | Left column (`<Sidebar />`); it disappears while nothing is in it                                          |
+| `sidebar.header`        | Top of the sidebar column: the title row, @ultimate, Inbox, the lander and standing agents                 |
+| `sidebar.main`          | Middle of the sidebar column, taking its free height: Automations, pinned chats, In flight and the summary |
+| `sidebar.footer`        | Bottom of the sidebar column: Earlier and Concluded, then the ordinary conversation list                   |
+| `sidebar.title.actions` | Right of the project title row: the memory button                                                          |
+| `titlebar.brand`        | Title bar, the wordmark beyond a phone; render `Wordmark` from `@/sdk` with an `onClick`                   |
+| `titlebar.project`      | Title bar, in place of the project chip; render `ProjectChip` from `@/sdk` with a menu                     |
+| `titlebar.left`         | Title bar above every surface, after the project chip; monospace, one line                                 |
+| `titlebar.right`        | Title bar, right, before the palette button                                                                |
+| `header.right`          | Right side of the header, before the panel toggle (`<Header>`)                                             |
+| `statusline`            | The status line body in the footer frame; the `status-line` column registers here (`<StatusLine />`)       |
+| `statusline.left`       | Left section of the status line column; monospace, one line (`status-line` owner; `<StatusLine />`)        |
+| `statusline.right`      | Right section of the status line column (`status-line` owner; `<StatusLine />`)                            |
+| `composer.toolbar`      | Left of the composer's footer; a size container, condense with `@max-md:` (`<Conversation />`)             |
+| `composer.status`       | Line under the composer; conversation-specific, monospace, one line (`<Conversation />`)                   |
+| `composer.actions`      | Composer footer, beside Send; input helpers that write into the draft with `insertIntoComposer`            |
+| `conversation.overlay`  | Over the transcript and the composer (`<Conversation />`); position it `absolute inset-0`                  |
+| `transcript.top`        | At the top of a transcript's view as it scrolls, over its rows; `useTranscript()`, `useTranscriptScroll()` |
+| `transcript.start`      | Above a transcript's first row once its whole history is loaded; `useTranscript()` inside                  |
+| `transcript.end`        | After a transcript's last row, before the working line: a turn still forming, such as live speech          |
+| `overlay`               | Always mounted at the root, above every surface: dialogs, toasts, global effects                           |
+| `shell.rail`            | Full-height column at the window's left edge, beside the title bar and every surface; not in a frame       |
+| `views.menu`            | Inside the phone Views menu content, as a column beside the Views grid                                     |
 
 A `views.menu` item renders inside the menu content. It mounts only while the menu is open, and its column takes no
 width while the item renders nothing.
@@ -109,6 +110,51 @@ Rows under a conversation's row use the `conversations.under-row` point (`UnderR
 `extensions/conversations/ui.tsx`): branch rows, standing rows, @ultimate's row, the lander row and ordinary chat rows
 render it for their conversation. `threads` fills it with the source's open threads. The child-row checkout icon of
 the subagent fold comes through the `subagents.child-isolated` point, which `workspaces` fills.
+
+## The status line
+
+The core keeps only the footer frame: `<StatusLine />` renders the footer and the `statusline` slot beyond a phone, and
+the host's phone row renders the Views button then the same slot. The `status-line` extension is core tier and owns the
+line body. It registers its column in the `statusline` slot and renders the desktop left and right wrappers around the
+`statusline.left` and `statusline.right` sections. On a phone it renders the status-target primitive, the `phone: true`
+items of those sections, and the More (`⋯`) popover for the other items.
+
+Each extension contributes its own part to a section as `{ id, component }`, with an id that starts with the extension's
+name, and `phone: true` when the item stays on the phone row. The `status-line` column holds the default layout table:
+
+| Section            | Id                       | Owner                                     |
+| ------------------ | ------------------------ | ----------------------------------------- |
+| `statusline.left`  | `status-line.usage`      | `status-line`: token rates, agents, spend |
+| `statusline.right` | `pause.item`             | `pause`: pause or rate-limit item         |
+| `statusline.right` | `pause.play`             | `pause`: Play while paused                |
+| `statusline.right` | `automations.chip`       | `automations`                             |
+| `statusline.right` | `mcp.chip`               | `mcp`                                     |
+| `statusline.right` | `project-git.chip`       | `project-git`                             |
+| `statusline.right` | `push.bell`              | `push`                                    |
+| `statusline.right` | `sounds.control`         | `sounds`                                  |
+| `statusline.right` | `cloud.status`           | `cloud`                                   |
+| `statusline.right` | `extensions.undecided`   | `extensions`: project setup reminder      |
+| `statusline.right` | `limits.chip`            | `limits`                                  |
+| `statusline.right` | `self.restart`           | `self`: restart-needed item               |
+| `statusline.right` | `setup.issues`           | `setup`                                   |
+| `statusline.right` | `status-line.connection` | `status-line`: live state and generation  |
+| `statusline.right` | `self.rebuild`           | `self`: web bundle rebuild state          |
+| `statusline.right` | `self.build`             | `self`: build id                          |
+
+The `status-line.layout` point (`StatusLineLayout` in `extensions/status-line/ui.tsx`) lets an extension add a new
+contribution id or override a built-in id's priority without a change to `status-line`. A provider returns a map of
+contribution id to priority. The column merges the default table with every provider's map in discovery order (built-in,
+user, project); a later value wins an id. Inside a section, mapped contributions come first in priority order (lower
+first, then the contribution's `order` and discovery order). A contribution whose id is in no entry comes after the
+mapped contributions of its section, in its own `order`.
+
+The `phone: true` contributions stay on the phone row: `pause.item`, `pause.play`, `extensions.undecided`, `self.restart`,
+`self.rebuild`, `setup.issues` and `status-line.connection`. The rest go in the More popover. The `phone` flag keeps its
+meaning; only the owner renders and filters the sections now.
+
+The `status-line.cwd` point (`StatusLineCwd` in `extensions/status-line/ui.tsx`) gives the composer's `Cwd` item the
+shown conversation's workspace: input is the conversation id and the value is `{ path, branch, folder? }` or undefined.
+`workspaces` provides it, and without a provider or value `Cwd` shows the shortened cwd and Git branch.
 
 ## Panels
 

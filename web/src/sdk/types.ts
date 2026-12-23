@@ -15,6 +15,7 @@ export type SlotName =
   | 'titlebar.left'
   | 'titlebar.right'
   | 'header.right'
+  | 'statusline'
   | 'statusline.left'
   | 'statusline.right'
   | 'composer.toolbar'
@@ -30,8 +31,8 @@ export type SlotName =
 
 /**
  * A slot component, optionally with an `id` (used by a slot with a layout map), an `order` (default 0; ties keep
- * folder-name order) and `phone`. In the status line, `phone` keeps the item on the line on a phone; the others move
- * behind its ⋯ popover there.
+ * folder-name order) and `phone`. In the status line's sections, `phone` keeps the item on the line on a phone; the
+ * others move behind its ⋯ popover there.
  */
 export type Contribution =
   | ComponentType

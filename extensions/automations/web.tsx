@@ -172,7 +172,7 @@ export default defineWebExtension({
   provides: [provide(InputSummary, firedInput)],
   tools: { automation: AutomationCall },
   slots: {
-    'statusline.right': [{ component: Chip, order: -2 }],
+    'statusline.right': [{ id: 'automations.chip', component: Chip }],
     'sidebar.main': [{ id: 'automations.section', component: AutomationsSection }],
   },
   entries: { 'automations.fired': AutomationEntry },

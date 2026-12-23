@@ -79,12 +79,13 @@ vi.mock('@ultimate/ext/workspaces/ui.tsx', () => ({
 vi.mock('@ultimate/ext/lineage/ui.tsx', () => ({ Branched: { name: 'branched' } }))
 
 type Facet = {
-  slots: Record<string, { component: (props: unknown) => ReactNode }[]>
+  slots: Record<string, { id?: string; component: (props: unknown) => ReactNode }[]>
   commands?: unknown[]
 }
 
 it('shows only the notification controls in the status-bar popover and registers no command', async () => {
   const facet = (await import('../../web.tsx')).default as unknown as Facet
+  expect(facet.slots['statusline.right']).toMatchObject([{ id: 'sounds.control' }])
   const Control = facet.slots['statusline.right'][0].component
   const rendered = renderToStaticMarkup(h(Control, {}))
   expect(rendered.match(/data-switch/g)?.length).toBe(1)

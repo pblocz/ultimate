@@ -63,6 +63,7 @@ export {
   Sidebar,
   Slot,
   StatusLine,
+  StatusTarget,
 } from '../app/primitives.tsx'
 export { PhonePaletteButton } from '../app/header.tsx'
 /** The title bar's project chip, for an extension that replaces it in `titlebar.project` with a menu. */

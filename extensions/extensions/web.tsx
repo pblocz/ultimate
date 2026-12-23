@@ -39,7 +39,9 @@ function Undecided() {
  */
 export default defineWebExtension({
   provides: [provide(SettingsSection, useExtensionsSection)],
-  slots: { 'statusline.right': [{ component: Undecided, phone: true }] },
+  slots: {
+    'statusline.right': [{ id: 'extensions.undecided', component: Undecided, phone: true }],
+  },
   commands: [
     {
       id: 'extensions.open',

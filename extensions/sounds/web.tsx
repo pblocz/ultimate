@@ -187,5 +187,8 @@ function Control() {
 }
 
 export default defineWebExtension({
-  slots: { overlay: [Player], 'statusline.right': [{ component: Control, order: -1 }] },
+  slots: {
+    overlay: [Player],
+    'statusline.right': [{ id: 'sounds.control', component: Control }],
+  },
 })

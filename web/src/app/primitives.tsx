@@ -17,7 +17,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { actions, layout, newConversation, shellKeys } from '../sdk/actions.ts'
 import { ConversationIdContext } from '../sdk/conversation-scope.tsx'
@@ -45,6 +44,16 @@ import { Transcript } from './transcript.tsx'
 const statusLine =
   'flex shrink-0 items-center border-t border-border/70 bg-sidebar font-mono text-[11.5px] text-muted-foreground'
 
+/** Where a phone's status line takes the composer's status items; the owner column renders it. */
+export function StatusTarget() {
+  return (
+    <div
+      className="flex min-w-0 shrink items-center gap-3 overflow-hidden empty:hidden"
+      ref={setStatusTarget}
+    />
+  )
+}
+
 /** The status line a surface opts into beyond a phone. Only the host renders the combined row on phones. */
 export function StatusLine() {
   if (useViewport() === 'phone') return null
@@ -56,56 +65,18 @@ export function StatusLine() {
       )}
       data-ui="status-line"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden whitespace-nowrap">
-        <Slot name="statusline.left" variant="inline" />
-      </div>
-      <div className="flex shrink-0 items-center gap-3 whitespace-nowrap">
-        <Slot name="statusline.right" variant="inline" />
-      </div>
+      <Slot name="statusline" variant="inline" />
     </footer>
   )
 }
 
-/** One row for all phone surfaces: Views, the composer's status, phone status items, and More status. */
+/** One row for all phone surfaces: Views, then the owner's phone status body. */
 export function PhoneStatusLine({ children }: { children: ReactNode }) {
   return (
     <footer className={cn(statusLine, 'h-11 gap-2 px-2')} data-ui="status-line">
       {children}
-      <div className="flex min-w-0 flex-1 items-center gap-3 overflow-hidden whitespace-nowrap">
-        <div
-          className="flex min-w-0 shrink items-center gap-3 overflow-hidden empty:hidden"
-          ref={setStatusTarget}
-        />
-        <Slot name="statusline.left" phone variant="inline" />
-        <Slot name="statusline.right" phone variant="inline" />
-      </div>
-      <StatusMore />
+      <Slot name="statusline" variant="inline" />
     </footer>
-  )
-}
-
-/** On a phone, the status-line items that don't fit the line: one per row, each still opening its own popover. */
-function StatusMore() {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          aria-label="More status"
-          className="flex size-10 shrink-0 items-center justify-center rounded-sm transition-colors hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground"
-          type="button"
-        >
-          <EllipsisIcon className="size-3.5" />
-        </button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="flex w-auto max-w-[calc(100vw-2rem)] flex-col items-start gap-2.5 px-3 py-2.5 font-mono text-[11.5px] whitespace-nowrap text-muted-foreground"
-        side="top"
-      >
-        <Slot name="statusline.left" phone={false} variant="inline" />
-        <Slot name="statusline.right" phone={false} variant="inline" />
-      </PopoverContent>
-    </Popover>
   )
 }
 

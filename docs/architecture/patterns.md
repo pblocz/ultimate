@@ -88,6 +88,21 @@ A lower extension declares a point in its `ui.tsx` with `definePoint` and render
 - **Do not** put a control or a row of another feature into a lower extension's component. Let the owner provide it.
 - **Mechanism:** [Web points](../extensions/contracts.md#web-points).
 
+### Owner column with section slots
+
+One extension owns a shell column and its default layout, while other extensions add named parts to its sections. The
+core renders only the frame that holds the owner's slot; the owner column renders the body, its section slots and its
+layout.
+
+- **Use it** for a column with several contributions, such as the sidebar (`sidebar` in the `sidebar` slot) or the status
+  line body (`status-line` in the `statusline` slot). The owner holds the default layout table and a `<owner>.layout` web
+  point; each extension contributes `{ id, component }` to a section slot. The owner merges provider maps in discovery
+  order, puts mapped contributions first by priority, and puts an unlisted contribution after them in its own `order`.
+- **Do not use it** for one value (use a web point), or to hard-code another extension's parts into a slot of the core.
+- **Example:** `sidebar.layout` for the sidebar sections and `status-line.layout` for the status line; `status-line.cwd`
+  gives one value to the composer's `Cwd` item.
+- **Mechanism:** [The sidebar](../extensions/slots.md#the-sidebar) and [the status line](../extensions/slots.md#the-status-line).
+
 ### Kind registry
 
 An engine owns the durable part of a feature. Other extensions register named contributions, called kinds, and the
@@ -159,6 +174,7 @@ One key can be set in the user's settings file and overridden by the trusted pro
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
 | A call to another extension, with the result now                            | A service                                                                           |
 | A contribution from a higher extension to a lower one, with one provider    | A server extension point, or a web point in the browser                             |
+| A column one extension owns with parts that other extensions add            | An owner column with section slots and its layout point (`sidebar`, `status-line`)  |
 | A named contribution from several extensions, which one owner runs or lists | A kind registry                                                                     |
 | A record that something happened, for reactors or for people                | A durable event                                                                     |
 | Durable state that the UI or another conversation reads                     | A document                                                                          |

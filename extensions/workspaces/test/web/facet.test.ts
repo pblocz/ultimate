@@ -8,6 +8,7 @@ const hooks = vi.hoisted(() => ({
   useBranchRow: () => undefined,
   useLanderRow: () => undefined,
   useLandingMark: () => undefined,
+  workspaceItems: {} as Record<string, unknown>,
 }))
 
 vi.mock('@/sdk', () => ({
@@ -53,7 +54,9 @@ vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
 vi.mock('../../branch-row.tsx', () => ({ useBranchRow: hooks.useBranchRow }))
 vi.mock('../../landed.tsx', () => ({ useLanderRow: hooks.useLanderRow }))
 vi.mock('../../landing-mark.tsx', () => ({ useLandingMark: hooks.useLandingMark }))
-vi.mock('../../data.tsx', () => ({ useWorkspaceIndex: () => ({}) }))
+vi.mock('../../data.tsx', () => ({
+  useWorkspaceIndex: () => ({ items: hooks.workspaceItems }),
+}))
 vi.mock('../../landing.tsx', () => ({
   CommitCount: () => null,
   LandedAt: () => null,
@@ -91,7 +94,14 @@ it('provides the lander row in the header, the landing mark, the child checkout 
     { id: 'workspaces.lander', component: expect.any(Function) },
   ])
   expect(Object.keys(facet.slots ?? {})).not.toContain('sidebar')
+  const statusLine = (await import('@ultimate/ext/status-line/ui.tsx')) as unknown as {
+    StatusLineLayout: { point: string }
+    StatusLineCwd: { point: string }
+  }
+  expect(statusLine.StatusLineLayout.point).toBe('status-line.layout')
+  expect(statusLine.StatusLineCwd.point).toBe('status-line.cwd')
   const removed = [
+    'statusline.right',
     'sidebar.top',
     'sidebar.unlisted',
     'sidebar.under-source',
@@ -103,4 +113,19 @@ it('provides the lander row in the header, the landing mark, the child checkout 
     expect(facet.provides?.map((item) => item.point)).not.toContain(name)
     expect(Object.keys(facet.slots ?? {})).not.toContain(name)
   }
+})
+
+it('provides the workspace of a conversation for status-line.cwd and undefined for another', async () => {
+  const facet = (await import('../../web.tsx')).default as {
+    provides?: { point: string; use: (id: number) => unknown }[]
+  }
+  hooks.workspaceItems = {
+    '12': { path: '/repo/wt', branch: 'feature/x', folder: 'repo' },
+  }
+  const provider = facet.provides?.find((entry) => entry.point === 'status-line.cwd')?.use
+  expect(provider).toBeDefined()
+  expect(provider!(12)).toEqual({ path: '/repo/wt', branch: 'feature/x', folder: 'repo' })
+  expect(provider!(13)).toBeUndefined()
+  hooks.workspaceItems = {}
+  expect(provider!(12)).toBeUndefined()
 })

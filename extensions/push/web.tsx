@@ -258,5 +258,8 @@ function Bell() {
 }
 
 export default defineWebExtension({
-  slots: { overlay: [Pusher], 'statusline.right': [{ component: Bell, order: -1 }] },
+  slots: {
+    overlay: [Pusher],
+    'statusline.right': [{ id: 'push.bell', component: Bell }],
+  },
 })

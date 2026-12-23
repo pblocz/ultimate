@@ -385,11 +385,10 @@ export default defineWebExtension({
     },
   ],
   slots: {
-    // Discovery order puts `self` before `status-line`: the item sits just left of `live · gen N`.
     'statusline.right': [
-      { component: CoreStale, phone: true },
-      { component: Rebuild, order: 1, phone: true },
-      { component: Build, order: 1 },
+      { id: 'self.restart', component: CoreStale, phone: true },
+      { id: 'self.rebuild', component: Rebuild, phone: true },
+      { id: 'self.build', component: Build },
     ],
     overlay: Updated,
   },
