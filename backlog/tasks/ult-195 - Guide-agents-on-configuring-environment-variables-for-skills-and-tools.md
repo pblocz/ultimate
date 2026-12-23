@@ -1,10 +1,10 @@
 ---
 id: ULT-195
 title: Guide agents on configuring environment variables for skills and tools
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:56:05Z'
+updated_date: '2026-12-23T19:02:19Z'
 labels:
   - docs
   - tools
@@ -26,11 +26,11 @@ A direct attempt earlier added a skill and README edit without a task; both that
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The system prompt's `environment` section names the user env file under the user home and the project env file under the shared workspace, not under the conversation's working directory. Check: one fast test of the rendered `environment` section for a conversation in another folder asserts both computed paths appear and that folder's `.ultimate/env` does not.
-- [ ] #2 The section states that the project env file applies only when the project is trusted, refers secrets through the Secrets panel as `${SECRET_NAME}`, says direct `PATH` is blocked, names `PATH_PREPEND` and `PATH_APPEND`, and links the installed `docs/settings.md#environment-files`. Check: one fast test of the rendered `environment` section asserts those facts.
-- [ ] #3 The existing `environment` assertions for the server process environment sentence, effective working directory, shared workspace and installed application stay true. Check: the existing prompt assertions for those facts pass unchanged before and after the change.
-- [ ] #4 `extensions/prompt/README.md` describes the env-file pointer in the `environment` section and names `docs/settings.md#environment-files` as the full reference. Check: read `extensions/prompt/README.md`; it states that the section names the env files and points to `docs/settings.md#environment-files`.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The system prompt's `environment` section names the user env file under the user home and the project env file under the shared workspace, not under the conversation's working directory. Check: one fast test of the rendered `environment` section for a conversation in another folder asserts both computed paths appear and that folder's `.ultimate/env` does not.
+- [x] #2 The section states that the project env file applies only when the project is trusted, refers secrets through the Secrets panel as `${SECRET_NAME}`, says direct `PATH` is blocked, names `PATH_PREPEND` and `PATH_APPEND`, and links the installed `docs/settings.md#environment-files`. Check: one fast test of the rendered `environment` section asserts those facts.
+- [x] #3 The existing `environment` assertions for the server process environment sentence, effective working directory, shared workspace and installed application stay true. Check: the existing prompt assertions for those facts pass unchanged before and after the change.
+- [x] #4 `extensions/prompt/README.md` describes the env-file pointer in the `environment` section and names `docs/settings.md#environment-files` as the full reference. Check: read `extensions/prompt/README.md`; it states that the section names the env files and points to `docs/settings.md#environment-files`.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -232,3 +232,11 @@ Landing audit #362630 checked 01777be: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 3684dd78a66cf2f1a803668762321f67c5af6f83 on ulti-agent-main (#24069), 2 commits.
+
+The prompt's environment section now names the user home and shared workspace env files, the trust rule, the Secrets panel reference, the PATH keys and the installed env docs link. Extensions/prompt/README.md describes the pointer. Fast tests of the rendered section failed before the change and passed after it, and the existing prompt assertions pass. A recorded review by #362536 covers the tip with no findings.
+<!-- SECTION:FINAL_SUMMARY:END -->
