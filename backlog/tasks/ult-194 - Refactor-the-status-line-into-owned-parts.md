@@ -4,7 +4,7 @@ title: Refactor the status line into owned parts
 status: To refine
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
-updated_date: '2026-12-23T17:47:28Z'
+updated_date: '2026-12-23T17:47:38Z'
 labels:
   - ui
 milestone: m-4
@@ -290,4 +290,6 @@ The `phone: true` contributions stay on the phone row: `pause.item`, `pause.play
 9. The status line looks the same as before at desktop width and on a phone, and the owner adds no extra phone wrapper: the same footer, order, spacing, More popover and labels with seeded usage/spend, Pause, Automations, Git, notify, limits, connection and build items. Check: compare branch and base screenshots at 1440 px and 390 px with those items seeded; only dynamic values differ.
 10. `docs/extensions/slots.md` names the `statusline` slot, the two section slots, every default table id, the `status-line.layout` point and the mapped/unlisted rules; `docs/extensions/core-tier.md` adds `status-line` to Today's core tier and the layer after `conversations` and lists both points; `docs/extensions/surfaces.md`, `docs/architecture/patterns.md`, `docs/architecture/core-and-extensions.md`, `extensions/status-line/README.md` and `extensions/workspaces/README.md` state the owner body/frame boundary, the pattern and the two points; no document claims core renders the left/right layout. Check: grep/read those files and confirm the named entries and absent core-owned layout claim.
 11. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+Correction to the review-results wording above: criterion 9's seeded items are usage/spend, Pause, Automations, Git, notify, limits, connection and build. The stray words "voice/light no" were an editing error and are not part of the task.
 <!-- SECTION:NOTES:END -->
