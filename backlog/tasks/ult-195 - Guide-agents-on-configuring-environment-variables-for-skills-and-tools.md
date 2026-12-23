@@ -4,7 +4,7 @@ title: Guide agents on configuring environment variables for skills and tools
 status: To refine
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:40:02Z'
+updated_date: '2026-12-23T18:40:37Z'
 labels:
   - docs
   - tools
@@ -48,4 +48,73 @@ Refinement in progress, #361012: Independent refinement review of Draft 1 (refin
 - Documentation gap 1 (the user): propose a lasting rule in `docs/architecture/patterns.md` under "Text that models read" that a core feature every agent must know gets a short pointer in an always-on core prompt section, with the rules in the installed docs.
 
 Refinement in progress, #361012: Documentation gap 1 resolved. The user agreed to add the lasting rule to `docs/architecture/patterns.md` under "Text that models read": a core feature every agent must know about gets a short pointer in an always-on core prompt section that names the feature, where to set or read its value, the installed documentation for the full rules, and does not rely on a skill in an optional extension. Committed on this refinement branch as `88d926dbc` (only `docs/architecture/patterns.md`). The branch will land it when refinement finishes.
+
+Draft 2 (unapproved), #361012
+
+# Guide agents on configuring environment variables for skills and tools
+
+### Problem
+
+Ultimate loads `~/.ultimate/env` and a trusted `<project>/.ultimate/env` into the server process environment at startup and reloads them live. `docs/settings.md#environment-files` holds the full rules. No system prompt text tells an agent that the feature exists or where to put a value.
+
+**Why:** The user's words: "I mean we already have guidance about other features of Ultimate, so I would think that we would need some kind of guidance, even if it's in one of the skills, about how to manage environment variables. So for example, I have one agent that wants to add a variable to work with a skill, it needs to know that this feature exists and where to add it." Success: an agent that needs a value for a skill, tool, command or extension knows where the env files are and what to do for a secret and for `PATH`.
+
+### Outcome
+
+Every agent's system prompt names the two env files, the Secrets panel reference, the `PATH` keys and the installed env reference, without carrying the full rules.
+
+### Approach
+
+Append one fixed paragraph to the `environment` section in the core `prompt` extension (`extensions/prompt/server.ts`). The section is in every prompt because `prompt` is core tier. The paragraph is:
+
+```
+Environment files: put values for skills, tools, commands and extensions in <userHome>/.ultimate/env (every project) or <projectRoot>/.ultimate/env (only when the project is trusted). For a secret, add it in the Secrets panel (⌘K → Secrets) and reference it as ${SECRET_NAME} in a value. Direct PATH is blocked; use PATH_PREPEND or PATH_APPEND. Full reference: <ultimateRoot>/docs/settings.md#environment-files.
+```
+
+`<userHome>`, `<projectRoot>` and `<ultimateRoot>` are the host's user home, shared workspace and installed application paths. The text is the same on every turn, so the prompt stays cached. The trust rule uses fixed words and does not read the current trust state. All other rules remain in `docs/settings.md#environment-files`. Add one sentence to `extensions/prompt/README.md` that describes this pointer.
+
+### Scope
+
+**Size:** small change.
+
+**Non-goals:**
+- Do not add the env-file syntax, `${NAME}` resolution order, full blocklist, notices, reload behavior or restart behavior to the system prompt.
+- Do not add a skill, a new extension or a `self` guidance entry.
+- Do not change how env files load, reload, apply trust or report notices.
+- Do not change the existing `environment` facts.
+
+**Files:**
+- `extensions/prompt/`: `server.ts` adds the paragraph to the `environment` section; `README.md` describes the pointer.
+
+### Decisions
+
+1. Placement: a fixed paragraph in the core `prompt` extension's `environment` section, with the installed `docs/settings.md#environment-files` as the full reference. The user chose this after an Opus 5.5 review. Rejected: a skill in `self`, because `self` is optional and an agent does not open a skill it does not know exists. [user]
+2. Content: keep the prompt text minimal because it loads in every prompt. Drop live reload and restart, the skill/extension reading rule and the other details that the docs hold. [user]
+3. The paragraph names the files to use and omits the sentence "A project root `.env` is not read." [user]
+4. The lasting placement rule is recorded in `docs/architecture/patterns.md` under "Text that models read". Committed on this refinement branch as `88d926dbc`. [user]
+
+### Choices I made
+
+- Render the actual paths from `host.userHome`, `host.projectRoot` and `host.ultimateRoot`, not `~` or placeholder names. Reason: the user env file follows the configured user home, and a conversation in another checkout must see the shared workspace's file.
+- Append the paragraph to the existing `environment` section instead of adding a new section key. Reason: it is one more fixed fact about the process environment.
+- Keep the paragraph for every agent, including an agent with no file reader. Reason: the text is short and stays fixed for prompt caching.
+- Cover the paragraph with a fast test of the rendered `environment` section. Reason: it proves the computed paths without a server start.
+
+### Acceptance criteria
+
+1. The system prompt's `environment` section names the user env file under the user home and the project env file under the shared workspace, not under the conversation's working directory. Check: one fast test of the rendered `environment` section for a conversation in another folder asserts both computed paths appear and that folder's `.ultimate/env` does not.
+2. The section states that the project env file applies only when the project is trusted, refers secrets through the Secrets panel as `${SECRET_NAME}`, says direct `PATH` is blocked, names `PATH_PREPEND` and `PATH_APPEND`, and links the installed `docs/settings.md#environment-files`. Check: one fast test of the rendered `environment` section asserts those facts.
+3. The existing `environment` assertions for the server process environment sentence, effective working directory, shared workspace and installed application stay true. Check: the existing prompt assertions for those facts pass unchanged before and after the change.
+4. `extensions/prompt/README.md` describes the env-file pointer in the `environment` section and names `docs/settings.md#environment-files` as the full reference. Check: read `extensions/prompt/README.md`; it states that the section names the env files and points to `docs/settings.md#environment-files`.
+5. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Independent review of Draft 1 by the `refinement-review` agent, #361012.
+
+- Evidence gap: none.
+- Documentation gap 1 (the user): fixed. The user agreed to add the lasting rule to `docs/architecture/patterns.md` under "Text that models read". Committed as `88d926dbc` on this refinement branch.
+- Minor 1 (criterion 2 test assertions): fixed. Criterion 2 names the facts to assert so any surviving string mutant is visible in the mutation run.
+- Minor 2 (agents with no file reader): no change. The paragraph stays fixed and short for prompt caching; recorded in Choices I made.
+- Too much 1 (test file name): fixed. Removed the test file name from Choices and from criteria 1 and 2; they name the rendered `environment` section instead.
 <!-- SECTION:NOTES:END -->
