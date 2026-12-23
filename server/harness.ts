@@ -17,7 +17,9 @@ import { guardToolArguments, modelTrace } from './tool-arguments.ts'
 import { imageBudget } from './image-budget.ts'
 import { readFamilies } from '../lib/families-settings.ts'
 import { createProjectAccess, loadProjectIdentity, projectSettings } from './project-setup.ts'
-import { loadEnvFiles } from '../lib/env.ts'
+import { createEnvController } from '../lib/env.ts'
+import type { EnvWatch } from '../lib/env.ts'
+import { watchRoots } from './watch-roots.ts'
 import { callTrace, readTraceRetention } from './trace.ts'
 import { writeProject } from './project.ts'
 import { requestSwap } from './supervisor-protocol.ts'
@@ -136,15 +138,17 @@ export async function prepareHarness(options: HostOptions) {
     await loadProjectIdentity(ultimateRoot),
   )
   const projectEnv = join(projectRoot, '.ultimate/env')
-  const projectEnvPresent = await lstat(projectEnv).then(
-    () => true,
-    (error: NodeJS.ErrnoException) => error.code !== 'ENOENT',
-  )
-  await loadEnvFiles({
+  const envFiles = await createEnvController({
     userHome,
     projectRoot,
     // Skip the trust read when the project has no env file: the trust store creates `~/.ultimate` for its lock.
-    trusted: projectEnvPresent && projectAccess.trusted(),
+    trusted: async () => {
+      const present = await lstat(projectEnv).then(
+        () => true,
+        (error: NodeJS.ErrnoException) => error.code !== 'ENOENT',
+      )
+      return present && projectAccess.trusted()
+    },
     report: options.report,
   })
   const builds = createBuild(ultimateRoot)
@@ -237,6 +241,7 @@ export async function prepareHarness(options: HostOptions) {
     ultimateRoot,
     projectRoot,
     userHome,
+    envFiles,
     projectAccess,
     builds,
     build: builds.current,
@@ -334,3 +339,28 @@ export async function prepareHarness(options: HostOptions) {
 }
 export type PreparedHost = Awaited<ReturnType<typeof prepareHarness>>
 export type OpenHost = Awaited<ReturnType<PreparedHost['open']>>
+
+/**
+ * Attach the env controller to the server watch seam, including the project `.ultimate` folder when it appears.
+ * `roots` defaults to the real root watcher; tests can pass a fake one.
+ */
+export async function watchEnvFiles(
+  host: PreparedHost,
+  watch: EnvWatch,
+  roots: typeof watchRoots = watchRoots,
+): Promise<void> {
+  const projectDir = join(host.projectRoot, '.ultimate')
+  host.envFiles.watch((attach) =>
+    watch((watcher) => {
+      const stopWatcher = attach(watcher)
+      const stopRoots = roots([projectDir], async (root) => {
+        watcher.add([root])
+        await host.envFiles.reload()
+      })
+      return () => {
+        stopRoots()
+        stopWatcher()
+      }
+    }),
+  )
+}

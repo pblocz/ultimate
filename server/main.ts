@@ -8,7 +8,7 @@ import { createConversationHost } from './conversation-host.ts'
 import type { ConversationBackend } from './conversation-host.ts'
 import { loadExtensions } from './extensions.ts'
 import type { ExtensionList, Watch } from './extensions.ts'
-import { prepareHarness } from './harness.ts'
+import { prepareHarness, watchEnvFiles } from './harness.ts'
 import type { HostOptions, OpenHost } from './harness.ts'
 import { createSystem } from './system.ts'
 import { emit, recordNotice } from './events.ts'
@@ -143,6 +143,8 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
     watcher.on('change', onConfig)
     return () => watcher.off('change', onConfig)
   })
+  // The env controller starts after the server watcher exists and stops when the server closes.
+  await watchEnvFiles(host, watch)
   const processInfo: { activationError?: string } = {}
   // go and release each finish before the next starts.
   let switching = Promise.resolve()
@@ -340,6 +342,7 @@ export async function prepareServer(options: Partial<ServerOptions> = {}) {
       releaseRequested = true
       backend?.closeAdmission()
       finalClose = serial(async () => {
+        await host.envFiles.close()
         // Release, then close the Harness before the extensions: work still running against a disposed service would
         // fail, while work left in the closed Harness stays pending and resumes on the next open.
         if (opened) await loaded.released()
