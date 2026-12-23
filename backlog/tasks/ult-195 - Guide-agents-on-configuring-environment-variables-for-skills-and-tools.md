@@ -4,7 +4,7 @@ title: Guide agents on configuring environment variables for skills and tools
 status: To refine
 assignee: []
 created_date: '2026-12-23T17:50:12Z'
-updated_date: '2026-12-23T18:30:48Z'
+updated_date: '2026-12-23T18:40:02Z'
 labels:
   - docs
   - tools
@@ -46,4 +46,6 @@ Refinement in progress, #361012: Independent refinement review of Draft 1 (refin
 - Minor 2, no change: the paragraph stays in the section for an agent with no file reader; the user chose a fixed short text for prompt caching.
 - Too much 1, fixed in the draft: removed the test file name from Choices and from criteria 1 and 2; they now say "a fast test of the rendered `environment` section".
 - Documentation gap 1 (the user): propose a lasting rule in `docs/architecture/patterns.md` under "Text that models read" that a core feature every agent must know gets a short pointer in an always-on core prompt section, with the rules in the installed docs.
+
+Refinement in progress, #361012: Documentation gap 1 resolved. The user agreed to add the lasting rule to `docs/architecture/patterns.md` under "Text that models read": a core feature every agent must know about gets a short pointer in an always-on core prompt section that names the feature, where to set or read its value, the installed documentation for the full rules, and does not rely on a skill in an optional extension. Committed on this refinement branch as `88d926dbc` (only `docs/architecture/patterns.md`). The branch will land it when refinement finishes.
 <!-- SECTION:NOTES:END -->
