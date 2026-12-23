@@ -280,6 +280,8 @@ export interface EnvController {
   close(): Promise<void>
   /** Reloads applied since boot. */
   readonly reloads: number
+  /** Call `listener` after a reload changes the effective layer. Returns the unsubscribe function. */
+  onChange(listener: () => void): () => void
 }
 
 /**
@@ -301,6 +303,7 @@ export async function createEnvController(options: EnvControllerOptions): Promis
   let running: Promise<void> | undefined
   let stopWatch: (() => void) | undefined
   let reloadCount = 0
+  const listeners = new Set<() => void>()
 
   const noticeKey = (notice: Notice) => `${notice.level}\0${notice.message}`
   const effectivePath = (layer: Layer) => layer.path ?? base.PATH
@@ -348,8 +351,10 @@ export async function createEnvController(options: EnvControllerOptions): Promis
     applyLayer(layer)
     previousNotices = current
     reloadCount++
-    if (valuesChanged)
+    if (valuesChanged) {
       report?.({ level: 'info', message: 'Environment variables reloaded from the env files' })
+      for (const listener of listeners) listener()
+    }
   }
 
   const runLoop = async () => {
@@ -395,6 +400,12 @@ export async function createEnvController(options: EnvControllerOptions): Promis
   return {
     get reloads() {
       return reloadCount
+    },
+    onChange(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
     },
     reload() {
       if (preview || closed) return Promise.resolve()
