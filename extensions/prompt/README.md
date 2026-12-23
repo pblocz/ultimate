@@ -2,7 +2,9 @@ Ultimate's system prompt: runtime guidance, project context, skills, and the sou
 
 The environment section names the effective working directory, shared workspace, and installed application. Its paths
 and commands refer to the server process environment, which can be a container, not necessarily the physical host.
-These labels impose no new file-access restriction and do not require a Git checkout.
+These labels impose no new file-access restriction and do not require a Git checkout. It also names the user and project
+env files for values that skills, tools, commands and extensions read, and points to
+`docs/settings.md#environment-files` for the full rules.
 
 Build IDs stay out of the system prompt. A build that does not change prompt contributions can keep the prompt cache.
 The input that starts a
