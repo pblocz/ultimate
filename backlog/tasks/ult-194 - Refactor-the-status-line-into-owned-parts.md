@@ -4,7 +4,7 @@ title: Refactor the status line into owned parts
 status: In progress
 assignee: []
 created_date: '2026-12-23T16:56:30Z'
-updated_date: '2026-12-23T20:07:20Z'
+updated_date: '2026-12-23T20:07:53Z'
 labels:
   - ui
 milestone: m-4
@@ -567,3 +567,26 @@ Review, #364022, range e4f4473f68ac4b3b26f3cacce48da12a3827d2b7..5286959f2954bdc
 Decisions: none
 Acceptance criterion 10 now met: review covers the submitted tip 5286959f2954bdca0ecc112753860aac65537e15; no P0-P2 findings.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-23T20:07:53Z
+
+---
+
+Landing audit #364157 checked 5286959: passed.
+- Criterion 1: met. The implementation record shows composed.test.ts passed. The test asserts each id, section, phone flag and the ordered ids for the normal, reversed and project-git-absent cases.
+- Criterion 2: met. composed.test.ts asserts that a fake column sees only the statusline slot, and it checks the desktop left/right wrapper classes and the phone direct children with no extra wrapper. The record shows the test passed.
+- Criterion 3: met. test/deps.test.ts asserts status-line is core, has no optional dependency and is not imported with workspaces... wait, it asserts workspaces has the import edge to status-line. The record shows it passed and node scripts/deps.ts reports no cycles.
+- Criterion 4: met. composed.test.ts places a new id between built-ins, moves an overridden id, lets a later provider win and puts an unlisted contribution last. The record shows it passed.
+- Criterion 5: met. composed.test.ts asserts the phone row order, the target before the section items, the More content order and the Views, middle and More frame children. The record shows it passed.
+- Criterion 6: met. test/web/primitives.test.ts asserts the StatusTarget element ref is setStatusTarget. The record shows it passed.
+- Criterion 7: met. cwd.test.ts asserts the provided folder, path and branch tooltip, and the shortened cwd and branch fallback without a provider or value. The record shows it passed.
+- Criterion 8: met. extensions/workspaces/test/web/facet.test.ts asserts the provider returns the entry for the requested conversation id and undefined for another id and for an empty map. The record shows it passed.
+- Criterion 9: met. The updated documents name the statusline and section slots, all default table ids, the layout and cwd points, the layer 4 position, the pattern and the boundary. No document states that core renders the left/right layout.
+- Criterion 10: met. Review #364022 covers range e4f4473..5286959f and ends at the submitted tip. It has only P3 findings, each with a no change reason.
+
+---
+<!-- COMMENTS:END -->
