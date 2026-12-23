@@ -151,6 +151,8 @@ export interface SystemInfo {
     node: string
     startedAt: string
     generation: number
+    /** Whether the effective env layer differs from the snapshot at boot. */
+    envChanged: boolean
     /** The web channel's local URL; absent while no web channel listens. */
     url?: string
     activationError?: string

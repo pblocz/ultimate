@@ -110,6 +110,7 @@ export async function createSystem(
         node: process.version,
         startedAt,
         generation: Number(process.env.ULTIMATE_GENERATION ?? 1),
+        envChanged: host.envFiles.changed(),
         ...(processInfo.activationError ? { activationError: processInfo.activationError } : {}),
         ...(url() ? { url: url() } : {}),
       },
@@ -183,11 +184,15 @@ export async function createSystem(
     }
   })
   await refresh(true)
+  const stopEnv = host.envFiles.onChange(() => {
+    void changed().catch(reportError)
+  })
   return {
     current: () => value,
     changed,
     async close() {
       closed = true
+      stopEnv()
       clearTimeout(timer)
       unwatch()
       await chain

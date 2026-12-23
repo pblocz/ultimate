@@ -7,8 +7,9 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { ENV_RELOAD_DEBOUNCE_MS } from '../lib/env.ts'
 import { prepareHarness, watchEnvFiles } from '../server/harness.ts'
 import type { PreparedHost } from '../server/harness.ts'
+import { createSystem } from '../server/system.ts'
 import type { watchRoots } from '../server/watch-roots.ts'
-import type { Notice } from '../shared/protocol.ts'
+import type { ExtensionInfo, Notice, SystemInfo } from '../shared/protocol.ts'
 import { temp, until } from './helpers.ts'
 
 const baseEnv = { ...process.env }
@@ -674,4 +675,90 @@ it('watches the project .ultimate folder when it appears and reloads its env fil
   await host.envFiles.close()
   expect(stopRoots).toHaveBeenCalledTimes(1)
   expect(watcher.listenerCount()).toBe(0)
+})
+
+it('notifies an onChange subscriber only when a reload changes the effective layer and stops after unsubscribe', async () => {
+  const f = await fixture()
+  const host = await prepare(f)
+  let notified = 0
+  const stop = host.envFiles.onChange(() => {
+    notified += 1
+  })
+
+  await host.envFiles.reload()
+  expect(notified).toBe(0)
+
+  await writeFile(f.userEnv, 'ENV_NOTIFY=${ENV_MISSING_REFERENCE}\n')
+  await host.envFiles.reload()
+  expect(process.env.ENV_NOTIFY).toBeUndefined()
+  expect(notified).toBe(0)
+
+  await writeFile(f.userEnv, 'ENV_NOTIFY=one\n')
+  await host.envFiles.reload()
+  expect(process.env.ENV_NOTIFY).toBe('one')
+  expect(notified).toBe(1)
+
+  await writeFile(f.userEnv, '# comment\nENV_NOTIFY=one\n')
+  await host.envFiles.reload()
+  expect(process.env.ENV_NOTIFY).toBe('one')
+  expect(notified).toBe(1)
+
+  await writeFile(f.userEnv, 'ENV_NOTIFY=two\n')
+  await host.envFiles.reload()
+  expect(process.env.ENV_NOTIFY).toBe('two')
+  expect(notified).toBe(2)
+
+  stop()
+  await writeFile(f.userEnv, 'ENV_NOTIFY=three\n')
+  await host.envFiles.reload()
+  expect(process.env.ENV_NOTIFY).toBe('three')
+  expect(notified).toBe(2)
+})
+
+it('publishes process.envChanged when the env controller changes and stops refreshing after the system closes', async () => {
+  const f = await fixture()
+  await writeFile(f.userEnv, 'ENV_FEED=one\n')
+  const host = await prepare(f)
+  let unsubscribed = 0
+  const subscribe = host.envFiles.onChange.bind(host.envFiles)
+  host.envFiles.onChange = (listener) => {
+    const stop = subscribe(listener)
+    return () => {
+      unsubscribed += 1
+      stop()
+    }
+  }
+  const emitted: SystemInfo[] = []
+  const registry = Object.assign(() => [] as ExtensionInfo[], { diagnostics: async () => [] })
+  const system = await createSystem(
+    host,
+    () => () => {},
+    () => undefined,
+    registry,
+    (info) => emitted.push(info),
+  )
+  try {
+    expect(system.current().process.envChanged).toBe(false)
+    expect(emitted.at(-1)?.process.envChanged).toBe(false)
+
+    await writeFile(f.userEnv, 'ENV_FEED=two\n')
+    await host.envFiles.reload()
+    await until(() => system.current().process.envChanged, 5000)
+    expect(emitted.at(-1)?.process.envChanged).toBe(true)
+
+    await writeFile(f.userEnv, 'ENV_FEED=one\n')
+    await host.envFiles.reload()
+    await until(() => !system.current().process.envChanged, 5000)
+    expect(emitted.at(-1)?.process.envChanged).toBe(false)
+
+    await system.close()
+    expect(unsubscribed).toBe(1)
+    const count = emitted.length
+    await writeFile(f.userEnv, 'ENV_FEED=three\n')
+    await host.envFiles.reload()
+    expect(emitted).toHaveLength(count)
+    expect(system.current().process.envChanged).toBe(false)
+  } finally {
+    await system.close()
+  }
 })

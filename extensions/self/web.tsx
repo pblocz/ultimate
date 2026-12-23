@@ -143,11 +143,15 @@ function CoreStale() {
         </PopoverContent>
       </Popover>
     )
-  if (!system?.code.coreStale && !restart.busy) return null
+  const coreStale = system?.code.coreStale === true
+  const envChanged = system?.process.envChanged === true
+  const generation = system?.process.generation
+  if (!coreStale && !envChanged && !restart.busy) return null
   // A phone's status line has room for the action only.
   const stale = (
     <span>
-      <span className="max-md:hidden">core changed · </span>restart
+      <span className="max-md:hidden">{coreStale ? 'core changed' : 'env vars changed'} · </span>
+      restart
     </span>
   )
   return (
@@ -171,8 +175,9 @@ function CoreStale() {
         </button>
       </TooltipTrigger>
       <TooltipContent className="max-w-80 font-mono text-[11px]" side="top">
-        server/ or shared/ changed since generation {system?.process.generation} booted. Restart
-        type-checks and boots a new core next to this one; if it fails, this one keeps serving.
+        {coreStale || !envChanged
+          ? `server/ or shared/ changed since generation ${generation} booted. Restart type-checks and boots a new core next to this one; if it fails, this one keeps serving.`
+          : `Environment values changed since generation ${generation} booted. New commands already use the new values; code that read the old values needs a restart. Restart type-checks and boots a new core next to this one; if it fails, this one keeps serving.`}
       </TooltipContent>
     </Tooltip>
   )

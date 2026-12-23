@@ -14,6 +14,11 @@ Restart affects all conversations. Landing never restarts automatically. A resta
 
 `web.tsx` renders restart results, build information, and transcript reload markers. While `server/` or `shared/`
 changed since this core booted, the status line shows `core changed · restart` just left of `live · gen N`; clicking
-it restarts the host, and a failed restart turns it into `restart failed` with the reason in a popover.
+it restarts the host, and a failed restart turns it into `restart failed` with the reason in a popover. While
+effective environment values differ from boot (`system.process.envChanged`) and core is not stale, the same item
+shows `env vars changed · restart` with the environment tooltip; on a phone the label prefix is hidden and `restart`
+remains. When `server/` or `shared/` also changed (`system.code.coreStale`), the `core changed · restart` label and
+core tooltip take precedence. The item uses the same restart action; a restart or returning the effective values to
+boot clears it, and a failed restart keeps the error popover.
 After the page switched to a new web bundle (`extensions/web/bundle.ts`), a quiet toast above the bottom right of the status line
 names the sources that changed for 4 s, or the landing that brought them when one was recorded within a minute.
