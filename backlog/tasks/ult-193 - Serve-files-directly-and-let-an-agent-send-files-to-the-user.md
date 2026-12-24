@@ -4,6 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
+updated_date: '2026-12-24T10:36:39Z'
 labels:
   - files
   - messages
@@ -33,3 +34,9 @@ Related: ULT-166 "Store message images as files and load them at request time" i
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #358196. User clarified the scope is files in general, not images only: images already reach the user through the messages `images` parameter, but an agent cannot send a video or any other file (PDF, archive, document) to the user in a turn. Direct serving applies to preview of any file type (text, image, binary download); the shared store is a general file store that ULT-166 can use for message images; an attachment card shows an inline preview only for safe media types and offers a download for all other files.
+<!-- SECTION:NOTES:END -->
