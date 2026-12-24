@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T15:38:36Z'
+updated_date: '2026-12-24T23:33:59Z'
 labels:
   - files
   - messages
@@ -170,4 +170,6 @@ Reviews: the independent `refinement-review` of Draft 1 (Sonnet 5.5) and the Opu
 **Documentation check:** all lasting design documents become true only as their children ship, so each belongs to that child's Files list and criteria: child 1 changes `docs/architecture/patterns.md` and `extensions/web/README.md`; child 2 changes `extensions/files/README.md`; child 3 changes `extensions/file-store/README.md` and `docs/extensions/core-tier.md`; child 4 changes `extensions/messages/README.md`. Nothing lands from this refinement branch.
 
 **Checks:** the epic has no acceptance criteria and no code; each child gets its fast tests and UI checks in its own refinement. The mock is approved. Milestone `m-6` stays. Dependencies: child 2 waits on child 1; child 3 waits on child 1; child 4 waits on children 1, 2 and 3. The epic keeps no external dependency.
+
+Refinement in progress, #358196. Storyboard verification for thread #366382: read /home/node/.explainer-video/projects/ult-193-direct-files/storyboard.yaml and source.md and compared every beat against Draft 2 and the worktree. All 55 storyboard beats match the epic's facts: current base64 image preview and binary dead end, report_user and ask_user as the only user message paths, no final-answer attachments, four children and their order/dependencies, generic file-source route /api/extensions/:name/files/:source/:key under admission with GET/HEAD and opened-handle contract, preview URLs and allowlist, safe headers, new core-tier extensions/file-store with attachments unchanged, ULT-166 link and scope exclusions (no Telegram). Minor clarifications to carry into the approved plan (no storyboard change required): (1) the message entry keeps only attachment refs and the UI builds the URL; no URL is stored, and a download adds a flag that yields Content-Disposition attachment; (2) add Cross-Origin-Resource-Policy: same-origin to Decision 3's headers because the review report already named it. source.md has two wording details to note: it says a same-origin GET sends Host, Origin and Sec-Fetch headers, but Origin is optional (same-origin GET often omits it); and it says ULT-166 depends on child 3 and calls ULT-193 an epic, which become ledger facts only after epic approval. No storyboard beat contradicts the epic.
 <!-- SECTION:NOTES:END -->
