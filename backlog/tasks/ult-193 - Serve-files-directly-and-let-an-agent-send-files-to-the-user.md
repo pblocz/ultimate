@@ -41,4 +41,40 @@ Related: ULT-166 "Store message images as files and load them at request time" i
 Refinement in progress, #358196. User clarified the scope is files in general, not images only: images already reach the user through the messages `images` parameter, but an agent cannot send a video or any other file (PDF, archive, document) to the user in a turn. Direct serving applies to preview of any file type (text, image, binary download); the shared store is a general file store that ULT-166 can use for message images; an attachment card shows an inline preview only for safe media types and offers a download for all other files.
 
 Refinement in progress, #358196. The user approved a split of ULT-193 into an epic with three children in order: direct file GET routes, one shared general content-addressed file store, and agent-sent files of any type on report_user and ask_user. The user approved the mock of attachment cards and preview dialogs (message 3557) and asked for the three-child split (message 3559). Background from earlier in this refinement: the scope is every file type; images already send through the messages `images` parameter; report_user and ask_user are the two message paths to the user; a normal final answer has no attachment blocks; the Opus 5.5 review recommended direct GET routes under normal admission without tickets and a narrow exception in docs/architecture/patterns.md; the file store is shared with ULT-166.
+
+Draft 1 (unapproved), #358196
+
+### Problem
+
+An agent cannot send a file of any type to the user in a conversation. `report_user` and `ask_user` take `images` only from the sender's own conversation entries, and a normal final answer cannot carry an attachment. File bytes also reach the browser as base64 JSON: the `files` read action returns image data in JSON, the history projection in `server/conversation-projection.ts` sends message images the same way, and previews build `data:` URLs. PDFs, archives and other binary files stop at `Not a text file`. The change touches `web`, `files`, the file storage, `messages`, `telegram`, `docs/architecture/patterns.md` and the browser.
+
+**Why:** the user's words: images can already be sent; an agent cannot send a video or any other file to the user, and previewing images or other files streams base64 blocks. Success: an agent sends any file to the user in a message, like Telegram, and the browser previews or downloads any file directly from the server.
+
+### Outcome
+
+An agent can send files of any type to the user in a `report_user` or `ask_user` message, and the browser previews or downloads any file directly from the server instead of base64 JSON.
+
+### Children
+
+1. Serve files directly through the `web` listener: a generic GET/HEAD file route on the web listener, under the normal admission check, streams any previewed file with Range and safe headers; `files` resolves paths and the preview loads inline media from the URL and gives other files a download; `docs/architecture/patterns.md` gets the exception for file bytes.
+2. Add one content-addressed file store: a core owner copies files by content hash under the home folder, keeps metadata and retention, and serves any stored file by id through the route from child 1; ULT-166 message images and agent-sent files share it. Waits on child 1.
+3. Let an agent send files to the user: `report_user` and `ask_user` take file paths, copy checked files into the store, write durable attachment references, and show the approved attachment cards and preview links; Telegram uploads stored bytes natively. Waits on children 1 and 2.
+
+**Why this cut:** the work spans several modules with different concerns: direct byte serving and the pattern exception, the general file store shared with ULT-166, and the agent-facing message tools and UI. Each child can land and work alone; children 2 and 3 use the route and store from earlier children.
+
+### Non-goals
+
+- Do not attach files to a normal final answer; assistant messages have no attachment blocks, and adding them changes the Pi assistant message shape and the browser renderer.
+- Do not send files to another conversation with `agent_message`; the epic covers messages to the user.
+- Do not build a second image-only store for ULT-166; ULT-166 uses the store from child 2 for its own image work.
+- Do not change Markdown links or Markdown image syntax in messages; only the clickable path preview and the attachment cards open files.
+- Do not add link tickets or signed capability URLs while the browser sends the admitted identity on same-origin requests.
+
+### Decisions
+
+1. Scope: every file type. Images can already be sent with `images`; this work adds video, PDFs, archives and every other file for sending and direct preview. [user]
+2. Split: an epic with three children in order: direct file routes, one shared general file store, agent-sent files. Rejected: one task, because the work spans several modules with distinct concerns; rejected: two children, because the shared store with ULT-166 is its own concern. [user]
+3. File serving: GET/HEAD file routes on the `web` listener under the existing admission check, with no link tickets or signed URLs; the browser already sends Host, Origin and Sec-Fetch headers on same-origin image, video and download requests. `docs/architecture/patterns.md` gets a narrow exception for native elements; browser control calls stay actions. Rejected: signed capability URLs (Nanobot style), because the route skips admission and durable history would keep URLs that never expire; rejected: stored files by id only, because it leaves path previews and transcript images as base64. [user]
+4. Message paths: files go on `report_user` and `ask_user`, the two paths that send to the user; a normal final answer cannot carry files. [user]
+5. Mock: the approved UI shows media tiles for image and video, file rows for other files, loading and unavailable states, the preview dialog with a video player and Range, and a download panel for PDFs and other binary files. [user]
 <!-- SECTION:NOTES:END -->
