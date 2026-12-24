@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T15:23:25Z'
+updated_date: '2026-12-24T15:38:36Z'
 labels:
   - files
   - messages
@@ -105,4 +105,6 @@ Refinement in progress, #358196. Second architecture review by Opus 5.5 (new sub
 Refinement in progress, #358196. Decision (user, message 3575): the shared content-addressed file store is a new core-tier extension `extensions/file-store/`, separate from optional `extensions/attachments`. Child 2 creates it and adds it to `docs/extensions/core-tier.md`; `attachments` stays optional and unchanged (composer uploads and 30-day sweep). The design follows the Opus 5.5 architecture review: a `FileStore` core service token (`putFile`, `putBytes`, `stat`), stored ids `sha256-<64 hex>`, blobs under `<home>/file-store/sha256/ab/<rest>` with `tmp/`, durable attachment refs hold name, size and MIME type, retention is mark-and-sweep from durable refs with a grace period, and a generic file-source export in server facets lets `web` serve `GET|HEAD /api/extensions/:name/files/:source/:key` with `files` serving `preview` and `file-store` serving `blob`. `web` owns admission, Range/ETag, safe headers, inline content allowlist (PNG, JPEG, GIF, WebP, MP4, WebM) and attachment disposition for every other type. Child 1 now touches `server/`, `shared/`, `web` and `files`; the possible split is a later question. Still open from review: ULT-166 dependency/description, retention/size/path/model-text decisions (can go to child refinements).
 
 Refinement in progress, #358196. Decision (user, message 3577): after the epic is written, add a dependency from ULT-166 on the file-store child of ULT-193, and append to ULT-166 description that it uses the shared extensions/file-store from ULT-193 and builds no second image-only store. (The file-store child is child 2 in the three-child split; renumber if child 1 is split.) Open review points left to child refinements unless the user decides now: retention rule (referenced vs age), max file size/count/quota, allowed paths for agent sends, and model-facing attachment text.
+
+Refinement in progress, #358196. Decision (user, message 3579): split old child 1 into two children, giving four children in order: (1) generic file-source route and contract in server/shared/web with the pattern exception; (2) files preview uses direct URLs, waits on 1; (3) shared core extensions/file-store, waits on 1; (4) agent-sent files on report_user and ask_user, waits on 1, 2 and 3. ULT-166 now depends on child 3 (the file-store child, renumbered from child 2).
 <!-- SECTION:NOTES:END -->
