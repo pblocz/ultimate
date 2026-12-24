@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T14:26:16Z'
+updated_date: '2026-12-24T14:37:32Z'
 labels:
   - files
   - messages
@@ -90,4 +90,6 @@ Refinement in progress, #358196. Independent refinement review of Draft 1 by the
 Documentation gap: child 1 changes docs/architecture/patterns.md, extensions/web/README.md and extensions/files/README.md; child 2 changes the store README and docs/extensions/core-tier.md; child 3 changes extensions/messages/README.md (and extensions/telegram/README.md if Telegram stays). Those docs become true only when each child ships, so they belong in each child's Files list and criteria, not this refinement branch.
 
 Refinement in progress, #358196. Decision (user, message 3563): leave Telegram out of ULT-193, with no follow-up task. Child 3 covers the web UI only: attachment cards and downloads through the file route. Remove Telegram from child 3, the Problem touchlist, decisions and non-goals; extensions/telegram is not touched.
+
+Refinement in progress, #358196. Decision (user, message 3567): leave existing transcript and tool-result images on base64 JSON. ULT-166 owns moving message images into the shared file store and serving them. Narrow the ULT-193 outcome to previewed workspace files and agent-sent files; the child 1 route serves path previews and stored files, not existing transcript images.
 <!-- SECTION:NOTES:END -->
