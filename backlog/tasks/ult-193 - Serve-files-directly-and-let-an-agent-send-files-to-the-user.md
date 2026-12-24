@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T13:37:08Z'
+updated_date: '2026-12-24T13:41:05Z'
 labels:
   - files
   - messages
@@ -77,4 +77,15 @@ An agent can send files of any type to the user in a `report_user` or `ask_user`
 3. File serving: GET/HEAD file routes on the `web` listener under the existing admission check, with no link tickets or signed URLs; the browser already sends Host, Origin and Sec-Fetch headers on same-origin image, video and download requests. `docs/architecture/patterns.md` gets a narrow exception for native elements; browser control calls stay actions. Rejected: signed capability URLs (Nanobot style), because the route skips admission and durable history would keep URLs that never expire; rejected: stored files by id only, because it leaves path previews and transcript images as base64. [user]
 4. Message paths: files go on `report_user` and `ask_user`, the two paths that send to the user; a normal final answer cannot carry files. [user]
 5. Mock: the approved UI shows media tiles for image and video, file rows for other files, loading and unavailable states, the preview dialog with a video player and Range, and a download panel for PDFs and other binary files. [user]
+
+Refinement in progress, #358196. Independent refinement review of Draft 1 by the refinement-review subagent (sonnet 5.5), after the earlier Opus 5.5 architecture review. Findings and resolutions:
+1 (user, Telegram delivery): extensions/telegram sends only final assistant answers from history for its own inputs; it does not deliver report_user or ask_user messages. Native Telegram upload of agent-sent files would add a channel delivery path and may need shared/channel-host changes. Ask the user whether to drop Telegram from child 3 and make a follow-up, include it in child 3, or leave it out.
+2 (user, store owner and tier): attachments is optional, messages is core, so the store must be core tier. Ask the user: new core-tier store extension (reviewer recommends) or widen attachments into core tier.
+3 (user, transcript base64): Draft 1's Outcome claimed the browser no longer gets base64 JSON, but transcript message images stay base64 until ULT-166 uses the store. Ask whether to narrow the epic Outcome to previewed and sent files (recommended) or bring transcript image serving into this epic.
+4 (user, ULT-166 link): changing ULT-166 needs user approval. Ask whether to add a dependency/note linking ULT-166 to child 2.
+5 (minor, child 2 has no user-visible result alone): state in the plan that child 2 lands alone as the store service with a by-id handler; its consumers are child 3 and ULT-166.
+6 (minor, web-to-files seam): child 1 gets a server service contract owned by files that web calls (or a route handler point); when files is disabled the path handler is unavailable; no import of files by web.
+7 (minor, inline/download rules): child 1 serves inline only an allowlist of safe raster image and video types; every other type gets Content-Disposition attachment; never HTML or SVG inline; nosniff and sandbox CSP on every file response; text preview stays with the files read action.
+8 (answered, mock not in ledger): approved mock is /home/node/refine/ULT-193/ULT-193-mock.png; attach to ULT-193 with backlog attach after epic approval and link it in the plan/notes.
+Documentation gap: child 1 changes docs/architecture/patterns.md, extensions/web/README.md and extensions/files/README.md; child 2 changes the store README and docs/extensions/core-tier.md; child 3 changes extensions/messages/README.md (and extensions/telegram/README.md if Telegram stays). Those docs become true only when each child ships, so they belong in each child's Files list and criteria, not this refinement branch.
 <!-- SECTION:NOTES:END -->
