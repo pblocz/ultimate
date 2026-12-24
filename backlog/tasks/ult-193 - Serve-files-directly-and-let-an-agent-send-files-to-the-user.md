@@ -107,4 +107,67 @@ Refinement in progress, #358196. Decision (user, message 3575): the shared conte
 Refinement in progress, #358196. Decision (user, message 3577): after the epic is written, add a dependency from ULT-166 on the file-store child of ULT-193, and append to ULT-166 description that it uses the shared extensions/file-store from ULT-193 and builds no second image-only store. (The file-store child is child 2 in the three-child split; renumber if child 1 is split.) Open review points left to child refinements unless the user decides now: retention rule (referenced vs age), max file size/count/quota, allowed paths for agent sends, and model-facing attachment text.
 
 Refinement in progress, #358196. Decision (user, message 3579): split old child 1 into two children, giving four children in order: (1) generic file-source route and contract in server/shared/web with the pattern exception; (2) files preview uses direct URLs, waits on 1; (3) shared core extensions/file-store, waits on 1; (4) agent-sent files on report_user and ask_user, waits on 1, 2 and 3. ULT-166 now depends on child 3 (the file-store child, renumbered from child 2).
+
+Draft 2 (unapproved), #358196
+
+### Problem
+
+An agent cannot send a file of any type to the user in a conversation. `report_user` and `ask_user` take `images` only from the sender's own conversation entries, and a normal final answer cannot carry an attachment. File bytes also reach the browser as base64 JSON when a path is previewed: the `files` read action returns image data in JSON, and the preview builds a `data:` URL. PDFs, archives and other binary files stop at `Not a text file`. Existing transcript and tool-result message images also stay on base64 JSON for now; ULT-166 owns moving message images into the file store and loading them at request time.
+
+**Why:** the user's words: images can already be sent; an agent cannot send a video or any other file to the user, and previewing images or other files streams base64 blocks. Success: an agent sends any file to the user in a message, like Telegram, and the browser previews or downloads any previewed workspace file or sent file directly from the server.
+
+### Outcome
+
+An agent can send files of any type to the user in a `report_user` or `ask_user` message, and the browser previews or downloads any previewed workspace file or sent file directly from the server instead of base64 JSON. Existing transcript and tool-result images keep their current path until ULT-166 uses the shared store.
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. Add the generic file-source route and contract: `server/` loads a file-source export from server facets like `actions`; `shared/` holds the file-source ref and URL helper; `extensions/web` serves `GET|HEAD /api/extensions/:name/files/:source/:key` under `admit` plus the GET browser check, streams from an opened file handle with Range, ETag and safe headers, and gives a disabled owner 404. `docs/architecture/patterns.md` gets the narrow exception naming native elements and the file-source pattern; text preview stays with `files.read`. No dependency.
+2. Make the file preview use direct URLs: `extensions/files` registers its preview file source, resolves paths, has `read` return file metadata and a URL instead of base64 image bytes, and renders inline image and video from the URL, text with a download control, and a download panel for PDFs, archives and other binary files. Waits on child 1.
+3. Add the shared core file store: a new core-tier `extensions/file-store/` owns a content-addressed store under the home folder, a `FileStore` service (`putFile`, `putBytes`, `stat`), durable refs metadata, retention by mark-and-sweep with a grace period, and a blob file source that serves stored files by id through child 1. Add it to `docs/extensions/core-tier.md`. ULT-166 and child 4 use it. Waits on child 1.
+4. Let an agent send files to the user: `report_user` and `ask_user` take a `files` list of paths; `messages` checks the paths, copies each file into the store, writes durable attachment refs (`id`, `name`, `size`, `mimeType`) and renders the approved attachment cards and preview/download links. Telegram stays out of scope. Waits on children 1, 2 and 3.
+
+**Why this cut:** the work spans `server/`, `shared/`, `web`, `files`, `file-store` and `messages` with distinct concerns: the file-source route contract, the preview consumer, the shared store, and the agent-facing message tools. Each child lands alone; the route is a service for the preview, store and sent files, and the store is shared with ULT-166 instead of a second image-only store.
+
+### Non-goals
+
+- Do not attach files to a normal final answer; Pi assistant messages have no attachment blocks, and adding them changes the assistant message shape and browser renderer.
+- Do not send files to another conversation with `agent_message`; the epic covers messages to the user.
+- Do not deliver agent-sent files through Telegram or another channel adapter; the user left Telegram out with no follow-up.
+- Do not move existing transcript or tool-result message images to URLs or files; ULT-166 owns that and uses the store from child 3.
+- Do not move composer uploads from `extensions/attachments` into the store; that extension stays optional and unchanged.
+- Do not change Markdown links or Markdown image syntax in messages; only the clickable path preview and the attachment cards open files.
+- Do not add link tickets or signed capability URLs while the browser sends the admitted identity on same-origin requests.
+
+### Decisions
+
+1. Scope: every file type. Images can already be sent with `images`; this work adds video, PDFs, archives and every other file for sending and direct preview. [user]
+2. Split: an epic with children in order: file-source route, file preview URLs, shared file store, agent-sent files. Rejected: one task, and later child 1 combining the route with the preview, because the route spans `server/`, `shared/` and `web` and has its own contract. [user]
+3. File serving: GET/HEAD file-source routes on the `web` listener under `admit` plus the GET browser check, with no tickets or signed URLs. `docs/architecture/patterns.md` gets a narrow exception for native elements; browser control calls stay actions; text preview stays with `files.read`. Inline only safe raster images and video (PNG, JPEG, GIF, WebP, MP4, WebM) decided by bytes; every other type including SVG, HTML and PDF is an attachment; `nosniff` and a sandbox CSP on every response. [user]
+4. Store: a new core-tier `extensions/file-store/`, separate from optional `attachments`, shared by child 4 and ULT-166. Content-addressed ids (`sha256-<64 hex>`), blobs under `<home>/file-store/sha256/ab/<rest>` with `tmp/`, metadata in durable refs, and retention by mark-and-sweep with a grace period. [user]
+5. Message paths: files go on `report_user` and `ask_user`, the two paths that send to the user; a normal final answer cannot carry files. Telegram is left out, with no follow-up task. [user]
+6. Existing transcript and tool-result images keep base64 JSON for now; ULT-166 owns moving message images into the store and serving them. [user]
+7. ULT-166 relation: after the epic is written, add ULT-166's dependency on the file-store child (child 3) and append to ULT-166's description that it uses the shared `extensions/file-store/` and builds no second image-only store. [user]
+8. Mock: the approved UI shows media tiles for image and video, file rows for other files, loading and unavailable states, the preview dialog with a video player and Range, and a download panel for PDFs and other binary files. The mock file is `/home/node/refine/ULT-193/ULT-193-mock.png`; attach it to ULT-193 after approval. [user]
+
+## Refinement review
+
+Reviews: the independent `refinement-review` of Draft 1 (Sonnet 5.5) and the Opus 5.5 architecture review. All findings resolved:
+
+1. (user) Telegram delivery was not an existing path. Resolution: the user left Telegram out of ULT-193 with no follow-up task (message 3563); child 4 is web-only and Telegram is removed from scope.
+2. (user) Store owner and tier were open. Resolution: the user chose a new core-tier `extensions/file-store/`; `attachments` stays optional and unchanged (message 3575). Child 3 owns it and updates `docs/extensions/core-tier.md`.
+3. (user) The Outcome claimed no base64 JSON while transcript images stayed base64. Resolution: the user chose to leave transcript and tool-result images to ULT-166 (message 3567); the Outcome now covers previewed workspace files and sent files only.
+4. (user) ULT-166's link to the store was unrecorded. Resolution: the user approved a dependency from ULT-166 on the store child and a description update (message 3577); Decision 7 records it and it is written after approval.
+5. (minor) Child for the store has no user-visible result alone. Resolution: recorded in child 3 as a service with a blob file source; its consumers are child 4 and ULT-166, with fast tests in its own refinement.
+6. (minor) The `web` to `files` seam was unnamed. Resolution: replaced by a generic file-source export loaded like `actions` in `server/`, with `files` exporting `preview` and `file-store` exporting `blob`; `web` owns HTTP and a disabled owner answers 404; stored blobs stay available when `files` is off.
+7. (minor) Inline versus download rules were undefined. Resolution: Decision 3 sets the byte-sniffed inline allowlist, attachment disposition for every other type, nosniff, sandbox CSP and CORP, and keeps text preview on `files.read`.
+8. (answered) The mock was not in the ledger. Resolution: attach `/home/node/refine/ULT-193/ULT-193-mock.png` to ULT-193 after approval and link it from the plan.
+9. (second review) Child 1 touched four modules. Resolution: the user chose to split it into child 1 (route and contract) and child 2 (preview URLs) (message 3579); the children list now has four entries.
+10. (second review, open for child refinements) Retention policy, max file size/count/quota, allowed paths for agent sends, and model-facing attachment text are not settled at epic level. Each belongs to child 3 or 4's own refinement.
+
+**Documentation check:** all lasting design documents become true only as their children ship, so each belongs to that child's Files list and criteria: child 1 changes `docs/architecture/patterns.md` and `extensions/web/README.md`; child 2 changes `extensions/files/README.md`; child 3 changes `extensions/file-store/README.md` and `docs/extensions/core-tier.md`; child 4 changes `extensions/messages/README.md`. Nothing lands from this refinement branch.
+
+**Checks:** the epic has no acceptance criteria and no code; each child gets its fast tests and UI checks in its own refinement. The mock is approved. Milestone `m-6` stays. Dependencies: child 2 waits on child 1; child 3 waits on child 1; child 4 waits on children 1, 2 and 3. The epic keeps no external dependency.
 <!-- SECTION:NOTES:END -->
