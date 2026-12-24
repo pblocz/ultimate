@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T14:51:28Z'
+updated_date: '2026-12-24T15:08:15Z'
 labels:
   - files
   - messages
@@ -101,4 +101,6 @@ Refinement in progress, #358196. Second architecture review by Opus 5.5 (new sub
 - ULT-166 proposals (need user approval): ULT-166 depends on child 2; update ULT-166 description to use file-store, no second store; optionally ULT-166 replaces web staged uploads with putBytes (ULT-166 scope).
 - Corrections: earlier minor tied child 1 to files availability; wrong for store blobs. patterns.md exception must name native elements and the file source pattern, and keep text preview on files.read. Child 1 now touches server/, shared/, web and files (4 modules), so the review suggests either approving it as one child or splitting route+file source from preview-uses-URLs.
 - Missing user decisions to settle before child 2/3: retention policy (referenced vs age limit), max file size/count/total, which paths an agent may send (including ~/.ultimate), and model-facing text for attachments.
+
+Refinement in progress, #358196. Decision (user, message 3575): the shared content-addressed file store is a new core-tier extension `extensions/file-store/`, separate from optional `extensions/attachments`. Child 2 creates it and adds it to `docs/extensions/core-tier.md`; `attachments` stays optional and unchanged (composer uploads and 30-day sweep). The design follows the Opus 5.5 architecture review: a `FileStore` core service token (`putFile`, `putBytes`, `stat`), stored ids `sha256-<64 hex>`, blobs under `<home>/file-store/sha256/ab/<rest>` with `tmp/`, durable attachment refs hold name, size and MIME type, retention is mark-and-sweep from durable refs with a grace period, and a generic file-source export in server facets lets `web` serve `GET|HEAD /api/extensions/:name/files/:source/:key` with `files` serving `preview` and `file-store` serving `blob`. `web` owns admission, Range/ETag, safe headers, inline content allowlist (PNG, JPEG, GIF, WebP, MP4, WebM) and attachment disposition for every other type. Child 1 now touches `server/`, `shared/`, `web` and `files`; the possible split is a later question. Still open from review: ULT-166 dependency/description, retention/size/path/model-text decisions (can go to child refinements).
 <!-- SECTION:NOTES:END -->
