@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T13:41:05Z'
+updated_date: '2026-12-24T14:26:16Z'
 labels:
   - files
   - messages
@@ -88,4 +88,6 @@ Refinement in progress, #358196. Independent refinement review of Draft 1 by the
 7 (minor, inline/download rules): child 1 serves inline only an allowlist of safe raster image and video types; every other type gets Content-Disposition attachment; never HTML or SVG inline; nosniff and sandbox CSP on every file response; text preview stays with the files read action.
 8 (answered, mock not in ledger): approved mock is /home/node/refine/ULT-193/ULT-193-mock.png; attach to ULT-193 with backlog attach after epic approval and link it in the plan/notes.
 Documentation gap: child 1 changes docs/architecture/patterns.md, extensions/web/README.md and extensions/files/README.md; child 2 changes the store README and docs/extensions/core-tier.md; child 3 changes extensions/messages/README.md (and extensions/telegram/README.md if Telegram stays). Those docs become true only when each child ships, so they belong in each child's Files list and criteria, not this refinement branch.
+
+Refinement in progress, #358196. Decision (user, message 3563): leave Telegram out of ULT-193, with no follow-up task. Child 3 covers the web UI only: attachment cards and downloads through the file route. Remove Telegram from child 3, the Problem touchlist, decisions and non-goals; extensions/telegram is not touched.
 <!-- SECTION:NOTES:END -->
