@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T14:37:32Z'
+updated_date: '2026-12-24T14:51:28Z'
 labels:
   - files
   - messages
@@ -92,4 +92,13 @@ Documentation gap: child 1 changes docs/architecture/patterns.md, extensions/web
 Refinement in progress, #358196. Decision (user, message 3563): leave Telegram out of ULT-193, with no follow-up task. Child 3 covers the web UI only: attachment cards and downloads through the file route. Remove Telegram from child 3, the Problem touchlist, decisions and non-goals; extensions/telegram is not touched.
 
 Refinement in progress, #358196. Decision (user, message 3567): leave existing transcript and tool-result images on base64 JSON. ULT-166 owns moving message images into the shared file store and serving them. Narrow the ULT-193 outcome to previewed workspace files and agent-sent files; the child 1 route serves path previews and stored files, not existing transcript images.
+
+Refinement in progress, #358196. Second architecture review by Opus 5.5 (new subagent, read-only). Recommendation:
+- Store owner: Option A, new core-tier extension extensions/file-store/; keep extensions/attachments optional and unchanged (composer uploads differ: path-based, 30-day sweep, one concern per extension). Add file-store to docs/extensions/core-tier.md at layer 1, below messages.
+- FileStore service contract in extensions/file-store/api.ts (file-store token): putFile(path), putBytes(bytes) for ULT-166, stat(id). Stored id is sha256-<64 hex>. Store layout <home>/file-store/sha256/ab/<rest> and tmp/, dirs 0700, files 0600; write to tmp, hash while copying, fsync, rename; dedup by content. Name/size/MIME live in durable refs {id,name,size,mimeType}; name cleanup moved to lib/.
+- Route seam: generic file source export from extension server facets (export const files = { <source>: (key, ctx) => Promise<FileSource | undefined> }), loaded in server/extensions.ts like actions. web serves GET|HEAD /api/extensions/:name/files/:source/:key; files exports preview (path query), file-store exports blob (id). FileSource returns an opened handle plus size, etag, mimeType, inline, immutable so web streams without a TOCTOU race. web owns admission, Range, ETag, 304/206/416, headers, inline allowlist. Disabled owner answers 404; when files is off, blob URLs still work, only path previews go away.
+- Admission: admit first, plus a browser check relaxed for GET (sec-fetch-site same-origin or none); CORP same-origin. Inline allowlist PNG/JPEG/GIF/WebP/MP4/WebM decided by bytes; every other type including SVG, HTML, PDF is attachment. Always nosniff and CSP sandbox. Blob ETag strong hash with private immutable cache; path ETag weak from size/mtime/inode with private no-cache.
+- ULT-166 proposals (need user approval): ULT-166 depends on child 2; update ULT-166 description to use file-store, no second store; optionally ULT-166 replaces web staged uploads with putBytes (ULT-166 scope).
+- Corrections: earlier minor tied child 1 to files availability; wrong for store blobs. patterns.md exception must name native elements and the file source pattern, and keep text preview on files.read. Child 1 now touches server/, shared/, web and files (4 modules), so the review suggests either approving it as one child or splitting route+file source from preview-uses-URLs.
+- Missing user decisions to settle before child 2/3: retention policy (referenced vs age limit), max file size/count/total, which paths an agent may send (including ~/.ultimate), and model-facing text for attachments.
 <!-- SECTION:NOTES:END -->
