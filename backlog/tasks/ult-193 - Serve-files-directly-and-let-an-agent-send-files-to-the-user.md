@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-24T10:36:39Z'
+updated_date: '2026-12-24T13:37:08Z'
 labels:
   - files
   - messages
@@ -39,4 +39,6 @@ Related: ULT-166 "Store message images as files and load them at request time" i
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #358196. User clarified the scope is files in general, not images only: images already reach the user through the messages `images` parameter, but an agent cannot send a video or any other file (PDF, archive, document) to the user in a turn. Direct serving applies to preview of any file type (text, image, binary download); the shared store is a general file store that ULT-166 can use for message images; an attachment card shows an inline preview only for safe media types and offers a download for all other files.
+
+Refinement in progress, #358196. The user approved a split of ULT-193 into an epic with three children in order: direct file GET routes, one shared general content-addressed file store, and agent-sent files of any type on report_user and ask_user. The user approved the mock of attachment cards and preview dialogs (message 3557) and asked for the three-child split (message 3559). Background from earlier in this refinement: the scope is every file type; images already send through the messages `images` parameter; report_user and ask_user are the two message paths to the user; a normal final answer has no attachment blocks; the Opus 5.5 review recommended direct GET routes under normal admission without tickets and a narrow exception in docs/architecture/patterns.md; the file store is shared with ULT-166.
 <!-- SECTION:NOTES:END -->
