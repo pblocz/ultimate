@@ -79,7 +79,7 @@ async function registerSendFiles(
       registered.push(await files.registerIn(tx, path, { conversation, kind: 'send' }))
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`files: ${message}`, { cause: error })
+      throw new Error(`files: ${message}`)
     }
   }
   return registered
