@@ -65,6 +65,12 @@ export function messageFilesOf(
     : undefined
 }
 
+/** The error for a refused file path: its message with the files prefix and its cause kept. */
+export function filesError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error)
+  return new Error(`files: ${message}`, { cause: error })
+}
+
 /** Register each path of a message to the user as a `send` file in `tx`. */
 async function registerSendFiles(
   host: ExtensionHost,
@@ -78,8 +84,7 @@ async function registerSendFiles(
     try {
       registered.push(await files.registerIn(tx, path, { conversation, kind: 'send' }))
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      throw new Error(`files: ${message}`)
+      throw filesError(error)
     }
   }
   return registered

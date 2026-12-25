@@ -3,7 +3,7 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { context } from '@ultimate/server/harness.ts'
 import { expect, it } from 'vitest'
 import type { MessageFile } from '../refs.ts'
-import { messageFilesOf } from '../send.ts'
+import { filesError, messageFilesOf } from '../send.ts'
 import { messageTools } from '../tools.ts'
 
 it('accepts files on report_user and ask_user, refuses it on agent_message, and names files in both descriptions', () => {
@@ -80,6 +80,15 @@ it('reuses the memoized sent message and its file refs on a rerun without sendin
     output: [{ type: 'text', text: 'Message 6 sent.' }],
     control: { terminate: true },
   })
+})
+
+it('prefixes a refused file error and keeps its cause', () => {
+  const cause = new Error('File not found: /x')
+  const error = filesError(cause)
+  expect(error.message).toBe('files: File not found: /x')
+  expect(error.cause).toBe(cause)
+  expect(filesError('plain').message).toBe('files: plain')
+  expect(filesError('plain').cause).toBe('plain')
 })
 
 it('reads the files message id committed, or undefined when the log or message has none', () => {
