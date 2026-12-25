@@ -4,7 +4,7 @@ title: Give new ordinary chats a built-in default persona with the branch tool
 status: To refine
 assignee: []
 created_date: '2026-12-25T18:06:51Z'
-updated_date: '2026-12-25T18:37:03Z'
+updated_date: '2026-12-25T18:39:55Z'
 labels:
   - conversations
   - agents
@@ -61,4 +61,6 @@ Refinement in progress, #371293. Independent refinement review of Draft 0 (refin
 Open for the user: the mechanism by which the server gets the default name; Telegram `clear` and new chats (extensions/telegram/channel.ts copies `definition`, so a cleared chat with no persona would get `assistant`); the documentation of the core-to-extension dependency.
 
 Refinement in progress, #371293. User decision (message 3691), replaces the choice "subagents owns the definition and the server asks it for the name" in Draft 0: the core ships `agents/assistant.md` in the core `agents/` folder (next to `scout.md`) and the chat create path in `server/conversation-host.ts` names `assistant`, as `lineage` ships `extensions/lineage/agents/coordinator.md` and names `coordinator` in `coordinatorOf` (extensions/lineage/branch.ts). If the definition is missing, the chat starts with no persona and the create succeeds (differs from the coordinator, where the branch start fails). Rejected: another configuration service from `subagents` (no need for a lookup when the owner of creation names its own definition); a new point owned by the core (patterns.md allows it only when several extensions call it); a field on `ultimate.persona-application` (its provider is `workspaces`, coding flow); a definition flag like `resident: true` (new field, parse rules, and a rule for two flags). Result for the review's documentation gap: no new dependency from the core to an extension, so `docs/architecture/patterns.md` and `docs/extensions/core-tier.md` need no change; the create rules in `docs/extensions/channel-host.md` record the default.
+
+Refinement in progress, #371293. User decision (message 3693): leave Telegram as it is. `extensions/telegram/` stays out of scope. A Telegram clear on a chat with no persona gives a fresh chat with `assistant`, and a new Telegram chat gets `assistant`. Recorded as a non-goal.
 <!-- SECTION:NOTES:END -->
