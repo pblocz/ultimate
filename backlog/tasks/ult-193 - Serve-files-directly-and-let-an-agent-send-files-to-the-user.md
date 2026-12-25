@@ -1,10 +1,10 @@
 ---
 id: ULT-193
 title: Serve files directly and let an agent send files to the user
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T18:39:21Z'
+updated_date: '2026-12-25T20:20:24Z'
 labels:
   - files
   - messages
@@ -29,10 +29,10 @@ Related: ULT-166 "Store message images as files and load them at request time" i
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -489,3 +489,13 @@ Plan updated in #367719 with the user's approval of ULT-193.2 (message 3658): De
 
 Follow-up tasks created with the user's approval (#367719, message 3689), each in To refine, milestone m-6, no parent and no dependencies: ULT-198 "Snapshot a sent file on request" (the later-stage snapshot flag), ULT-199 "Record access to file bytes in the files registry" (the next-phase access record), ULT-197 "Clean up old records in the files registry" (a cleanup rule for `files.handles`).
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All three children landed on ulti-agent-main in /repo/src and are Done:
+- ULT-193.1 Add the core file registry and the file route: landed as fbd4021 (18/18 criteria). New core-tier `files` extension (durable handle registry in `files.handles` on conversation 1, `register`, `registerIn`, `open`, deny list), today's `files` renamed `file-preview`, `web` serves `GET|HEAD /api/files/:handle` behind `admit` plus the browser check. Divergence recorded at landing: URL helper in `extensions/files/url.ts`, re-exported from `ui.tsx` (the approved plan correction).
+- ULT-193.2 Make the file preview use handle URLs: landed as 744f0a2 (20/20). One policy and one reader (epic Decision 13): the deny list applies to every kind with error codes; the preview reads every byte through `Files.open`; images and videos load by handle URL, other files get the download panel, protected files show `This file is protected`; the shared file view in `web/src/components/ai/file-view.tsx`. Divergence: none.
+- ULT-193.3 Let an agent send files to the user: landed as ec34edb (15/15). `files: [paths]` on `report_user` and `ask_user` (at most 20, registered with kind `send` in the message's commit, all or nothing), refs in the message and the tool result details, media tiles and file rows in the bubble and the Inbox question pane, user-only `files.check` on a row's click. Divergence: none in scope (internal drift in its notes).
+Scope changes, each approved by the user and recorded: the registry change moved into ULT-193.2 (message 3652); the Inbox pane and the icon export in ULT-193.3 (messages 3675 and 3678). Follow-up tasks for the deferred stages: ULT-198 (snapshot flag), ULT-199 (access record), ULT-197 (record cleanup). ULT-166 depends on ULT-193.1 and can be refined. Not pushed; the `src` pointer in /repo is not committed.
+<!-- SECTION:FINAL_SUMMARY:END -->
