@@ -4,7 +4,7 @@ title: Give new ordinary chats a built-in default persona with the branch tool
 status: To refine
 assignee: []
 created_date: '2026-12-25T18:06:51Z'
-updated_date: '2026-12-25T18:08:54Z'
+updated_date: '2026-12-25T18:14:03Z'
 labels:
   - conversations
   - agents
@@ -50,4 +50,13 @@ Refinement in progress, #371293.
 - Finding (source: extensions/lineage/branch.ts `configureCoordinator`, `workflowTools`): a branch start adds back `conclude`, `agent_message` and `workspace` that the source conversation removed. A branch from an `assistant` chat can still `workspace submit`, as a branch from @ultimate does today.
 - Finding (source: server/conversation-host.ts `conversations.create`, shared/channel-host.ts `CreateConversationRequest`): the create request already takes `definition` (a name or `null`). Callers today: the sidebar New conversation (`web/src/sdk/actions.ts` `newConversation`, no arguments), the pinned New (`extensions/agent/newmode.tsx`, no persona), `POST /api/conversations` (`extensions/web/routes.ts`), and Clear conversation on a chat (`extensions/subagents/server.ts`, passes the chat's current definition).
 - Relationship check: no dependencies and no dependents. ULT-81 (move the ordinary chat list into its own extension) touches the sidebar New conversation path; no order. ULT-123 (branch start applies the coordinator definition's tools list) is about branch tools, not chat tools; no order. ULT-188 (done) recorded the default persona of a new chat as an open point. Milestone m-6 "Conversation improvements" fits.
+
+Refinement in progress, #371293. Independent refinement review of Draft 0 (refinement-review subagent), minor findings, draft fixes:
+- Criteria 1, 3, 6 named the agent core fixture. That fixture loads no `lineage`, `memory` or `workspaces` and copies no `assistant.md`, so `branch` cannot show and "no `workspace`" passes without the change. Draft fix: these checks use `extensionHarness()` (test/extension-harness.ts), which loads every built-in extension, and assert `branch` and `remember` present and `workspace` absent (criterion 1), `branch` absent (criteria 3, 6).
+- Criterion 4: a broken override does not make `assistant` missing, because discovery skips a bad file and the built-in still applies. Draft fix: the check runs without a default (no provider) or with a test provider that names an unknown definition.
+- Criterion 7: the source chat must come from `conversations.create({})`, not `definition: 'assistant'`, so the default is covered. Kept as the one check that a new chat can start a branch.
+- Configure with no `definition` must keep "no change"; the default applies only on create. Draft fix: added to the create rules and to criterion 6.
+- Existing tests that create chats with no `definition` may need updates; part of the change.
+- Too much: criteria 8 and 9 merged into one fast test that parses the shipped file and compares its fields and body; the Choices line about model and family dropped (criterion 2 covers it). The reviewer also proposed to drop the review criterion; no change, because refine-task requires it word for word for a source change.
+Open for the user: the mechanism by which the server gets the default name; Telegram `clear` and new chats (extensions/telegram/channel.ts copies `definition`, so a cleared chat with no persona would get `assistant`); the documentation of the core-to-extension dependency.
 <!-- SECTION:NOTES:END -->
