@@ -1916,6 +1916,15 @@ it('sends one message and one send record for a repeated request id with files',
   expect(Object.values(await handlesOf(f))).toMatchObject([
     { conversation: ROOT_CONVERSATION_ID, kind: 'send' },
   ])
+  const oneWay = { to: 'user', text: 'One way', reply: false as const }
+  const oneWayFirst = await f.service().send(1, oneWay, 'one-way-1', context)
+  const oneWaySecond = await f.service().send(1, oneWay, 'one-way-1', context)
+  expect(oneWaySecond).toBe(oneWayFirst)
+  const withoutTask = await f
+    .service()
+    .dispatch(1, { to: 'user', text: 'No task' }, context, { callId: 'only-a-call' })
+  expect(withoutTask).toBeGreaterThan(oneWayFirst)
+  expect((await f.log())!.messages).toHaveLength(3)
 })
 it('refuses files outside a message from an agent to the user', async () => {
   const f = await fixture()

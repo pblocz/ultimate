@@ -146,15 +146,14 @@ export async function send(
   // Stryker disable next-line ArrayDeclaration: an absent list is empty; one placeholder still passes the 20-file limit
   checkFileCount(input.files ?? [])
   const senderConversation = input.imagesFrom ?? (from as ConversationId)
-  const filePaths =
-    input.files === undefined || input.files.length === 0
-      ? undefined
-      : resolveFilePaths(
-          input.files,
-          host.conversations().find((conversation) => conversation.id === senderConversation)
-            ?.cwd ?? host.projectRoot,
-          host.userHome,
-        )
+  const filePaths = input.files?.length
+    ? resolveFilePaths(
+        input.files,
+        host.conversations().find((conversation) => conversation.id === senderConversation)?.cwd ??
+          host.projectRoot,
+        host.userHome,
+      )
+    : undefined
   const to = await resolve(host, input.to, from, ctx)
   const fromLabel = options.fromLabel ?? (await senderName(host, from, ctx))
   const toLabel = await senderName(host, to, ctx)
@@ -177,10 +176,12 @@ export async function send(
         : await tx.doc(Requests, from as ConversationId)
     if (requestId !== undefined && requests?.ids[requestId] !== undefined)
       return { id: requests.ids[requestId] }
-    if (callId !== undefined && receipt?.ids[callId] !== undefined) {
-      const id = receipt.ids[callId]
-      const files = messageFilesOf(await tx.doc(Messages, ROOT_CONVERSATION_ID), id)
-      return { id, ...(files ? { files } : {}) }
+    if (callId !== undefined) {
+      const id = receipt?.ids[callId]
+      if (id !== undefined) {
+        const files = messageFilesOf(await tx.doc(Messages, ROOT_CONVERSATION_ID), id)
+        return { id, ...(files ? { files } : {}) }
+      }
     }
     const parent = await checkParent(tx, from, input.to)
     const ownSubagent =
