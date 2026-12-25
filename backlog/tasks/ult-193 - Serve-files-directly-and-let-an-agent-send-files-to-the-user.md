@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T13:43:10Z'
+updated_date: '2026-12-25T13:54:59Z'
 labels:
   - files
   - messages
@@ -282,4 +282,6 @@ Refinement in progress, #367719. Independent architecture review of Draft 3 (Opu
 Refinement in progress, #367719. Review finding 7, user decision (message 3627): child 2 builds the shared file view in `web/src/components/ai/` (image and video by URL, download panel) and uses it in the preview dialog; child 3 reuses it in the cards and waits on children 1 and 2. Replaces the order of message 3619 where child 3 waited on child 1 only. Rejected: child 1 builds the view (UI with no consumer); each child builds its own view (two viewers to keep alike).
 
 Refinement in progress, #367719. Review finding 5, user decision (message 3629): a preview of the same real path and inode in the same conversation reuses its handle; the record keeps the time of the first and the last `read`. Rejected: one record per read, because re-mounts and restarts would add records with no limit. Draft fix of #367719 (not a user decision): the record's conversation is the one the `read` resolved the path against (the shown conversation, `#1` when none is shown).
+
+Refinement in progress, #367719. Decision (user, message 3631): stage 1 does not record access to file bytes; the registry records only when a file is made available (send or preview). An access record is left to a next phase, as a rule at the registry's `open`. Rejected for stage 1: a throttled last-access time, and an access log.
 <!-- SECTION:NOTES:END -->
