@@ -44,7 +44,11 @@ import { imageLimitMessage } from '../lib/image-limits.ts'
 import { readFamilies } from '../lib/families-settings.ts'
 import { refOf } from '../lib/families.ts'
 import { Family, Profile } from '../shared/conversation-configuration.ts'
-import { prepareDefinition, applyDefinition } from './conversation-configuration.ts'
+import {
+  applyDefinition,
+  prepareDefaultDefinition,
+  prepareDefinition,
+} from './conversation-configuration.ts'
 import { checkPersonaRequirement } from '../shared/persona-application.ts'
 import type { ConfigurationServices } from './conversation-configuration.ts'
 import { expandSkillCommand, projectSkills } from './skills.ts'
@@ -62,6 +66,8 @@ import {
 import { listChannelModels } from './models.ts'
 import { context as hostContext } from './harness.ts'
 import type { OpenHost, PreparedHost } from './harness.ts'
+
+const NO_AGENT_FOLDERS: readonly string[] = Array.of<string>()
 
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 const safeReasons = new Set([
@@ -410,18 +416,21 @@ export async function createConversationHost(
       )
         throw new ChannelError('invalid_input', 'Model is not available')
     }
+    const definitionHost = {
+      ultimateRoot: host.ultimateRoot,
+      projectRoot: host.projectRoot,
+      userHome: host.userHome,
+      modelRuntime: host.modelRuntime,
+      projectAccess: host.projectAccess,
+      agentFolders: options.agentFolders ?? (() => NO_AGENT_FOLDERS),
+    }
     const profile =
       change.definition === undefined
-        ? undefined
+        ? existing
+          ? undefined
+          : await prepareDefaultDefinition(definitionHost, base)
         : await prepareDefinition(
-            {
-              ultimateRoot: host.ultimateRoot,
-              projectRoot: host.projectRoot,
-              userHome: host.userHome,
-              modelRuntime: host.modelRuntime,
-              projectAccess: host.projectAccess,
-              agentFolders: options.agentFolders ?? (() => []),
-            },
+            definitionHost,
             base,
             change.definition,
             { model, thinking },

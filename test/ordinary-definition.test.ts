@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { fauxAssistantMessage } from '@earendil-works/pi-ai/providers/faux'
 import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import type { ConversationId } from '@earendil-works/pi-durable'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
 import { applyDefinition, prepareDefinition } from '../server/conversation-configuration.ts'
 import { context } from '../server/harness.ts'
@@ -147,4 +148,11 @@ it('clears a definition through the native base configuration, without retaining
   expect(agent.tools.map((tool) => tool.name)).toEqual(base.tools.map((tool) => tool.name))
   expect(await f.harness.snapshot(Profile, id, context)).toEqual({})
   expect(await f.harness.snapshot(Family, id, context)).toEqual({ name: null })
+})
+
+it('creates a chat with no persona when no assistant definition is shipped', async () => {
+  const { f } = await fixture()
+  const chat = await f.channel.conversations.create({})
+  expect((await f.channel.conversations.get(chat.id)).configuration.definition).toBeUndefined()
+  expect(await f.harness.snapshot(Profile, chat.id as ConversationId, context)).toBeUndefined()
 })

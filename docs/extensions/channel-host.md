@@ -16,7 +16,7 @@ belong to the adapter. Advanced extensions keep `harness()`; the port is not a s
 | Operation                                           | Result                                                                                                                     |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `conversations.list()`                              | The current conversation summaries, the same list as `host.conversations()`.                                               |
-| `conversations.create(request)`                     | `{ id }`. See [configuration](#stop-cancellation-and-configuration). The defaults are the workspace and the default model. |
+| `conversations.create(request)`                     | `{ id }`. See [configuration](#stop-cancellation-and-configuration). The defaults are the workspace, the default model and the `assistant` persona. |
 | `conversations.get(id)`                             | The summary, the model and thinking, and the selected `definition` and `preset`.                                           |
 | `conversations.configure(id, change)`               | The configuration after validation and commit.                                                                             |
 | `conversations.submit(id, input)`                   | A receipt `{ conversationId, submissionId }`: durable admission, not an answer.                                            |
@@ -87,6 +87,12 @@ model change without a thinking level keeps the current level, or clamps it to t
 conversation as an ordinary chat (label `chat`). A request applies its selectors in one commit, so a failure changes
 nothing:
 
+- A `create` with no `definition` applies the core's default persona `assistant` (`agents/assistant.md`). The core
+  names it as `lineage` names `coordinator`. A new chat needs the `branch` tool, so the definition loads `branch` and
+  `remember` and denies `workspace`. If discovery finds no `assistant` definition, the create succeeds and the chat
+  has no persona. `definition: null`, or **No persona** in the web's Persona button, gives no persona. A user or
+  project `assistant.md` replaces or extends the built-in definition. `configure` with no `definition` keeps the
+  current persona.
 - A `definition` applies every field of that definition, as for a child: instructions, tools, model, thinking and
   summaries. Discovery, overlays, scope precedence and trust are the same as for `subagent`. An explicit `preset` or
   `model` in the same request wins over the definition's model. In `configure`, a definition (or `null`) that names

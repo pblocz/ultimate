@@ -264,7 +264,11 @@ it('drives models, queued input, cancellation, stop, and compaction through Chan
         model: { provider: 'faux', modelId: 'faux-1' },
         thinkingLevel: 'high',
       }),
-    ).toEqual({ model: { provider: 'faux', modelId: 'faux-1' }, thinkingLevel: 'high' })
+    ).toEqual({
+      definition: 'assistant',
+      model: { provider: 'faux', modelId: 'faux-1' },
+      thinkingLevel: 'high',
+    })
 
     const queued = value(
       await call<Outcome<{ submissionId: number }>>(server, 'receive', {

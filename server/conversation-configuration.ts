@@ -10,6 +10,9 @@ import type { PreparedHost } from './harness.ts'
 
 type DefinitionHost = AgentRoots & Pick<PreparedHost, 'modelRuntime'>
 
+/** The core's default persona of a new ordinary chat, shipped next to `scout.md`. */
+const DEFAULT_CHAT_DEFINITION = 'assistant'
+
 /** Existing optional conversation operations, resolved from the extension host for each public mutation. */
 export type ConfigurationServices = {
   persona?: PersonaApplicationService
@@ -31,6 +34,27 @@ export async function prepareDefinition(
   const definition = discovered?.definitions.find((candidate) => candidate.name === name)
   if (name !== null && !definition)
     throw new ChannelError('invalid_input', `Unknown agent definition: ${name}`)
+  return preparedFrom(host, base, definition, overrides, keepSelection)
+}
+
+/**
+ * Prepare `assistant` for a new chat whose create request names no `definition`. When discovery finds no `assistant`
+ * definition, the chat starts with no persona (undefined), so a missing default never fails a create.
+ */
+export async function prepareDefaultDefinition(host: DefinitionHost, base: Agent) {
+  const { definitions } = await discoverAgents(host, host.modelRuntime)
+  const definition = definitions.find((candidate) => candidate.name === DEFAULT_CHAT_DEFINITION)
+  if (!definition) return undefined
+  return preparedFrom(host, base, definition)
+}
+
+function preparedFrom(
+  host: DefinitionHost,
+  base: Agent,
+  definition: Awaited<ReturnType<typeof discoverAgents>>['definitions'][number] | undefined,
+  overrides: Parameters<typeof definitionAgent>[3] = {},
+  keepSelection = false,
+) {
   // A definition without a model, family or thinking level configures no model, so the current selection stays.
   const keep = keepSelection && !definition?.model && !definition?.family && !definition?.thinking
   const change = definitionAgent(
