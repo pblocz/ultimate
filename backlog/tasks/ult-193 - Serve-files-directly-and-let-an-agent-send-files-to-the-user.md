@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T00:43:14Z'
+updated_date: '2026-12-25T12:39:12Z'
 labels:
   - files
   - messages
@@ -170,4 +170,17 @@ Reviews: the independent `refinement-review` of Draft 1 (Sonnet 5.5) and the Opu
 **Documentation check:** all lasting design documents become true only as their children ship, so each belongs to that child's Files list and criteria: child 1 changes `docs/architecture/patterns.md` and `extensions/web/README.md`; child 2 changes `extensions/files/README.md`; child 3 changes `extensions/file-store/README.md` and `docs/extensions/core-tier.md`; child 4 changes `extensions/messages/README.md`. Nothing lands from this refinement branch.
 
 **Checks:** the epic has no acceptance criteria and no code; each child gets its fast tests and UI checks in its own refinement. The mock is approved. Milestone `m-6` stays. Dependencies: child 2 waits on child 1; child 3 waits on child 1; child 4 waits on children 1, 2 and 3. The epic keeps no external dependency.
+
+Refinement in progress, #367719. The user moved the refinement of ULT-193 from #358196 to #367719 and concludes #358196. The user asked for an analysis of Draft 2 and raised three concerns: two ways to serve files, security of the path-keyed preview URL, and copies of files when the need is to make files available. The decisions below replace parts of Draft 2 (unapproved), #358196, as named in each line. Decisions of Draft 2 that are not named here stay as recorded.
+
+1. Serving design (user, discussion in #367719): one registry of file handles and one route. A handle is an opaque random ID that the registry gives to one file; the registry keeps a record per handle, and `web` serves `GET|HEAD /api/files/:handle` behind `admit`. Replaces Draft 2 Decision 3's per-extension file-source export and the two sources `preview` (path key) and `blob` (hash key), and Draft 2 children 1 to 3 as written. The `server/` and `shared/` file-source contract is dropped. Kept from Decision 3: no tickets or signed URLs, the inline allowlist (PNG, JPEG, GIF, WebP, MP4, WebM), `attachment` for every other type, `nosniff`, sandbox CSP, native-element exception in `docs/architecture/patterns.md`, text preview in the read action.
+2. Stages (user, message 3599 and 3601): stage 1 serves files live from their path, with no copies. A file that disappears shows `File no longer available`. A later stage adds an optional snapshot flag on the send, which copies the file and maps the same handle to the copy, with a cleanup rule for copies. Replaces Draft 2 Decision 4 (content-addressed `extensions/file-store/`); no copy store in this epic.
+3. Changed file (user, message 3603): the route serves the current file when the path still resolves to the same real path and to a regular file; it refuses when the path now resolves elsewhere (symlink swap). ETag from the current size, modification time and inode.
+4. Agent sends (user, message 3605): the registry accepts any regular file that the server can read, except a deny list: Ultimate's `secrets.json` and `.env` files. Further access rules go in the registry later.
+5. Handle lifetime (user, message 3607): handles for sent files and for previews are both durable, for audit. The registry stores metadata only (handle, real path, inode, size, modification time, name, MIME type, conversation, kind, creation time), never file bytes.
+6. Owner (user, message 3609 and 3611): a new core-tier extension owns the registry, its rules, the open-and-check and the byte sniffing; it can grow later with file policies. The preview UI stays out of it. Module map: the registry extension (records, `register`, `open`, deny list, service token, URL helper, `docs/extensions/core-tier.md` at layer 1); `web` (route and all HTTP behaviour: Range, ETag, HEAD, headers, disposition); the preview extension (`read` keeps path resolution, returns facts and a handle for non-text files, dialog uses the handle URL); `messages` (`files` on `report_user` and `ask_user`, `register` with kind send, refs `{ handle, name, size, mimeType }`, cards from the approved mock). `web`, the preview extension and `messages` need the registry; the registry depends only on `lib/`.
+7. Names (user, message 3615): the new core extension is `files`; today's `files` extension is renamed `file-preview`, so its action becomes `file-preview.read`. The rename moves no stored data; no other open task names `extensions/files`.
+8. URL by hand (answer to the user, no decision): a handle URL opened in the browser serves the file under the same `admit` rules as the UI; inline types display, others download; a link from another site gets 403.
+
+Still open: the child split, and the change to ULT-166. Draft 2 Decision 7 (ULT-166 depends on the file-store child) is not written to the ledger and no longer fits, because the file-store child no longer exists.
 <!-- SECTION:NOTES:END -->
