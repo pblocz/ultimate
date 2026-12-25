@@ -4,7 +4,7 @@ title: Give new ordinary chats a built-in default persona with the branch tool
 status: In progress
 assignee: []
 created_date: '2026-12-25T18:06:51Z'
-updated_date: '2026-12-25T18:44:23Z'
+updated_date: '2026-12-25T19:14:24Z'
 labels:
   - conversations
   - agents
@@ -254,4 +254,33 @@ Rejected: a field on `ultimate.persona-application`: its provider is `workspaces
 Rejected: a definition flag like `resident: true`: a new field, parse rules, and a rule for two flags.
 Rejected: changing the Telegram clear command (user decision, message 3693).
 Refinement review outcome (review of Draft 0 by refinement-review; Draft 1 checked by the agent, no second review): fixture for criteria 1, 3, 6 fixed to `extensionHarness()`; criterion 4 fixed to a fixture without `agents/assistant.md`; branch criterion (8) fixed to a source chat from `conversations.create({})`; Telegram clear: user decision, Non-goals; mechanism and its documentation: user decision 8, criterion 10 records the reason; configure with no `definition` keeps "no change": Approach and criterion 7; existing tests with no `definition`: minor, the implementer updates them; criteria 8 and 9 of Draft 0 merged into criterion 9; review criterion kept because refine-task requires it; the model and family choice line removed, criterion 2 covers it.
+
+Implementation at tip a6a150579 (commits 0996d45d5, a6a150579). Commit messages record the failing and passing runs and the mutation run.
+
+Acceptance evidence:
+1. Met. test/assistant-persona.test.ts > "starts a new chat with the built-in assistant persona, its tools and instructions": extensionHarness(), conversations.create({}) gives configuration definition assistant and preset default; tools include branch and remember and exclude workspace; instructions include the persona text. Failed on base 0290a7e7a (definition undefined), passed at a6a150579.
+2. Met. test/assistant-persona.test.ts > "gives a new chat with a preset the assistant persona and the preset model": create({ preset: 'deliberate' }) gives assistant with model faux/faux-2 and thinking high. Failed on base, passed at a6a150579.
+3. Met. test/assistant-persona.test.ts > "gives a chat created with a null definition no persona and no branch tool": create({ definition: null }) has no definition and no branch tool. Passed on base and at a6a150579.
+4. Met. test/ordinary-definition.test.ts > "creates a chat with no persona when no assistant definition is shipped": agentCoreFixture (no agents/assistant.md) create({}) succeeds, configuration.definition is undefined and Profile is undefined. Passed on base (the configuration assertion; the initial Profile expectation was corrected from {} to undefined from the base run) and at a6a150579.
+5. Met. test/assistant-persona.test.ts > "keeps the chat persona and selection when Clear conversation starts a fresh chat": subagents clearConversation on a chat with definition: null and model faux/faux-2 gives a fresh chat with no definition, model faux/faux-2 and thinking off; on a helper chat with preset deliberate gives definition helper, preset deliberate, model faux/faux-2 and thinking high. Before the clear fix (definition ?? null), the no-persona case failed with expected 'assistant' to be undefined; passed at a6a150579.
+6. Met. test/assistant-persona.test.ts > "removes the persona and branch tool when No persona is chosen on a default chat": create({}), configure({ definition: null }) gives no definition and no branch tool. Passed on base and at a6a150579.
+7. Met. test/assistant-persona.test.ts > "keeps the assistant persona when configure changes only the preset": create({}), configure({ preset: 'deliberate' }) keeps definition assistant with preset deliberate and model faux/faux-2. Failed on base, passed at a6a150579.
+8. Met. test/ultimate.test.ts > "offers the workflow tools to a branch started from a chat with no definition": source chat conversations.create({}) starts a branch; the branch offers workspace and conclude. Failed on base, passed at a6a150579.
+9. Met. test/assistant-persona.test.ts > "ships the assistant definition with the approved fields and instructions": parses agents/assistant.md and checks name assistant, approved description, deferredTools [branch, remember], denyTools [workspace], no tools/model/family/thinking and the exact approved body. Failed on base (file absent), passed at a6a150579.
+10. Met. docs updated: extensions/subagents/README.md "Personas", docs/subagents.md "Personas", docs/architecture/conversations-and-branches.md Ordinary chat row, and docs/extensions/channel-host.md create rules state the default assistant persona, definition: null and No persona giving none, user or project assistant.md replacing or an addTools overlay extending it, that the core names it as lineage names coordinator, and that a new chat needs the branch tool. pnpm exec vp fmt --check passed on all four changed Markdown files.
+11. Met. Review sections below cover tip a6a150579; the P2 finding is fixed and no P0 to P2 finding remains.
+
+Checks: pnpm exec vp lint, pnpm exec vp check --no-fmt and pnpm exec vp fmt --check passed on the changed TypeScript files; pnpm test --run on test/assistant-persona.test.ts, test/conversation-configuration.test.ts, test/ordinary-definition.test.ts, test/profile-prompt.test.ts, test/channel-host.test.ts, test/fake-channel.test.ts, test/ultimate.test.ts, extensions/lineage/test/definitions.test.ts: 8 files, 63 tests passed. Earlier targeted runs passed: test/agent-core.test.ts, test/extension-enablement.test.ts, test/channel-host-parity.test.ts, test/image-upload.test.ts, extensions/conversations/test/conversations.test.ts, extensions/conversations/test/conversations-summary.test.ts, extensions/threads/test/threads.test.ts, extensions/subagents/test/standing.test.ts, extensions/coding-workflow/test/prompt.test.ts. Mutation run at a6a150579: 16 Killed, 0 Survived, 0 NoCoverage; ignored static server/conversation-configuration.ts:14 (asserted by the two assistant-persona tests) and disabled server/conversation-host.ts:71 (empty fallback by contract).
+
+Review, #374460, range 0290a7e7a440ef964fced03b740166c80d7eef9b..0996d45d58579ee601320f0aa69c0e1256d705f1: NEEDS CHANGES
+- [P2] Markdown tables not formatted, docs/architecture/conversations-and-branches.md:11 and docs/extensions/channel-host.md:19: fixed in a6a150579.
+- [P3] Odd Array.of constant, server/conversation-host.ts:70: fixed in a6a150579.
+- [P3] New chats record preset default, server/conversation-configuration.ts: no change: follows the existing explicit-definition path and criterion 1 asserts it.
+Decisions: none
+
+Review follow-up, #374460, range 0996d45d58579ee601320f0aa69c0e1256d705f1..a6a1505798541bcadebae637341646430a6665f7: APPROVED
+- [P2] Markdown formatting, docs/architecture/conversations-and-branches.md:11 and docs/extensions/channel-host.md:19: fixed in a6a150579.
+- [P3] Odd constant, server/conversation-host.ts:70: fixed in a6a150579.
+- Whole range covered: 0290a7e7a440ef964fced03b740166c80d7eef9b..a6a1505798541bcadebae637341646430a6665f7
+Decisions: none
 <!-- SECTION:NOTES:END -->
