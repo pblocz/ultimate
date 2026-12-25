@@ -115,6 +115,14 @@ beforeEach(() => {
 
 it("a row's download control checks the file: a gone file turns the row to File no longer available without a control, and an available one clicks its download link without fetching the route", async () => {
   state.action = async () => ({ available: false })
+  const noLinks: { href: string }[] = []
+  vi.stubGlobal('document', {
+    createElement: () => {
+      const link = { href: '', download: '', clicked: false, click: () => undefined }
+      noLinks.push(link)
+      return link
+    },
+  })
   const first = render()
   expect(first).toContain('report.pdf')
   expect(first).toContain('data-file-row=""')
@@ -136,6 +144,7 @@ it("a row's download control checks the file: a gone file turns the row to File 
   expect(state.calls).toEqual([
     { ref: { extension: 'files', name: 'check' }, args: { handle: file.handle } },
   ])
+  expect(noLinks).toEqual([])
   const gone = render()
   expect(gone).toContain('File no longer available')
   expect(gone).toContain('data-file-gone=""')
