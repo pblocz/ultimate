@@ -23,6 +23,7 @@ import { FeatureTag, useOverview, useStandingName } from '@ultimate/ext/conversa
 import {
   Body,
   emptyMessages,
+  MessageFiles,
   MessageImages,
   MessagesDoc,
   questionLine,
@@ -281,8 +282,8 @@ function Dismiss({ itemKey }: { itemKey: string }) {
   )
 }
 
-/** The reading pane of an open question: its text, its images, a preview's link and the card that answers it. */
-function QuestionPane({
+/** The reading pane of an open question: its text, its images and files, a preview's link and the card that answers it. */
+export function QuestionPane({
   row,
   now,
   phone,
@@ -303,6 +304,14 @@ function QuestionPane({
       {message.images && typeof message.from === 'number' && (
         <div className="mt-4 overflow-hidden rounded-lg border border-border/70 bg-card/60 [&>div]:border-t-0">
           <MessageImages conversation={message.from} entry={message.images.entry} />
+        </div>
+      )}
+      {message.files && message.files.length > 0 && (
+        <div
+          className="mt-4 overflow-hidden rounded-lg border border-border/70 bg-card/60"
+          data-inbox-files=""
+        >
+          <MessageFiles files={message.files} />
         </div>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-2">

@@ -12,11 +12,11 @@ Open questions and replies due enter as `board.open` notes, not persona text.
 
 Three tools send messages. Each returns the message ID at once. There is no `message` tool.
 
-| Tool            | Arguments                                           | Use                                                                                                |
-| --------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `agent_message` | `{ to, text, reply?, re?, steer?, images?, wake? }` | Send to another conversation, or leave a note with `wake: false`. Address it as `#123` or `@name`. |
-| `ask_user`      | `{ text, questions, images?, timeout?, wait? }`     | Ask the user structured questions; the call parks and resumes with the answer as its result.       |
-| `report_user`   | `{ text, images? }`                                 | Write a one-way update to the user. It opens no question and starts no Inbox item.                 |
+| Tool            | Arguments                                               | Use                                                                                                |
+| --------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `agent_message` | `{ to, text, reply?, re?, steer?, images?, wake? }`     | Send to another conversation, or leave a note with `wake: false`. Address it as `#123` or `@name`. |
+| `ask_user`      | `{ text, questions, images?, files?, timeout?, wait? }` | Ask the user structured questions; the call parks and resumes with the answer as its result.       |
+| `report_user`   | `{ text, images?, files? }`                             | Write a one-way update to the user. It opens no question and starts no Inbox item.                 |
 
 A final answer stays in its conversation. Subagents still report their final answers to their parents.
 
@@ -129,6 +129,15 @@ It does not change the system prompt. The watchdog nudges for overdue replies an
 `ask_user` parks until the answer, unless it asks with `wait: false` (see above). `report_user` sends an update without
 expecting an answer. It ends the turn unless there is a delivered message still owed a reply. Answer that message
 explicitly with `agent_message {re}`.
+
+**Files.** `report_user` and `ask_user` take `files`, a list of local paths, at most 20. A relative path resolves
+against the conversation's folder; `~/` resolves against the home folder; an absolute path is read as written. Each
+file registers with the core `files` registry as kind `send` in the message's commit, so the message and its records
+commit together; a refused path fails the whole call with `files: <the registry's error>` and sends nothing. The
+message keeps `{ handle, name, size, mimeType }` for each file, in order, and the tool result details keep the same
+refs. A message bubble shows images and videos as media tiles and every other file as a row, each with its name, type
+label, size and download control; the Inbox question pane shows the same list under the question. A row's download
+control first calls the user-only `files.check` action.
 When @ultimate reads an open message from the user, a message to the user still records the answer.
 
 An `ask_user` message stays open, and its sender shows as awaiting reply, until the user answers that
@@ -217,7 +226,10 @@ Server side, imported in one direction (`log`, `images`, `addresses`, `questions
   `report_user`.
 - `notes.ts`: `leaveNote()` and `noteTo()`: the `lineage.note` entry of a note and the text its reader's model sees.
 - `notes.tsx`: the note and finished cards, and the `agent_message {wake: false}` note call card.
-- `send.ts`: `send()`, validation, receipts, and matching explicit agent replies.
+- `send.ts`: `send()`, validation, receipts, file registration and matching explicit agent replies.
+- `file-paths.ts`: the `files` paths resolved against the conversation folder or home, the 20-file limit, and the
+  `files` parameter.
+- `files.tsx`: the message files view (media tiles and file rows) and the row's checked download.
 - `delivery.ts`: the `board.delivery` task, its `deliver`, `open`, and `reply` phases.
 - `addresses.ts`: resolving `to`, sender names, and a subagent's parent.
 - `images.ts`, `questions.ts`, `log.ts`: forwarded images, questions and the `board.open` line, the bounded log.

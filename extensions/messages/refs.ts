@@ -9,6 +9,9 @@ import { defineEvent } from '@ultimate/shared/events.ts'
 /** Images from the sender's current turn, or from a named entry. */
 export type ImagesRef = 'latest' | number
 
+/** One local file sent with a message: its registered handle and facts, in message order. */
+export type MessageFile = { handle: string; name: string; size: number; mimeType: string }
+
 /**
  * Another project's Ultimate: its project and machine, and `id`, that instance's id of the same message (the sender's
  * for an incoming one, the target's once an outgoing one is delivered).
@@ -62,6 +65,8 @@ export type Message = {
   call?: string
   /** Images forwarded with it: the sender's entry that holds them, attached to the recipient's input on delivery. */
   images?: { entry: number; count: number }
+  /** Local files sent with it: the registered handle and facts of each, in order. */
+  files?: MessageFile[]
   /** The other project's Ultimate a `remote` side names. */
   remote?: Remote
   /** The questions a reply-expected message to the user asks, answered on its card. */

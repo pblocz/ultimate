@@ -3,9 +3,11 @@ import type { Context } from '@earendil-works/chord/context'
 import { defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ConversationId, TaskId, Tx } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { Files } from '@ultimate/ext/files/api.ts'
+import { checkFileCount, resolveFilePaths } from './file-paths.ts'
 import { Messages, MessageSent, MessagesPosted, MessagesWorkflow } from './api.ts'
-import type { ImagesRef, Question } from './api.ts'
-import type { Via } from './refs.ts'
+import type { ImagesRef, Message, Question } from './api.ts'
+import type { MessageFile, Via } from './refs.ts'
 import { checkQuestions, openQuestion } from './questions.ts'
 import { isOpen, isOwed } from '@ultimate/lib/message-state.ts'
 import { UserInputEvent } from '@ultimate/shared/events.ts'
@@ -49,6 +51,45 @@ async function offersMessageTool(host: ExtensionHost, id: number, ctx: Context) 
   return !!agent?.tools.some((tool) => tool.name === 'agent_message')
 }
 
+/** What `send()` answers: the message's id, and the refs of the files it attached. */
+export type SentMessage = { id: number; files?: MessageFile[] }
+
+/** The file refs message `id` committed in `log`, or undefined when it has none. */
+export function messageFilesOf(
+  log: { messages: readonly Pick<Message, 'id' | 'files'>[] } | undefined,
+  id: number,
+): MessageFile[] | undefined {
+  const files = log?.messages.find((message) => message.id === id)?.files
+  return files?.length
+    ? files.map(({ handle, name, size, mimeType }) => ({ handle, name, size, mimeType }))
+    : undefined
+}
+
+/** The error for a refused file path: its message with the files prefix and its cause kept. */
+export function filesError(error: unknown): Error {
+  const message = error instanceof Error ? error.message : String(error)
+  return new Error(`files: ${message}`, { cause: error })
+}
+
+/** Register each path of a message to the user as a `send` file in `tx`. */
+async function registerSendFiles(
+  host: ExtensionHost,
+  tx: Tx,
+  paths: readonly string[],
+  conversation: ConversationId,
+) {
+  const files = host.need(Files)
+  const registered: MessageFile[] = []
+  for (const path of paths) {
+    try {
+      registered.push(await files.registerIn(tx, path, { conversation, kind: 'send' }))
+    } catch (error) {
+      throw filesError(error)
+    }
+  }
+  return registered
+}
+
 export async function send(
   host: ExtensionHost,
   from: number | 'user',
@@ -61,6 +102,8 @@ export async function send(
     images?: ImagesRef
     /** Images belong to the caller, even when another conversation is credited as sender. */
     imagesFrom?: ConversationId
+    /** Paths of local files to send with a message to the user; each registers as kind `send` in the commit. */
+    files?: string[]
     /** The user's reply `re` dismisses that question instead of answering it. */
     dismiss?: boolean
     /** With `to: 'user'`, the decisions the message asks, as its answer card shows them. */
@@ -88,16 +131,8 @@ export async function send(
     /** A trusted caller's display label, never a source of authority. */
     fromLabel?: string
   } = {},
-) {
+): Promise<SentMessage> {
   const { taskId, callId, requestId, answerId, device, via } = options
-  if (requestId !== undefined && from !== 'user') {
-    const sent = await host.harness().snapshot(Requests, from as ConversationId, ctx)
-    if (sent?.ids[requestId] !== undefined) return sent.ids[requestId]
-  }
-  if (taskId !== undefined) {
-    const sent = await host.harness().snapshot(Sent, taskId, ctx)
-    if (callId !== undefined && sent?.ids[callId] !== undefined) return sent.ids[callId]
-  }
   const workflow = host.want(MessagesWorkflow)
   const primaryId = workflow
     ? await host.harness().commit((tx) => workflow.primary(tx), ctx)
@@ -111,6 +146,19 @@ export async function send(
   if (input.questions !== undefined && (input.to !== 'user' || input.reply === false))
     throw new Error('questions go only with a reply-expected message to the user')
   const questions = input.questions === undefined ? undefined : checkQuestions(input.questions)
+  if (input.files !== undefined && (from === 'user' || input.to !== 'user'))
+    throw new Error('files go only in a message from an agent to the user')
+  // Stryker disable next-line ArrayDeclaration: an absent list is empty; one placeholder still passes the 20-file limit
+  checkFileCount(input.files ?? [])
+  const senderConversation = input.imagesFrom ?? (from as ConversationId)
+  const filePaths = input.files?.length
+    ? resolveFilePaths(
+        input.files,
+        host.conversations().find((conversation) => conversation.id === senderConversation)?.cwd ??
+          host.projectRoot,
+        host.userHome,
+      )
+    : undefined
   const to = await resolve(host, input.to, from, ctx)
   const fromLabel = options.fromLabel ?? (await senderName(host, from, ctx))
   const toLabel = await senderName(host, to, ctx)
@@ -132,8 +180,15 @@ export async function send(
         ? undefined
         : await tx.doc(Requests, from as ConversationId)
     if (requestId !== undefined && requests?.ids[requestId] !== undefined)
-      return requests.ids[requestId]
-    if (callId !== undefined && receipt?.ids[callId] !== undefined) return receipt.ids[callId]
+      return { id: requests.ids[requestId] }
+    // Stryker disable next-line ConditionalExpression: a receipt has no undefined call id, so the body is a no-op without one
+    if (callId !== undefined) {
+      const id = receipt?.ids[callId]
+      if (id !== undefined) {
+        const files = messageFilesOf(await tx.doc(Messages, ROOT_CONVERSATION_ID), id)
+        return { id, ...(files ? { files } : {}) }
+      }
+    }
     const parent = await checkParent(tx, from, input.to)
     const ownSubagent =
       typeof from === 'number' && typeof to === 'number' && (await parentIn(tx, to)) === from
@@ -224,8 +279,12 @@ export async function send(
       )
       if (receipt && callId !== undefined) receipt.ids[callId] = response.id
       if (requests && requestId !== undefined) requests.ids[requestId] = response.id
-      return response.id
+      return { id: response.id }
     }
+    const files =
+      filePaths === undefined
+        ? undefined
+        : await registerSendFiles(host, tx, filePaths, senderConversation)
     const message = await append(tx, {
       from,
       to,
@@ -236,6 +295,7 @@ export async function send(
       ...(re === undefined ? {} : { re }),
       ...(callId === undefined ? {} : { call: callId }),
       ...(images ? { images } : {}),
+      ...(files?.length ? { files } : {}),
       ...(questions ? { questions } : {}),
       ...(via ? { via } : {}),
     })
@@ -283,6 +343,6 @@ export async function send(
       )
     if (receipt && callId !== undefined) receipt.ids[callId] = message.id
     if (requests && requestId !== undefined) requests.ids[requestId] = message.id
-    return message.id
+    return { id: message.id, ...(files?.length ? { files } : {}) }
   }, ctx)
 }

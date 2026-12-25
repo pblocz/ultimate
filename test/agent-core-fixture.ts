@@ -1,4 +1,4 @@
-/** A test-only server assembly over the real core and six retained server facets. */
+/** A test-only server assembly over the real core and seven retained server facets. */
 import { cp, mkdir, mkdtemp, readFile, symlink, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -28,6 +28,7 @@ export const agentCoreExtensions = [
   'subagents',
   'messages',
   'automations',
+  'files',
 ] as const
 const facets = {
   'coding-tools': ['api', 'long-sleep', 'refs', 'server'],
@@ -52,6 +53,7 @@ const facets = {
     'ask-user',
     'caller',
     'delivery',
+    'file-paths',
     'images',
     'log',
     'notes',
@@ -63,6 +65,7 @@ const facets = {
     'server',
     'tools',
   ],
+  files: ['api', 'deny', 'mime', 'refs', 'registry', 'server', 'types'],
   automations: [
     'api',
     'engine',

@@ -7,6 +7,7 @@ export { emptyMessages, isOpen, isOwed, openQuestion, waitingOnUser } from './da
 export { MessagesDoc, MessageSent } from './refs.ts'
 export { accentOf } from './accent.tsx'
 export { Address, Body, Bubble, MessageImages, useAccentOf } from './cards.tsx'
+export { MessageFiles } from './files.tsx'
 export { AgentName, MessageAnswered, MessageAnswers } from './points.tsx'
 export type { AnsweredCard } from './points.tsx'
 export { questionLine, replyOf } from './plain.ts'

@@ -50,7 +50,7 @@ async function answer(
   const message = await openMessage(host, messageId, ctx)
   // @ultimate settling its own question has the answer already: a one-way note, not another turn.
   const own = options.via !== undefined && message.from === options.via.primary
-  return send(
+  const sent = await send(
     host,
     'user',
     { to: `#${message.from}`, text, re: messageId, ...(own ? { reply: false } : {}) },
@@ -62,6 +62,7 @@ async function answer(
       ...(options.via ? { via: options.via.via, fromLabel: options.via.fromLabel } : {}),
     },
   )
+  return sent.id
 }
 /** Close open message `messageId` unanswered: the user's dismissal, or @ultimate's on their behalf with `reason`. */
 async function dismiss(
@@ -73,7 +74,7 @@ async function dismiss(
   const message = await openMessage(host, messageId, ctx)
   const { reason, ...rest } = options
   // A one-way note: the asker reads it with its next input, and no run starts for it.
-  return send(
+  const sent = await send(
     host,
     'user',
     {
@@ -88,6 +89,7 @@ async function dismiss(
     ctx,
     { answerId: messageId, note: true, ...rest },
   )
+  return sent.id
 }
 function requireWorkflow(host: ExtensionHost) {
   const workflow = host.want(MessagesWorkflow)
@@ -217,7 +219,7 @@ export default function messages(host: ExtensionHost) {
     questionAnswered: QuestionAnswered,
     answer: (messageId, text, ctx, device, via) =>
       answer(host, messageId, text, ctx, { device, via }),
-    dispatch: (from, input, ctx, options) => send(host, from, input, ctx, options),
+    dispatch: async (from, input, ctx, options) => (await send(host, from, input, ctx, options)).id,
     append,
     notify: async (conversation, input, ctx) => {
       await conversation.submit(
@@ -252,7 +254,8 @@ export default function messages(host: ExtensionHost) {
       ),
     dismiss: (messageId, ctx, device, settlement) =>
       dismiss(host, messageId, ctx, { device, ...settlement }),
-    send: (from, input, requestId, ctx) => send(host, from, input, ctx, { requestId }),
+    send: async (from, input, requestId, ctx) =>
+      (await send(host, from, input, ctx, { requestId })).id,
     leaveNote: (to, text, source) => leaveNote(host, to, text, source),
   })
   // A pending `lineage.notify` task has no definition once `notify` is retired: end it instead of leaving it pending.

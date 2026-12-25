@@ -69,9 +69,10 @@ import {
 import { cacheBusts } from '@ultimate/lib/context-usage.ts'
 import { imagesOf } from '@ultimate/lib/entries.ts'
 import { openQuestion } from '@ultimate/lib/message-state.ts'
+import { filesOfDetails, MessageFiles } from './files.tsx'
 import { callerOf } from './caller.ts'
 import { MessagesDoc } from './refs.ts'
-import type { Message, Remote } from './refs.ts'
+import type { Message, MessageFile, Remote } from './refs.ts'
 import { AgentName, MessageAnswered, MessageAnswers } from './points.tsx'
 
 /** What an optional extension shows under a message to the user: questions' answer card. */
@@ -209,6 +210,7 @@ export function Bubble({
   entry,
   at = message?.at,
   lead,
+  files,
   children,
 }: {
   from: number
@@ -219,8 +221,11 @@ export function Bubble({
   /** When it was said; a message's own time by default. */
   at?: number
   lead?: ReactNode
+  /** The files to show; a message's own files by default, or the tool result details when the log lost it. */
+  files?: readonly MessageFile[]
   children?: ReactNode
 }) {
+  const shownFiles = files ?? message?.files
   const now = useNow(60000)
   const log = useDocOf(1, MessagesDoc)
   const accent = useAccentOf(from)
@@ -280,6 +285,7 @@ export function Bubble({
         data-ui="message-card-body"
       >
         {message?.images && <MessageImages conversation={from} entry={message.images.entry} />}
+        <MessageFiles files={shownFiles} />
         {children}
         {answer && <AttachedAnswer answer={answer} question={message!} />}
         {(shown || message?.error) && (
@@ -448,16 +454,27 @@ export function StretchSummary({ rows, steps, working, entries }: CompactSummary
  * A message tool as the message it sent; a failed call keeps the generic card with its error. In compact mode, a message
  * to you is a bubble.
  */
+/** The message id in `Message N sent.` or `Message N sent with K files.`, or undefined. */
+export function sentMessageId(output: string): number | undefined {
+  const sent = /^Message (\d+) sent(?: with \d+ files?)?\.$/.exec(output)
+  return sent ? Number(sent[1]) : undefined
+}
+
+/** The message sent by tool call `call`: by the id its output names, else by its call id. */
+export function messageOfCall(
+  messages: readonly Message[] | undefined,
+  call: { id: string; output: string },
+): Message | undefined {
+  const sentId = sentMessageId(call.output)
+  return messages?.find((m) => m.id === sentId || m.call === call.id)
+}
+
 export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNode }) {
   const log = useDocOf(1, MessagesDoc)
   const { switchConversation, showSurface } = useUltimate()
   const sender = useConversation((conversation) => conversation.id)
   const caller = useCaller(call.id)
-  const sent = /^Message (\d+) sent\.$/.exec(call.output)
-  // `ask_user` answers with the user's answer instead of the sent line, so its message is the call's own.
-  const message =
-    (sent ? log?.messages.find((m) => m.id === Number(sent[1])) : undefined) ??
-    log?.messages.find((m) => m.call === call.id)
+  const message = messageOfCall(log?.messages, call)
   // A Stop ends a parked `ask_user` call, but its card stays open and answerable: it keeps its place. Once the user
   // answers or dismisses it, that card stays too, so the record of what was asked and answered is not lost. Any other
   // failed call keeps the generic card with its error.
@@ -479,6 +496,7 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
     return (
       <Bubble
         entry={caller}
+        files={message?.files ?? filesOfDetails(call.details)}
         from={sender}
         message={message}
         running={call.status !== 'done'}

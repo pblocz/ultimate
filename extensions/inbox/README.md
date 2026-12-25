@@ -25,7 +25,8 @@ dismisses one, and a reload, a restart or another browser shows them again.
   items in one commit (`dismissAll`), on `Questions` every open question through questions' `dismiss`, on `All` both.
   A provided row stays: its own pane owns its buttons.
 - **Reading pane** for the selected row:
-  - a question: the title, the rest of the text (messages' `Body`), its forwarded images (`MessageImages`), **Open
+  - a question: the title, the rest of the text (messages' `Body`), its forwarded images (`MessageImages`), its files
+    (`MessageFiles`: media tiles and file rows), **Open
     preview** (a new tab) when it links one, **Open in branch #id** (messages' `messages:open {conversation, message}`),
     and the answer card itself (questions' `MessageQuestions`). When the shown item leaves, the one that took its
     place, the next oldest, shows.
