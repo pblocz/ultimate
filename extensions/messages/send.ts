@@ -6,7 +6,7 @@ import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { Files } from '@ultimate/ext/files/api.ts'
 import { checkFileCount, resolveFilePaths } from './file-paths.ts'
 import { Messages, MessageSent, MessagesPosted, MessagesWorkflow } from './api.ts'
-import type { ImagesRef, Question } from './api.ts'
+import type { ImagesRef, Message, Question } from './api.ts'
 import type { MessageFile, Via } from './refs.ts'
 import { checkQuestions, openQuestion } from './questions.ts'
 import { isOpen, isOwed } from '@ultimate/lib/message-state.ts'
@@ -54,11 +54,15 @@ async function offersMessageTool(host: ExtensionHost, id: number, ctx: Context) 
 /** What `send()` answers: the message's id, and the refs of the files it attached. */
 export type SentMessage = { id: number; files?: MessageFile[] }
 
-/** The message `id` with the file refs it committed, for a repeated request or a rerun. */
-async function sentMessage(host: ExtensionHost, id: number, ctx: Context): Promise<SentMessage> {
-  const log = await host.harness().snapshot(Messages, ROOT_CONVERSATION_ID, ctx)
+/** The file refs message `id` committed in `log`, or undefined when it has none. */
+export function messageFilesOf(
+  log: { messages: readonly Pick<Message, 'id' | 'files'>[] } | undefined,
+  id: number,
+): MessageFile[] | undefined {
   const files = log?.messages.find((message) => message.id === id)?.files
-  return { id, ...(files?.length ? { files } : {}) }
+  return files?.length
+    ? files.map(({ handle, name, size, mimeType }) => ({ handle, name, size, mimeType }))
+    : undefined
 }
 
 /** Register each path of a message to the user as a `send` file in `tx`. */
@@ -124,15 +128,6 @@ export async function send(
   } = {},
 ): Promise<SentMessage> {
   const { taskId, callId, requestId, answerId, device, via } = options
-  if (requestId !== undefined && from !== 'user') {
-    const sent = await host.harness().snapshot(Requests, from as ConversationId, ctx)
-    if (sent?.ids[requestId] !== undefined) return sentMessage(host, sent.ids[requestId], ctx)
-  }
-  if (taskId !== undefined) {
-    const sent = await host.harness().snapshot(Sent, taskId, ctx)
-    if (callId !== undefined && sent?.ids[callId] !== undefined)
-      return sentMessage(host, sent.ids[callId], ctx)
-  }
   const workflow = host.want(MessagesWorkflow)
   const primaryId = workflow
     ? await host.harness().commit((tx) => workflow.primary(tx), ctx)
@@ -148,6 +143,7 @@ export async function send(
   const questions = input.questions === undefined ? undefined : checkQuestions(input.questions)
   if (input.files !== undefined && (from === 'user' || input.to !== 'user'))
     throw new Error('files go only in a message from an agent to the user')
+  // Stryker disable next-line ArrayDeclaration: an absent list is empty; one placeholder still passes the 20-file limit
   checkFileCount(input.files ?? [])
   const senderConversation = input.imagesFrom ?? (from as ConversationId)
   const filePaths =
@@ -183,9 +179,8 @@ export async function send(
       return { id: requests.ids[requestId] }
     if (callId !== undefined && receipt?.ids[callId] !== undefined) {
       const id = receipt.ids[callId]
-      const log = await tx.doc(Messages, ROOT_CONVERSATION_ID)
-      const files = log.messages.find((message) => message.id === id)?.files
-      return { id, ...(files?.length ? { files } : {}) }
+      const files = messageFilesOf(await tx.doc(Messages, ROOT_CONVERSATION_ID), id)
+      return { id, ...(files ? { files } : {}) }
     }
     const parent = await checkParent(tx, from, input.to)
     const ownSubagent =

@@ -1900,6 +1900,87 @@ it('sends a report_user with files: refs in the message, a send record for each 
     'Message 1 sent with 2 files.',
   )
 })
+it('sends one message and one send record for a repeated request id with files', async () => {
+  const f = await fixture()
+  const path = join(f.host.projectRoot, 'request.txt')
+  await writeFile(path, 'once')
+  f.provided.set('files', filesStub({ userHome: f.host.userHome, projectRoot: f.host.projectRoot }))
+  const input = { to: 'user', text: 'Asked once', reply: false, files: [path] }
+  const first = await f.service().dispatch(1, input, context, { requestId: 'request-1' })
+  const second = await f.service().dispatch(1, input, context, { requestId: 'request-1' })
+  expect(second).toBe(first)
+  const log = (await f.log())!.messages
+  expect(log).toHaveLength(1)
+  expect(log[0]).toMatchObject({ id: first, to: 'user', text: 'Asked once', reply: false })
+  expect(log[0].files).toHaveLength(1)
+  expect(Object.values(await handlesOf(f))).toMatchObject([
+    { conversation: ROOT_CONVERSATION_ID, kind: 'send' },
+  ])
+})
+it('refuses files outside a message from an agent to the user', async () => {
+  const f = await fixture()
+  const path = join(f.host.projectRoot, 'wrong.txt')
+  await writeFile(path, 'x')
+  const error = 'files go only in a message from an agent to the user'
+  await expect(
+    f
+      .service()
+      .dispatch(
+        1,
+        { to: `#${f.recipient.id}`, text: 'Not the user', reply: false, files: [path] },
+        context,
+      ),
+  ).rejects.toThrow(error)
+  await expect(
+    f
+      .service()
+      .dispatch(
+        'user',
+        { to: '#1', text: 'Not from an agent', reply: false, files: [path] },
+        context,
+      ),
+  ).rejects.toThrow(error)
+  await expect(
+    f
+      .service()
+      .dispatch('user', { to: 'user', text: 'Not either', reply: false, files: [path] }, context),
+  ).rejects.toThrow(error)
+  expect((await f.log())?.messages ?? []).toEqual([])
+})
+it("resolves a relative files path against the conversation's folder, not the project root", async () => {
+  const f = await fixture()
+  const folder = join(f.host.projectRoot, 'worktree')
+  const elsewhere = join(f.host.projectRoot, 'elsewhere')
+  await mkdir(join(folder, 'out'), { recursive: true })
+  await mkdir(elsewhere, { recursive: true })
+  const path = join(folder, 'out/demo.txt')
+  await writeFile(path, 'demo')
+  f.host.conversations = () => [
+    { id: 99, cwd: elsewhere, busy: false },
+    { id: 1, cwd: folder, busy: false },
+  ]
+  f.provided.set('files', filesStub({ userHome: f.host.userHome, projectRoot: f.host.projectRoot }))
+  await f.send('user', 'Relative file', { reply: false, files: ['out/demo.txt'] })
+  const [message] = (await f.log())!.messages
+  expect(message.files).toEqual([
+    {
+      handle: expect.stringMatching(/^[0-9a-f]{32}$/),
+      name: 'demo.txt',
+      size: 4,
+      mimeType: 'text/plain',
+    },
+  ])
+  const [record] = Object.values(await handlesOf(f))
+  expect(record.path).toBe(await realpath(path))
+})
+it('sends a message with an empty files list without registering files', async () => {
+  const f = await fixture()
+  await f.send('user', 'No files', { reply: false, files: [] })
+  const [message] = (await f.log())!.messages
+  expect(message).toMatchObject({ to: 'user', text: 'No files', reply: false })
+  expect(message.files).toBeUndefined()
+  expect(await handlesOf(f)).toEqual({})
+})
 it('sends an ask_user with a file, keeps its ref in the question, and returns the refs in its details with wait: false and after the answer wakes a parked call', async () => {
   const f = await fixture()
   const first = join(f.host.projectRoot, 'question.txt')
