@@ -4,7 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-25T22:41:23Z'
+updated_date: '2026-12-25T22:41:28Z'
 labels:
   - ui
   - settings
@@ -159,4 +159,8 @@ The approved look is the mock shown during refinement: the closed row in the Set
 11. Gap: the existing e2e test. Fixed: the Approach keeps `extensions/secrets/test/e2e/secrets-add.test.ts` reaching the section and runs it as an extra check, not a criterion.
 12. Too much: criteria 7 and 8 replayed unchanged editor details. Fixed: one criterion 7 covers the controls the move touches; detailed value-editor behavior stays with the existing e2e checks.
 13. Too much: criterion 3 listed unchanged row texts. Fixed: criterion 3 asserts the top line, the absent second heading, one row per listed secret and the empty message.
+
+Refinement in progress, #373527.
+
+Decision (user): the Extensions section keeps its Secrets line and per-extension secret rows with today's words; the line opens the Secrets section and a row link opens that secret's row.
 <!-- SECTION:NOTES:END -->
