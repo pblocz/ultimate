@@ -55,6 +55,7 @@ function PreviewBody({
     !failed && value && value.state !== 'missing' && value.state !== 'protected' ? value : undefined
   const text = readable?.state === 'text' || readable?.state === 'cut' ? readable.text : undefined
   const cut = readable?.state === 'cut'
+  // Stryker disable next-line ConditionalExpression: a text or cut file has no mimeType, so fileMediaKind(undefined) is undefined too
   const binary = readable?.state === 'binary' ? readable : undefined
   const handle = readable?.handle
   const media = binary ? fileMediaKind(binary.mimeType) : undefined
