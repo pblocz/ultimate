@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: In progress
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T13:59:12Z'
+updated_date: '2026-12-25T16:30:52Z'
 labels:
   - files
   - messages
@@ -481,4 +481,6 @@ Rejected: one task, because the work spans several modules with distinct concern
 Rejected: four children with the rename as its own child, because the user chose one fewer branch (message 3619).
 Rejected: the Draft 2 four-child cut with a generic file-source route and a content-addressed file store, because the user chose one handle registry and live files.
 Refinement review outcome (Opus 5.5 architecture review of Draft 3): no blocker; findings 1, 2, 3, 4, 6, 8, 9 and 10 fixed in Draft 4; findings 5 and 7 settled by the user (messages 3629 and 3627); access records left to a next phase (message 3631). Full report in the Draft 4 note.
+
+Decision (user, messages 3648 and 3650, in the refinement of ULT-193.2 in #367719): one policy and one reader. "The design is a single path for files so it can be secured and audited in a single place and any hardening applies to both." The deny list and every later rule apply to every kind of registration (send and preview) at `register` and at `open`; the preview reads every byte, text included, through `Files.open`; `register` reports a policy refusal with a code that callers can read, and the preview shows `This file is protected`. Replaces approved epic Decision 5's "for a send only" and the non-goal "Do not apply the deny list to the preview; the preview keeps the `read` rules", and Draft 2's "text preview stays with `files.read`" as a separate reader (text still reaches the dialog in the `read` answer, read through the registry). The route still answers 404 with no reason. Affects ULT-193.1 (in implementation, #368668) and ULT-193.2 (in refinement). How the ULT-193.1 change is delivered is asked next.
 <!-- SECTION:NOTES:END -->
