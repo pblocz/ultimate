@@ -51,16 +51,12 @@ function PreviewBody({
 }) {
   const { copied, copy } = useCopy()
   // A read that fails after it answered is shown as the failure: what the file held then may be gone now.
-  const readable = !failed ? value : undefined
-  const file =
-    readable &&
-    (readable.state === 'text' || readable.state === 'cut' || readable.state === 'binary')
-      ? readable
-      : undefined
-  const text = file && file.state !== 'binary' ? file.text : undefined
-  const cut = file?.state === 'cut'
-  const binary = file?.state === 'binary' ? file : undefined
-  const handle = file?.handle
+  const readable =
+    !failed && value && value.state !== 'missing' && value.state !== 'protected' ? value : undefined
+  const text = readable?.state === 'text' || readable?.state === 'cut' ? readable.text : undefined
+  const cut = readable?.state === 'cut'
+  const binary = readable?.state === 'binary' ? readable : undefined
+  const handle = readable?.handle
   const media = binary ? fileMediaKind(binary.mimeType) : undefined
   return (
     <div className="flex min-h-0 flex-col">
@@ -75,9 +71,9 @@ function PreviewBody({
             {cut ? '+' : ''}
           </span>
         )}
-        {file && (
+        {readable && (
           <span className="shrink-0 text-muted-foreground tabular-nums">
-            {formatBytes(file.size)}
+            {formatBytes(readable.size)}
           </span>
         )}
         {text !== undefined && (

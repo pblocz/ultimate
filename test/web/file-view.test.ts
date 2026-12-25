@@ -91,7 +91,15 @@ it('draws the shared image view from its URL with a full view', () => {
   )
   expect(trigger, 'full view trigger').toBeDefined()
   expect(trigger?.props.title).toBe('View shot.png full size')
+  expect(String(trigger?.props.className)).toContain('cursor-zoom-in')
   expect(html).toContain('data-slot="dialog-trigger"')
+  // The full view dialog names the image for assistive technology.
+  const description = state.records.find(
+    (item) =>
+      typeof item.props.children === 'string' &&
+      item.props.children.includes('Full view of shot.png'),
+  )
+  expect(description, 'full view description').toBeDefined()
 })
 
 it('draws the video view with controls and metadata preload from its URL', () => {
@@ -101,6 +109,8 @@ it('draws the video view with controls and metadata preload from its URL', () =>
   expect(html).toContain('preload="metadata"')
   expect(html).toContain(`src="${URL}"`)
   expect(html).toContain('aria-label="clip.mp4"')
+  const video = state.records.find((item) => item.type === 'video')
+  expect(String(video?.props.className)).toContain('bg-black')
 })
 
 it('draws the download panel with the file icon, name, type label, size and download link', () => {
@@ -122,6 +132,25 @@ it('draws the download panel with the file icon, name, type label, size and down
   expect(link, 'download link').toBeDefined()
   expect(link?.props.download).toBe(true)
   expect(html).toContain('Download report.pdf')
+  const panel = state.records.find(
+    (item) => item.type === 'div' && item.props['data-ui'] === 'file-download',
+  )
+  expect(String(panel?.props.className)).toContain('items-center')
+})
+
+it('draws the file icon for the type in the download panel', () => {
+  const icons: [string, string][] = [
+    ['image/png', 'lucide-file-image'],
+    ['video/mp4', 'lucide-file-video'],
+    ['application/zip', 'lucide-file-archive'],
+    ['application/pdf', 'lucide-file-text'],
+    ['text/plain', 'lucide-file-text'],
+    ['application/octet-stream', 'lucide-file'],
+  ]
+  for (const [mimeType, icon] of icons) {
+    const html = render(h(FileDownload, { url: DOWNLOAD, name: 'file', mimeType, size: 1 }))
+    expect(html).toContain(icon)
+  }
 })
 
 it('labels the known types from their MIME type and any other type as File', () => {
@@ -157,6 +186,7 @@ it('shows File no longer available and no media element when an image or a video
     ;(found!.props.onError as () => void)()
     const after = render(element)
     expect(after).toContain('File no longer available')
+    expect(after).toContain('text-muted-foreground')
     expect(after).not.toContain(`<${tag}`)
   }
 })

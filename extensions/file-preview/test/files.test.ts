@@ -58,9 +58,10 @@ async function root(text: string) {
  * A context whose conversation 7 works in `base`, beside another conversation that works in the project folder, so a
  * read that takes the wrong folder answers other text or no file. Its host serves the `Files` service over `base`.
  */
-function context(base: string, conversationId: number) {
+function context(base: string, conversationId: number, overrides: Partial<FilesService> = {}) {
   const roots = { userHome: join(base, 'home'), projectRoot: join(base, 'project') }
-  const { files, handles } = memoryFiles(roots)
+  const { files: memory, handles } = memoryFiles(roots)
+  const files: FilesService = { ...memory, ...overrides }
   const ctx = {
     conversationId,
     host: {
@@ -706,6 +707,34 @@ it('cuts a character only where the cut splits it', async () => {
       character,
       expected,
     ])
+  }
+})
+
+it('answers missing when Files.open finds nothing after a successful register', async () => {
+  const base = await root('one\n')
+  const { ctx, handles } = context(base, 7, { open: async () => undefined })
+
+  expect(await actions.read({ path: 'src/a.ts' }, ctx)).toEqual({
+    state: 'missing',
+    path: 'src/a.ts',
+  })
+  expect(Object.keys(handles)).toHaveLength(1)
+})
+
+it('rethrows an unexpected registration failure as it happened', async () => {
+  const base = await root('one\n')
+  const failures: unknown[] = [
+    new Error('disk full'),
+    Object.assign(new Error('unreadable without a cause'), { code: 'unreadable' }),
+    Object.assign(new Error('not a registry failure'), { code: 'other' }),
+  ]
+  for (const failure of failures) {
+    const { ctx } = context(base, 7, {
+      register: async () => {
+        throw failure
+      },
+    })
+    await expect(actions.read({ path: 'src/a.ts' }, ctx)).rejects.toBe(failure)
   }
 })
 

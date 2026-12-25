@@ -7,7 +7,7 @@ import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durabl
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { readFolders } from '@ultimate/lib/folders-settings.ts'
 import { Files } from '@ultimate/ext/files/api.ts'
-import type { FileError, FileErrorCode, FilesService, OpenedFile } from '@ultimate/ext/files/api.ts'
+import type { FileError, FilesService, OpenedFile } from '@ultimate/ext/files/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import type { FileHandle } from 'node:fs/promises'
 import { isAbsolute, join, resolve } from 'node:path'
@@ -85,27 +85,6 @@ export async function answer(opened: OpenedFile, path: string, handle: string): 
   }
 }
 
-/** The refusal code a registration error carries, or undefined for any other failure. */
-function refusalCode(error: unknown): FileErrorCode | undefined {
-  if (!error || typeof error !== 'object') return undefined
-  const code = (error as Partial<FileError>).code
-  return code === 'not-found' ||
-    code === 'unreadable' ||
-    code === 'not-file' ||
-    code === 'protected'
-    ? code
-    : undefined
-}
-
-/** The `ErrnoException` code of a registration refusal's cause, such as `EACCES`. */
-function causeCode(error: unknown): string | undefined {
-  if (!error || typeof error !== 'object') return undefined
-  const cause = (error as { cause?: unknown }).cause
-  if (!cause || typeof cause !== 'object') return undefined
-  const code = (cause as NodeJS.ErrnoException).code
-  return typeof code === 'string' ? code : undefined
-}
-
 /**
  * The answer from `candidate`, or undefined when the folder does not hold a regular file to preview. A protected file
  * answers `protected`; any other failure rejects as it happened.
@@ -120,11 +99,15 @@ async function readCandidate(
   try {
     facts = await files.register(candidate, { conversation, kind: 'preview' })
   } catch (error) {
-    const code = refusalCode(error)
-    if (code === 'protected') return { state: 'protected', path }
-    if (code === 'not-found' || code === 'not-file') return undefined
-    if (code === 'unreadable' && causeCode(error) === 'EACCES') return undefined
-    throw (error as FileError).cause ?? error
+    const failure = error as FileError
+    if (failure.code === 'protected') return { state: 'protected', path }
+    if (failure.code === 'not-found' || failure.code === 'not-file') return undefined
+    if (
+      failure.code === 'unreadable' &&
+      (failure.cause as NodeJS.ErrnoException | undefined)?.code === 'EACCES'
+    )
+      return undefined
+    throw failure.cause ?? failure
   }
   const opened = await files.open(facts.handle)
   if (!opened) return { state: 'missing', path }

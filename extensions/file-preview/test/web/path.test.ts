@@ -16,6 +16,14 @@ function controlTag(html: string, label: string) {
   return html.slice(html.lastIndexOf('<', at), html.indexOf('>', at) + 1)
 }
 
+/** The opening tag of the link whose text is `text`. */
+function linkTag(html: string, text: string) {
+  const at = html.indexOf(text)
+  if (at < 0) return undefined
+  const start = html.lastIndexOf('<a ', at)
+  return html.slice(start, html.indexOf('>', start) + 1)
+}
+
 /** What the read action answers, and what the panel asked for it; the panel reads it through `useAction`. */
 const state = vi.hoisted(() => ({
   read: undefined as FileRead | undefined,
@@ -188,6 +196,7 @@ it('shows the failure instead of the text a read returned before it failed', () 
   expect(html).toContain('Could not read /repo/src/a.ts · the file went away')
   expect(html).not.toContain('aria-label="Copy the file"')
   expect(html).not.toContain('aria-label="Download the file"')
+  expect(html).not.toContain('1 line')
   state.error = undefined
 })
 
@@ -195,12 +204,13 @@ it('shows one line instead of content when the read has no file, and the protect
   const missing = panel({ state: 'missing', path: '/repo/src/a.ts' })
   expect(missing).toContain('No file at /repo/src/a.ts')
   // A file that is not there has no size, no line count and nothing to copy or download.
-  expect(missing).not.toContain('KB')
+  expect(missing).not.toMatch(/\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
   expect(missing).not.toContain('Copy the file')
   expect(missing).not.toContain('Download the file')
 
   const protectedRead = panel({ state: 'protected', path: '/repo/src/.env' })
   expect(protectedRead).toContain('This file is protected')
+  expect(protectedRead).not.toMatch(/\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
   expect(protectedRead).not.toContain('Copy the file')
   expect(protectedRead).not.toContain('Download the file')
   expect(protectedRead).not.toContain('<pre')
@@ -222,7 +232,8 @@ it('draws a PDF as the download panel and not Not a text file', () => {
   expect(html).toContain('report.pdf')
   expect(html).toContain('PDF document · 2.4 MB')
   expect(html).toContain('Download report.pdf')
-  expect(html).toContain(`href="${DOWNLOAD}"`)
+  expect(linkTag(html, 'Download report.pdf')).toContain(`href="${DOWNLOAD}"`)
+  expect(linkTag(html, 'Download report.pdf')).toContain('download')
   expect(html).not.toContain('Not a text file')
   expect(html).not.toContain('Copy the file')
   expect(controlTag(html, 'Download the file')).toContain(`href="${DOWNLOAD}"`)
