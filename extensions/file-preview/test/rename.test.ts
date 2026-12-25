@@ -51,7 +51,7 @@ it('lists file-preview and the core files extension, and keeps file-preview.read
   expect(preview?.actions).toEqual(['read'])
   expect(ReadAction).toEqual({ extension: 'file-preview', name: 'read' })
   expect(files?.core).toBe(true)
-  expect(files?.actions).toEqual([])
+  expect(files?.actions).toEqual(['check'])
   const result = await server.extensions.invoke(
     'read-probe',
     'agentRead',
