@@ -2,7 +2,7 @@ import { link, mkdir, realpath, stat, symlink, writeFile } from 'node:fs/promise
 import { join } from 'node:path'
 import { afterAll, expect, it } from 'vitest'
 import { removeTemp, temp } from '@ultimate/test/helpers.ts'
-import { isSendDenied } from '../deny.ts'
+import { isDenied } from '../deny.ts'
 import { inspectFile } from '../registry.ts'
 
 const base = await temp('ultimate-files-deny-')
@@ -40,13 +40,12 @@ it.each([
   ['.env.local', envLocal],
   ['a hard link to secrets.json', hard],
   ['a symlink to secrets.json', linked],
-])('refuses to send %s while preview still accepts it', async (_name, path) => {
-  await expect(inspectFile(path, 'send', roots)).rejects.toThrow(
-    `This file cannot be sent: ${path}`,
-  )
-  await expect(inspectFile(path, 'preview', roots)).resolves.toMatchObject({
-    path: await realpath(path),
-  })
+])('refuses to preview and to send %s with the protected code', async (_name, path) => {
+  for (const kind of ['preview', 'send'] as const)
+    await expect(inspectFile(path, kind, roots)).rejects.toMatchObject({
+      message: `This file is protected: ${path}`,
+      code: 'protected',
+    })
 })
 
 it('allows a send of an ordinary file, also when the fixed private files do not exist', async () => {
@@ -70,11 +69,11 @@ it('allows a send of an ordinary file, also when the fixed private files do not 
 it('matches a fixed private file by real path and by device and inode separately', async () => {
   const secretsReal = await realpath(secrets)
   const secretsInfo = await stat(secrets)
-  expect(await isSendDenied(secretsReal, { device: -1, inode: -1 }, roots)).toBe(true)
-  expect(await isSendDenied('/other/file.txt', { device: secretsInfo.dev, inode: -1 }, roots)).toBe(
+  expect(await isDenied(secretsReal, { device: -1, inode: -1 }, roots)).toBe(true)
+  expect(await isDenied('/other/file.txt', { device: secretsInfo.dev, inode: -1 }, roots)).toBe(
     false,
   )
-  expect(await isSendDenied('/other/file.txt', { device: -1, inode: secretsInfo.ino }, roots)).toBe(
+  expect(await isDenied('/other/file.txt', { device: -1, inode: secretsInfo.ino }, roots)).toBe(
     false,
   )
 })

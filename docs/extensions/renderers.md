@@ -39,6 +39,10 @@ made it, so a type that can run script, such as SVG, would run it in the app. Th
 own size, from a blob of the image's own type and bytes, because Chrome refuses a top-level `data:` URL, and the
 browser's image view gives zoom and save. The control shows while the image is hovered or focused, and always at phone
 width and on a touch screen. `openInNewTab={false}` leaves it out, as the composer's draft thumbnail does.
+A shared file view in `web/src/components/ai/file-view.tsx` draws an image (`FileImage`), a video (`FileVideo`) or the
+download panel (`FileDownload`), or picks one from a file's MIME type (`FileView`). The caller passes the inline URL
+and the download URL, so the view imports no extension. `fileTypeLabel` gives the short type label (`PDF document`,
+`ZIP archive`), and a media element whose load fails shows `File no longer available`.
 To put a button beside the header (such as "open"), wrap `ToolHeader` in a flex row inside `Tool`: a button inside the
 header would toggle it.
 

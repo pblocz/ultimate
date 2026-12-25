@@ -6,14 +6,23 @@ import type { Tx } from '@earendil-works/pi-durable'
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { FileFacts, OpenedFile, RegisterOptions } from './types.ts'
 
-export type { FileFacts, FileKind, FileRecord, OpenedFile, RegisterOptions } from './types.ts'
+export type {
+  FileError,
+  FileErrorCode,
+  FileFacts,
+  FileKind,
+  FileRecord,
+  OpenedFile,
+  RegisterOptions,
+} from './types.ts'
 
 /** The file-handle registry service, used by `web`, `file-preview` and `messages`. */
 export type FilesService = {
   /**
    * Register the file at absolute `path` for `options.kind` and commit the record itself; answers the handle and
-   * facts. Throws `File not found: <path>`, `Cannot read file: <path>`, `Not a regular file: <path>`, or, for a send,
-   * `This file cannot be sent: <path>`.
+   * facts. The deny list applies to every kind. Throws a `FileError` whose `code` is `not-found`
+   * (`File not found: <path>`), `unreadable` (`Cannot read file: <path>`), `not-file` (`Not a regular file: <path>`)
+   * or `protected` (`This file is protected: <path>`).
    */
   register(path: string, options: RegisterOptions): Promise<FileFacts>
   /**
@@ -23,7 +32,7 @@ export type FilesService = {
   registerIn(tx: Tx, path: string, options: RegisterOptions): Promise<FileFacts>
   /**
    * Open the current file at the path `handle` was registered for, or answer undefined when the handle is unknown,
-   * malformed, gone, moved elsewhere or denied.
+   * malformed, gone, moved elsewhere or denied. The deny list applies to every kind.
    */
   open(handle: string): Promise<OpenedFile | undefined>
 }

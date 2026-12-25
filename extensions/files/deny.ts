@@ -1,4 +1,4 @@
-/** The deny list for files an agent sends: Ultimate's secrets and env files and any `.env` file. */
+/** The deny list for every registered file: Ultimate's secrets and env files and any `.env` file. */
 import { realpath, stat } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 
@@ -15,17 +15,17 @@ async function identity(path: string): Promise<Identity | undefined> {
     const info = await stat(realPath)
     return { realPath, device: info.dev, inode: info.ino }
   } catch {
-    // A fixed private file that does not exist cannot match a file being sent.
+    // A fixed private file that does not exist cannot match a file being registered or opened.
   }
   return undefined
 }
 
 /**
- * Whether `realPath`, whose file has device and inode `file`, is on the deny list for sends: its real name is `.env`
- * or starts with `.env.`, or its real path or device and inode match `<userHome>/.ultimate/secrets.json`,
+ * Whether `realPath`, whose file has device and inode `file`, is on the deny list: its real name is `.env` or starts
+ * with `.env.`, or its real path or device and inode match `<userHome>/.ultimate/secrets.json`,
  * `<userHome>/.ultimate/env` or `<project>/.ultimate/env`.
  */
-export async function isSendDenied(
+export async function isDenied(
   realPath: string,
   file: { device: number; inode: number },
   roots: FileRoots,

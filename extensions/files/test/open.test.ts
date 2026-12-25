@@ -147,8 +147,10 @@ it('refuses an unknown or malformed handle, a deleted file, and a send that beca
   await link(secrets, sentPath)
   expect(await openHandle(sentHandles, sentFacts.handle, env)).toBeUndefined()
 
-  // A preview handle of the same denied file still opens; only a send record applies the deny list at open.
-  const previewPrepared = await inspectFile(secrets, 'preview', env)
+  // A preview handle is refused as well when its path became a hard link to secrets.json.
+  const previewPath = join(env.projectRoot, 'preview-link.txt')
+  await writeFile(previewPath, 'safe')
+  const previewPrepared = await inspectFile(previewPath, 'preview', env)
   const previewHandles: Record<string, FileRecord> = {}
   const previewFacts = registerInto(
     previewHandles,
@@ -156,9 +158,9 @@ it('refuses an unknown or malformed handle, a deleted file, and a send that beca
     { conversation: ROOT_CONVERSATION_ID, kind: 'preview' },
     1,
   )
-  const previewOpened = await openHandle(previewHandles, previewFacts.handle, env)
-  expect(previewOpened).toBeDefined()
-  await previewOpened?.file.close()
+  await rm(previewPath)
+  await link(secrets, previewPath)
+  expect(await openHandle(previewHandles, previewFacts.handle, env)).toBeUndefined()
 
   // A malformed key in the map is refused even when a record sits under it; a valid handle still opens.
   const validPath = join(env.projectRoot, 'valid.txt')

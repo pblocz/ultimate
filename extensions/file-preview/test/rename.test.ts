@@ -1,8 +1,11 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import { ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { afterAll, expect, it } from 'vitest'
+import { context } from '@ultimate/server/harness.ts'
+import type { FileRecord } from '@ultimate/ext/files/api.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
-import { temp } from '@ultimate/test/helpers.ts'
+import { post, temp } from '@ultimate/test/helpers.ts'
 import { ReadAction } from '../refs.ts'
 
 const probe = `
@@ -27,10 +30,18 @@ async function start() {
     join(projectRoot, '.ultimate/settings.json'),
     JSON.stringify({ extensions: { disable: ['web'] } }),
   )
-  return extensionHarness({ ultimateRoot: resolve('.'), projectRoot, userHome: home, home })
+  return {
+    home,
+    server: await extensionHarness({
+      ultimateRoot: resolve('.'),
+      projectRoot,
+      userHome: home,
+      home,
+    }),
+  }
 }
 
-const server = await start()
+const { home, server } = await start()
 afterAll(() => server.close())
 
 it('lists file-preview and the core files extension, and keeps file-preview.read user-only', async () => {
@@ -48,4 +59,37 @@ it('lists file-preview and the core files extension, and keeps file-preview.read
     new AbortController().signal,
   )
   expect(result).toEqual({ error: 'file-preview/read is a user-only action' })
+})
+
+it('reads a temporary text file through the real files registry and records its handle in files.handles', async () => {
+  const url = await server.web()
+  const path = join(home, 'notes.md')
+  const text = 'hello preview\n'
+  await writeFile(path, text)
+
+  const { status, data } = await post(url, '/api/extensions/file-preview/actions/read', {
+    args: { path },
+    conversationId: ROOT_CONVERSATION_ID,
+  })
+  expect(status).toBe(200)
+  const result = data.result as { state: string; handle: string; text: string }
+  expect(result).toMatchObject({
+    state: 'text',
+    path,
+    text,
+    size: text.length,
+    handle: expect.stringMatching(/^[0-9a-f]{32}$/),
+  })
+
+  const token = server.extensions.doc('files.handles')
+  if (!token) throw new Error('files.handles document is not exported')
+  const handles = ((await server.harness.snapshot(token, ROOT_CONVERSATION_ID, context)) ??
+    {}) as Record<string, FileRecord>
+  expect(Object.keys(handles)).toEqual([result.handle])
+  expect(handles[result.handle]).toMatchObject({
+    kind: 'preview',
+    conversation: ROOT_CONVERSATION_ID,
+    name: 'notes.md',
+    size: text.length,
+  })
 })

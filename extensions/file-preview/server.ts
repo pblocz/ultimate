@@ -1,15 +1,25 @@
-/** File previews: the read the dialog shows, by path, and the decision about whether a file's bytes are text. */
-import { constants } from 'node:fs'
-import { open } from 'node:fs/promises'
-import type { FileHandle } from 'node:fs/promises'
-import { isAbsolute, join, resolve } from 'node:path'
+/**
+ * File previews: the read the dialog shows, by path, through the core files registry, and the decision whether the
+ * opened file's bytes are text.
+ */
+import type { ConversationId } from '@earendil-works/pi-durable'
+import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { readFolders } from '@ultimate/lib/folders-settings.ts'
-import { MAX_BYTES, MAX_IMAGE_BYTES } from './limits.ts'
+import { Files } from '@ultimate/ext/files/api.ts'
+import type { FileError, FilesService, OpenedFile } from '@ultimate/ext/files/api.ts'
+import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import type { FileHandle } from 'node:fs/promises'
+import { isAbsolute, join, resolve } from 'node:path'
+import { MAX_BYTES } from './limits.ts'
 import { ReadAction } from './refs.ts'
 import type { FileRead } from './refs.ts'
 
-export default { name: 'file-preview' }
+export default function filePreview(host: ExtensionHost) {
+  // The registry is core and always on; the handle resolves the current provider at each read.
+  host.need(Files)
+  return defineExtension({ name: 'file-preview' })
+}
 
 /** The actions an agent may not call: the preview reads a file for the person who clicks its path. */
 export const userActions = ['read']
@@ -35,58 +45,11 @@ export function textOf(bytes: Uint8Array, cut: boolean): string | undefined {
   }
 }
 
-/** An open file and what its handle says about it. */
-export type Opened = { handle: Pick<FileHandle, 'read' | 'stat' | 'close'> }
-
-/** The bytes each image type starts with: PNG, JPEG, GIF87a, GIF89a, and the RIFF and WEBP marks of a WebP file. */
-const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
-const JPEG = [0xff, 0xd8, 0xff]
-const GIF87 = [0x47, 0x49, 0x46, 0x38, 0x37, 0x61]
-const GIF89 = [0x47, 0x49, 0x46, 0x38, 0x39, 0x61]
-const RIFF = [0x52, 0x49, 0x46, 0x46]
-const WEBP = [0x57, 0x45, 0x42, 0x50]
-
-/** Whether `bytes` carry `signature` starting at `at`. */
-function matches(bytes: Uint8Array, signature: readonly number[], at = 0) {
-  return signature.every((byte, index) => bytes[at + index] === byte)
-}
-
 /**
- * The MIME type of the PNG, JPEG, WebP or GIF whose bytes start with `bytes`, decided by content and not by name; any
- * other bytes answer undefined.
+ * Fill `buffer` up to `length` bytes from the start of the opened file, in as many reads as the file gives; an end of
+ * the file before `length` stops it. Returns the number of bytes read.
  */
-export function imageMimeType(bytes: Uint8Array): string | undefined {
-  if (matches(bytes, PNG)) return 'image/png'
-  if (matches(bytes, JPEG)) return 'image/jpeg'
-  if (matches(bytes, GIF87) || matches(bytes, GIF89)) return 'image/gif'
-  if (matches(bytes, RIFF) && matches(bytes, WEBP, 8)) return 'image/webp'
-  return undefined
-}
-
-/** Whether a failed open with `code` means no file is there to preview; any other code is a failure to report. */
-export function missingCode(code: string | undefined) {
-  return code === 'ENOENT' || code === 'ENOTDIR' || code === 'EACCES'
-}
-
-/**
- * How the preview opens a file: read-only and never waiting, so a named pipe with no writer answers at once instead of
- * parking a worker. The handle's own type decides whether it is a file.
- */
-export const openFlags = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
-
-/** The file at `path`, or undefined when there is none to read: it is gone, or it cannot be read. */
-export async function openFile(path: string, opener: typeof open = open) {
-  return opener(path, openFlags).catch((error: NodeJS.ErrnoException) => {
-    if (missingCode(error.code)) return undefined
-    throw error
-  })
-}
-
-/**
- * Fill `buffer` up to `length` bytes from the start of the file, in as many reads as the file gives; an end of the file
- * before `length` stops it. Returns the number of bytes read.
- */
-async function readBytes(handle: Opened['handle'], buffer: Buffer, length: number) {
+async function readBytes(handle: Pick<FileHandle, 'read'>, buffer: Buffer, length: number) {
   let offset = 0
   do {
     const { bytesRead } = await handle.read(buffer, offset, length - offset, offset)
@@ -96,39 +59,59 @@ async function readBytes(handle: Opened['handle'], buffer: Buffer, length: numbe
   return offset
 }
 
-/** The answer for the open file `file`: its text, or why it has none. The file is closed before the answer returns. */
-export async function answer(file: Opened, path: string): Promise<FileRead> {
+/**
+ * The answer for the file `Files.open` gave: its text for a text file, or the facts of any other file. The opened
+ * file is closed before the answer returns.
+ */
+export async function answer(opened: OpenedFile, path: string, handle: string): Promise<FileRead> {
   try {
-    // The type and the size come from the open handle, so a file that changed since the path was named is read as it is.
-    const info = await file.handle.stat()
-    if (!info.isFile()) return { state: 'missing', path }
-    const size = info.size
+    const size = opened.size
     const buffer = Buffer.alloc(Math.min(size, MAX_BYTES))
-    const bytesRead = await readBytes(file.handle, buffer, buffer.length)
+    const bytesRead = await readBytes(opened.file, buffer, buffer.length)
     const head = buffer.subarray(0, bytesRead)
     const text = textOf(head, size > MAX_BYTES)
-    if (text !== undefined) return { state: size > MAX_BYTES ? 'cut' : 'text', path, text, size }
-    const mimeType = imageMimeType(head)
-    if (mimeType === undefined) return { state: 'binary', path, size }
-    if (size > MAX_IMAGE_BYTES) return { state: 'image-large', path, size }
-    const data = Buffer.alloc(size)
-    const dataBytes = await readBytes(file.handle, data, size)
-    if (dataBytes !== size) throw new Error('The image ended before its size')
-    return { state: 'image', path, data: data.toString('base64'), mimeType, size }
+    if (text !== undefined)
+      return { state: size > MAX_BYTES ? 'cut' : 'text', path, text, size, handle }
+    return {
+      state: 'binary',
+      path,
+      handle,
+      name: opened.name,
+      size,
+      mimeType: opened.mimeType,
+    }
   } finally {
-    await file.handle.close()
+    await opened.file.close()
   }
 }
 
 /**
- * The answer from the file at `filePath`, with `path` as the reader gave it, or undefined when no regular file opens
- * there. `answer` answers missing only when the path is not a regular file, such as a folder.
+ * The answer from `candidate`, or undefined when the folder does not hold a regular file to preview. A protected file
+ * answers `protected`; any other failure rejects as it happened.
  */
-async function readFile(filePath: string, path: string): Promise<FileRead | undefined> {
-  const file = await openFile(filePath)
-  if (!file) return undefined
-  const read = await answer({ handle: file }, path)
-  return read.state === 'missing' ? undefined : read
+async function readCandidate(
+  files: FilesService,
+  candidate: string,
+  path: string,
+  conversation: ConversationId,
+): Promise<FileRead | undefined> {
+  let facts
+  try {
+    facts = await files.register(candidate, { conversation, kind: 'preview' })
+  } catch (error) {
+    const failure = error as FileError
+    if (failure.code === 'protected') return { state: 'protected', path }
+    if (failure.code === 'not-found' || failure.code === 'not-file') return undefined
+    if (
+      failure.code === 'unreadable' &&
+      (failure.cause as NodeJS.ErrnoException | undefined)?.code === 'EACCES'
+    )
+      return undefined
+    throw failure.cause ?? failure
+  }
+  const opened = await files.open(facts.handle)
+  if (!opened) return { state: 'missing', path }
+  return answer(opened, path, facts.handle)
 }
 
 /**
@@ -147,13 +130,15 @@ export function candidatePaths(path: string, folders: Iterable<string>, tried?: 
   return paths
 }
 
-/** The answer from the first of `candidates` that opens a regular file to preview, or undefined when none does. */
+/** The answer from the first of `candidates` that holds a regular file to preview, or undefined when none does. */
 async function readFirst(
+  files: FilesService,
   candidates: Iterable<string>,
   path: string,
+  conversation: ConversationId,
 ): Promise<FileRead | undefined> {
   for (const candidate of candidates) {
-    const read = await readFile(candidate, path)
+    const read = await readCandidate(files, candidate, path, conversation)
     if (read) return read
   }
   return undefined
@@ -164,6 +149,8 @@ export const actions = {
   read: implementAction(ReadAction, async (args, { host, conversationId }) => {
     const path = args && typeof args === 'object' && !Array.isArray(args) ? args.path : undefined
     if (typeof path !== 'string' || path === '') throw new Error('Expected { path }')
+    const files = host.need(Files)
+    const shownConversation = (conversationId ?? ROOT_CONVERSATION_ID) as ConversationId
     const cwd =
       host.conversations().find((conversation) => conversation.id === conversationId)?.cwd ??
       host.projectRoot
@@ -173,12 +160,26 @@ export const actions = {
     // then each folder of the project's `folders` setting in setting order, with a folder tried once. The first two
     // folders are tried before the setting is read, so a setting error cannot block a file they hold.
     if (path === '~' || path.startsWith('~/') || isAbsolute(path)) {
-      return (await readFile(absolutePath(path, cwd, host.userHome), path)) ?? missing
+      return (
+        (await readCandidate(
+          files,
+          absolutePath(path, cwd, host.userHome),
+          path,
+          shownConversation,
+        )) ?? missing
+      )
     }
     const first = candidatePaths(path, [cwd, host.projectRoot])
-    const read = await readFirst(first, path)
+    const read = await readFirst(files, first, path, shownConversation)
     if (read) return read
     const listed = await readFolders(await host.projectSettings(), host.projectRoot)
-    return (await readFirst(candidatePaths(path, listed.keys(), first), path)) ?? missing
+    return (
+      (await readFirst(
+        files,
+        candidatePaths(path, listed.keys(), first),
+        path,
+        shownConversation,
+      )) ?? missing
+    )
   }),
 }

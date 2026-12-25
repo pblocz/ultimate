@@ -7,6 +7,10 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { FileRead } from '../../refs.ts'
 
+const HANDLE = 'a'.repeat(32)
+const INLINE = `/api/files/${HANDLE}`
+const DOWNLOAD = `${INLINE}?download=1`
+
 type Element = { type: unknown; props: Record<string, unknown> }
 const state = vi.hoisted(() => ({
   records: [] as Element[],
@@ -79,10 +83,12 @@ vi.mock('@/sdk', async () => ({
   }),
 }))
 vi.mock('@/components/ui/dialog', () => ({
-  Dialog: ({ children, open }: { children: unknown; open: boolean }) => (open ? children : null),
+  Dialog: ({ children, open }: { children: unknown; open: boolean }) =>
+    open === undefined || open ? children : null,
   DialogContent: ({ children }: { children: unknown }) => children,
   DialogDescription: () => null,
   DialogTitle: () => null,
+  DialogTrigger: ({ children }: { children: unknown }) => children,
 }))
 
 const { PathControl, PathInlineCode } = await import('../../preview.tsx')
@@ -148,7 +154,7 @@ it('closes the preview again from its own close control and its dialog', () => {
   expect(state.asked).toEqual([])
 
   // Opening keeps it open, and the copy control hands over the text the dialog shows.
-  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 }
+  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4, handle: HANDLE }
   ;(
     state.records.find((item) => item.props.title === 'Preview /repo/src/a.ts')!.props
       .onClick as () => void
@@ -163,7 +169,7 @@ it('closes the preview again from its own close control and its dialog', () => {
   expect(state.copied).toEqual(['one\n'])
 })
 
-it('hugs an image in the dialog, and keeps the text width for a text file', () => {
+it('hugs an image or a video in the dialog, and keeps the text width for a text or download file', () => {
   const openCard = (read: FileRead) => {
     state.hooks.values.clear()
     state.hooks.index = 0
@@ -187,35 +193,44 @@ it('hugs an image in the dialog, and keeps the text width for a text file', () =
     )
     return typeof dialog?.props.className === 'string' ? dialog.props.className : ''
   }
-  const image = openCard({
-    state: 'image',
+  const binary = {
+    state: 'binary' as const,
     path: '/repo/src/a.ts',
-    data: 'AAAA',
-    mimeType: 'image/png',
+    handle: HANDLE,
+    name: 'a.ts',
     size: 3,
-  })
+  }
+  const image = openCard({ ...binary, mimeType: 'image/png' })
   expect(image).toContain('max-h-[94vh]')
-  expect(image?.split(' ')).toContain('w-max')
-  expect(image?.split(' ')).not.toContain('w-[94vw]')
-  const large = openCard({ state: 'image-large', path: '/repo/src/a.ts', size: 40_000_000 })
-  expect(large).toContain('max-h-[94vh]')
-  expect(large?.split(' ')).toContain('w-max')
-  expect(large?.split(' ')).not.toContain('w-[94vw]')
-  const text = openCard({ state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 })
-  expect(text?.split(' ')).toContain('w-[94vw]')
-  expect(text?.split(' ')).not.toContain('w-max')
+  expect(image.split(' ')).toContain('w-max')
+  expect(image.split(' ')).not.toContain('w-[94vw]')
+  const video = openCard({ ...binary, mimeType: 'video/mp4' })
+  expect(video).toContain('max-h-[94vh]')
+  expect(video.split(' ')).toContain('w-max')
+  expect(video.split(' ')).not.toContain('w-[94vw]')
+  const pdf = openCard({ ...binary, mimeType: 'application/pdf' })
+  expect(pdf.split(' ')).toContain('w-[94vw]')
+  expect(pdf.split(' ')).not.toContain('w-max')
+  const text = openCard({
+    state: 'text',
+    path: '/repo/src/a.ts',
+    text: 'one\n',
+    size: 4,
+    handle: HANDLE,
+  })
+  expect(text.split(' ')).toContain('w-[94vw]')
+  expect(text.split(' ')).not.toContain('w-max')
 })
 
-it('opens the dialog with the image for an inline-code path and for a card path', () => {
-  const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]).toString('base64')
+it('opens the dialog with the image from its handle URL for an inline-code path and for a card path', () => {
   state.read = {
-    state: 'image',
+    state: 'binary',
     path: '/repo/src/shot.png',
-    data,
+    handle: HANDLE,
+    name: 'shot.png',
     mimeType: 'image/png',
     size: 5,
   }
-  const src = `data:image/png;base64,${data}`
 
   renderToStaticMarkup(h(PathControl, { label: 'shot.png', path: '/repo/src/shot.png' }))
   ;(
@@ -228,9 +243,12 @@ it('opens the dialog with the image for an inline-code path and for a card path'
   renderToStaticMarkup(h(PathControl, { label: 'shot.png', path: '/repo/src/shot.png' }))
   expect(state.asked).toEqual([{ path: '/repo/src/shot.png' }])
   expect(
-    state.records.some((item) => item.type === 'img' && item.props.src === src),
+    state.records.some((item) => item.type === 'img' && item.props.src === INLINE),
     'image in the card path dialog',
   ).toBe(true)
+  expect(
+    state.records.some((item) => item.type === 'img' && String(item.props.src).startsWith('data:')),
+  ).toBe(false)
 
   const renderCode = () => {
     state.records.length = 0
@@ -251,19 +269,19 @@ it('opens the dialog with the image for an inline-code path and for a card path'
   renderCode()
   expect(state.asked).toEqual([{ path: '/repo/src/shot.png' }])
   expect(
-    state.records.some((item) => item.type === 'img' && item.props.src === src),
+    state.records.some((item) => item.type === 'img' && item.props.src === INLINE),
     'image in the inline-code path dialog',
   ).toBe(true)
 })
 
-it('opens a blob of the image in a new tab from the header control', async () => {
-  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00])
+it('opens the image in a new tab and downloads it from the header links of the dialog', () => {
   state.read = {
-    state: 'image',
+    state: 'binary',
     path: '/repo/src/shot.png',
-    data: bytes.toString('base64'),
+    handle: HANDLE,
+    name: 'shot.png',
     mimeType: 'image/png',
-    size: bytes.length,
+    size: 5,
   }
   const renderCard = () => {
     state.records.length = 0
@@ -278,48 +296,18 @@ it('opens a blob of the image in a new tab from the header control', async () =>
   )()
   renderCard()
   const open = state.records.find(
-    (item) => item.props['aria-label'] === 'Open the image in a new tab',
+    (item) => item.type === 'a' && item.props['aria-label'] === 'Open the image in a new tab',
   )
-  expect(open, 'open-in-new-tab control').toBeDefined()
-
-  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:the-image')
-  const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
-  let onLoad: (() => void) | undefined
-  const addEventListener = vi.fn<
-    (event: string, listener: () => void, options?: { once: boolean }) => void
-  >((event, listener) => {
-    if (event === 'load') onLoad = listener
-  })
-  const tab = { opener: {} as unknown, addEventListener }
-  const openTab = vi.fn<() => typeof tab>(() => tab)
-  vi.stubGlobal('window', { open: openTab })
-  try {
-    ;(open!.props.onClick as () => void)()
-    expect(openTab).toHaveBeenCalledWith('blob:the-image', '_blank')
-    expect(tab.opener).toBeNull()
-    expect(addEventListener).toHaveBeenCalledWith('load', expect.any(Function), { once: true })
-    // The new tab keeps the blob URL until it has loaded the image.
-    expect(revoke).not.toHaveBeenCalled()
-    onLoad?.()
-    expect(revoke).toHaveBeenCalledWith('blob:the-image')
-    expect(create).toHaveBeenCalledTimes(1)
-    const blob: unknown = create.mock.calls[0][0]
-    expect(blob).toBeInstanceOf(Blob)
-    if (!(blob instanceof Blob)) throw new Error('Expected a Blob')
-    expect(blob.type).toBe('image/png')
-    expect(Buffer.from(await blob.arrayBuffer())).toEqual(bytes)
-
-    // A blocked tab has no reader, so its URL is revoked at once.
-    revoke.mockClear()
-    create.mockReturnValue('blob:blocked')
-    vi.stubGlobal('window', { open: vi.fn<() => null>(() => null) })
-    ;(open!.props.onClick as () => void)()
-    expect(revoke).toHaveBeenCalledWith('blob:blocked')
-  } finally {
-    vi.unstubAllGlobals()
-    create.mockRestore()
-    revoke.mockRestore()
-  }
+  expect(open, 'open-in-new-tab link').toBeDefined()
+  expect(open?.props.href).toBe(INLINE)
+  expect(open?.props.target).toBe('_blank')
+  expect(open?.props.rel).toBe('noopener')
+  const download = state.records.find(
+    (item) => item.type === 'a' && item.props['aria-label'] === 'Download the file',
+  )
+  expect(download, 'download control').toBeDefined()
+  expect(download?.props.href).toBe(DOWNLOAD)
+  expect(download?.props.download).toBe(true)
 })
 
 it('opens the preview of the path a code span names, and leaves an unrelated span its code', () => {

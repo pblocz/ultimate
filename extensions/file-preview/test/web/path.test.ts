@@ -5,6 +5,25 @@ import { expect, it, vi } from 'vitest'
 import { isFilePath } from '../../path.ts'
 import type { FileRead } from '../../refs.ts'
 
+const HANDLE = 'a'.repeat(32)
+const INLINE = `/api/files/${HANDLE}`
+const DOWNLOAD = `${INLINE}?download=1`
+
+/** The opening tag of the element with `aria-label` `label`, from its `<` to its `>`. */
+function controlTag(html: string, label: string) {
+  const at = html.indexOf(`aria-label="${label}"`)
+  if (at < 0) return undefined
+  return html.slice(html.lastIndexOf('<', at), html.indexOf('>', at) + 1)
+}
+
+/** The opening tag of the link whose text is `text`. */
+function linkTag(html: string, text: string) {
+  const at = html.indexOf(text)
+  if (at < 0) return undefined
+  const start = html.lastIndexOf('<a ', at)
+  return html.slice(start, html.indexOf('>', start) + 1)
+}
+
 /** What the read action answers, and what the panel asked for it; the panel reads it through `useAction`. */
 const state = vi.hoisted(() => ({
   read: undefined as FileRead | undefined,
@@ -129,12 +148,13 @@ it('names the real path on the control of a card while it draws the shortened on
   expect(html).toContain('h-8')
 })
 
-it('shows a file with line numbers, its path, its line count, its size and a copy control', () => {
+it('shows a file with line numbers, its path, its line count, its size, a copy and a download control', () => {
   const html = panel({
     state: 'text',
     path: '/repo/src/a.ts',
     text: 'one\ntwo\nthree\n',
     size: 1536,
+    handle: HANDLE,
   })
   // The panel reads the path it was opened for.
   expect(state.asked).toEqual({ path: '/repo/src/a.ts' })
@@ -146,45 +166,81 @@ it('shows a file with line numbers, its path, its line count, its size and a cop
   expect(html).toContain('1.5 KB')
   expect(html).toContain('aria-label="Copy the file"')
   expect(html).toContain('Copy the whole file')
+  // The header download control points at the attachment form of the handle URL.
+  const download = controlTag(html, 'Download the file')
+  expect(download).toContain(`href="${DOWNLOAD}"`)
+  expect(download).toContain('download')
   // A text within the cap shows no cut note.
   expect(html).not.toContain('Showing the first 256 KB')
 })
 
 it('counts the lines of a file: one line is a line, and an empty file has none', () => {
-  expect(panel({ state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 })).toContain(
-    '>1 line<',
-  )
+  expect(
+    panel({ state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4, handle: HANDLE }),
+  ).toContain('>1 line<')
   // A last line without its newline still counts.
-  expect(panel({ state: 'text', path: '/repo/src/a.ts', text: 'one\ntwo', size: 7 })).toContain(
-    '>2 lines<',
-  )
-  expect(panel({ state: 'text', path: '/repo/src/a.ts', text: '', size: 0 })).toContain('>0 lines<')
+  expect(
+    panel({ state: 'text', path: '/repo/src/a.ts', text: 'one\ntwo', size: 7, handle: HANDLE }),
+  ).toContain('>2 lines<')
+  expect(
+    panel({ state: 'text', path: '/repo/src/a.ts', text: '', size: 0, handle: HANDLE }),
+  ).toContain('>0 lines<')
 })
 
 it('shows the failure instead of the text a read returned before it failed', () => {
-  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 }
+  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4, handle: HANDLE }
   state.error = new Error('the file went away')
   const html = renderToStaticMarkup(
     createElement(PreviewPanel, { onClose: () => {}, path: '/repo/src/a.ts' }),
   )
   expect(html).toContain('Could not read /repo/src/a.ts · the file went away')
   expect(html).not.toContain('aria-label="Copy the file"')
+  expect(html).not.toContain('aria-label="Download the file"')
+  expect(html).not.toContain('1 line')
   state.error = undefined
 })
 
-it('shows one line instead of text when the read has none', () => {
+it('shows one line instead of content when the read has no file, and the protected line with no download control', () => {
   const missing = panel({ state: 'missing', path: '/repo/src/a.ts' })
   expect(missing).toContain('No file at /repo/src/a.ts')
-  // A file that is not there has no size, no line count and nothing to copy.
-  expect(missing).not.toContain('KB')
+  // A file that is not there has no size, no line count and nothing to copy or download.
+  expect(missing).not.toMatch(/NaN|\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
   expect(missing).not.toContain('Copy the file')
-  const binary = panel({ state: 'binary', path: '/repo/src/a.ts', size: 493_568 })
-  expect(binary).toContain('Not a text file · 482.0 KB')
-  expect(binary).not.toContain('Copy the file')
+  expect(missing).not.toContain('Download the file')
+
+  const protectedRead = panel({ state: 'protected', path: '/repo/src/.env' })
+  expect(protectedRead).toContain('This file is protected')
+  expect(protectedRead).not.toMatch(/NaN|\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
+  expect(protectedRead).not.toContain('Copy the file')
+  expect(protectedRead).not.toContain('Download the file')
+  expect(protectedRead).not.toContain('<pre')
+  expect(protectedRead).not.toContain('<img')
+  expect(protectedRead).not.toContain('<video')
+  expect(protectedRead).not.toContain('data-ui="file-download"')
+})
+
+it('draws a PDF as the download panel and not Not a text file', () => {
+  const html = panel({
+    state: 'binary',
+    path: '/repo/src/report.pdf',
+    handle: HANDLE,
+    name: 'report.pdf',
+    size: 2_516_582,
+    mimeType: 'application/pdf',
+  })
+  expect(html).toContain('data-ui="file-download"')
+  expect(html).toContain('report.pdf')
+  expect(html).toContain('PDF document · 2.4 MB')
+  expect(html).toContain('Download report.pdf')
+  expect(linkTag(html, 'Download report.pdf')).toContain(`href="${DOWNLOAD}"`)
+  expect(linkTag(html, 'Download report.pdf')).toContain('download')
+  expect(html).not.toContain('Not a text file')
+  expect(html).not.toContain('Copy the file')
+  expect(controlTag(html, 'Download the file')).toContain(`href="${DOWNLOAD}"`)
 })
 
 it('names the path the card draws while it reads the path the tool call holds', () => {
-  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4 }
+  state.read = { state: 'text', path: '/repo/src/a.ts', text: 'one\n', size: 4, handle: HANDLE }
   const html = renderToStaticMarkup(
     createElement(PreviewPanel, { onClose: () => {}, path: '/repo/src/a.ts', shown: 'src/a.ts' }),
   )
@@ -192,45 +248,65 @@ it('names the path the card draws while it reads the path the tool call holds', 
   expect(html).not.toContain('>/repo/src/a.ts<')
 })
 
-it('draws an image with its path, its size and a control to open it in a new tab', () => {
-  const data = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00]).toString('base64')
+it('draws an image from the inline URL, with a new-tab link and a download control, and no data URL', () => {
   const html = panel({
-    state: 'image',
+    state: 'binary',
     path: '/repo/src/shot.png',
-    data,
+    handle: HANDLE,
+    name: 'shot.png',
     mimeType: 'image/png',
     size: 493_568,
   })
-  expect(html).toContain(`src="data:image/png;base64,${data}"`)
+  expect(html).toContain(`src="${INLINE}"`)
+  expect(html).not.toContain('data:')
   expect(html).toContain('/repo/src/shot.png')
   expect(html).toContain('482.0 KB')
-  expect(html).toContain('aria-label="Open the image in a new tab"')
-  expect(html).toContain('Open the image in a new tab')
+  const open = controlTag(html, 'Open the image in a new tab')
+  expect(open, 'new-tab link').toBeDefined()
+  expect(open).toContain(`href="${INLINE}"`)
+  expect(open).toContain('target="_blank"')
+  expect(open).toContain('rel="noopener"')
+  const download = controlTag(html, 'Download the file')
+  expect(download, 'download control').toBeDefined()
+  expect(download).toContain(`href="${DOWNLOAD}"`)
+  expect(download).toContain('download')
   expect(html).not.toContain('Not a text file')
   expect(html).not.toContain('<pre')
   expect(html).not.toContain('Copy the file')
 })
 
-it('says an image above the cap is too large, without drawing it or a new-tab control', () => {
+it('draws a video from the inline URL with controls and the download control', () => {
   const html = panel({
-    state: 'image-large',
-    path: '/repo/src/full.png',
-    size: 33_554_433,
+    state: 'binary',
+    path: '/repo/src/clip.mp4',
+    handle: HANDLE,
+    name: 'clip.mp4',
+    mimeType: 'video/mp4',
+    size: 19_294_618,
   })
-  expect(html).toContain('Image larger than 32 MB')
-  expect(html).toContain('/repo/src/full.png')
-  expect(html).toContain('32.0 MB')
-  expect(html).not.toContain('<img')
-  expect(html).not.toContain('Open the image in a new tab')
-  expect(html).not.toContain('Not a text file')
+  expect(html).toContain('<video')
+  expect(html).toContain('controls')
+  expect(html).toContain(`src="${INLINE}"`)
+  expect(html).toContain('18.4 MB')
+  expect(controlTag(html, 'Download the file')).toContain(`href="${DOWNLOAD}"`)
+  expect(controlTag(html, 'Open the image in a new tab')).toBeUndefined()
+  expect(html).not.toContain('data-ui="file-download"')
+  expect(html).not.toContain('Download clip.mp4')
 })
 
 it('names the full size of a text it cut, and copies only what it shows', () => {
-  const html = panel({ state: 'cut', path: '/repo/src/a.ts', text: 'one\n', size: 4_832_870 })
+  const html = panel({
+    state: 'cut',
+    path: '/repo/src/a.ts',
+    text: 'one\n',
+    size: 4_832_870,
+    handle: HANDLE,
+  })
   expect(html).toContain('Showing the first 256 KB of 4.6 MB')
   // The count continues past the cut, and the copy control names what it copies: the preview, not the whole file.
   expect(html).toContain('>1 line+<')
   expect(html).toContain('aria-label="Copy the preview"')
   expect(html).toContain('Copy the 256 KB the preview shows')
   expect(html).not.toContain('Copy the whole file')
+  expect(controlTag(html, 'Download the file')).toContain(`href="${DOWNLOAD}"`)
 })

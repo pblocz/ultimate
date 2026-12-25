@@ -1,6 +1,7 @@
 /**
  * The file-handle registry: one durable map of opaque handles to file records on conversation 1, the `Files`
- * service, and the rules for a send. Core tier; it holds metadata only and never copies file bytes.
+ * service, and the access rules every kind of registration and open goes through. Core tier; it holds metadata only
+ * and never copies file bytes.
  */
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context'
 import { defineDoc, defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
