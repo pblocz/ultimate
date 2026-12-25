@@ -4,7 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-25T19:28:09Z'
+updated_date: '2026-12-25T22:41:23Z'
 labels:
   - ui
   - settings
@@ -52,4 +52,111 @@ Settled as minor draft fixes (agent fixes, not user decisions):
 - `docs/extensions/core-tier.md`: `secrets` goes in the layer with `models` (it depends on layer 1 `settings`; no layer-2 extension imports it), recorded in criterion 11.
 
 Open user decision: the Extensions section's Secrets line (keep as today, align wording, or remove).
+
+Refinement in progress, #373527.
+
+Draft 1 (unapproved), #373527.
+
+### Problem
+
+The Secrets UI is a right-panel panel with no tab, declared by `extensions/secrets` and shown only on the Agent surface. The **Secrets…** command and the `secrets:open` event open that panel. Three other controls also emit `secrets:open`: the setup status-line item's fix for a missing secret, the MCP server row's **Add** button, and the Extensions section's Secrets line and per-secret links. On any other surface (Settings, System, a custom surface), these actions show nothing: the shell records the panel as open, but only the Agent surface mounts a panel region.
+
+**Why:** the request is to move Secrets out of the right panel into the Settings page as a section, as upstream does, opened with `openSettings('secrets')`. Success: one page holds the configuration of every area, and every control that asks for a secret shows it there, from any surface.
+
+### Outcome
+
+The Secrets list and its editors are the **Secrets** section of the Settings page, and every command, event and button that opens a secret opens the Settings page at that section, on any surface.
+
+### Approach
+
+`extensions/secrets` stops declaring a right-panel panel and supplies a section through the `settings.section` point of `extensions/settings`, as `models`, `subagents` and `extensions` do. The section has id `secrets`, title `Secrets`, a one-line summary, and the existing list and editors as its body.
+
+The **Secrets…** command opens the page with `openSettings(context, 'secrets')`. The `secrets:open` event handler calls `openSettings(ui, 'secrets')`; a `{ name }` payload also opens that row for editing once the list holds it, as it does today. The listener stays mounted through the extension's `overlay` slot because the section body exists only while its row is open, and the events come from other surfaces.
+
+The section body follows the sibling sections: no second "Secrets" heading, and one top line with the existing storage note on the left and an **Add a secret** button (plus icon) on the right, as **Models & logins** has its note and **Log in to a provider**. Below it, the rows, the add form and the delete confirmation keep today's markup and behavior. The Extensions section keeps its Secrets line and its per-extension secret rows with today's words and links; their clicks emit `secrets:open` (with the row's name for a row link) and no longer switch to the Agent surface. The settings page orders `secrets` by title after the three named sections.
+
+Every place that names the UI for secrets uses the phrase `Secrets section of the Settings page (⌘K → Secrets…)`, and none says "Secrets panel": the prompt sections of `secrets` and `prompt`, the missing-secret messages and notice of `mcp`, `cloud`, `lib/cloud.ts` and `scripts/restore.ts`, comments, READMEs and docs. Because `secrets` now imports `settings`, `docs/extensions/core-tier.md` moves `secrets` into the layer with `models`, records that it depends on the layer below (`settings`), and drops "the panel it opens" from the `extensions` → `secrets` edge. The existing `extensions/secrets/test/e2e/secrets-add.test.ts` opens **Secrets…** from the palette; it should still reach the section and is run as an extra check (not a criterion).
+
+The approved look is the mock shown during refinement: the closed row in the Settings list with `2 set · 1 missing` at the right, and the open section with its top note and **Add a secret** button, three rows (one set, one missing, one set), and the action buttons, on desktop and at 390 px. Mock images, kept in `/home/node/refine/ULT-200/` until approval and attached to the task after approval: `secrets-section-closed.png`, `secrets-section-open.png`, `secrets-section-open-phone.png`.
+
+### Scope
+
+**Size:** one branch. The work spans three or more modules (`secrets`, `extensions`, `prompt`, `mcp`, `cloud`, `lib`, `scripts`), but the extra modules are only the wording that names the location, a mechanical change that stays with the move. No valid cut: a separate wording task would leave docs and prompts naming a removed panel between two landings, and the wording has no behavior without the move.
+
+**Follow-up tasks:** none.
+
+**Non-goals:**
+- Do not change the secrets actions (`list`, `set`, `delete`), the `SecretsApi` service, `~/.ultimate/secrets.json` or its permissions.
+- Do not change how a value is typed, shown, saved or cleared: show/hide toggle, no `<form>`, one-time-code field, Enter saves, Escape closes, values never returned.
+- Do not change the setup check's rules, MCP's connection rules or cloud backup; only the words that point to where a secret is edited.
+- Do not change the other Settings sections or the page's scope order, except for the Extensions section's secret links that now open the Secrets section.
+- Do not change the Extensions section's Secrets line wording or remove it or its per-extension secret rows.
+- Do not keep a right-panel Secrets panel or any other path that opens one.
+- Do not change the durable UI key of the Settings page (`ext.settings.open`) or the shape of `ext.settings.open`.
+
+**Files:**
+- `extensions/secrets/`: web facet (Settings section, summary, command, `secrets:open` handler, body), server prompt text, README, tests.
+- `extensions/extensions/`: `panel.tsx` Secrets line and row links, README, tests.
+- `extensions/settings/README.md`: the section list, the order and the commands that open a section.
+- `extensions/prompt/server.ts`: the environment section's sentence that points to the secret location.
+- `extensions/mcp/`: the missing-secret error text, comments, README.
+- `extensions/cloud/`: the missing-secret error texts, comments, README.
+- `lib/cloud.ts`: the missing-token notice.
+- `lib/env.ts`: the comment that names the secret store.
+- `extensions/setup/`: the fix comment and README rows that name the Secrets section.
+- `extensions/telegram/README.md`, `extensions/push/README.md`: the sentences that point to the Secrets section.
+- `scripts/restore.ts`: the missing snapshot-key error text.
+- `docs/extensions/core-tier.md`: the core layers, the `extensions` → `secrets` edge, and the `settings.section` providers.
+- `docs/settings.md`, `docs/running.md`, `docs/extensions/places.md`, `docs/architecture/core-and-extensions.md`: the sentences that call the store the Secrets panel store or name the Secrets panel.
+- `README.md`: the Settings section list and the right-panel sentence that says Secrets open from ⌘K.
+- `AGENTS.md`: the Settings section list.
+
+**Related tasks:** ULT-95.10 (Done) added the Settings page and its first three sections; this task reuses its section point and `openSettings`.
+
+### Decisions
+
+1. Secrets moves from the Agent right panel to the Settings page as a section; the **Secrets…** command and `secrets:open` open Settings at it. [user]
+2. The wording that names the Secrets panel changes everywhere: docs, READMEs, comments, prompt sections, notices and error messages. [user]
+3. The Extensions section keeps its Secrets line and per-extension secret rows with today's words; the line opens the Secrets section and a row link opens that secret's row. [user]
+
+### Choices I made
+
+- The closed row's summary reads `N set · M missing`; a stored secret and a declared secret supplied through a provider login (`via`) count as set, and a declared unset secret counts as missing. With no secret listed it reads `none needed`; while the list is not loaded it shows no summary. Reason: it matches the counts in the sibling rows, and `none needed` is the Extensions line's existing phrase.
+- The section body has no second "Secrets" heading. Its top line holds the existing storage note and an **Add a secret** button with a plus icon, like **Models & logins** holds its note and **Log in to a provider**. Reason: section bodies do not repeat the row title, and the old `+` icon lost the heading it sat beside.
+- The Extensions section's secret clicks emit `secrets:open` without switching surfaces, and the `known` guard on the `secrets.panel` command is removed. Reason: `secrets` is core tier and always installed, and the handler now opens Settings from any surface.
+- The command id changes from `secrets.panel` to `secrets.open`; the palette title stays `Secrets…`. Reason: it no longer opens a panel.
+- `secrets` goes in the core layer with `models` in `docs/extensions/core-tier.md`, because it imports `settings` (layer 1) and no layer-2 extension imports it.
+- The summary counts a stored secret no enabled extension declares as set, and lists it as a row like today.
+- The size signal shows (more than three modules), but the spread beyond `secrets`, `extensions` and the docs is the mechanical wording change, so it stays one task.
+
+### Acceptance criteria
+
+1. The `secrets` facet supplies the Settings section `secrets` titled `Secrets` through the `settings.section` point and declares no right-panel panel. Check: one fast test in `extensions/secrets/` over the facet: its provider returns `{ id: 'secrets', title: 'Secrets', ... }`, and `facet.panels` is absent or empty.
+2. The closed Secrets row reads `N set · M missing`: an unset declared secret counts as missing, a stored secret counts as set, and a declared secret supplied through a provider login (`via`) counts as set; with all set it reads `2 set · 0 missing`, with no secret listed `none needed`, and before the list loads it shows no summary. Check: one fast test in `extensions/secrets/` that renders the section hook with stubbed list data for five cases: mixed, via, all set, empty, unloaded.
+3. The open Secrets section shows the existing list with no second `Secrets` heading: the top line holds the `~/.ultimate/secrets.json` note and an **Add a secret** button; one list row shows per listed secret; with no secrets it shows `No enabled extension needs a secret.` Check: one fast test in `extensions/secrets/` that renders the body with stubbed list data and asserts those texts.
+4. **Secrets…** shows the Settings surface with the `secrets` section in the open set and requests it, from any surface. Check: one fast test in `extensions/secrets/`: run the command with a stub context from another surface; the surface is `settings`, the open set holds `secrets`, and the section request names `secrets`.
+5. `secrets:open` with no name shows Settings at `secrets`; with `{ name }` for a listed secret it also opens that row's editor once the list is loaded; a name not in the list opens the section and no editor. Check: one fast test in `extensions/secrets/` that calls the registered event handler with and without a listed name, asserts the settings surface, the open set and the section request, and renders the body with the listed data: the input `New value for <name>` shows for the listed name, and no input shows for the unlisted name.
+6. The Extensions section's Secrets line and each secret row's `Add`/`Replace` emit `secrets:open` (with the row name for a row link) and call no surface switch or panel open. Check: one fast test in `extensions/extensions/` that clicks the line and a row link in the rendered section with a stub and asserts the two emissions and no surface change.
+7. The open section's secret controls reach the actions: **Add a secret** opens the new-secret form; a row's `Add`/`Replace` opens a value field for that secret; `Delete` opens the `Delete this secret?` confirmation; saving a new or replaced secret calls `secrets.set` and emits `secrets:changed`; confirming Delete calls `secrets.delete` and emits `secrets:changed`; a failed action shows its message inline. Check: one fast test in `extensions/secrets/` that renders the body with stubbed list data and replays those buttons.
+8. The agent prompt guidance contains `Secrets section of the Settings page (⌘K → Secrets…)` in the `secrets` prompt section and in the `prompt` environment section. Check: one fast test in `extensions/secrets/` renders the `secrets` section, and the updated test in `extensions/prompt/test/environment-section.test.ts` asserts the phrase in the environment section.
+9. The missing-secret messages and notice contain `Secrets section of the Settings page (⌘K → Secrets…)`: MCP's missing-secret error, cloud's missing-token and missing-snapshot-key errors, the cloud notice, and the restore script's missing snapshot-key error. Check: `rg -nF 'Secrets section of the Settings page (⌘K → Secrets…)' extensions/mcp/server.ts extensions/cloud/server.ts lib/cloud.ts scripts/restore.ts` lists all four files.
+10. The docs and READMEs describe the Secrets section: the Settings section lists in `extensions/settings/README.md`, `README.md` and `AGENTS.md` name Secrets; `docs/extensions/core-tier.md` puts `secrets` in the layer with `models` and says it imports `settings` for the section point and `openSettings`, removes "the panel it opens" from the `extensions` → `secrets` edge, and names `secrets` among the `settings.section` providers; no file under `docs/`, `extensions/`, `lib/`, `scripts/`, `shared/`, `server/`, `test/`, `web/`, `README.md` or `AGENTS.md` says "Secrets panel", "the panel it opens" or "panel" in `extensions/secrets/`. Check: read the named pages, and run `rg -ni 'secrets panel' README.md AGENTS.md docs extensions lib scripts shared server test web` and `rg -ni 'panel' extensions/secrets docs/extensions/core-tier.md`; each prints no match.
+11. The closed row and open section match the approved mock at desktop width and 390 px. Check: screenshots of the branch's Settings page with the Secrets row closed and open, next to `secrets-section-closed.png`, `secrets-section-open.png` and `secrets-section-open-phone.png`.
+12. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+**Refinement review** (independent `refinement-review` subagent on Draft 1):
+
+1. Evidence gap: criterion 9 named no exact phrase for tests to assert. Fixed: the single phrase `Secrets section of the Settings page (⌘K → Secrets…)` is in the Approach and criteria 8 and 9.
+2. Evidence gap: criterion 10 gave a read with no failing check. Fixed: criterion 9 now checks the four message files with one `rg -nF`.
+3. Evidence gap: the case-sensitive `Secrets panel` check missed "the panel it opens", `panel` comments and the `SecretsPanel` component name. Fixed: criterion 10 uses two case-insensitive searches; the body component and comments drop `panel`.
+4. Evidence gap: the mock paths were outside the ledger. Fixed: the images stay in `/home/node/refine/ULT-200/` until approval and are attached to the task after approval; criterion 11 names them.
+5. Documentation gap: `docs/extensions/core-tier.md` layers. Fixed: `secrets` goes in the layer with `models`, and the page is in the Files list with criterion 10.
+6. Gap: the Extensions section's own Secrets line. User decision in #373527: keep the line and its per-extension rows with today's words. Recorded in Decision 3, the Approach, the non-goals and criterion 6.
+7. Gap: the all-set summary case. Fixed: criterion 2 includes `2 set · 0 missing`.
+8. Gap: the `useCommands` guard for `secrets.panel`. Fixed: it is removed; recorded in Choices I made and criteria 4 and 6.
+9. Gap: the Files list named a right-panel sentence that `AGENTS.md` does not have. Fixed: `README.md` and `AGENTS.md` entries now name what each holds.
+10. Gap: a non-goal contradicted the Extensions section edit. Fixed: the non-goal excepts the Extensions section's secret links.
+11. Gap: the existing e2e test. Fixed: the Approach keeps `extensions/secrets/test/e2e/secrets-add.test.ts` reaching the section and runs it as an extra check, not a criterion.
+12. Too much: criteria 7 and 8 replayed unchanged editor details. Fixed: one criterion 7 covers the controls the move touches; detailed value-editor behavior stays with the existing e2e checks.
+13. Too much: criterion 3 listed unchanged row texts. Fixed: criterion 3 asserts the top line, the absent second heading, one row per listed secret and the empty message.
 <!-- SECTION:NOTES:END -->
