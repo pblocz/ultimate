@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: In progress
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T16:58:11Z'
+updated_date: '2026-12-25T18:39:21Z'
 labels:
   - files
   - messages
@@ -486,4 +486,6 @@ Refinement review outcome (Opus 5.5 architecture review of Draft 3): no blocker;
 Decision (user, messages 3648 and 3650, in the refinement of ULT-193.2 in #367719): one policy and one reader. "The design is a single path for files so it can be secured and audited in a single place and any hardening applies to both." The deny list and every later rule apply to every kind of registration (send and preview) at `register` and at `open`; the preview reads every byte, text included, through `Files.open`; `register` reports a policy refusal with a code that callers can read, and the preview shows `This file is protected`. Replaces approved epic Decision 5's "for a send only" and the non-goal "Do not apply the deny list to the preview; the preview keeps the `read` rules", and Draft 2's "text preview stays with `files.read`" as a separate reader (text still reaches the dialog in the `read` answer, read through the registry). The route still answers 404 with no reason. Affects ULT-193.1 (in implementation, #368668) and ULT-193.2 (in refinement). How the ULT-193.1 change is delivered is asked next.
 
 Plan updated in #367719 with the user's approval of ULT-193.2 (message 3658): Decision 5 now applies to every kind, Decision 13 records one policy and one reader (messages 3648 and 3650), the non-goal "Do not apply the deny list to the preview" is replaced, child 2 and the Documentation list follow, and child 1 is marked landed as fbd4021.
+
+Follow-up tasks created with the user's approval (#367719, message 3689), each in To refine, milestone m-6, no parent and no dependencies: ULT-198 "Snapshot a sent file on request" (the later-stage snapshot flag), ULT-199 "Record access to file bytes in the files registry" (the next-phase access record), ULT-197 "Clean up old records in the files registry" (a cleanup rule for `files.handles`).
 <!-- SECTION:NOTES:END -->
