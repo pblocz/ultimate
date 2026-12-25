@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: In progress
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T16:30:52Z'
+updated_date: '2026-12-25T16:58:11Z'
 labels:
   - files
   - messages
@@ -50,16 +50,16 @@ An agent can send files of any type in a `report_user` or `ask_user` message, an
 
 ### Design
 
-A handle is an opaque random ID (at least 128 bits from `crypto`) that the registry gives to one file. The registry keeps a durable metadata record per handle (real path, device and inode, size, modification time, name, MIME type, conversation, kind `send` or `preview`, creation time, and for a preview the first and last `read` time), never the bytes. Files are served live from their path. A repeated preview of the same real path and inode in the same conversation reuses its handle.
+A handle is an opaque random ID (at least 128 bits from `crypto`) that the registry gives to one file. The registry keeps a durable metadata record per handle (real path, device and inode, size, modification time, name, MIME type, conversation, kind `send` or `preview`, creation time, and for a preview the first and last `read` time), never the bytes. Files are served live from their path. A repeated preview of the same real path and inode in the same conversation reuses its handle. Every rule of the registry applies to every kind, and every reader of file bytes goes through `Files.open`.
 
 ```text
 agent: report_user { files: [path] }  or  user: click a path (file-preview.read)
-  -> files.register(path, { conversation, kind }): regular file, readable; for a send, not on the deny list
+  -> files.register(path, { conversation, kind }): regular file, readable, not on the deny list
   -> durable record; the message (and the tool result details) or the dialog keeps { handle, name, size, mimeType }
 browser: <img>/<video>/<a download> GET /api/files/<handle>
   -> web: admit, plus Sec-Fetch-Site same-origin or none
   -> files.open(handle): open the real path with O_NOFOLLOW, fstat a regular file,
-     realpath unchanged and same device and inode, else refuse
+     realpath unchanged and same device and inode, not on the deny list, else refuse
   -> web streams the open file: Range, ETag, HEAD, Content-Type, disposition, nosniff, sandbox CSP
 ```
 
@@ -76,9 +76,9 @@ Approved mock: ![ULT-193 mock](../assets/ULT-193/ULT-193-mock.png)
 
 In order. Each child can land and work alone.
 
-1. ULT-193.1 Add the core file registry and the file route: today's `files` extension is renamed `file-preview` (its action becomes `file-preview.read`, behaviour unchanged; `tsconfig.web.json`, comments, fixtures and the `coding-tools` README link follow); a new core-tier `files` extension holds the handle registry (`register`, `open` with the race-free same-file check, the deny list, durable records, service token, URL helper); `web` serves `GET|HEAD /api/files/:handle` behind `admit` plus the browser check, outside the reload `settling` set, with Range, ETag, the inline allowlist and safe headers; `docs/architecture/patterns.md` gets the native-element exception and `docs/extensions/core-tier.md` lists `files`. No wait.
-2. ULT-193.2 Make the file preview use handle URLs: `file-preview.read` registers (or reuses) a `preview` handle for files that are not text and returns the facts and the handle instead of base64; a new shared file view in `web/src/components/ai/` shows images and video by URL and the download panel from the approved mock; the dialog uses it, and gives text a download control. Waits on child 1.
-3. ULT-193.3 Let an agent send files to the user: `report_user` and `ask_user` take a `files` list of paths; `messages` registers each with kind `send`, refuses a deny-listed or unreadable path with an error to the agent, keeps `{ handle, name, size, mimeType }` in the message and in the tool result details, and draws the approved cards (media tiles, file rows, download, loading and `File no longer available`) with the shared file view from child 2. Waits on children 1 and 2.
+1. ULT-193.1 Add the core file registry and the file route: today's `files` extension is renamed `file-preview` (its action becomes `file-preview.read`, behaviour unchanged; `tsconfig.web.json`, comments, fixtures and the `coding-tools` README link follow); a new core-tier `files` extension holds the handle registry (`register`, `open` with the race-free same-file check, the deny list, durable records, service token, URL helper); `web` serves `GET|HEAD /api/files/:handle` behind `admit` plus the browser check, outside the reload `settling` set, with Range, ETag, the inline allowlist and safe headers; `docs/architecture/patterns.md` gets the native-element exception and `docs/extensions/core-tier.md` lists `files`. No wait. Landed as fbd4021.
+2. ULT-193.2 Make the file preview use handle URLs: the deny list and every rule apply to every kind, with error codes; `file-preview.read` reads every file through `Files.register` and `Files.open` and returns the handle instead of base64; a protected file shows `This file is protected`; a new shared file view in `web/src/components/ai/` shows images and video by URL and the download panel from the approved mock; the dialog uses it, and every file gets a download control. Waits on child 1.
+3. ULT-193.3 Let an agent send files to the user: `report_user` and `ask_user` take a `files` list of paths; `messages` registers each with kind `send`, refuses a protected or unreadable path with an error to the agent, keeps `{ handle, name, size, mimeType }` in the message and in the tool result details, and draws the approved cards (media tiles, file rows, download, loading and `File no longer available`) with the shared file view from child 2. Waits on children 1 and 2.
 
 **Why this cut:** stage 1 spans `file-preview`, the new `files`, `web`, the shared web components, `messages` and the design documents, with three concerns: the registry and route, the preview with the shared file view, and the agent-facing send. Each child lands alone.
 
@@ -87,7 +87,7 @@ In order. Each child can land and work alone.
 - Do not copy or snapshot sent files; a later stage adds an optional snapshot flag on the send, with its cleanup rule.
 - Do not add a cleanup rule for handle records in stage 1; the records hold metadata only.
 - Do not record access to file bytes in stage 1; a next phase adds it as a rule at the registry's `open`.
-- Do not apply the deny list to the preview; the preview keeps the `read` rules.
+- Do not tell a reason through the route; it answers `404` with no reason, and the preview gets the reason from `read`.
 - Do not attach files to a normal final answer; Pi assistant messages have no attachment blocks.
 - Do not send files to another conversation with `agent_message`.
 - Do not deliver sent files through Telegram or another channel adapter.
@@ -102,7 +102,7 @@ In order. Each child can land and work alone.
 2. Serving: one durable registry of opaque handles and one route `GET|HEAD /api/files/:handle` behind `admit` plus the browser check (`Sec-Fetch-Site: same-origin` or `none`). Rejected: per-extension file sources with a path-keyed `preview` source and a hash-keyed `blob` source, because they give two ways to serve files with two security models and put paths in URLs. Rejected: signed capability URLs, because they skip admission and never expire in durable history. [user]
 3. Stages: stage 1 serves files live from their path; a deleted file shows `File no longer available`; an optional snapshot flag on the send comes in a later stage. Rejected: a content-addressed copy store, because the need is to make files available, not to keep snapshots. [user]
 4. A changed file: serve the current file while the path resolves to the same real path and a regular file; refuse a path that now resolves elsewhere. Rejected: refusing any change, because most edits replace the inode. [user]
-5. What an agent may send: any regular file the server can read, except `<userHome>/.ultimate/secrets.json`, `<userHome>/.ultimate/env`, `<project>/.ultimate/env`, and any file named `.env` or `.env.*`; compared by real path and by device and inode, at `register` and at `open`. [user]
+5. The deny list: any regular file the server can read, except `<userHome>/.ultimate/secrets.json`, `<userHome>/.ultimate/env`, `<project>/.ultimate/env`, and any file named `.env` or `.env.*`; compared by real path and by device and inode, at `register` and at `open`, for every kind (Decision 13). [user]
 6. Handle lifetime: durable for sends and previews, for audit; metadata only. A repeated preview of the same file in the same conversation reuses its handle, with first and last `read` time. No access record in stage 1. Rejected: in-memory preview handles; one record per read; a last-access time or access log in stage 1. [user]
 7. Owners and names: a new core-tier extension `files` owns the registry and can grow with file policies; today's `files` is renamed `file-preview` and keeps the preview UI. Rejected: `files` moved to the core tier, and the registry inside `messages`. [user]
 8. Inline and headers: inline only PNG, JPEG, GIF, WebP, MP4 and WebM, decided from the bytes; every other type is `attachment`; `nosniff` and a sandbox CSP on every response; native elements may GET the route, browser code still uses actions. [user]
@@ -110,12 +110,13 @@ In order. Each child can land and work alone.
 10. Split: three children; child 2 builds the shared file view and child 3 waits on children 1 and 2. Rejected: four children with the rename alone; the view in child 1; a view in each child. [user]
 11. ULT-166 depends on ULT-193.1, and its description says it writes message image bytes to files, registers them with the core `files` registry and serves them through `/api/files/:handle`, with no second registry or route. [user]
 12. Mock: the approved mock above (media tiles, file rows, states, video dialog, download panel, phone). [user]
+13. One policy and one reader (messages 3648 and 3650): one path for files, so it is secured and audited in one place and any hardening applies to both previews and sends. Every rule of the registry applies to every kind; every reader of file bytes, text included, goes through `Files.open`; `register` reports a refusal with a code. Rejected: the deny list for sends only and a separate text reader in the preview. [user]
 
 ### Documentation
 
 Each document goes in its child's Files list with a criterion:
 - ULT-193.1: `docs/architecture/patterns.md` (native-element exception, a row in "Which channel", the one-route rule with its reason), `docs/extensions/core-tier.md` (today's core list and layer 1), `docs/extensions/actions.md` (the browser-only endpoint text), `docs/extensions/channel-host.md` (the web section), `extensions/files/README.md` (new), `extensions/file-preview/README.md` (renamed), `extensions/web/README.md`, and the link in `extensions/coding-tools/README.md`.
-- ULT-193.2: `extensions/file-preview/README.md`.
+- ULT-193.2: `extensions/files/README.md`, `extensions/file-preview/README.md`, `docs/architecture/patterns.md` (one policy and one reader), `docs/extensions/core-tier.md`, `docs/extensions/renderers.md`.
 - ULT-193.3: `extensions/messages/README.md`.
 <!-- SECTION:PLAN:END -->
 
@@ -483,4 +484,6 @@ Rejected: the Draft 2 four-child cut with a generic file-source route and a cont
 Refinement review outcome (Opus 5.5 architecture review of Draft 3): no blocker; findings 1, 2, 3, 4, 6, 8, 9 and 10 fixed in Draft 4; findings 5 and 7 settled by the user (messages 3629 and 3627); access records left to a next phase (message 3631). Full report in the Draft 4 note.
 
 Decision (user, messages 3648 and 3650, in the refinement of ULT-193.2 in #367719): one policy and one reader. "The design is a single path for files so it can be secured and audited in a single place and any hardening applies to both." The deny list and every later rule apply to every kind of registration (send and preview) at `register` and at `open`; the preview reads every byte, text included, through `Files.open`; `register` reports a policy refusal with a code that callers can read, and the preview shows `This file is protected`. Replaces approved epic Decision 5's "for a send only" and the non-goal "Do not apply the deny list to the preview; the preview keeps the `read` rules", and Draft 2's "text preview stays with `files.read`" as a separate reader (text still reaches the dialog in the `read` answer, read through the registry). The route still answers 404 with no reason. Affects ULT-193.1 (in implementation, #368668) and ULT-193.2 (in refinement). How the ULT-193.1 change is delivered is asked next.
+
+Plan updated in #367719 with the user's approval of ULT-193.2 (message 3658): Decision 5 now applies to every kind, Decision 13 records one policy and one reader (messages 3648 and 3650), the non-goal "Do not apply the deny list to the preview" is replaced, child 2 and the Documentation list follow, and child 1 is marked landed as fbd4021.
 <!-- SECTION:NOTES:END -->
