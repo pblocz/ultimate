@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T13:54:59Z'
+updated_date: '2026-12-25T13:55:30Z'
 labels:
   - files
   - messages
@@ -284,4 +284,111 @@ Refinement in progress, #367719. Review finding 7, user decision (message 3627):
 Refinement in progress, #367719. Review finding 5, user decision (message 3629): a preview of the same real path and inode in the same conversation reuses its handle; the record keeps the time of the first and the last `read`. Rejected: one record per read, because re-mounts and restarts would add records with no limit. Draft fix of #367719 (not a user decision): the record's conversation is the one the `read` resolved the path against (the shown conversation, `#1` when none is shown).
 
 Refinement in progress, #367719. Decision (user, message 3631): stage 1 does not record access to file bytes; the registry records only when a file is made available (send or preview). An access record is left to a next phase, as a rule at the registry's `open`. Rejected for stage 1: a throttled last-access time, and an access log.
+
+Draft 4 (unapproved), #367719
+
+Replaces Draft 3 (unapproved), #367719, after the architecture review. Changed lines are marked [changed]. Epic plan; no acceptance criteria (each child gets its own in its refinement).
+
+### Problem
+
+An agent cannot send a file of any type to the user in a conversation. `report_user` and `ask_user` take `images` only from the sender's own conversation entries, and a normal final answer cannot carry an attachment. A previewed file reaches the browser as base64 JSON: the `files` read action returns image data in JSON, and the preview builds a `data:` URL. PDFs, archives and other binary files stop at `Not a text file`. Existing transcript and tool-result images also stay on base64 JSON; ULT-166 owns them.
+
+**Why:** the user's words: images can already be sent; an agent cannot send a video or any other file to the user, and previewing images or other files streams base64 blocks. Success: an agent sends any file to the user in a message, like Telegram, and the browser previews or downloads it directly from the server. The user wants one way to serve files, with one place where access rules can be added later, and no copies when the need is only to make a file available.
+
+### Outcome
+
+An agent can send files of any type in a `report_user` or `ask_user` message, and the browser previews or downloads previewed and sent files through one route, `/api/files/:handle`, from a core registry of file handles.
+
+### Design
+
+A handle is an opaque random ID (at least 128 bits from `crypto`) that the registry gives to one file. [changed] The registry keeps a durable metadata record per handle (real path, device and inode, size, modification time, name, MIME type, conversation, kind `send` or `preview`, creation time, and for a preview the first and last `read` time), never the bytes. [changed] Files are served live from their path. A repeated preview of the same real path and inode in the same conversation reuses its handle. [changed]
+
+```text
+agent: report_user { files: [path] }  or  user: click a path (file-preview.read)
+  -> files.register(path, { conversation, kind }): regular file, readable; for a send, not on the deny list
+  -> durable record; the message (and the tool result details) or the dialog keeps { handle, name, size, mimeType }
+browser: <img>/<video>/<a download> GET /api/files/<handle>
+  -> web: admit, plus Sec-Fetch-Site same-origin or none
+  -> files.open(handle): open the real path with O_NOFOLLOW, fstat a regular file,
+     realpath unchanged and same device and inode, else refuse
+  -> web streams the open file: Range, ETag, HEAD, Content-Type, disposition, nosniff, sandbox CSP
+```
+
+[changed: browser check, open order, tool result details]
+
+```mermaid
+flowchart LR
+  web["web (optional)<br/>route and HTTP"] -- need --> files["files (new, core)<br/>registry, rules, open"]
+  preview["file-preview (optional, renamed)<br/>preview UI and read"] -- need --> files
+  messages["messages (core)<br/>files on report_user and ask_user"] -- need --> files
+```
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. Add the core file registry and its route: today's `files` extension is renamed `file-preview` (its action becomes `file-preview.read`, behaviour unchanged; `tsconfig.web.json`, comments, fixtures and the `coding-tools` README link follow); a new core-tier `files` extension holds the handle registry (`register`, `open` with the race-free same-file check, the deny list, durable records, service token, URL helper); `web` serves `GET|HEAD /api/files/:handle` behind `admit` plus the browser check, outside the reload `settling` set, with Range, ETag, the inline allowlist and safe headers; `docs/architecture/patterns.md` gets the native-element exception and `docs/extensions/core-tier.md` lists `files`. No wait. [changed]
+2. Make the preview use handle URLs: `file-preview.read` registers (or reuses) a `preview` handle for files that are not text and returns the facts and the handle instead of base64; a new shared file view in `web/src/components/ai/` shows images and video by URL and the download panel from the approved mock; the dialog uses it, and gives text a download control. Waits on child 1. [changed]
+3. Let an agent send files to the user: `report_user` and `ask_user` take a `files` list of paths; `messages` registers each with kind `send`, refuses a deny-listed or unreadable path with an error to the agent, keeps `{ handle, name, size, mimeType }` in the message and in the tool result details, and draws the approved cards (media tiles, file rows, download, loading and `File no longer available`) with the shared file view from child 2. Waits on children 1 and 2. [changed]
+
+**Why this cut:** stage 1 spans `file-preview`, the new `files`, `web`, the shared web components, `messages` and the design documents, with three concerns: the registry and route, the preview with the shared file view, and the agent-facing send. Each child lands alone. [changed]
+
+### Non-goals
+
+- Do not copy or snapshot sent files; a later stage adds an optional snapshot flag on the send, with its cleanup rule.
+- Do not add a cleanup rule for handle records in stage 1; the records hold metadata only.
+- Do not record access to file bytes in stage 1; a next phase adds it as a rule at the registry's `open`. [changed]
+- Do not apply the deny list to the preview; the preview keeps the `read` rules. [changed]
+- Do not attach files to a normal final answer; Pi assistant messages have no attachment blocks.
+- Do not send files to another conversation with `agent_message`.
+- Do not deliver sent files through Telegram or another channel adapter.
+- Do not move existing transcript or tool-result images; ULT-166 owns them and uses the registry.
+- Do not change `extensions/attachments` or the staged uploads of `web/uploads.ts`.
+- Do not change Markdown links or Markdown image syntax in messages.
+- Do not add link tickets or signed URLs; the route uses `admit` and the browser check.
+
+### Decisions
+
+1. Scope: every file type, for sending and for direct preview. [user]
+2. Serving: one durable registry of opaque handles and one route `GET|HEAD /api/files/:handle` behind `admit` plus the browser check (`Sec-Fetch-Site: same-origin` or `none`). Rejected: per-extension file sources with a path-keyed `preview` source and a hash-keyed `blob` source (Draft 2), because they give two ways to serve files with two security models and put paths in URLs. Rejected: signed capability URLs, because they skip admission and never expire in durable history. [user] [changed: browser check kept from Draft 2 Decision 3]
+3. Stages: stage 1 serves files live from their path; a deleted file shows `File no longer available`; an optional snapshot flag on the send comes in a later stage. Rejected: a content-addressed copy store (Draft 2 `extensions/file-store/`), because the need is to make files available, not to keep snapshots. [user]
+4. A changed file: serve the current file while the path resolves to the same real path and a regular file; refuse a path that now resolves elsewhere. Rejected: refusing any change, because most edits replace the inode. [user]
+5. What an agent may send: any regular file the server can read, except `<userHome>/.ultimate/secrets.json`, `<userHome>/.ultimate/env`, `<project>/.ultimate/env`, and any file named `.env` or `.env.*`; compared by real path and by device and inode, at `register` and at `open`. [user] [changed: exact names]
+6. Handle lifetime: durable for sends and previews, for audit; metadata only. A repeated preview of the same file in the same conversation reuses its handle, with first and last `read` time. No access record in stage 1. Rejected: in-memory preview handles; one record per read; a last-access time or access log in stage 1. [user] [changed]
+7. Owners and names: a new core-tier extension `files` owns the registry and can grow with file policies; today's `files` is renamed `file-preview` and keeps the preview UI. Rejected: `files` moved to the core tier, and the registry inside `messages`. [user]
+8. Inline and headers: inline only PNG, JPEG, GIF, WebP, MP4 and WebM, decided from the bytes; every other type is `attachment`; `nosniff` and a sandbox CSP on every response; native elements may GET the route, browser code still uses actions. [user]
+9. Message paths: `files` on `report_user` and `ask_user`; Telegram left out with no follow-up. [user]
+10. Split: three children; child 2 builds the shared file view and child 3 waits on children 1 and 2. Rejected: four children with the rename alone; the view in child 1; a view in each child. [user] [changed]
+11. ULT-166: after the epic is written, ULT-166 depends on child 1 and its description gets the line: it writes message image bytes to files, registers them with the core `files` registry and serves them through `/api/files/:handle`, with no second registry or route. [user] [changed: wording "no second store" removed, because ULT-166 still writes image bytes to files]
+12. Mock: the approved mock `/home/node/refine/ULT-193/ULT-193-mock.png` (media tiles, file rows, states, video dialog, download panel, phone); attach it to ULT-193 after approval. [user]
+
+### Refinement review
+
+Architecture review of Draft 3 by Opus 5.5 (read-only, at the user's request, message 3625); the skill does not require a review for an epic. Verdict: sound for an epic, no blocker. Each finding and its result:
+
+1. Web reload waits on file streams. Fixed: child 1 keeps the route out of `settling` (Children 1).
+2. Loopback request from another site passes `admit`. Fixed: the browser check from Draft 2 Decision 3, dropped by mistake in Draft 3, is back (Design, Decision 2, Children 1).
+3. Race between the check and the open. Fixed: the open order in Design.
+4. Deny list names files that do not exist. Fixed: exact names and comparison in Decision 5; the preview keeps the `read` rules (Non-goals).
+5. Preview records grow with each mount. User decision (message 3629): reuse one handle per file and conversation, with first and last `read` time (Design, Decision 6).
+6. Sent refs lost after the message log trim. Fixed: refs also in the tool result details (Children 3).
+7. No shared view by URL. User decision (message 3627): child 2 builds it, child 3 waits on child 2 (Children 2 and 3, Decision 10).
+8. Documentation gaps. Fixed: five places added to the documentation check.
+9. Rename details. Fixed: listed in Children 1.
+10. Other gaps. Fixed: 128-bit handles (Design); the ULT-166 wording (Decision 11). No change: a reused worktree path serves the current file there, as Decision 4 says; whether `register` writes in its own commit is for child 1's refinement.
+
+The user also asked about access records (message 3631): left to a next phase (Non-goals, Decision 6).
+
+### Documentation check
+
+Every lasting decision becomes true only when its child ships, so each document goes in that child's Files list with a criterion:
+- Child 1: `docs/architecture/patterns.md` (native-element exception, a row in "Which channel", the one-route rule with its reason), `docs/extensions/core-tier.md` (today's core list and layer 1), `docs/extensions/actions.md` (the browser-only endpoint text), `docs/extensions/channel-host.md` (the web section), `extensions/files/README.md` (new), `extensions/file-preview/README.md` (renamed), `extensions/web/README.md`, and the link in `extensions/coding-tools/README.md`. [changed]
+- Child 2: `extensions/file-preview/README.md`.
+- Child 3: `extensions/messages/README.md`.
+
+Nothing lands from this refinement.
+
+### Ledger settings
+
+Type `epic`; milestone `m-6` stays; no external dependency. Child 2 depends on child 1; child 3 depends on children 1 and 2. ULT-166 depends on child 1, as Decision 11 says. [changed]
 <!-- SECTION:NOTES:END -->
