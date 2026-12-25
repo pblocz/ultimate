@@ -1,10 +1,10 @@
 ---
 id: ULT-196
 title: Give new ordinary chats a built-in default persona with the branch tool
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-25T18:06:51Z'
-updated_date: '2026-12-25T18:44:07Z'
+updated_date: '2026-12-25T18:44:23Z'
 labels:
   - conversations
   - agents
