@@ -135,13 +135,23 @@ export async function temp(prefix = 'ultimate-test-', parent = tmpdir()) {
   temps.add(path)
   return path
 }
-/** Give the fixture `root` the web channel, loaded from this checkout so its core imports resolve here. */
+/**
+ * Give the fixture `root` the web channel, loaded from this checkout so its core imports resolve here, and the core
+ * `files` service it needs.
+ */
 export async function linkWeb(root: string) {
   await mkdir(join(root, 'extensions/web'), { recursive: true })
   await writeFile(
     join(root, 'extensions/web/server.ts'),
     `export { default } from ${JSON.stringify(resolve('extensions/web/server.ts'))}\n`,
   )
+  await mkdir(join(root, 'extensions/files'), { recursive: true })
+  await writeFile(
+    join(root, 'extensions/files/server.ts'),
+    `export { default, docs } from ${JSON.stringify(resolve('extensions/files/server.ts'))}\n`,
+  )
+  await cp(resolve('extensions/files/api.ts'), join(root, 'extensions/files/api.ts'))
+  await cp(resolve('extensions/files/types.ts'), join(root, 'extensions/files/types.ts'))
 }
 export async function linkDependencies(root: string) {
   const target = join(root, 'node_modules')

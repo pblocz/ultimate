@@ -11,6 +11,8 @@ import { maxImages, UI_REVISION } from '@ultimate/shared/protocol.ts'
 import { listModels } from '@ultimate/server/models.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import type { WebChannelRuntime } from '@ultimate/server/web-channel.ts'
+import type { FilesService } from '@ultimate/ext/files/api.ts'
+import { isFilesPath, serveFile } from './file-route.ts'
 // oxlint-disable-next-line no-restricted-imports -- `/api/ui` writes the core UI state document
 import { UiState } from '@ultimate/server/ui-state.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
@@ -191,7 +193,7 @@ export function createRoutes(
   host: ExtensionHost,
   runtime: WebChannelRuntime,
   port: string,
-  options: { now?: () => number } = {},
+  options: { now?: () => number; files: Pick<FilesService, 'open'> },
 ) {
   const harness = host.harness()
   const backend = runtime.backend()
@@ -334,6 +336,10 @@ export function createRoutes(
       try {
         // Local-only does not mean safe from cross-origin browser requests.
         if (!(await admit(request, port, access.rules))) throw new HttpError(403, 'Forbidden')
+        if (isFilesPath(url.pathname)) {
+          await serveFile(request, response, options.files, url)
+          return true
+        }
         if (request.method === 'GET' && url.pathname === '/api/events') {
           await stream(request, response)
           return true

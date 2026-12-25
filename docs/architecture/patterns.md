@@ -143,6 +143,10 @@ A server function that the UI calls through a typed `actionRef`, and that an age
 
 - **Use it** for every call from the browser to the server.
 - **Do not** let the browser `fetch` its own server routes.
+- **One exception: file bytes.** Native elements (`<img>`, `<video>`, `<audio>`, a download link, a new tab) may `GET`
+  `/api/files/<handle>` directly; browser code still calls actions and does not `fetch` that route. The core `files`
+  registry is the one place that decides which file the browser may read, and the route relies on `admit`, not on a
+  signed URL. A reload does not wait on a file response.
 - **Mechanism:** [Actions](../extensions/actions.md).
 
 ### Wrapped tool
@@ -170,17 +174,18 @@ One key can be set in the user's settings file and overridden by the trusted pro
 
 ### Which channel
 
-| The change needs                                                            | Use                                                                                 |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| A call to another extension, with the result now                            | A service                                                                           |
-| A contribution from a higher extension to a lower one, with one provider    | A server extension point, or a web point in the browser                             |
-| A column one extension owns with parts that other extensions add            | An owner column with section slots and its layout point (`sidebar`, `status-line`)  |
-| A named contribution from several extensions, which one owner runs or lists | A kind registry                                                                     |
-| A record that something happened, for reactors or for people                | A durable event                                                                     |
-| Durable state that the UI or another conversation reads                     | A document                                                                          |
-| A call from the browser, or from an agent to an extension                   | An action                                                                           |
-| A delivery that must happen exactly once and feeds the owner's result       | A direct call, idempotent by request id                                             |
-| An ephemeral message between browser components                             | The browser `events` bus ([Browser events](../extensions/events.md#browser-events)) |
+| The change needs                                                            | Use                                                                                   |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| A call to another extension, with the result now                            | A service                                                                             |
+| A contribution from a higher extension to a lower one, with one provider    | A server extension point, or a web point in the browser                               |
+| A column one extension owns with parts that other extensions add            | An owner column with section slots and its layout point (`sidebar`, `status-line`)    |
+| A named contribution from several extensions, which one owner runs or lists | A kind registry                                                                       |
+| A record that something happened, for reactors or for people                | A durable event                                                                       |
+| Durable state that the UI or another conversation reads                     | A document                                                                            |
+| A call from the browser, or from an agent to an extension                   | An action                                                                             |
+| File bytes for a native element (`/api/files/<handle>`)                     | One admitted file route over the core `files` handle registry, plus the browser check |
+| A delivery that must happen exactly once and feeds the owner's result       | A direct call, idempotent by request id                                               |
+| An ephemeral message between browser components                             | The browser `events` bus ([Browser events](../extensions/events.md#browser-events))   |
 
 ### `need` or `want`
 

@@ -21,4 +21,4 @@ export type FileRead =
  * conversation's working directory, the project root, then each folder of the project's `folders` setting in setting
  * order.
  */
-export const ReadAction = actionRef<{ path: string }, FileRead>('files', 'read')
+export const ReadAction = actionRef<{ path: string }, FileRead>('file-preview', 'read')

@@ -5,6 +5,7 @@ import { defineExtension } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 // oxlint-disable-next-line no-restricted-imports -- the web channel admits its requests with the core's access rules
 import { admit } from '@ultimate/server/request-security.ts'
+import { Files } from '@ultimate/ext/files/api.ts'
 import { createWeb } from './bundle.ts'
 import { appIdentity } from './identity.ts'
 import { createRoutes } from './routes.ts'
@@ -37,6 +38,21 @@ async function listen(server: Server, host: string, first: number, scan: boolean
   }
 }
 
+/**
+ * Whether a reload or release of the web facet waits for `url` to settle: API requests except streaming file
+ * responses, extension actions, and restart. A file response can stream a long video, and a reload must not wait on it.
+ */
+export function settles(url: string | undefined) {
+  if (!url) return false
+  if (url.startsWith('/api/files/')) return false
+  return /^\/api\/(?!extensions\/|restart$)/.test(url)
+}
+
+/** Add `work` to `settling` when `url` must settle before a reload or release. */
+export function track(url: string | undefined, work: Promise<void>, settling: Set<Promise<void>>) {
+  if (settles(url)) settling.add(work)
+}
+
 /** The listener of this process: it outlives a reload of the facet, which takes it over. */
 type Shared = {
   /** The port this process bound: a re-enable and the next activation bind it again, so the URL stays. */
@@ -59,6 +75,7 @@ export default async function web(host: ExtensionHost) {
   const browserHost = address === '0.0.0.0' ? '127.0.0.1' : address === '::' ? '::1' : address
   const authority = browserHost.includes(':') ? `[${browserHost}]` : browserHost
   const runtime = host.webChannel()
+  const files = host.need(Files)
   const shared = host.resource('web.listener', (): Shared => ({}))
   const facet: Facet = { disposed: false }
   const previous = shared.owner
@@ -116,9 +133,9 @@ export default async function web(host: ExtensionHost) {
         response.end('Internal server error')
       })
       .finally(() => settling.delete(work))
-    // Not waited for: pages and assets, extension actions, and a restart, which settles only when it fails. They end
-    // when the connections close, as before the web channel had its own listener.
-    if (/^\/api\/(?!extensions\/|restart$)/.test(request.url ?? '')) settling.add(work)
+    // Not waited for: pages and assets, extension actions, a restart, and file responses, which can stream a long
+    // video. They end when the connections close, as before the web channel had its own listener.
+    track(request.url, work, settling)
   }
   /** End this facet's streams and let its admitted requests settle; later requests get 503. */
   async function drain() {
@@ -157,7 +174,7 @@ export default async function web(host: ExtensionHost) {
         return
       }
     }
-    routes = createRoutes(host, runtime, String(shared.listener.port))
+    routes = createRoutes(host, runtime, String(shared.listener.port), { files })
     shared.handle = handle
     runtime.endpoint(`http://${authority}:${shared.listener.port}`)
   }

@@ -12,8 +12,8 @@ Pi's coding tools and how the transcript shows them: `read` as a numbered, highl
 The read, write and edit cards draw their own header row (`FileHeader` in `web.tsx`), as `processes` does for its
 cards, instead of the core `ToolHeader`. The path is a control of its own beside the toggle, so a click on it never
 folds the card, and a button never holds another button. `ui.tsx` declares the web point `coding-tools.file-preview`
-(`FilePreview`) for that control; the optional `files` extension fills it and opens the preview of a path, as
-[files](../files/README.md) describes. Without a provider, a card keeps the header it has: one toggle that holds the
+(`FilePreview`) for that control; the optional `file-preview` extension fills it and opens the preview of a path, as
+[file-preview](../file-preview/README.md) describes. Without a provider, a card keeps the header it has: one toggle that holds the
 path with the tool's name and the facts, and no preview control appears.
 
 Bash calls without `timeout` have a 600-second tripwire ceiling. `ULTIMATE_BASH_TIMEOUT` overrides that default
