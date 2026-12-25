@@ -4,6 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
+updated_date: '2026-12-25T19:20:07Z'
 labels:
   - ui
   - settings
@@ -28,3 +29,11 @@ The Secrets panel is hard to reach: it is a tabless right-panel panel that only 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #373527.
+
+Decision (user): update all wording that names the Secrets panel. Docs, READMEs, code comments, prompt sections, notices and error messages say the Secrets section of the Settings page instead, with the route ⌘K → Secrets…. This adds `extensions/prompt`, `extensions/mcp`, `extensions/cloud`, `lib/cloud.ts`, `scripts/restore.ts` and `extensions/secrets/server.ts` to the change, with their docs and tests.
+<!-- SECTION:NOTES:END -->
