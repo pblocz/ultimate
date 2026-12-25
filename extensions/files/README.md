@@ -25,6 +25,13 @@ alike, at `register` and at `open`. Every reader of file bytes goes through `Fil
 A handle is 32 lowercase hex digits from 16 random bytes (128 bits). Its URL is `/api/files/<handle>`, and
 `fileUrl(handle, { download })` in `ui.tsx` (from `url.ts`) builds the view or `?download=1` form for browser code.
 
+## Actions
+
+- `files.check { handle } → { available }` is user-only (`userActions` in `server.ts`, ref in `refs.ts`). It runs
+  `Files.open(handle)` and closes the opened file at once. It answers `available: false` when nothing opens: an
+  unknown handle, a deleted or moved file, or a file on the deny list. A message file row calls it before it
+  downloads.
+
 `kind` is `preview` for a path the preview shows, or `send` for a file an agent sends to the user. A second `preview`
 registration of the same real path and inode in the same conversation reuses its handle and updates only its last
 `read` time. Every other registration gets a fresh handle.

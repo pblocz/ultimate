@@ -7,8 +7,10 @@ import { isOwed } from '@ultimate/lib/message-state.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { askUserTool } from './ask-user.ts'
 import { Messages, Started } from './api.ts'
+import { filesParameter } from './file-paths.ts'
 import { noteTo } from './notes.ts'
 import { send } from './send.ts'
+import type { SentMessage } from './send.ts'
 
 const common = () => ({ text: str({ minLength: 1 }), images: opt(imagesParameter) })
 
@@ -41,17 +43,30 @@ async function deliver(
       ))
     return { output: [{ type: 'text' as const, text: `Left a note in #${target}.` }] }
   }
-  const id =
-    (await api.memo<number>('message-id', ctx)) ??
-    (await api.memo(
-      'message-id',
-      await send(host, from, { ...input, imagesFrom: api.conversationId }, ctx, {
-        taskId: api.taskId,
-        callId: api.callId,
-      }),
-      ctx,
-    ))
-  const output = [{ type: 'text' as const, text: `Message ${id} sent.` }]
+  const cached = await api.memo<number | SentMessage>('message-id', ctx)
+  const sentResult: SentMessage =
+    cached === undefined
+      ? await api.memo<SentMessage>(
+          'message-id',
+          await send(host, from, { ...input, imagesFrom: api.conversationId }, ctx, {
+            taskId: api.taskId,
+            callId: api.callId,
+          }),
+          ctx,
+        )
+      : typeof cached === 'number'
+        ? { id: cached }
+        : cached
+  const id = sentResult.id
+  const files = sentResult.files?.length ? sentResult.files : undefined
+  const output = [
+    {
+      type: 'text' as const,
+      text: files
+        ? `Message ${id} sent with ${files.length} ${files.length === 1 ? 'file' : 'files'}.`
+        : `Message ${id} sent.`,
+    },
+  ]
   if (input.to !== 'user') {
     const sent = (
       await host.harness().snapshot(Messages, ROOT_CONVERSATION_ID, ctx)
@@ -78,7 +93,11 @@ async function deliver(
         ),
       ctx,
     )
-  return { output, ...(owed ? {} : { control: { terminate: true as const } }) }
+  return {
+    output,
+    ...(files ? { details: { files } } : {}),
+    ...(owed ? {} : { control: { terminate: true as const } }),
+  }
 }
 
 /** The `agent_message` tool: also wrapped by `memory` to add its advice while memory is enabled. */
@@ -110,8 +129,8 @@ export function messageTools(host: ExtensionHost) {
     defineTool({
       name: 'report_user',
       description:
-        'When you need a separate update, write it to the user in this conversation. It ends your turn. Do not ask a question or repeat the update in your final answer. Use a normal final answer for a normal reply.',
-      parameters: obj(common()),
+        'When you need a separate update, write it to the user in this conversation. It ends your turn. Do not ask a question or repeat the update in your final answer. Use a normal final answer for a normal reply. Attach local files with files (paths); the user can view or download each.',
+      parameters: obj({ ...common(), files: filesParameter }),
       // The call receipt commits with the report.
       replay: 'safe',
       execute: (input, api, ctx) => deliver(host, { ...input, to: 'user', reply: false }, api, ctx),

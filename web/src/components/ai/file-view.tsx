@@ -47,7 +47,7 @@ export function fileMediaKind(mimeType: string): 'image' | 'video' | undefined {
 }
 
 /** The icon for a file by its type, in the download panel and in a file row. */
-function FileTypeIcon({ mimeType, className }: { mimeType: string; className?: string }) {
+export function FileTypeIcon({ mimeType, className }: { mimeType: string; className?: string }) {
   let Icon: LucideIcon = FileIcon
   if (mimeType.startsWith('image/')) Icon = FileImageIcon
   else if (mimeType.startsWith('video/')) Icon = FileVideoIcon

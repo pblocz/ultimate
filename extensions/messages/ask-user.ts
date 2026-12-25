@@ -30,12 +30,17 @@ import {
   timeoutText,
 } from './parked.ts'
 import type { Answer } from './parked.ts'
+import { filesParameter } from './file-paths.ts'
 import { questionsParameter } from './questions.ts'
 import { send } from './send.ts'
+import type { MessageFile } from './refs.ts'
 
-/** What the call parked with: the card it waits on, when that wait gives up, and how long it was to last. */
-type Park = { message: number; deadline: number; timeoutMs: number }
-const text = (value: string) => ({ output: [{ type: 'text' as const, text: value }] })
+/** What the call parked with: the card it waits on, when that wait gives up, how long it was to last, and its files. */
+type Park = { message: number; deadline: number; timeoutMs: number; files?: MessageFile[] }
+const text = (value: string, files?: MessageFile[]) => ({
+  output: [{ type: 'text' as const, text: value }],
+  ...(files?.length ? { details: { files } } : {}),
+})
 /**
  * Whether this call runs inside a Codemode script. Codemode runs a tool as a nested call, whose id it derives as
  * `${outer}/${n}` (`extensions/codemode/server.ts`), the one place tool call ids carry a slash. Such a call cannot
@@ -44,11 +49,16 @@ const text = (value: string) => ({ output: [{ type: 'text' as const, text: value
  */
 const fromScript = (api: ToolExecutionApi) => api.callId.includes('/')
 /** The one park this tool makes: its answer's key, its deadline as the checkpoint, and the same deadline to give up at. */
-const parked = (message: number, deadline: number, timeoutMs: number): ToolPark => ({
+const parked = (
+  message: number,
+  deadline: number,
+  timeoutMs: number,
+  files?: MessageFile[],
+): ToolPark => ({
   kind: 'sleep',
   signals: [QuestionAnswered.key(String(message))],
   until: deadline,
-  checkpoint: { message, deadline, timeoutMs },
+  checkpoint: { message, deadline, timeoutMs, ...(files?.length ? { files } : {}) },
 })
 
 export function askUserTool(host: ExtensionHost) {
@@ -76,16 +86,17 @@ export function askUserTool(host: ExtensionHost) {
     api: ToolExecutionApi,
     ctx: Context,
   ): Promise<ToolExecutionResult | ToolPark> {
-    const { message, deadline, timeoutMs } = api.checkpoint as Park
+    const { message, deadline, timeoutMs, files } = api.checkpoint as Park
     const state = await api.readSignal(QuestionAnswered, String(message), ctx)
     // Recovered while still parked: nothing arrived yet, so the call waits out the rest of the same deadline.
-    if (state === undefined) return parked(message, deadline, timeoutMs)
-    if (state.kind === 'expired') return text(timedOut(message, timeoutMs))
-    return text(answeredResult(message, await settled(message, state.value, ctx)))
+    if (state === undefined) return parked(message, deadline, timeoutMs, files)
+    if (state.kind === 'expired') return text(timedOut(message, timeoutMs), files)
+    return text(answeredResult(message, await settled(message, state.value, ctx)), files)
   }
   const parameters = obj({
     text: str({ minLength: 1 }),
     images: opt(imagesParameter),
+    files: filesParameter,
     questions: questionsParameter,
     // The bounds live in `parkTimeout()`, whose guided error tells the model what to do; the schema only names them.
     timeout: opt(
@@ -106,7 +117,7 @@ export function askUserTool(host: ExtensionHost) {
       'Ask for a decision when you need user input. The top-level text gives the context for the card.',
       'A question has text and kind. A choice or multi question has options.',
       'An option has a label and can have key, detail, recommended, and preview.',
-      'Attach images when useful. The call parks and returns the answer in this turn. Act on that result.',
+      'Attach images when useful. Attach local files with files (paths); the user can view or download each. The call parks and returns the answer in this turn. Act on that result.',
       'Set wait: false to return at once when the work that does not need the answer can go on: the card stays open and its answer arrives later as a new input. An unanswered card is not approval.',
       'In Codemode only wait: false works; a waiting call is refused. If you can read the message-decisions skill, read it for card and reply details.',
       'Example:',
@@ -147,7 +158,7 @@ export function askUserTool(host: ExtensionHost) {
         )
       const timeoutMs = parkTimeout(input.timeout)
       const deadline = api.now() + timeoutMs
-      const message = await send(
+      const sent = await send(
         host,
         api.conversationId,
         {
@@ -156,6 +167,7 @@ export function askUserTool(host: ExtensionHost) {
           reply: true,
           questions: input.questions,
           ...(input.images === undefined ? {} : { images: input.images }),
+          ...(input.files === undefined ? {} : { files: input.files }),
           imagesFrom: api.conversationId,
         },
         ctx,
@@ -165,7 +177,9 @@ export function askUserTool(host: ExtensionHost) {
           ...(waiting ? { parked: { task: api.taskId, deadline } } : {}),
         },
       )
-      return waiting ? parked(message, deadline, timeoutMs) : text(askedWithoutWaiting(message))
+      return waiting
+        ? parked(sent.id, deadline, timeoutMs, sent.files)
+        : text(askedWithoutWaiting(sent.id), sent.files)
     },
   })
 }

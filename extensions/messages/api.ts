@@ -16,7 +16,7 @@ import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import { MessagesDoc } from './refs.ts'
 import type { Parked, QuestionAnswered } from './parked.ts'
-import type { Question, Remote, Via } from './refs.ts'
+import type { MessageFile, Question, Remote, Via } from './refs.ts'
 import type { send } from './send.ts'
 import type { DeliveryInput } from './delivery.ts'
 
@@ -50,6 +50,8 @@ export type Message = {
   call?: string
   /** Images forwarded with it: the sender's entry that holds them, attached to the recipient's input on delivery. */
   images?: { entry: EntryId; count: number }
+  /** Local files sent with it: the registered handle and facts of each, in order. */
+  files?: MessageFile[]
   /** The other project's Ultimate a `remote` side names. */
   remote?: Remote
   /** The questions a reply-expected message to the user asks, answered on its card. */

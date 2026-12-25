@@ -69,9 +69,10 @@ import {
 import { cacheBusts } from '@ultimate/lib/context-usage.ts'
 import { imagesOf } from '@ultimate/lib/entries.ts'
 import { openQuestion } from '@ultimate/lib/message-state.ts'
+import { filesOfDetails, MessageFiles } from './files.tsx'
 import { callerOf } from './caller.ts'
 import { MessagesDoc } from './refs.ts'
-import type { Message, Remote } from './refs.ts'
+import type { Message, MessageFile, Remote } from './refs.ts'
 import { AgentName, MessageAnswered, MessageAnswers } from './points.tsx'
 
 /** What an optional extension shows under a message to the user: questions' answer card. */
@@ -209,6 +210,7 @@ export function Bubble({
   entry,
   at = message?.at,
   lead,
+  files,
   children,
 }: {
   from: number
@@ -219,8 +221,11 @@ export function Bubble({
   /** When it was said; a message's own time by default. */
   at?: number
   lead?: ReactNode
+  /** The files to show; a message's own files by default, or the tool result details when the log lost it. */
+  files?: readonly MessageFile[]
   children?: ReactNode
 }) {
+  const shownFiles = files ?? message?.files
   const now = useNow(60000)
   const log = useDocOf(1, MessagesDoc)
   const accent = useAccentOf(from)
@@ -280,6 +285,7 @@ export function Bubble({
         data-ui="message-card-body"
       >
         {message?.images && <MessageImages conversation={from} entry={message.images.entry} />}
+        {shownFiles && shownFiles.length > 0 && <MessageFiles files={shownFiles} />}
         {children}
         {answer && <AttachedAnswer answer={answer} question={message!} />}
         {(shown || message?.error) && (
@@ -453,7 +459,7 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
   const { switchConversation, showSurface } = useUltimate()
   const sender = useConversation((conversation) => conversation.id)
   const caller = useCaller(call.id)
-  const sent = /^Message (\d+) sent\.$/.exec(call.output)
+  const sent = /^Message (\d+) sent(?: with \d+ files?)?\.$/.exec(call.output)
   // `ask_user` answers with the user's answer instead of the sent line, so its message is the call's own.
   const message =
     (sent ? log?.messages.find((m) => m.id === Number(sent[1])) : undefined) ??
@@ -479,6 +485,7 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
     return (
       <Bubble
         entry={caller}
+        files={message?.files ?? filesOfDetails(call.details)}
         from={sender}
         message={message}
         running={call.status !== 'done'}

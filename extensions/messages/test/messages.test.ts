@@ -8,7 +8,7 @@ import {
   fauxServer,
   linkDependencies,
 } from '@ultimate/test/helpers.ts'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { awaitWithContext } from '@earendil-works/chord/context'
 import { fauxAssistantMessage, fauxText, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
@@ -33,6 +33,9 @@ import type { ActionContext } from '@ultimate/server/actions.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { emit } from '@ultimate/server/events.ts'
 import messagesExtension, { actions } from '../server.ts'
+import type { FilesService } from '@ultimate/ext/files/api.ts'
+import { inspectFile, registerInto } from '@ultimate/ext/files/registry.ts'
+import { Handles } from '@ultimate/ext/files/server.ts'
 import { messagesWorkflow } from '@ultimate/ext/supercoordinator/server.ts'
 import codemode from '@ultimate/ext/codemode/server.ts'
 import { subscribeToBranchQuestions } from '@ultimate/ext/supercoordinator/questions.ts'
@@ -470,6 +473,41 @@ async function fixture(
     transcripts,
   }
 }
+/** The `Files` service over the real registry functions, bound to the commit's transaction. */
+function filesStub(roots: { userHome: string; projectRoot: string }): FilesService {
+  return {
+    async register() {
+      throw new Error('register is not used by messages')
+    },
+    async registerIn(tx, path, options) {
+      const prepared = await inspectFile(path, options.kind, roots)
+      return registerInto(await tx.doc(Handles, ROOT_CONVERSATION_ID), prepared, options)
+    },
+    async open() {
+      return undefined
+    },
+  }
+}
+
+/** The `send` records committed for the messages' files, on conversation 1. */
+const handlesOf = async (f: Awaited<ReturnType<typeof fixture>>) =>
+  (await f.opened.harness.snapshot(Handles, ROOT_CONVERSATION_ID, context)) ?? {}
+
+/** The last tool result entry of the root conversation and its tool result message. */
+async function lastResult(f: Awaited<ReturnType<typeof fixture>>) {
+  const entry = (await f.opened.root.context(context)).entries.findLast(
+    (candidate) => candidate.kind === 'pi.tool-result',
+  )!
+  return {
+    entry,
+    model: entry.model?.[0] as {
+      content: ({ type: 'text'; text: string } | { type: 'image' })[]
+      details?: { files?: unknown }
+      isError?: boolean
+    },
+  }
+}
+
 async function replies(f: Awaited<ReturnType<typeof fixture>>) {
   const view = await f.opened.root.context(context)
   const entries = view.entries.filter((e) => e.kind === 'board.reply')
@@ -1816,6 +1854,174 @@ it('replays interrupted sends once, both before and after memoizing the message 
     expect(JSON.stringify(result)).toContain('Message 1 sent.')
   }
 })
+it('sends a report_user with files: refs in the message, a send record for each in its commit, details, and the count in the answer', async () => {
+  const f = await fixture()
+  const first = join(f.host.projectRoot, 'report.pdf')
+  const second = join(f.host.projectRoot, 'logs.zip')
+  const firstBytes = '%PDF-1.4\n'
+  const secondBytes = 'PK\x03\x04logs'
+  await writeFile(first, firstBytes)
+  await writeFile(second, secondBytes)
+  f.provided.set('files', filesStub({ userHome: f.host.userHome, projectRoot: f.host.projectRoot }))
+
+  await f.send('user', 'Here are the two files', { reply: false, files: [first, second] })
+
+  const [message] = (await f.log())!.messages
+  const files = [
+    {
+      handle: expect.stringMatching(/^[0-9a-f]{32}$/),
+      name: 'report.pdf',
+      size: Buffer.byteLength(firstBytes),
+      mimeType: 'application/pdf',
+    },
+    {
+      handle: expect.stringMatching(/^[0-9a-f]{32}$/),
+      name: 'logs.zip',
+      size: Buffer.byteLength(secondBytes),
+      mimeType: 'application/zip',
+    },
+  ]
+  expect(message).toMatchObject({ to: 'user', text: 'Here are the two files', files })
+  const handles = await handlesOf(f)
+  expect(Object.keys(handles)).toHaveLength(2)
+  for (const [index, file] of message.files!.entries()) {
+    expect(handles[file.handle]).toMatchObject({
+      path: await realpath(index === 0 ? first : second),
+      name: file.name,
+      size: file.size,
+      mimeType: file.mimeType,
+      conversation: ROOT_CONVERSATION_ID,
+      kind: 'send',
+    })
+  }
+  const result = await lastResult(f)
+  expect(result.model.details).toEqual({ files: message.files })
+  expect(result.model.content.map((part) => ('text' in part ? part.text : '')).join('')).toContain(
+    'Message 1 sent with 2 files.',
+  )
+})
+it('sends an ask_user with a file, keeps its ref in the question, and returns the refs in its details with wait: false and after the answer wakes a parked call', async () => {
+  const f = await fixture()
+  const first = join(f.host.projectRoot, 'question.txt')
+  const second = join(f.host.projectRoot, 'second.txt')
+  await writeFile(first, 'which one?')
+  await writeFile(second, 'this one')
+  f.provided.set('files', filesStub({ userHome: f.host.userHome, projectRoot: f.host.projectRoot }))
+
+  await f.send('user', 'First question', { files: [first], wait: false })
+  const waited = (await f.log())!.messages.at(-1)!
+  expect(waited).toMatchObject({
+    to: 'user',
+    text: 'First question',
+    files: [
+      {
+        handle: expect.stringMatching(/^[0-9a-f]{32}$/),
+        name: 'question.txt',
+        size: Buffer.byteLength('which one?'),
+        mimeType: 'text/plain',
+      },
+    ],
+  })
+  expect(waited.parked).toBeUndefined()
+  expect((await lastResult(f)).model.details).toEqual({ files: waited.files })
+
+  const running = await f.opened.root.submit(
+    {
+      type: 'input',
+      content: 'SEND ' + JSON.stringify({ to: 'user', text: 'Second question', files: [second] }),
+    },
+    context,
+  )
+  await until(async () =>
+    (await f.log())!.messages.some(
+      (message) => message.text === 'Second question' && message.parked !== undefined,
+    ),
+  )
+  const question = (await f.log())!.messages.find((message) => message.text === 'Second question')!
+  expect(question.files).toEqual([
+    {
+      handle: expect.stringMatching(/^[0-9a-f]{32}$/),
+      name: 'second.txt',
+      size: Buffer.byteLength('this one'),
+      mimeType: 'text/plain',
+    },
+  ])
+  await f.service().answer(question.id, 'Yes', context)
+  expect((await running.wait(context)).status).toBe('done')
+  const resumed = await lastResult(f)
+  expect(resumed.model.details).toEqual({ files: question.files })
+  expect(resumed.model.content.map((part) => ('text' in part ? part.text : '')).join('')).toContain(
+    `The user answered message ${question.id}`,
+  )
+})
+it('fails a report_user whose second file is missing or protected, names the file, and leaves no message or record of the first', async () => {
+  const f = await fixture()
+  const valid = join(f.host.projectRoot, 'valid.txt')
+  const missing = join(f.host.projectRoot, 'missing.txt')
+  const guarded = join(f.host.projectRoot, '.env')
+  await writeFile(valid, 'ok')
+  await writeFile(guarded, 'SECRET=1\n')
+  f.provided.set('files', filesStub({ userHome: f.host.userHome, projectRoot: f.host.projectRoot }))
+
+  await f.send('user', 'Missing', { reply: false, files: [valid, missing] })
+  const missingResult = await lastResult(f)
+  expect(missingResult.model.isError).toBe(true)
+  expect(
+    missingResult.model.content.map((part) => ('text' in part ? part.text : '')).join(''),
+  ).toContain(`files: File not found: ${missing}`)
+  expect((await f.log())!.messages).toEqual([])
+  expect(await handlesOf(f)).toEqual({})
+
+  await f.send('user', 'Protected', { reply: false, files: [valid, guarded] })
+  const guardedResult = await lastResult(f)
+  expect(guardedResult.model.isError).toBe(true)
+  expect(
+    guardedResult.model.content.map((part) => ('text' in part ? part.text : '')).join(''),
+  ).toContain(`files: This file is protected: ${guarded}`)
+  expect((await f.log())!.messages).toEqual([])
+  expect(await handlesOf(f)).toEqual({})
+})
+it('replays a report_user with files after a crash: one message, one record per file, and the same details', async () => {
+  const sendGate = { gate: gate(), afterMemo: false, entered: false }
+  const f = await fixture(undefined, sendGate)
+  const first = join(f.host.projectRoot, 'one.txt')
+  const second = join(f.host.projectRoot, 'two.txt')
+  await writeFile(first, 'one')
+  await writeFile(second, 'two')
+  f.provided.set('files', filesStub({ userHome: f.host.userHome, projectRoot: f.host.projectRoot }))
+
+  await f.opened.root.submit(
+    {
+      type: 'input',
+      content:
+        'SEND ' +
+        JSON.stringify({ to: 'user', text: 'Both files', reply: false, files: [first, second] }),
+    },
+    context,
+  )
+  await until(() => sendGate.entered)
+  const before = (await f.log())!.messages
+  expect(before).toHaveLength(1)
+  const files = before[0].files!
+  expect(files).toHaveLength(2)
+  expect(Object.keys(await handlesOf(f))).toHaveLength(2)
+
+  await f.opened.close()
+  await f.open()
+  sendGate.gate.release()
+  await f.opened.root.waitForIdle(context)
+
+  expect((await f.log())!.messages).toMatchObject([
+    { id: 1, to: 'user', text: 'Both files', files },
+  ])
+  expect((await f.log())!.next).toBe(2)
+  expect(Object.keys(await handlesOf(f))).toHaveLength(2)
+  const result = await lastResult(f)
+  expect(result.model.details).toEqual({ files })
+  expect(result.model.content.map((part) => ('text' in part ? part.text : '')).join('')).toContain(
+    'Message 1 sent with 2 files.',
+  )
+})
 it('replays a branch interrupted between its fork and its first message', async () => {
   const pause = {
     gate: gate(),
@@ -2329,23 +2535,23 @@ it('adds the ask_user line only to a new message from a branch to its starter', 
   const f = await fixture()
   const b = await branched(f)
   const hint = 'If this asks for a decision, ask the user with ask_user instead.'
-  const lastResult = async (conversation: typeof b.branch) =>
+  const seen = async (conversation: typeof b.branch) =>
     JSON.stringify(
       (await conversation.context(context)).entries.findLast((e) => e.kind === 'pi.tool-result')
         ?.model,
     )
   await b.later('SEND ' + JSON.stringify({ to: '#1', text: 'Which option?\nNOANSWER' }))
-  expect(await lastResult(b.branch)).toContain(hint)
+  expect(await seen(b.branch)).toContain(hint)
   await b.later('SEND ' + JSON.stringify({ to: `#${f.recipient.id}`, text: 'FYI', reply: false }))
-  expect(await lastResult(b.branch)).toContain('sent.')
-  expect(await lastResult(b.branch)).not.toContain(hint)
+  expect(await seen(b.branch)).toContain('sent.')
+  expect(await seen(b.branch)).not.toContain(hint)
   const asked = await f.service().dispatch(1, { to: `#${b.id}`, text: 'NOANSWER' }, context)
   await b.settled()
   await b.later('SEND ' + JSON.stringify({ to: '#1', text: 'Answer', re: asked }))
-  expect(await lastResult(b.branch)).toContain(`Sent as your answer to message ${asked}.`)
-  expect(await lastResult(b.branch)).not.toContain(hint)
+  expect(await seen(b.branch)).toContain(`Sent as your answer to message ${asked}.`)
+  expect(await seen(b.branch)).not.toContain(hint)
   await f.send(`#${f.recipient.id}`, 'From the root', { reply: false })
-  expect(await lastResult(f.opened.root)).not.toContain(hint)
+  expect(await seen(f.opened.root)).not.toContain(hint)
 })
 it("wakes the starter on a branch's one-way message", async () => {
   const f = await fixture()
