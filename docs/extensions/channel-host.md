@@ -13,20 +13,20 @@ belong to the adapter. Advanced extensions keep `harness()`; the port is not a s
 
 ## Operations
 
-| Operation                                           | Result                                                                                                                     |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `conversations.list()`                              | The current conversation summaries, the same list as `host.conversations()`.                                               |
+| Operation                                           | Result                                                                                                                                              |
+| --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `conversations.list()`                              | The current conversation summaries, the same list as `host.conversations()`.                                                                        |
 | `conversations.create(request)`                     | `{ id }`. See [configuration](#stop-cancellation-and-configuration). The defaults are the workspace, the default model and the `assistant` persona. |
-| `conversations.get(id)`                             | The summary, the model and thinking, and the selected `definition` and `preset`.                                           |
-| `conversations.configure(id, change)`               | The configuration after validation and commit.                                                                             |
-| `conversations.submit(id, input)`                   | A receipt `{ conversationId, submissionId }`: durable admission, not an answer.                                            |
-| `conversations.submission(id, submissionId)`        | `queued`, `active`, `answered` with `answerRef`, or `unanswered` with a reason.                                            |
-| `conversations.cancelQueuedInput(id, submissionId)` | Withdraws queued input, or fails with `conflict` when it has started or finished.                                          |
-| `conversations.stop(id)`                            | Stops the conversation's own foreground work, and returns when it has settled.                                             |
-| `conversations.compact(id, { instructions? })`      | `{ operationId }`, an opaque string.                                                                                       |
-| `conversations.history(id, page)`                   | Safe history items, a scan position, and a continuation cursor when more remain.                                           |
-| `conversations.watch(id, { signal? })`              | An async stream of complete output snapshots.                                                                              |
-| `models.list()`                                     | Model descriptors with availability, limits, thinking levels and cost; no credentials.                                     |
+| `conversations.get(id)`                             | The summary, the model and thinking, and the selected `definition` and `preset`.                                                                    |
+| `conversations.configure(id, change)`               | The configuration after validation and commit.                                                                                                      |
+| `conversations.submit(id, input)`                   | A receipt `{ conversationId, submissionId }`: durable admission, not an answer.                                                                     |
+| `conversations.submission(id, submissionId)`        | `queued`, `active`, `answered` with `answerRef`, or `unanswered` with a reason.                                                                     |
+| `conversations.cancelQueuedInput(id, submissionId)` | Withdraws queued input, or fails with `conflict` when it has started or finished.                                                                   |
+| `conversations.stop(id)`                            | Stops the conversation's own foreground work, and returns when it has settled.                                                                      |
+| `conversations.compact(id, { instructions? })`      | `{ operationId }`, an opaque string.                                                                                                                |
+| `conversations.history(id, page)`                   | Safe history items, a scan position, and a continuation cursor when more remain.                                                                    |
+| `conversations.watch(id, { signal? })`              | An async stream of complete output snapshots.                                                                                                       |
+| `models.list()`                                     | Model descriptors with availability, limits, thinking levels and cost; no credentials.                                                              |
 
 IDs are positive integers, opaque to the caller and valid in this installation only. Which conversation a browser
 shows is UI state; there is no server-wide selection.

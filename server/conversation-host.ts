@@ -67,7 +67,8 @@ import { listChannelModels } from './models.ts'
 import { context as hostContext } from './harness.ts'
 import type { OpenHost, PreparedHost } from './harness.ts'
 
-const NO_AGENT_FOLDERS: readonly string[] = Array.of<string>()
+// Stryker disable next-line ArrayDeclaration: the fallback folder list is empty by contract.
+const NO_AGENT_FOLDERS: readonly string[] = []
 
 const positive = (value: number) => Number.isSafeInteger(value) && value > 0
 const safeReasons = new Set([
