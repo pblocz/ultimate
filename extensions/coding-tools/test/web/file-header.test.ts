@@ -40,7 +40,7 @@ const tools = codingTools.tools as Record<string, (props: { call: ToolCallView }
 
 /** The extension that previews a file: its control names the path the card gave it. */
 const previewer: ExtensionRecord = {
-  name: 'files',
+  name: 'file-preview',
   version: 1,
   loading: false,
   extension: {

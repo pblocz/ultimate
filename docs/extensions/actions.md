@@ -124,3 +124,7 @@ One server exception: an instance's server may read another instance's `status` 
 as the `Origin` header, either another local instance over loopback or a remote instance at a URL admitted by that
 instance's `remoteAccess.origins`, as the `projects` rail does. The reason: no other path reads another project's live
 state, because `host.projects()` reads only manifests and locks, never another project's SQLite.
+
+One route serves file bytes outside the action protocol: `GET|HEAD /api/files/<handle>` uses the same admission and
+browser check, and the core `files` registry decides which file the handle names. Browser code does not `fetch` it;
+native elements load it directly.

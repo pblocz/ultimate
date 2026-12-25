@@ -151,7 +151,7 @@ export async function extensionHarness(
       } as ExtensionHost,
       { access, events, backend: services, extensions: () => extensions } as WebChannelRuntime,
       String(port),
-      routeOptions,
+      { files: { open: async () => undefined }, ...routeOptions },
     )
     const stop = async () => {
       const closed = new Promise<void>((done) => http.close(() => done()))

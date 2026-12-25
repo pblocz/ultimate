@@ -15,7 +15,7 @@ extension can still be a required provider for another optional extension. If th
 dependent stays enabled, the host reports the missing provider. It does not enable the
 provider automatically. `test/e2e/disable-each.test.ts` checks both cases.
 
-Today's core tier: agent, prompt, coding-tools, conversations, models, documents, notices, secrets, settings,
+Today's core tier: agent, prompt, coding-tools, documents, files, conversations, models, notices, secrets, settings,
 extensions, theme, subagents, messages, sidebar and status-line.
 
 `settings` is the page: one full-screen surface that collects configuration, and nothing else. It is core because a
@@ -31,7 +31,8 @@ extensions; lint's `core-tier-deps` enforces the imports, and the catalogue has 
 type, re-export, dynamic) and every `need`/`want` of another extension's token, and fails on a cycle or a core-tier
 extension depending on an optional one. The core layers, lowest first, each depending only on layers below it:
 
-1. prompt, coding-tools, documents, notices, secrets, settings, theme: stand alone.
+1. prompt, coding-tools, documents, files, notices, secrets, settings, theme: stand alone. `files` is the durable
+   registry of file handles and the rules for files an agent may send.
 2. models.
 3. conversations: titles, summaries, overview, concluding; `ConversationRef`, `FeatureTag`, `AgentMark`.
 4. subagents and status-line: child conversations and standing agents; the status-line body, its sections and the

@@ -24,11 +24,22 @@ project discovery (`ultimate.projects()`) reads. Without a listener there is no 
 - `server.ts`: the listener, request admission (`server/request-security.ts`) and the frame policy.
 - `routes.ts`: the `/api/*` routes and the `/api/events` stream. Extensions reach each other with `host.need`,
   `host.want` and `host.invoke`, not through these routes.
+- `file-route.ts`: `GET|HEAD /api/files/:handle`, the one file route, with its browser check, ranges and headers.
 - `bundle.ts`: the production bundle of `web/` and every enabled `web.tsx`, built by `server/web-build.ts` in a child
   process, and the stock manifest, page and icons it serves.
 - `identity.ts`: the project's own name and icons for the installed app, from its `app` settings.
 
 The core's side is `server/web-channel.ts`: `host.webChannel()`, which only this extension may call.
+
+## File route
+
+`GET|HEAD /api/files/:handle` serves a file the core `files` registry registered, behind `admit` and the browser
+check (`Sec-Fetch-Site: same-origin` or `none`). It sets `Content-Type` from the bytes, `Content-Disposition`
+`inline` only for the six safe types and `attachment` otherwise, `Cache-Control: private, no-cache`, a weak `ETag`,
+`Accept-Ranges: bytes`, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. One byte range
+answers `206` with `Content-Range`; several ranges answer `200` with the whole file. `?download=1` makes any file an
+attachment. An unknown, malformed, deleted, swapped or denied handle answers `404` with no reason. A reload does not
+wait on a file response.
 
 ## The installed app's name and icons
 
