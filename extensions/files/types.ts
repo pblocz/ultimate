@@ -38,7 +38,8 @@ export type FileRecord = {
   /** The device number of the file when registered, for preview reuse and the deny list. */
   device: number
   /** The inode number of the file when registered, for preview reuse and the deny list. */
-  inode: number /** The size in bytes when registered. */
+  inode: number
+  /** The size in bytes when registered. */
   size: number
   /** The modification time when registered, in epoch milliseconds. */
   mtimeMs: number
