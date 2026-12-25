@@ -4,7 +4,7 @@ title: Give new ordinary chats a built-in default persona with the branch tool
 status: To refine
 assignee: []
 created_date: '2026-12-25T18:06:51Z'
-updated_date: '2026-12-25T18:39:55Z'
+updated_date: '2026-12-25T18:40:24Z'
 labels:
   - conversations
   - agents
@@ -63,4 +63,97 @@ Open for the user: the mechanism by which the server gets the default name; Tele
 Refinement in progress, #371293. User decision (message 3691), replaces the choice "subagents owns the definition and the server asks it for the name" in Draft 0: the core ships `agents/assistant.md` in the core `agents/` folder (next to `scout.md`) and the chat create path in `server/conversation-host.ts` names `assistant`, as `lineage` ships `extensions/lineage/agents/coordinator.md` and names `coordinator` in `coordinatorOf` (extensions/lineage/branch.ts). If the definition is missing, the chat starts with no persona and the create succeeds (differs from the coordinator, where the branch start fails). Rejected: another configuration service from `subagents` (no need for a lookup when the owner of creation names its own definition); a new point owned by the core (patterns.md allows it only when several extensions call it); a field on `ultimate.persona-application` (its provider is `workspaces`, coding flow); a definition flag like `resident: true` (new field, parse rules, and a rule for two flags). Result for the review's documentation gap: no new dependency from the core to an extension, so `docs/architecture/patterns.md` and `docs/extensions/core-tier.md` need no change; the create rules in `docs/extensions/channel-host.md` record the default.
 
 Refinement in progress, #371293. User decision (message 3693): leave Telegram as it is. `extensions/telegram/` stays out of scope. A Telegram clear on a chat with no persona gives a fresh chat with `assistant`, and a new Telegram chat gets `assistant`. Recorded as a non-goal.
+
+Draft 1 (unapproved), #371293
+
+### Problem
+
+A new ordinary chat starts with no persona. `branch` and `remember` are deferred tools, and a conversation gets a deferred tool only when its agent definition names it. So a new chat cannot start a branch. In #371293, 9 of 131 chats hit this and used a workaround (a message to @ultimate, a manual `git worktree add`, an automation that ran as `ultimate`). 12 chats selected the `ultimate` persona instead, which is written for the standing agent and denies `subagent`.
+
+**Why:** "It seems that a new conversation does not have a persona and the problem is that it lack tools like branch." Success: a new chat can start a branch with no extra step.
+
+### Outcome
+
+Every new ordinary chat that names no persona starts with the built-in `assistant` persona, which has `branch` and `remember` and no `workspace`.
+
+### Approach
+
+The core ships `agents/assistant.md` next to `scout.md`: `deferredTools: [branch, remember]`, `denyTools: [workspace]`, no `model`, `family` or `thinking`, and the approved instructions below. When a chat create request has no `definition` field, the create path in `server/conversation-host.ts` applies the definition named `assistant` through the existing definition path, the same as an explicit `definition`. This copies the coordinator case: `lineage` owns the branch start, ships `coordinator.md` and names it in its own code. Unlike the coordinator, a missing `assistant` gives a chat with no persona, not a failure. `definition: null` keeps its meaning: no persona. `configure` with no `definition` keeps its meaning: no change. Clear conversation in `subagents` passes the chat's own persona, or `null` when it has none.
+
+Instructions of `assistant` (approved, message 3668):
+
+> You work in an ordinary chat that the user leads directly. The user decides. You investigate, answer, and act on what the user asks.
+>
+> - Investigate first. When the user names a conversation by its number, read it with codemode `ultimate.entries` and `ultimate.search` before you answer.
+> - Do small changes yourself when the user asks for them. Do not change files, commit, or message other agents unless the user asked.
+> - Start a branch with the `branch` tool when the project workflow needs one, such as a refinement or an implementation branch, or when the work is long or needs its own discussion. Read `branch-work` before you start or brief a branch. You are the starter of the branch: its questions and landing report come back to this chat.
+> - Use `subagent` for parallel read-only work, such as a batch of reviews or scans.
+
+### Scope
+
+**Size:** one branch, repository `/repo/src`.
+
+**Non-goals:**
+- Do not change existing chats. They keep their stored configuration.
+- Do not add a setting for the default persona. A user or project `assistant.md` replaces or extends the built-in one.
+- Do not change the Persona button. It still lists every definition and **No persona**.
+- Do not change the definitions of @ultimate, branches or children.
+- Do not change the tools that a branch gets. ULT-123 owns the coordinator tools list.
+- Do not change Telegram. A Telegram clear on a chat with no persona gives a fresh chat with `assistant`, and a new Telegram chat gets `assistant` (user decision, message 3693).
+
+**Files:**
+- `agents/assistant.md`: the new built-in definition.
+- `server/conversation-host.ts`, `server/conversation-configuration.ts`: apply `assistant` when a create request has no `definition`.
+- `extensions/subagents/server.ts`: Clear conversation passes `null` for a chat with no persona.
+- `extensions/subagents/README.md`, `docs/subagents.md` ("Personas"), `docs/architecture/conversations-and-branches.md` (the Ordinary chat row), `docs/extensions/channel-host.md` (the create rules): the default persona.
+
+**Related tasks:**
+- ULT-81 Move the ordinary chat list into an extension of its own: it moves the sidebar New conversation code. The default applies on the server, so either task can go first.
+
+### Decisions
+
+1. The persona is named `assistant`. [user]
+2. It is a built-in definition. [user]
+3. It adds `branch` and `remember` and denies `workspace`. [user]
+4. Its instructions are the text above. [user]
+5. It is the default persona of new ordinary chats. [user]
+6. Refine in #371293, with ledger notes only; implementation in a separate branch. [user]
+7. All ways to make a new chat in the app get the default (the sidebar New conversation, the pinned New, `POST /api/conversations`); `definition: null` gives no persona; Clear conversation keeps what the chat had; existing chats do not change; no setting. [user, message 3681]
+8. The core ships and names the definition, as `lineage` does for `coordinator`. Rejected: a configuration service from `subagents`, a new point owned by the core, a field on `ultimate.persona-application`, a definition flag like `resident: true`. [user, message 3691]
+9. Telegram stays as it is. [user, message 3693]
+
+### Choices I made
+
+- The default applies only when `definition` is absent. `null` already means "no persona" in the create request, so callers can still opt out.
+- A missing `assistant` gives a chat with no persona and a successful create: a new chat must not fail because of the default.
+- A branch from an `assistant` chat still gets `workspace` and `conclude`: the branch start adds back the workflow tools today (`workflowTools` in `extensions/lineage/branch.ts`). A regression test guards it.
+
+### Acceptance criteria
+
+1. A chat created with no `definition` has the persona `assistant`: its configuration names `assistant`, its tools include `branch` and `remember` and exclude `workspace`, and its instructions hold the persona text. Check: one fast test on `extensionHarness()`, which loads every built-in extension and the shipped definitions: `conversations.create({})`, then assert the definition, the tool names and the instructions. It fails on the base revision.
+2. A create with no `definition` and a `preset` gets `assistant` with the preset's model and thinking level. Check: one fast test: `conversations.create({ preset })` gives definition `assistant` and the preset's model and thinking level. It fails on the base revision.
+3. A create with `definition: null` gives a chat with no persona and without `branch`. Check: a fast regression test on `extensionHarness()` that passes before and after the change.
+4. When no `assistant` definition is found, a create with no `definition` succeeds and the chat has no persona. Check: a fast regression test on a fixture without `agents/assistant.md` asserts the create succeeds and the configuration names no definition.
+5. Clear conversation on a chat with no persona gives a fresh chat with no persona, and on a chat with a persona gives a fresh chat with that persona. Check: one fast test of the `subagents` clear action for both cases. The no-persona case fails when the clear passes an empty `definition` after the default exists.
+6. **No persona** on a chat created with no `definition` removes the persona and the `branch` tool. Check: one fast test on `extensionHarness()`: `conversations.create({})`, then `configure({ definition: null })`, then assert no definition and no `branch`.
+7. A `configure` with only a preset on a chat created with no `definition` keeps `assistant`. Check: one fast test: `conversations.create({})`, then `configure({ preset })`, then assert the definition is still `assistant`. It fails on the base revision.
+8. A branch started from a chat created with no `definition` offers `workspace` and `conclude`. Check: a regression test next to the existing test that a branch from @ultimate offers the workflow tools, with the source chat from `conversations.create({})`.
+9. The shipped `agents/assistant.md` has `deferredTools: [branch, remember]`, `denyTools: [workspace]`, no model, family or thinking level, and the approved instructions as its body. Check: one fast test that parses the shipped file and compares these fields and the body with the text in this task.
+10. The docs state that a new chat starts with the core's default persona `assistant`, that `definition: null` and **No persona** give none, that a user or project `assistant.md` replaces or extends it, that the core names it as `lineage` names `coordinator`, and why (a new chat needs the `branch` tool). Check: read the "Personas" sections of `extensions/subagents/README.md` and `docs/subagents.md`, the Ordinary chat row of `docs/architecture/conversations-and-branches.md` and the create rules of `docs/extensions/channel-host.md`; each states these points.
+11. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+The refinement-review subagent reviewed Draft 0. Draft 1 changed the mechanism and the Files list by user decision; I checked Draft 1 myself and did not run a second review.
+- Criteria 1, 3, 6 named a fixture without `lineage`, `memory`, `workspaces` or `assistant.md`. Fixed: criteria 1, 3, 6 use `extensionHarness()`.
+- Criterion 4 could not run (a broken override does not hide the built-in). Fixed: criterion 4 uses a fixture without `agents/assistant.md`.
+- Criterion 7 (now 8) had to cover the default. Fixed: the source chat comes from `conversations.create({})`.
+- Criterion 5 and the Telegram clear. User decision: Telegram stays as it is; Non-goals.
+- Mechanism for the default name, and its documentation. User decision: the core ships and names it (Decision 8). Fixed: Approach, Files; no dependency on an extension, so no change to `patterns.md` or `core-tier.md`; criterion 10 adds the reason.
+- Configure with no `definition` must keep "no change". Fixed: Approach, and criterion 7 proves that a preset change keeps `assistant`.
+- Existing tests that create chats with no `definition`. Minor: the implementer updates them.
+- Criteria 8 and 9 too detailed. Fixed: merged into criterion 9, one parse test.
+- Drop the review criterion. No change: refine-task requires it word for word for a source change.
+- The Choices line about model and family. Fixed: removed; criterion 2 covers it.
+Final criteria check: each criterion has one requirement and a check that the branch can run before submission. Criteria 1, 2, 7 fail on the base revision; 3, 4, 8 are regression tests; 5 and 6 guard behavior that only the default can break; 9 and 10 are file and document checks. No post-landing check. Documentation check: the one lasting decision (the core ships and names the default chat persona) goes in the four documents of criterion 10, which only the implementation makes true.
 <!-- SECTION:NOTES:END -->
