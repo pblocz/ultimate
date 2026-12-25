@@ -32,7 +32,7 @@ type, re-export, dynamic) and every `need`/`want` of another extension's token, 
 extension depending on an optional one. The core layers, lowest first, each depending only on layers below it:
 
 1. prompt, coding-tools, documents, files, notices, secrets, settings, theme: stand alone. `files` is the durable
-   registry of file handles and the rules for files an agent may send.
+   registry of file handles and the access rules that every registration and every open follows.
 2. models.
 3. conversations: titles, summaries, overview, concluding; `ConversationRef`, `FeatureTag`, `AgentMark`.
 4. subagents and status-line: child conversations and standing agents; the status-line body, its sections and the

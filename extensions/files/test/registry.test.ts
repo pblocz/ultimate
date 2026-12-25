@@ -122,13 +122,15 @@ it('refuses a missing path and a folder with their messages, and writes no recor
   await mkdir(folder)
 
   const before = await handles()
-  await expect(register(missing, ROOT_CONVERSATION_ID, 'preview')).rejects.toThrow(
-    `File not found: ${missing}`,
-  )
+  await expect(register(missing, ROOT_CONVERSATION_ID, 'preview')).rejects.toMatchObject({
+    message: `File not found: ${missing}`,
+    code: 'not-found',
+  })
   expect(await handles()).toEqual(before)
-  await expect(register(folder, ROOT_CONVERSATION_ID, 'preview')).rejects.toThrow(
-    `Not a regular file: ${folder}`,
-  )
+  await expect(register(folder, ROOT_CONVERSATION_ID, 'preview')).rejects.toMatchObject({
+    message: `Not a regular file: ${folder}`,
+    code: 'not-file',
+  })
   expect(await handles()).toEqual(before)
 })
 

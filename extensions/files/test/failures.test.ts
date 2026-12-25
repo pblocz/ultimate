@@ -15,16 +15,26 @@ const state = vi.hoisted(() => ({
 
 vi.mock('node:fs/promises', async (original) => {
   const actual = await original<typeof import('node:fs/promises')>()
+  // The fixed private files of the deny list do not exist in these fixtures; every other path uses the scenario's mock.
+  const absent = (path: unknown) => String(path).includes('/.ultimate/')
+  const missing = () =>
+    Promise.reject(Object.assign(new Error('missing'), { code: 'ENOENT' })) as never
   return {
     ...actual,
     open: (...args: Parameters<typeof actual.open>) =>
       state.open ? (state.open(...args) as ReturnType<typeof actual.open>) : actual.open(...args),
     stat: (...args: Parameters<typeof actual.stat>) =>
-      state.stat ? (state.stat(...args) as ReturnType<typeof actual.stat>) : actual.stat(...args),
+      absent(args[0])
+        ? missing()
+        : state.stat
+          ? (state.stat(...args) as ReturnType<typeof actual.stat>)
+          : actual.stat(...args),
     realpath: (...args: Parameters<typeof actual.realpath>) =>
-      state.realpath
-        ? (state.realpath(...args) as ReturnType<typeof actual.realpath>)
-        : actual.realpath(...args),
+      absent(args[0])
+        ? missing()
+        : state.realpath
+          ? (state.realpath(...args) as ReturnType<typeof actual.realpath>)
+          : actual.realpath(...args),
   }
 })
 
@@ -88,6 +98,7 @@ it('maps open failures with their cause and closes the descriptor on descriptor 
   }
   await expect(inspectFile('/x', 'preview', roots)).rejects.toMatchObject({
     message: 'Cannot read file: /x',
+    code: 'unreadable',
     cause: { code: 'EACCES' },
   })
 
@@ -96,6 +107,7 @@ it('maps open failures with their cause and closes the descriptor on descriptor 
   }
   await expect(inspectFile('/x', 'preview', roots)).rejects.toMatchObject({
     message: 'File not found: /x',
+    code: 'not-found',
     cause: { code: 'ENOTDIR' },
   })
 
@@ -105,7 +117,10 @@ it('maps open failures with their cause and closes the descriptor on descriptor 
     },
   })
   state.open = async () => failedStat.handle
-  await expect(inspectFile('/x', 'preview', roots)).rejects.toThrow('Cannot read file: /x')
+  await expect(inspectFile('/x', 'preview', roots)).rejects.toMatchObject({
+    message: 'Cannot read file: /x',
+    code: 'unreadable',
+  })
   expect(failedStat.calls.close).toBe(1)
 
   const failedRealpath = fakeHandle()
@@ -113,7 +128,10 @@ it('maps open failures with their cause and closes the descriptor on descriptor 
   state.realpath = async () => {
     throw new Error('realpath')
   }
-  await expect(inspectFile('/x', 'preview', roots)).rejects.toThrow('Cannot read file: /x')
+  await expect(inspectFile('/x', 'preview', roots)).rejects.toMatchObject({
+    message: 'Cannot read file: /x',
+    code: 'unreadable',
+  })
   expect(failedRealpath.calls.close).toBe(1)
 
   const failedRead = fakeHandle({
@@ -123,7 +141,10 @@ it('maps open failures with their cause and closes the descriptor on descriptor 
   })
   state.open = async () => failedRead.handle
   state.realpath = async () => '/x'
-  await expect(inspectFile('/x', 'preview', roots)).rejects.toThrow('Cannot read file: /x')
+  await expect(inspectFile('/x', 'preview', roots)).rejects.toMatchObject({
+    message: 'Cannot read file: /x',
+    code: 'unreadable',
+  })
   expect(failedRead.calls.close).toBe(1)
 
   const failedClose = fakeHandle({

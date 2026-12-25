@@ -1,10 +1,19 @@
 /** The preview of a file: the path on a tool card and a path in a message open it, and the dialog shows the file. */
-import { CheckIcon, CopyIcon, FileTextIcon, SquareArrowOutUpRightIcon, XIcon } from 'lucide-react'
+import {
+  CheckIcon,
+  CopyIcon,
+  DownloadIcon,
+  FileTextIcon,
+  SquareArrowOutUpRightIcon,
+  XIcon,
+} from 'lucide-react'
 import { useRef, useState } from 'react'
 import type { ReactNode, RefObject } from 'react'
 import { CodeBlock, languageFromPath } from '@/components/ai/code-block'
+import { FileView, fileMediaKind } from '@/components/ai/file-view'
 import { Shimmer } from '@/components/ai/shimmer'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
+import { fileUrl } from '@ultimate/ext/files/ui.tsx'
 import { errorMessage, formatBytes, useAction, useCopy } from '@/sdk'
 import { isFilePath } from './path.ts'
 import { ReadAction } from './refs.ts'
@@ -22,25 +31,9 @@ const CONTROL =
   'flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring'
 
 /**
- * Show `image` in a new tab, alone at its own size. Chrome refuses a top-level `data:` URL, so the image travels as a
- * blob of its own type; the browser's image view then gives zoom and save. The URL stays valid until the new tab has
- * loaded the image; a blocked tab has no reader, so its URL is revoked at once.
- */
-function openImageInNewTab(image: { data: string; mimeType: string }): void {
-  const bytes = Uint8Array.from(atob(image.data), (char) => char.charCodeAt(0))
-  const url = URL.createObjectURL(new Blob([bytes], { type: image.mimeType }))
-  const tab = window.open(url, '_blank')
-  if (!tab) {
-    URL.revokeObjectURL(url)
-    return
-  }
-  tab.opener = null
-  tab.addEventListener('load', () => URL.revokeObjectURL(url), { once: true })
-}
-
-/**
- * The dialog's content for a read result: the path, its line count and size, a copy control, and the text with its
- * line numbers; an image with a control to open it in a new tab; or the one line that says why there is no text.
+ * The dialog's content for a read result: the path, its line count and size, a copy control, a download control and
+ * the text with its line numbers; an image or a video from the handle URL, with a control to open an image in a new
+ * tab; the download panel for any other file; or the one line that says why there is no content.
  * `shown` is how the header names the path: the shortened one a card draws, while the read uses the path itself.
  */
 function PreviewBody({
@@ -58,10 +51,17 @@ function PreviewBody({
 }) {
   const { copied, copy } = useCopy()
   // A read that fails after it answered is shown as the failure: what the file held then may be gone now.
-  const text =
-    !failed && value && (value.state === 'text' || value.state === 'cut') ? value.text : undefined
-  const cut = value?.state === 'cut'
-  const image = !failed && value?.state === 'image' ? value : undefined
+  const readable = !failed ? value : undefined
+  const file =
+    readable &&
+    (readable.state === 'text' || readable.state === 'cut' || readable.state === 'binary')
+      ? readable
+      : undefined
+  const text = file && file.state !== 'binary' ? file.text : undefined
+  const cut = file?.state === 'cut'
+  const binary = file?.state === 'binary' ? file : undefined
+  const handle = file?.handle
+  const media = binary ? fileMediaKind(binary.mimeType) : undefined
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border/80 px-3 py-2 text-[12px]">
@@ -75,9 +75,9 @@ function PreviewBody({
             {cut ? '+' : ''}
           </span>
         )}
-        {value && value.state !== 'missing' && (
+        {file && (
           <span className="shrink-0 text-muted-foreground tabular-nums">
-            {formatBytes(value.size)}
+            {formatBytes(file.size)}
           </span>
         )}
         {text !== undefined && (
@@ -95,16 +95,28 @@ function PreviewBody({
             )}
           </button>
         )}
-        {image && (
-          <button
+        {media === 'image' && handle && (
+          <a
             aria-label="Open the image in a new tab"
             className={CONTROL}
-            onClick={() => openImageInNewTab(image)}
+            href={fileUrl(handle)}
+            rel="noopener"
+            target="_blank"
             title="Open the image in a new tab"
-            type="button"
           >
             <SquareArrowOutUpRightIcon className="size-3.5" />
-          </button>
+          </a>
+        )}
+        {handle && (
+          <a
+            aria-label="Download the file"
+            className={CONTROL}
+            download
+            href={fileUrl(handle, { download: true })}
+            title="Download the file"
+          >
+            <DownloadIcon className="size-3.5" />
+          </a>
         )}
         <button
           aria-label="Close the preview"
@@ -127,15 +139,15 @@ function PreviewBody({
           </div>
         ) : value.state === 'missing' ? (
           <p className="px-3 py-2 text-muted-foreground">{`No file at ${shown}`}</p>
+        ) : value.state === 'protected' ? (
+          <p className="px-3 py-2 text-muted-foreground">This file is protected</p>
         ) : value.state === 'binary' ? (
-          <p className="px-3 py-2 text-muted-foreground">{`Not a text file · ${formatBytes(value.size)}`}</p>
-        ) : value.state === 'image-large' ? (
-          <p className="px-3 py-2 text-muted-foreground">Image larger than 32 MB</p>
-        ) : value.state === 'image' ? (
-          <img
-            alt={shown}
-            className="block max-h-[calc(94vh-3rem)] max-w-full object-contain"
-            src={`data:${value.mimeType};base64,${value.data}`}
+          <FileView
+            downloadUrl={fileUrl(value.handle, { download: true })}
+            inlineUrl={fileUrl(value.handle)}
+            mimeType={value.mimeType}
+            name={value.name}
+            size={value.size}
           />
         ) : (
           <>
@@ -198,7 +210,8 @@ function PreviewDialog({
   onClose: () => void
 }) {
   const read = useAction(ReadAction, { path })
-  const image = !read.error && (read.data?.state === 'image' || read.data?.state === 'image-large')
+  const media =
+    !read.error && read.data?.state === 'binary' ? fileMediaKind(read.data.mimeType) : undefined
   return (
     <Dialog
       onOpenChange={(open) => {
@@ -208,7 +221,7 @@ function PreviewDialog({
     >
       <DialogContent
         className={
-          image
+          media
             ? 'flex max-h-[94vh] w-max max-w-[94vw] flex-col gap-0 overflow-hidden p-0 sm:w-max sm:max-w-[94vw]'
             : 'flex max-h-[85vh] w-[94vw] flex-col gap-0 overflow-hidden p-0 sm:w-[80vw] sm:max-w-[72rem]'
         }
@@ -219,7 +232,7 @@ function PreviewDialog({
         showCloseButton={false}
       >
         <DialogTitle className="sr-only">{path}</DialogTitle>
-        <DialogDescription className="sr-only">The text of this file.</DialogDescription>
+        <DialogDescription className="sr-only">A preview of this file.</DialogDescription>
         <PreviewBody
           failed={read.error}
           onClose={onClose}

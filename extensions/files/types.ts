@@ -5,6 +5,12 @@ import type { ConversationId } from '@earendil-works/pi-durable'
 /** What a registration is for: a path the preview shows, or a file an agent sends to the user. */
 export type FileKind = 'preview' | 'send'
 
+/** Why a registration refused a file: it is missing, unreadable, not a regular file, or on the deny list. */
+export type FileErrorCode = 'not-found' | 'unreadable' | 'not-file' | 'protected'
+
+/** The shape of a registration's error: its message and the code callers read to tell refusals apart. */
+export type FileError = Error & { code: FileErrorCode }
+
 /** Where a registration belongs: its conversation and its kind. */
 export type RegisterOptions = {
   /** The conversation that shows or sends the file; a preview handle is reused only within one conversation. */
@@ -32,8 +38,7 @@ export type FileRecord = {
   /** The device number of the file when registered, for preview reuse and the deny list. */
   device: number
   /** The inode number of the file when registered, for preview reuse and the deny list. */
-  inode: number
-  /** The size in bytes when registered. */
+  inode: number /** The size in bytes when registered. */
   size: number
   /** The modification time when registered, in epoch milliseconds. */
   mtimeMs: number

@@ -7,10 +7,18 @@ import { constants } from 'node:fs'
 import { open, realpath, stat } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
 import { basename } from 'node:path'
-import { isSendDenied } from './deny.ts'
+import { isDenied } from './deny.ts'
 import type { FileRoots } from './deny.ts'
 import { typeForFile } from './mime.ts'
-import type { FileFacts, FileKind, FileRecord, OpenedFile, RegisterOptions } from './types.ts'
+import type {
+  FileError,
+  FileErrorCode,
+  FileFacts,
+  FileKind,
+  FileRecord,
+  OpenedFile,
+  RegisterOptions,
+} from './types.ts'
 
 /** The read-only, non-waiting open used to register a path; it follows a symlink to the file. */
 const READ_FLAGS = constants.O_RDONLY | (constants.O_NONBLOCK ?? 0)
@@ -30,6 +38,15 @@ export type PreparedFile = Pick<
   'path' | 'device' | 'inode' | 'size' | 'mtimeMs' | 'name' | 'mimeType'
 >
 
+/** An error a registration throws: its message and the code callers read. */
+function fileError(code: FileErrorCode, message: string, cause?: unknown): FileError {
+  const error = (
+    cause === undefined ? new Error(message) : new Error(message, { cause })
+  ) as FileError
+  error.code = code
+  return error
+}
+
 /** The first bytes of the opened file, up to `HEAD_BYTES`; a short read leaves zero bytes after the file's end. */
 async function readHead(file: Pick<FileHandle, 'read'>, size: number) {
   const length = Math.min(size, HEAD_BYTES)
@@ -39,9 +56,9 @@ async function readHead(file: Pick<FileHandle, 'read'>, size: number) {
 }
 
 /**
- * Read the file at absolute `path` for a `kind` registration: its real path, device, inode, size, modification time,
- * display name and MIME type. Refuses a missing path, an unreadable file, a non-regular file, and, for a send, a
- * file on the deny list.
+ * Read the file at absolute `path` for a registration of every kind: its real path, device, inode, size,
+ * modification time, display name and MIME type. Refuses a missing path, an unreadable file, a non-regular file and a
+ * file on the deny list; each refusal carries its code.
  */
 export async function inspectFile(
   path: string,
@@ -54,36 +71,33 @@ export async function inspectFile(
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code
     if (code === 'ENOENT' || code === 'ENOTDIR')
-      throw new Error(`File not found: ${path}`, { cause: error })
-    throw new Error(`Cannot read file: ${path}`, { cause: error })
+      throw fileError('not-found', `File not found: ${path}`, error)
+    throw fileError('unreadable', `Cannot read file: ${path}`, error)
   }
   try {
     let info
     try {
       info = await file.stat()
-    } catch {
+    } catch (error) {
       // A stat failure on the opened descriptor means the file cannot be read now.
-      throw new Error(`Cannot read file: ${path}`)
+      throw fileError('unreadable', `Cannot read file: ${path}`, error)
     }
-    if (!info.isFile()) throw new Error(`Not a regular file: ${path}`)
+    if (!info.isFile()) throw fileError('not-file', `Not a regular file: ${path}`)
     let realPath: string
     try {
       realPath = await realpath(path)
-    } catch {
+    } catch (error) {
       // The path no longer resolves since it opened, so the file cannot be registered.
-      throw new Error(`Cannot read file: ${path}`)
+      throw fileError('unreadable', `Cannot read file: ${path}`, error)
     }
-    if (
-      kind === 'send' &&
-      (await isSendDenied(realPath, { device: info.dev, inode: info.ino }, roots))
-    )
-      throw new Error(`This file cannot be sent: ${path}`)
+    if (await isDenied(realPath, { device: info.dev, inode: info.ino }, roots))
+      throw fileError('protected', `This file is protected: ${path}`)
     let head: Buffer
     try {
       head = await readHead(file, info.size)
-    } catch {
+    } catch (error) {
       // A failed header read means the file cannot be read now.
-      throw new Error(`Cannot read file: ${path}`)
+      throw fileError('unreadable', `Cannot read file: ${path}`, error)
     }
     const name = basename(path)
     return {
@@ -111,7 +125,7 @@ export function weakEtag(size: number, mtimeMs: number, inode: number) {
 
 /**
  * Open the current file at `record`'s path. Refuses a path that no longer resolves to the recorded real path, a file
- * whose descriptor does not match the file at the path now, a non-regular file, a send record that became denied, and
+ * whose descriptor does not match the file at the path now, a non-regular file, a record that became denied, and
  * any open or read failure. The caller closes `file`; a refused file is closed here.
  */
 export async function openRecord(
@@ -129,11 +143,7 @@ export async function openRecord(
     if (realPath !== path) return undefined
     const atPath = await stat(path)
     if (!atPath.isFile() || atPath.dev !== info.dev || atPath.ino !== info.ino) return undefined
-    if (
-      record.kind === 'send' &&
-      (await isSendDenied(realPath, { device: info.dev, inode: info.ino }, roots))
-    )
-      return undefined
+    if (await isDenied(realPath, { device: info.dev, inode: info.ino }, roots)) return undefined
     const head = await readHead(file, info.size)
     const type = typeForFile(head, record.name)
     const kept = file

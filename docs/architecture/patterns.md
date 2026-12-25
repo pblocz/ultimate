@@ -146,7 +146,8 @@ A server function that the UI calls through a typed `actionRef`, and that an age
 - **One exception: file bytes.** Native elements (`<img>`, `<video>`, `<audio>`, a download link, a new tab) may `GET`
   `/api/files/<handle>` directly; browser code still calls actions and does not `fetch` that route. The core `files`
   registry is the one place that decides which file the browser may read, and the route relies on `admit`, not on a
-  signed URL. A reload does not wait on a file response.
+  signed URL. Every registry rule applies to every kind of registration and open, and every reader of file bytes goes
+  through `Files.open`. A reload does not wait on a file response.
 - **Mechanism:** [Actions](../extensions/actions.md).
 
 ### Wrapped tool

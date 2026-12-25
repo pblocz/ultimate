@@ -1,22 +1,47 @@
-import { constants } from 'node:fs'
-import { open } from 'node:fs/promises'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, realpath, rm, truncate, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
-import { MAX_BYTES, MAX_IMAGE_BYTES } from '../limits.ts'
-import { absolutePath, actions, answer, missingCode, openFile, openFlags } from '../server.ts'
-import type { Opened } from '../server.ts'
 import type { JsonValue } from '@earendil-works/chord/json'
+import { Files } from '@ultimate/ext/files/api.ts'
+import type { FileRecord, FilesService, OpenedFile } from '@ultimate/ext/files/api.ts'
+import { inspectFile, openHandle, registerInto } from '@ultimate/ext/files/registry.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import { removeTemp, temp } from '@ultimate/test/helpers.ts'
+import { MAX_BYTES } from '../limits.ts'
+import { absolutePath, actions, answer } from '../server.ts'
 
 /** The cap the task fixes: a longer text shows its first 256 KB. */
 const CAP = 262_144
+
+/** A handle-shaped value: 32 lowercase hex digits. */
+const HANDLE = expect.stringMatching(/^[0-9a-f]{32}$/)
 
 const cleanup: string[] = []
 afterEach(async () => {
   for (const base of cleanup.splice(0)) await removeTemp(base)
 })
+
+/**
+ * A `Files` service built from the real registry functions over an in-memory handle map: what `files` provides,
+ * without a durable harness.
+ */
+function memoryFiles(roots: { userHome: string; projectRoot: string }) {
+  const handles: Record<string, FileRecord> = {}
+  const files: FilesService = {
+    async register(path, options) {
+      const prepared = await inspectFile(path, options.kind, roots)
+      return registerInto(handles, prepared, options)
+    },
+    async registerIn(_tx, path, options) {
+      const prepared = await inspectFile(path, options.kind, roots)
+      return registerInto(handles, prepared, options)
+    },
+    async open(handle) {
+      return openHandle(handles, handle, roots)
+    },
+  }
+  return { files, handles }
+}
 
 /** A root that holds `src/a.ts` with `text`, a project folder that holds a different `src/a.ts`, and a home. */
 async function root(text: string) {
@@ -31,22 +56,29 @@ async function root(text: string) {
 
 /**
  * A context whose conversation 7 works in `base`, beside another conversation that works in the project folder, so a
- * read that takes the wrong folder answers other text or no file.
+ * read that takes the wrong folder answers other text or no file. Its host serves the `Files` service over `base`.
  */
 function context(base: string, conversationId: number) {
-  return {
+  const roots = { userHome: join(base, 'home'), projectRoot: join(base, 'project') }
+  const { files, handles } = memoryFiles(roots)
+  const ctx = {
     conversationId,
     host: {
       conversations: () => [
         { id: 8, cwd: join(base, 'project'), busy: false },
         { id: 7, cwd: base, busy: false },
       ],
-      projectRoot: join(base, 'project'),
-      userHome: join(base, 'home'),
+      projectRoot: roots.projectRoot,
+      userHome: roots.userHome,
       projectSettings: async () => ({}),
+      need: (api: unknown) => {
+        if (api !== Files) throw new Error('Unexpected service')
+        return files
+      },
     },
     signal: new AbortController().signal,
   } as unknown as ActionContext
+  return { ctx, files, handles }
 }
 
 /**
@@ -62,43 +94,52 @@ async function listed() {
     await mkdir(dirname(join(base, folder, file)), { recursive: true })
     await writeFile(join(base, folder, file), text)
   }
+  const roots = { userHome: join(base, 'home'), projectRoot: join(base, 'project') }
+  const { files, handles } = memoryFiles(roots)
   const ctx = {
     conversationId: 7,
     host: {
       conversations: () => [{ id: 7, cwd: join(base, 'conv'), busy: false }],
-      projectRoot: join(base, 'project'),
-      userHome: join(base, 'home'),
+      projectRoot: roots.projectRoot,
+      userHome: roots.userHome,
       projectSettings: async () => ({
         folders: { [join(base, 'one')]: {}, [join(base, 'two')]: {} },
       }),
+      need: (api: unknown) => {
+        if (api !== Files) throw new Error('Unexpected service')
+        return files
+      },
     },
     signal: new AbortController().signal,
   } as unknown as ActionContext
-  return { base, ctx, put }
+  return { base, ctx, put, files, handles }
 }
 
 it('resolves a relative path against the conversation folder, and an absolute or ~/ path as written', async () => {
   const first = await root('first\n')
   const second = await root('second\n')
   await writeFile(join(second, 'home/notes.md'), 'home\n')
-  const ctx = context(second, 7)
+  const { ctx } = context(second, 7)
 
   expect(await actions.read({ path: 'src/a.ts' }, ctx)).toEqual({
     state: 'text',
     path: 'src/a.ts',
     text: 'second\n',
     size: 7,
+    handle: HANDLE,
   })
   expect(await actions.read({ path: join(first, 'src/a.ts') }, ctx)).toMatchObject({
     state: 'text',
     text: 'first\n',
+    handle: HANDLE,
   })
   expect(await actions.read({ path: '~/notes.md' }, ctx)).toMatchObject({
     state: 'text',
     text: 'home\n',
+    handle: HANDLE,
   })
   // A call for a conversation the harness does not list reads against the project.
-  expect(await actions.read({ path: 'src/a.ts' }, context(second, 99))).toMatchObject({
+  expect(await actions.read({ path: 'src/a.ts' }, context(second, 99).ctx)).toMatchObject({
     text: 'project\n',
   })
   expect(absolutePath('~', '/work', '/home/me')).toBe('/home/me')
@@ -114,6 +155,7 @@ it('reads a relative path from a folder of the folders setting when the conversa
     path: 'src/a.ts',
     text: 'listed\n',
     size: 7,
+    handle: HANDLE,
   })
 })
 
@@ -133,6 +175,7 @@ it('reads the first folder in order that holds the path: conversation folder, pr
       path: 'src/a.ts',
       text,
       size: text.length,
+      handle: HANDLE,
     })
     await rm(join(base, folder, 'src/a.ts'))
   }
@@ -162,6 +205,7 @@ it('passes a folder at the relative path to the next folder in the order', async
     path: 'src/a.ts',
     text: 'listed\n',
     size: 7,
+    handle: HANDLE,
   })
 })
 
@@ -177,12 +221,14 @@ it('reads an absolute path and a ~/ path as written, never from a folder of the 
     path: join(base, 'conv/own.md'),
     text: 'own\n',
     size: 4,
+    handle: HANDLE,
   })
   expect(await actions.read({ path: '~/notes.md' }, ctx)).toEqual({
     state: 'text',
     path: '~/notes.md',
     text: 'home\n',
     size: 5,
+    handle: HANDLE,
   })
   // A file that exists only in a listed folder is still missing at an absolute path or a `~/` path.
   expect(await actions.read({ path: join(base, 'conv/src/a.ts') }, ctx)).toEqual({
@@ -209,12 +255,14 @@ it('reads an absolute path and a ~/ path without reading the folders setting', a
     path: '~/notes.md',
     text: 'home\n',
     size: 5,
+    handle: HANDLE,
   })
   expect(await actions.read({ path: join(base, 'home/notes.md') }, broken)).toEqual({
     state: 'text',
     path: join(base, 'home/notes.md'),
     text: 'home\n',
     size: 5,
+    handle: HANDLE,
   })
   expect(await actions.read({ path: join(base, 'home/none.md') }, broken)).toEqual({
     state: 'missing',
@@ -237,18 +285,94 @@ it('reads a file from the conversation folder or the project root when the folde
     path: 'src/a.ts',
     text: 'conv\n',
     size: 5,
+    handle: HANDLE,
   })
   expect(await actions.read({ path: 'src/b.ts' }, broken)).toEqual({
     state: 'text',
     path: 'src/b.ts',
     text: 'project\n',
     size: 8,
+    handle: HANDLE,
   })
+})
+
+it('answers the protected state, with no text and no handle, for a secret and for a .env file', async () => {
+  const base = await root('one\n')
+  const { ctx, handles } = context(base, 7)
+  await mkdir(join(base, 'home/.ultimate'), { recursive: true })
+  const secrets = join(base, 'home/.ultimate/secrets.json')
+  await writeFile(secrets, '{"token":"x"}\n')
+  const env = join(base, '.env')
+  await writeFile(env, 'TOKEN=x\n')
+
+  expect(await actions.read({ path: secrets }, ctx)).toEqual({ state: 'protected', path: secrets })
+  expect(await actions.read({ path: env }, ctx)).toEqual({ state: 'protected', path: env })
+  expect(Object.keys(handles)).toEqual([])
+
+  // A protected file in the first folder stops the folder order, though a later folder holds a plain file of its name.
+  await writeFile(join(base, 'project/.env'), 'TOKEN=plain\n')
+  expect(await actions.read({ path: '.env' }, ctx)).toEqual({ state: 'protected', path: '.env' })
+  expect(Object.keys(handles)).toEqual([])
+})
+
+it('registers a text file as a preview handle of the shown conversation, resolves it with Files.open and reuses it', async () => {
+  const base = await root('one\n')
+  const { ctx, files, handles } = context(base, 7)
+
+  const first = await actions.read({ path: 'src/a.ts' }, ctx)
+  expect(first).toEqual({
+    state: 'text',
+    path: 'src/a.ts',
+    text: 'one\n',
+    size: 4,
+    handle: HANDLE,
+  })
+  const handle = (first as { handle: string }).handle
+  expect(Object.keys(handles)).toEqual([handle])
+  expect(handles[handle]).toMatchObject({
+    kind: 'preview',
+    conversation: 7,
+    name: 'a.ts',
+    size: 4,
+    path: await realpath(join(base, 'src/a.ts')),
+  })
+  const served = await files.open(handle)
+  expect(served).toMatchObject({ name: 'a.ts', size: 4 })
+  await served?.file.close()
+
+  // A second read in the same conversation answers the same handle and record.
+  expect(await actions.read({ path: 'src/a.ts' }, ctx)).toEqual(first)
+  expect(Object.keys(handles)).toEqual([handle])
+})
+
+it('reads a locked file and a path that is not a folder as missing, and rejects any other failure', async () => {
+  const base = await root('one\n')
+  const { ctx } = context(base, 7)
+  const locked = join(base, 'src/locked.txt')
+  await writeFile(locked, 'secret\n')
+  await chmod(locked, 0o000)
+  try {
+    expect(await actions.read({ path: 'src/locked.txt' }, ctx)).toEqual({
+      state: 'missing',
+      path: 'src/locked.txt',
+    })
+  } finally {
+    await chmod(locked, 0o644)
+  }
+
+  // A file's name used as a folder is no file to preview.
+  expect(await actions.read({ path: 'src/a.ts/x' }, ctx)).toEqual({
+    state: 'missing',
+    path: 'src/a.ts/x',
+  })
+
+  // Any other refusal of the open is not swallowed: a path with a NUL byte in it cannot be opened.
+  await expect(actions.read({ path: 'src/a\u0000b.ts' }, ctx)).rejects.toThrow(/null bytes/)
 })
 
 it('says why it has no text: the file is gone, or its bytes are not text', async () => {
   const base = await root('one\n')
-  const ctx = context(base, 7)
+  const { ctx } = context(base, 7)
 
   expect(await actions.read({ path: 'src/gone.ts' }, ctx)).toEqual({
     state: 'missing',
@@ -257,30 +381,41 @@ it('says why it has no text: the file is gone, or its bytes are not text', async
   // A folder is no file to preview.
   expect(await actions.read({ path: 'src' }, ctx)).toMatchObject({ state: 'missing' })
 
-  // Any other refusal of the open is not swallowed: a path with a NUL byte in it cannot be opened.
-  await expect(actions.read({ path: 'src/a\u0000b.ts' }, ctx)).rejects.toThrow(/null bytes/)
-
   // Bytes that are valid UTF-8 but hold a NUL are still not text.
   const nulled = Buffer.from('one\u0000two')
   await writeFile(join(base, 'src/nulled.txt'), nulled)
-  expect(await actions.read({ path: 'src/nulled.txt' }, ctx)).toMatchObject({ state: 'binary' })
+  expect(await actions.read({ path: 'src/nulled.txt' }, ctx)).toEqual({
+    state: 'binary',
+    path: 'src/nulled.txt',
+    handle: HANDLE,
+    name: 'nulled.txt',
+    size: nulled.byteLength,
+    mimeType: 'text/plain',
+  })
 
   // Bytes that are neither UTF-8 nor a NUL are not text either.
   const other = Buffer.from([0x89, 0xff, 0xfe])
   await writeFile(join(base, 'src/other.bin'), other)
-  expect(await actions.read({ path: 'src/other.bin' }, ctx)).toMatchObject({ state: 'binary' })
+  expect(await actions.read({ path: 'src/other.bin' }, ctx)).toEqual({
+    state: 'binary',
+    path: 'src/other.bin',
+    handle: HANDLE,
+    name: 'other.bin',
+    size: other.byteLength,
+    mimeType: 'application/octet-stream',
+  })
 })
 
-it('returns the first 256 KB of a longer text, as cut, with its full size', async () => {
+it('returns the first 256 KB of a longer text, as cut, with its full size and a handle', async () => {
   expect(MAX_BYTES).toBe(CAP)
   const base = await root('one\n')
-  const ctx = context(base, 7)
+  const { ctx } = context(base, 7)
   const first = 'a'.repeat(CAP)
   await writeFile(join(base, 'src/big.txt'), `${first}${'z'.repeat(1000)}`)
 
   const read = await actions.read({ path: 'src/big.txt' }, ctx)
 
-  expect(read).toMatchObject({ state: 'cut', size: CAP + 1000 })
+  expect(read).toMatchObject({ state: 'cut', size: CAP + 1000, handle: HANDLE })
   expect(read.state === 'cut' && read.text).toBe(first)
   expect(read.state === 'cut' && read.text.length).toBe(CAP)
 
@@ -291,6 +426,7 @@ it('returns the first 256 KB of a longer text, as cut, with its full size', asyn
     path: 'src/exact.txt',
     text: first,
     size: CAP,
+    handle: HANDLE,
   })
 
   // A cut that splits a character returns the text before it, not the character's first bytes.
@@ -299,6 +435,7 @@ it('returns the first 256 KB of a longer text, as cut, with its full size', asyn
   expect(await actions.read({ path: 'src/split.txt' }, ctx)).toMatchObject({
     state: 'cut',
     text: head,
+    handle: HANDLE,
   })
 
   // A file of exactly the cap that ends in half a character is not text: nothing was cut, so nothing falls off.
@@ -316,60 +453,229 @@ it('returns the first 256 KB of a longer text, as cut, with its full size', asyn
   expect(await actions.read({ path: 'src/broken.txt' }, ctx)).toMatchObject({ state: 'binary' })
 })
 
-/** A file the answer reads through: its bytes, the type and size it reports, and whether it was closed. */
-function opened(bytes: Buffer, options: { isFile?: boolean; size?: number } = {}) {
+/** A file the answer reads through: its bytes, the facts `open` reports and whether it was closed. */
+function opened(
+  bytes: Buffer,
+  options: {
+    name?: string
+    mimeType?: string
+    size?: number
+    read?: OpenedFile['file']['read']
+  } = {},
+) {
   const state = { closed: false }
   const file = {
-    handle: {
-      read: async (buffer: Buffer, offset: number, length: number) => {
-        const count = Math.min(length, bytes.length)
-        bytes.copy(buffer, offset, 0, count)
-        return { buffer, bytesRead: count }
-      },
-      stat: async () => ({
-        isFile: () => options.isFile ?? true,
-        size: options.size ?? bytes.length,
-      }),
+    file: {
+      read:
+        options.read ??
+        (async (buffer: Buffer, offset: number, length: number, position: number) => {
+          const count = Math.max(0, Math.min(length, bytes.length - position))
+          bytes.copy(buffer, offset, position, position + count)
+          return { buffer, bytesRead: count }
+        }),
       close: async () => {
         state.closed = true
       },
     },
-  } as unknown as Opened
+    size: options.size ?? bytes.length,
+    mtimeMs: 1,
+    name: options.name ?? 'a.ts',
+    mimeType: options.mimeType ?? 'text/plain',
+    inline: false,
+    etag: 'W/"1"',
+  } as unknown as OpenedFile
   return { file, state }
 }
 
-it('answers a path that is not a file as missing, and lets every other refusal through', async () => {
-  const base = await root('one\n')
-  const ctx = context(base, 7)
-  for (const code of ['ENOENT', 'ENOTDIR', 'EACCES']) expect(missingCode(code)).toBe(true)
-  for (const code of ['EIO', 'EMFILE', undefined]) expect(missingCode(code)).toBe(false)
-
-  // A file's name used as a folder is no file to preview.
-  expect(await actions.read({ path: 'src/a.ts/x' }, ctx)).toEqual({
-    state: 'missing',
-    path: 'src/a.ts/x',
+it('answers the text of the opened file and closes it, also when it has no text', async () => {
+  const handle = 'a'.repeat(32)
+  const text = opened(Buffer.from('one\n'))
+  expect(await answer(text.file, 'a.ts', handle)).toEqual({
+    state: 'text',
+    path: 'a.ts',
+    text: 'one\n',
+    size: 4,
+    handle,
   })
+  expect(text.state.closed).toBe(true)
 
-  // The open is read-only and never waits, so a pipe with no writer cannot park a worker.
-  expect(openFlags & (constants.O_WRONLY | constants.O_RDWR)).toBe(0)
-  expect(openFlags & constants.O_NONBLOCK).toBe(constants.O_NONBLOCK)
-  const calls: { path: string; flags: number }[] = []
-  const opener = (async (path: string, flags: number) => {
-    calls.push({ path, flags })
-    return { handle: {} }
-  }) as unknown as typeof open
-  expect(await openFile('/repo/src/a.ts', opener)).toEqual({ handle: {} })
-  expect(calls).toEqual([{ path: '/repo/src/a.ts', flags: openFlags }])
-  // A refusal the preview knows answers undefined, and the fake sees the path it was asked for.
-  const refusing = (async () => {
-    throw Object.assign(new Error('gone'), { code: 'ENOENT' })
-  }) as unknown as typeof open
-  expect(await openFile('/repo/src/gone.ts', refusing)).toBeUndefined()
+  const binary = opened(Buffer.from([0xff]), {
+    name: 'b.bin',
+    mimeType: 'application/octet-stream',
+  })
+  expect(await answer(binary.file, 'b.bin', handle)).toEqual({
+    state: 'binary',
+    path: 'b.bin',
+    handle,
+    name: 'b.bin',
+    size: 1,
+    mimeType: 'application/octet-stream',
+  })
+  expect(binary.state.closed).toBe(true)
+})
+
+/** The image, video and document headers of the six inline types and a PDF. */
+const binaries: [string, string, Buffer, string][] = [
+  [
+    'png',
+    'shot.png',
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
+    'image/png',
+  ],
+  ['jpeg', 'shot.jpg', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), 'image/jpeg'],
+  ['gif', 'anim.gif', Buffer.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x00]), 'image/gif'],
+  [
+    'webp',
+    'pic.webp',
+    Buffer.from([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x00]),
+    'image/webp',
+  ],
+  ['mp4', 'clip.mp4', Buffer.from('\u0000\u0000\u0000\u0018ftypisom\u0000', 'latin1'), 'video/mp4'],
+  [
+    'webm',
+    'clip.webm',
+    Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.from('webm'), Buffer.from([0])]),
+    'video/webm',
+  ],
+  [
+    'pdf',
+    'report.pdf',
+    Buffer.concat([
+      Buffer.from('%PDF-1.4\n'),
+      Buffer.from([0xe2, 0xe3, 0xcf, 0xd3]),
+      Buffer.from('\n'),
+    ]),
+    'application/pdf',
+  ],
+]
+
+it.each(binaries)(
+  'answers a %s file as binary with a handle, its name, size and MIME type and no base64 data',
+  async (_kind, name, bytes, mimeType) => {
+    const base = await root('one\n')
+    const { ctx, files } = context(base, 7)
+    const path = `src/${name}`
+    await writeFile(join(base, path), bytes)
+
+    const read = await actions.read({ path }, ctx)
+    expect(read).toEqual({
+      state: 'binary',
+      path,
+      handle: HANDLE,
+      name,
+      size: bytes.byteLength,
+      mimeType,
+    })
+    expect(JSON.stringify(read)).not.toContain('base64')
+    const served = await files.open((read as { handle: string }).handle)
+    expect(served).toMatchObject({ name, size: bytes.byteLength, mimeType })
+    await served?.file.close()
+  },
+)
+
+it('answers a 40 MiB PNG as binary with its handle and facts, not image-large', async () => {
+  const base = await root('one\n')
+  const { ctx } = context(base, 7)
+  const [, , bytes, mimeType] = binaries[0]
+  const path = join(base, 'src/huge.png')
+  await writeFile(path, bytes)
+  await truncate(path, 40 * 1024 * 1024)
+
+  expect(await actions.read({ path: 'src/huge.png' }, ctx)).toEqual({
+    state: 'binary',
+    path: 'src/huge.png',
+    handle: HANDLE,
+    name: 'huge.png',
+    size: 40 * 1024 * 1024,
+    mimeType,
+  })
+})
+
+it('decides an image by its bytes, not its name', async () => {
+  const base = await root('one\n')
+  const { ctx } = context(base, 7)
+  const [, , png, mimeType] = binaries[0]
+  await writeFile(join(base, 'src/picture.txt'), png)
+  expect(await actions.read({ path: 'src/picture.txt' }, ctx)).toEqual({
+    state: 'binary',
+    path: 'src/picture.txt',
+    handle: HANDLE,
+    name: 'picture.txt',
+    size: png.byteLength,
+    mimeType,
+  })
+  await writeFile(join(base, 'src/notes.png'), 'plain text\n')
+  expect(await actions.read({ path: 'src/notes.png' }, ctx)).toEqual({
+    state: 'text',
+    path: 'src/notes.png',
+    text: 'plain text\n',
+    size: 11,
+    handle: HANDLE,
+  })
+})
+
+it('answers bytes that are neither text nor an inline type as binary with their facts', async () => {
+  const base = await root('one\n')
+  const { ctx } = context(base, 7)
+  const cases: [string, Buffer, string][] = [
+    ['src/nulled.txt', Buffer.from('one\u0000two'), 'text/plain'],
+    ['src/other.bin', Buffer.from([0x89, 0xff, 0xfe]), 'application/octet-stream'],
+    [
+      'src/short.png',
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0b, 0x00]),
+      'application/octet-stream',
+    ],
+    ['src/false.jpg', Buffer.from([0xff, 0xd8, 0x00, 0x00]), 'application/octet-stream'],
+    ['src/gif88.txt', Buffer.from([0x47, 0x49, 0x46, 0x38, 0x38, 0x61, 0x00]), 'text/plain'],
+    [
+      'src/wave.bin',
+      Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x00]),
+      'application/octet-stream',
+    ],
+    [
+      'src/webp-only.bin',
+      Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]),
+      'application/octet-stream',
+    ],
+  ]
+  for (const [path, bytes, mimeType] of cases) {
+    await writeFile(join(base, path), bytes)
+    expect(await actions.read({ path }, ctx)).toEqual({
+      state: 'binary',
+      path,
+      handle: HANDLE,
+      name: path.split('/').at(-1),
+      size: bytes.byteLength,
+      mimeType,
+    })
+  }
+})
+
+it('reads the opened file in short reads until its size is reached', async () => {
+  const bytes = Buffer.from('one\ntwo\n')
+  const chunked = opened(bytes, {
+    name: 'chunked.txt',
+    size: bytes.length,
+    read: (async (buffer: Buffer, offset: number, length: number, position: number) => {
+      if (position >= bytes.length) return { buffer, bytesRead: 0 }
+      const count = Math.min(length, 2, bytes.length - position)
+      bytes.copy(buffer, offset, position, position + count)
+      return { buffer, bytesRead: count }
+    }) as OpenedFile['file']['read'],
+  })
+  expect(await answer(chunked.file, 'chunked.txt', 'b'.repeat(32))).toEqual({
+    state: 'text',
+    path: 'chunked.txt',
+    text: 'one\ntwo\n',
+    size: bytes.length,
+    handle: 'b'.repeat(32),
+  })
+  expect(chunked.state.closed).toBe(true)
 })
 
 it('cuts a character only where the cut splits it', async () => {
   const base = await root('one\n')
-  const ctx = context(base, 7)
+  const { ctx } = context(base, 7)
   // The text, then a character of each UTF-8 length the cut can land in, at each byte it can include.
   const cases: [string, string][] = [
     ['a'.repeat(CAP - 1), '¢'],
@@ -393,7 +699,7 @@ it('cuts a character only where the cut splits it', async () => {
     const whole = head + character
     await writeFile(join(base, 'src/cut.txt'), Buffer.from(`${whole}tail`))
     const read = await actions.read({ path: 'src/cut.txt' }, ctx)
-    expect(read).toMatchObject({ state: 'cut' })
+    expect(read).toMatchObject({ state: 'cut', handle: HANDLE })
     const expected = Buffer.byteLength(whole) <= CAP ? whole : head
     expect([head, character, read.state === 'cut' && read.text]).toEqual([
       head,
@@ -403,186 +709,8 @@ it('cuts a character only where the cut splits it', async () => {
   }
 })
 
-it('closes the file it read, also when it has no text to answer', async () => {
-  const text = opened(Buffer.from('one\n'))
-  expect(await answer(text.file, 'a.ts')).toEqual({
-    state: 'text',
-    path: 'a.ts',
-    text: 'one\n',
-    size: 4,
-  })
-  expect(text.state.closed).toBe(true)
-
-  const folder = opened(Buffer.alloc(0), { isFile: false })
-  expect(await answer(folder.file, 'src')).toEqual({ state: 'missing', path: 'src' })
-  expect(folder.state.closed).toBe(true)
-
-  const binary = opened(Buffer.from([0xff]))
-  expect(await answer(binary.file, 'b.bin')).toMatchObject({ state: 'binary' })
-  expect(binary.state.closed).toBe(true)
-})
-
-/** The four image types, each with the bytes of its signature and a byte that keeps the bytes not text. */
-const pictures = [
-  ['png', 'image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01])],
-  ['jpeg', 'image/jpeg', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10])],
-  [
-    'webp',
-    'image/webp',
-    Buffer.from([0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50, 0x00]),
-  ],
-  [
-    'gif',
-    'image/gif',
-    Buffer.from([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x00]),
-  ],
-] as const
-
-it('answers an image by content with its base64 data, MIME type, size and path', async () => {
-  const base = await root('one\n')
-  const ctx = context(base, 7)
-  for (const [name, mimeType, bytes] of pictures) {
-    const path = `src/shot.${name}`
-    await writeFile(join(base, path), bytes)
-    expect(await actions.read({ path }, ctx)).toEqual({
-      state: 'image',
-      path,
-      data: bytes.toString('base64'),
-      mimeType,
-      size: bytes.byteLength,
-    })
-  }
-  // GIF87a is a GIF as well as GIF89a.
-  const old = Buffer.from([0x47, 0x49, 0x46, 0x38, 0x37, 0x61, 0x01, 0x00, 0x00])
-  await writeFile(join(base, 'src/old.gif'), old)
-  expect(await actions.read({ path: 'src/old.gif' }, ctx)).toMatchObject({
-    state: 'image',
-    mimeType: 'image/gif',
-  })
-})
-
-it('decides an image by its bytes, not its name', async () => {
-  const base = await root('one\n')
-  const ctx = context(base, 7)
-  const [, mimeType, png] = pictures[0]
-  await writeFile(join(base, 'src/picture.txt'), png)
-  expect(await actions.read({ path: 'src/picture.txt' }, ctx)).toEqual({
-    state: 'image',
-    path: 'src/picture.txt',
-    data: png.toString('base64'),
-    mimeType,
-    size: png.byteLength,
-  })
-  await writeFile(join(base, 'src/notes.png'), 'plain text\n')
-  expect(await actions.read({ path: 'src/notes.png' }, ctx)).toEqual({
-    state: 'text',
-    path: 'src/notes.png',
-    text: 'plain text\n',
-    size: 11,
-  })
-})
-
-it('answers an image of exactly 32 MiB, and an image one byte more with no data', async () => {
-  expect(MAX_IMAGE_BYTES).toBe(32 * 1024 * 1024)
-  const base = await root('one\n')
-  const ctx = context(base, 7)
-  const png = pictures[0][2]
-  const exact = Buffer.alloc(MAX_IMAGE_BYTES)
-  png.copy(exact)
-  await writeFile(join(base, 'src/exact.png'), exact)
-  expect(await actions.read({ path: 'src/exact.png' }, ctx)).toEqual({
-    state: 'image',
-    path: 'src/exact.png',
-    data: exact.toString('base64'),
-    mimeType: 'image/png',
-    size: MAX_IMAGE_BYTES,
-  })
-  const over = Buffer.alloc(MAX_IMAGE_BYTES + 1)
-  png.copy(over)
-  await writeFile(join(base, 'src/over.png'), over)
-  expect(await actions.read({ path: 'src/over.png' }, ctx)).toEqual({
-    state: 'image-large',
-    path: 'src/over.png',
-    size: MAX_IMAGE_BYTES + 1,
-  })
-})
-
-it('answers bytes that are neither text nor an image with their size and no image data', async () => {
-  const base = await root('one\n')
-  const ctx = context(base, 7)
-  const cases: [string, Buffer][] = [
-    ['src/nulled.txt', Buffer.from('one\u0000two')],
-    ['src/other.bin', Buffer.from([0x89, 0xff, 0xfe])],
-    ['src/short.png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0b, 0x00])],
-    ['src/false.jpg', Buffer.from([0xff, 0xd8, 0x00, 0x00])],
-    ['src/gif88.txt', Buffer.from([0x47, 0x49, 0x46, 0x38, 0x38, 0x61, 0x00])],
-    [
-      'src/wave.bin',
-      Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x00]),
-    ],
-    ['src/webp-only.bin', Buffer.from([0, 0, 0, 0, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50])],
-  ]
-  for (const [path, bytes] of cases) {
-    await writeFile(join(base, path), bytes)
-    expect(await actions.read({ path }, ctx)).toEqual({
-      state: 'binary',
-      path,
-      size: bytes.byteLength,
-    })
-  }
-})
-
-/**
- * A file whose reads return at most `chunk` bytes, as a short read can, with `size` from stat and `available` bytes
- * before its end. It rejects an out-of-range read and fails if the reader does not stop at the end of the file.
- */
-function chunked(bytes: Buffer, options: { chunk: number; size?: number; available?: number }) {
-  const size = options.size ?? bytes.length
-  const available = options.available ?? bytes.length
-  let reads = 0
-  const file = {
-    handle: {
-      read: async (buffer: Buffer, offset: number, length: number, position: number) => {
-        reads++
-        if (reads > 100) throw new Error('Kept reading after the end of the file')
-        if (offset < 0 || length < 0 || offset + length > buffer.length)
-          throw new RangeError('Read out of range')
-        if (position >= available || length === 0) return { buffer, bytesRead: 0 }
-        const count = Math.min(length, options.chunk, available - position)
-        bytes.copy(buffer, offset, position, position + count)
-        return { buffer, bytesRead: count }
-      },
-      stat: async () => ({ isFile: () => true, size }),
-      close: async () => {},
-    },
-  } as unknown as Opened
-  return file
-}
-
-it('reads an image in short reads until its size is reached', async () => {
-  const png = pictures[0][2]
-  expect(await answer(chunked(png, { chunk: 3 }), 'shot.png')).toEqual({
-    state: 'image',
-    path: 'shot.png',
-    data: png.toString('base64'),
-    mimeType: 'image/png',
-    size: png.byteLength,
-  })
-})
-
-it('refuses an image read that ends before its size', async () => {
-  const png = pictures[0][2]
-  const available = png.subarray(0, png.byteLength - 1)
-  await expect(
-    answer(
-      chunked(png, { chunk: 3, size: png.byteLength, available: available.byteLength }),
-      'shot.png',
-    ),
-  ).rejects.toThrow('The image ended before its size')
-})
-
 it('refuses an argument that does not name a path', async () => {
-  const ctx = context(await root('one\n'), 7)
+  const { ctx } = context(await root('one\n'), 7)
   const wrong: unknown[] = [null, 'src/a.ts', {}, { path: '' }, { path: 3 }, [['src/a.ts']]]
   for (const args of wrong)
     await expect(actions.read(args as JsonValue, ctx)).rejects.toThrow('Expected { path }')
