@@ -180,4 +180,13 @@ it("a row's download control checks the file: a gone file turns the row to File 
   expect(links[0].clicks).toBe(1)
   expect(fetchSpy).not.toHaveBeenCalled()
   expect(render()).not.toContain('File no longer available')
+
+  state.hooks.values.clear()
+  state.hooks.index = 0
+  state.action = async () => {
+    throw new Error('offline')
+  }
+  render()
+  await downloadControl('report.pdf').onClick()
+  expect(render()).toContain('File no longer available')
 })

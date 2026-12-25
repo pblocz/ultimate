@@ -135,7 +135,7 @@ it('shows a report_user bubble with four files as two media tiles and two rows, 
   )
   expect(html).toContain('class="flex min-w-0 flex-col gap-2 px-3 py-2" data-message-files=""')
   expect(html).toContain(
-    'class="grid min-w-0 gap-2 grid-cols-2 max-sm:grid-cols-1" data-file-tiles=""',
+    'class="grid min-w-0 grid-cols-2 gap-2 max-sm:grid-cols-1" data-file-tiles=""',
   )
   expect(html.match(/data-file-tile=/g)).toHaveLength(2)
   expect(html.match(/data-file-row=/g)).toHaveLength(2)
@@ -261,7 +261,9 @@ it('places an ask_user bubble attachments before its answer card', () => {
       output: '',
     }),
   )
-  expect(html).toContain('class="grid min-w-0 gap-2 grid-cols-1" data-file-tiles=""')
+  expect(html).toContain(
+    'class="grid min-w-0 grid-cols-2 gap-2 max-sm:grid-cols-1" data-file-tiles=""',
+  )
   expect(html).toContain('<video')
   expect(html).not.toContain('<img')
   const filesAt = html.indexOf('data-message-files')

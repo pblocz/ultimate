@@ -115,9 +115,14 @@ export function FileRow({
           aria-label={`Download ${file.name}`}
           className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
           onClick={async () => {
-            const { available } = await api.action(CheckAction, { handle: file.handle })
-            if (available) clickDownload(file.handle)
-            else onGone(file.handle)
+            try {
+              const { available } = await api.action(CheckAction, { handle: file.handle })
+              if (available) clickDownload(file.handle)
+              else onGone(file.handle)
+            } catch {
+              // A refused check gives no way to download the file, so the row shows it as gone.
+              onGone(file.handle)
+            }
           }}
           title={`Download ${file.name}`}
           type="button"
@@ -145,13 +150,7 @@ export function MessageFiles({
   return (
     <div className={cn('flex min-w-0 flex-col gap-2 px-3 py-2', className)} data-message-files="">
       {media.length > 0 && (
-        <div
-          className={cn(
-            'grid min-w-0 gap-2',
-            media.length === 1 ? 'grid-cols-1' : 'grid-cols-2 max-sm:grid-cols-1',
-          )}
-          data-file-tiles=""
-        >
+        <div className="grid min-w-0 grid-cols-2 gap-2 max-sm:grid-cols-1" data-file-tiles="">
           {media.map((file) => (
             <MediaTile file={file} key={file.handle} />
           ))}

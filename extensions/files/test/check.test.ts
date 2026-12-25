@@ -29,6 +29,6 @@ it('checks a handle through the user-only action: an opened file answers true an
 
   expect(await run({ handle }, async () => undefined)).toEqual({ available: false })
 
-  for (const args of [null, {}, { handle: '' }, { handle: 5 }])
+  for (const args of [null, {}, { handle: '' }, { handle: 5 }, [handle], 'handle'])
     await expect(run(args, async () => undefined)).rejects.toThrow('Expected { handle }')
 })
