@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T13:39:01Z'
+updated_date: '2026-12-25T13:43:10Z'
 labels:
   - files
   - messages
@@ -280,4 +280,6 @@ Refinement in progress, #367719. Independent architecture review of Draft 3 (Opu
 10 (minor, other gaps): handles use at least 128 random bits from `crypto`, as `web/uploads.ts` does; a reused worktree path serves the current file there, consistent with Decision 4; `register` writes in its own commit or the caller's transaction, settled in child 1; the record kind allows another kind for ULT-166. The ULT-166 line said "no second store", but ULT-166 still writes image bytes to files; draft fix of #367719's wording: "with no second registry or route".
 
 Refinement in progress, #367719. Review finding 7, user decision (message 3627): child 2 builds the shared file view in `web/src/components/ai/` (image and video by URL, download panel) and uses it in the preview dialog; child 3 reuses it in the cards and waits on children 1 and 2. Replaces the order of message 3619 where child 3 waited on child 1 only. Rejected: child 1 builds the view (UI with no consumer); each child builds its own view (two viewers to keep alike).
+
+Refinement in progress, #367719. Review finding 5, user decision (message 3629): a preview of the same real path and inode in the same conversation reuses its handle; the record keeps the time of the first and the last `read`. Rejected: one record per read, because re-mounts and restarts would add records with no limit. Draft fix of #367719 (not a user decision): the record's conversation is the one the `read` resolved the path against (the shown conversation, `#1` when none is shown).
 <!-- SECTION:NOTES:END -->
