@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T12:41:23Z'
+updated_date: '2026-12-25T13:20:19Z'
 labels:
   - files
   - messages
@@ -185,4 +185,6 @@ Refinement in progress, #367719. The user moved the refinement of ULT-193 from #
 Still open: the child split, and the change to ULT-166. Draft 2 Decision 7 (ULT-166 depends on the file-store child) is not written to the ledger and no longer fits, because the file-store child no longer exists.
 
 Refinement in progress, #367719. Decision (user, message 3619): split ULT-193 into an epic with three children. (1) Rename `files` to `file-preview` and add the new core `files` registry with the `web` route `GET|HEAD /api/files/:handle` and the native-element exception in `docs/architecture/patterns.md`; no wait. (2) Make the preview use handle URLs; waits on child 1. (3) Let an agent send files on `report_user` and `ask_user` with the approved cards; waits on child 1 only. Rejected: four children with the rename as its own child, because the user chose one fewer branch. Replaces the four-child split of Draft 2 (message 3579). Choice of #367719 (not a user decision): stage 1 has no cleanup rule for the durable handle records, because they hold metadata only; a rule can come later in the registry.
+
+Refinement in progress, #367719. Decision (user, message 3621): after the epic is written, ULT-166 "Store message images as files and load them at request time" gets a dependency on ULT-193 child 1 (core `files` registry and the `web` route), and one line is appended to its description: it writes message image bytes to files, registers them with the core `files` registry and serves them through `/api/files/:handle`, with no second store, registry or route. Replaces Draft 2 Decision 7 and the approval of message 3577 (dependency on the file-store child).
 <!-- SECTION:NOTES:END -->
