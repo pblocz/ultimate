@@ -43,20 +43,17 @@ async function deliver(
       ))
     return { output: [{ type: 'text' as const, text: `Left a note in #${target}.` }] }
   }
-  const cached = await api.memo<number | SentMessage>('message-id', ctx)
   const sentResult: SentMessage =
-    cached === undefined
-      ? await api.memo<SentMessage>(
-          'message-id',
-          await send(host, from, { ...input, imagesFrom: api.conversationId }, ctx, {
-            taskId: api.taskId,
-            callId: api.callId,
-          }),
-          ctx,
-        )
-      : typeof cached === 'number'
-        ? { id: cached }
-        : cached
+    (await api.memo<SentMessage>('message-id', ctx)) ??
+    (await api.memo<SentMessage>(
+      // Stryker disable next-line StringLiteral: the memo key is internal; send() dedups the same call when the write key misses
+      'message-id',
+      await send(host, from, { ...input, imagesFrom: api.conversationId }, ctx, {
+        taskId: api.taskId,
+        callId: api.callId,
+      }),
+      ctx,
+    ))
   const id = sentResult.id
   const files = sentResult.files?.length ? sentResult.files : undefined
   const output = [
@@ -130,7 +127,7 @@ export function messageTools(host: ExtensionHost) {
       name: 'report_user',
       description:
         'When you need a separate update, write it to the user in this conversation. It ends your turn. Do not ask a question or repeat the update in your final answer. Use a normal final answer for a normal reply. Attach local files with files (paths); the user can view or download each.',
-      parameters: obj({ ...common(), files: filesParameter }),
+      parameters: obj({ ...common(), files: filesParameter() }),
       // The call receipt commits with the report.
       replay: 'safe',
       execute: (input, api, ctx) => deliver(host, { ...input, to: 'user', reply: false }, api, ctx),

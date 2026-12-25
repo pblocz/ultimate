@@ -1,6 +1,8 @@
 import { compile } from '@earendil-works/pi-schema'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { context } from '@ultimate/server/harness.ts'
 import { expect, it } from 'vitest'
+import type { MessageFile } from '../refs.ts'
 import { messageTools } from '../tools.ts'
 
 it('accepts files on report_user and ask_user, refuses it on agent_message, and names files in both descriptions', () => {
@@ -27,4 +29,54 @@ it('accepts files on report_user and ask_user, refuses it on agent_message, and 
   ).toBe(false)
   expect(report.description).toContain('files')
   expect(ask.description).toContain('files')
+  const properties = (
+    report.parameters as {
+      properties: { files: { description: string; items: { minLength: number } } }
+    }
+  ).properties
+  expect(properties.files.description).toContain("conversation's folder")
+  expect(properties.files.items.minLength).toBe(1)
+  expect(compile(report.parameters).validate({ text: 'Empty path', files: [''] }).ok).toBe(false)
+})
+
+it('reuses the memoized sent message and its file refs on a rerun without sending again', async () => {
+  const host = {
+    harness: () => ({
+      commit: async <T>(change: (tx: { doc: () => Promise<{ messages: [] }> }) => T) =>
+        change({ doc: async () => ({ messages: [] }) }),
+    }),
+  } as unknown as ExtensionHost
+  const report = messageTools(host).find((tool) => tool.name === 'report_user')!
+  const files: MessageFile[] = [
+    { handle: 'a'.repeat(32), name: 'report.pdf', size: 10, mimeType: 'application/pdf' },
+  ]
+  const keys: string[] = []
+  let cached: { id: number; files?: MessageFile[] } = { id: 5, files }
+  const api = {
+    conversationId: 1,
+    taskId: 1,
+    callId: 'call',
+    async memo(name: string, valueOrContext: unknown, memoContext?: unknown) {
+      if (memoContext === undefined) {
+        keys.push(name)
+        return name === 'message-id' ? cached : undefined
+      }
+      keys.push(name)
+      return valueOrContext
+    },
+  }
+  const result = await report.execute({ text: 'Attached' } as never, api as never, context)
+  expect(keys).toEqual(['message-id'])
+  expect(result).toEqual({
+    output: [{ type: 'text', text: 'Message 5 sent with 1 file.' }],
+    details: { files },
+    control: { terminate: true },
+  })
+  cached = { id: 6 }
+  const plain = await report.execute({ text: 'Plain' } as never, api as never, context)
+  expect(keys).toEqual(['message-id', 'message-id'])
+  expect(plain).toEqual({
+    output: [{ type: 'text', text: 'Message 6 sent.' }],
+    control: { terminate: true },
+  })
 })

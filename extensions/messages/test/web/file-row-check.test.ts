@@ -117,6 +117,20 @@ it("a row's download control checks the file: a gone file turns the row to File 
   state.action = async () => ({ available: false })
   const first = render()
   expect(first).toContain('report.pdf')
+  expect(first).toContain('data-file-row=""')
+  expect(first).not.toContain('data-file-gone')
+  expect(first).toContain('title="PDF document · 2048 B"')
+  expect(first).toContain('>PDF document · 2048 B</span>')
+  expect(first).toContain(
+    'class="truncate text-[12.5px] leading-4 font-medium text-foreground" title="report.pdf">report.pdf</span>',
+  )
+  expect(first).toContain('title="Download report.pdf"')
+  expect(
+    state.records.find((item) => item.props['aria-label'] === 'Download report.pdf')?.props
+      .className,
+  ).toBe(
+    'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring',
+  )
   expect(downloadControl('report.pdf')).toBeDefined()
   await downloadControl('report.pdf').onClick()
   expect(state.calls).toEqual([
@@ -124,6 +138,12 @@ it("a row's download control checks the file: a gone file turns the row to File 
   ])
   const gone = render()
   expect(gone).toContain('File no longer available')
+  expect(gone).toContain('data-file-gone=""')
+  expect(gone).toContain(
+    'class="truncate text-[12.5px] leading-4 font-medium text-muted-foreground" title="report.pdf">report.pdf</span>',
+  )
+  expect(gone).toContain('title="File no longer available">File no longer available</span>')
+  expect(gone).not.toContain('title="Download report.pdf"')
   expect(
     state.records.filter((item) => item.props['aria-label'] === 'Download report.pdf'),
   ).toHaveLength(0)

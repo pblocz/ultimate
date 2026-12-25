@@ -104,4 +104,21 @@ it("shows the question's media tiles and rows under the question", () => {
   expect(questionAt).toBeGreaterThanOrEqual(0)
   expect(filesAt).toBeGreaterThan(questionAt)
   expect(answerAt).toBeGreaterThan(filesAt)
+
+  for (const files of [undefined, []]) {
+    const bare = renderToStaticMarkup(
+      createElement(QuestionPane, {
+        now: 2_000,
+        phone: false,
+        row: {
+          kind: 'question',
+          key: 'question:9',
+          at: 1_000,
+          message: { ...message, files },
+        },
+      }),
+    )
+    expect(bare).not.toContain('data-inbox-files')
+    expect(bare).not.toContain('data-message-files')
+  }
 })

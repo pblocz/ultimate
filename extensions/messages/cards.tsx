@@ -285,7 +285,7 @@ export function Bubble({
         data-ui="message-card-body"
       >
         {message?.images && <MessageImages conversation={from} entry={message.images.entry} />}
-        {shownFiles && shownFiles.length > 0 && <MessageFiles files={shownFiles} />}
+        <MessageFiles files={shownFiles} />
         {children}
         {answer && <AttachedAnswer answer={answer} question={message!} />}
         {(shown || message?.error) && (
@@ -454,16 +454,27 @@ export function StretchSummary({ rows, steps, working, entries }: CompactSummary
  * A message tool as the message it sent; a failed call keeps the generic card with its error. In compact mode, a message
  * to you is a bubble.
  */
+/** The message id in `Message N sent.` or `Message N sent with K files.`, or undefined. */
+export function sentMessageId(output: string): number | undefined {
+  const sent = /^Message (\d+) sent(?: with \d+ files?)?\.$/.exec(output)
+  return sent ? Number(sent[1]) : undefined
+}
+
+/** The message sent by tool call `call`: by the id its output names, else by its call id. */
+export function messageOfCall(
+  messages: readonly Message[] | undefined,
+  call: { id: string; output: string },
+): Message | undefined {
+  const sentId = sentMessageId(call.output)
+  return messages?.find((m) => m.id === sentId || m.call === call.id)
+}
+
 export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNode }) {
   const log = useDocOf(1, MessagesDoc)
   const { switchConversation, showSurface } = useUltimate()
   const sender = useConversation((conversation) => conversation.id)
   const caller = useCaller(call.id)
-  const sent = /^Message (\d+) sent(?: with \d+ files?)?\.$/.exec(call.output)
-  // `ask_user` answers with the user's answer instead of the sent line, so its message is the call's own.
-  const message =
-    (sent ? log?.messages.find((m) => m.id === Number(sent[1])) : undefined) ??
-    log?.messages.find((m) => m.call === call.id)
+  const message = messageOfCall(log?.messages, call)
   // A Stop ends a parked `ask_user` call, but its card stays open and answerable: it keeps its place. Once the user
   // answers or dismisses it, that card stays too, so the record of what was asked and answered is not lost. Any other
   // failed call keeps the generic card with its error.

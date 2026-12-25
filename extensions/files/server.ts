@@ -33,6 +33,7 @@ export const actions = {
   /** `{ handle }`: whether the registered file still opens; the check closes the opened file at once. */
   check: implementAction(CheckAction, async (args, { host }) => {
     const handle =
+      // Stryker disable next-line ConditionalExpression: truthy JSON primitives take a missing handle the same as the object guard
       args && typeof args === 'object' && !Array.isArray(args) ? args.handle : undefined
     if (typeof handle !== 'string' || handle === '') throw new Error('Expected { handle }')
     const opened = await host.need(Files).open(handle)

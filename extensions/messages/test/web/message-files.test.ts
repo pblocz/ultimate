@@ -67,7 +67,8 @@ vi.mock('@/sdk', async (original) => {
   }
 })
 
-const { MessageCall } = await import('../../cards.tsx')
+const { MessageCall, messageOfCall, sentMessageId } = await import('../../cards.tsx')
+const { MessageFiles, filesOfDetails } = await import('../../files.tsx')
 
 const handle = (letter: string) => letter.repeat(32)
 const file = (letter: string, name: string, size: number, mimeType: string): MessageFile => ({
@@ -132,13 +133,18 @@ it('shows a report_user bubble with four files as two media tiles and two rows, 
       output: 'Message 1 sent with 4 files.',
     }),
   )
-  expect(html).toContain('data-message-files')
+  expect(html).toContain('class="flex min-w-0 flex-col gap-2 px-3 py-2" data-message-files=""')
+  expect(html).toContain(
+    'class="grid min-w-0 gap-2 grid-cols-2 max-sm:grid-cols-1" data-file-tiles=""',
+  )
   expect(html.match(/data-file-tile=/g)).toHaveLength(2)
   expect(html.match(/data-file-row=/g)).toHaveLength(2)
   expect(html).toContain('data-file-tile="video"')
   expect(html).toContain('data-file-tile="image"')
   expect(html).toContain(`src="/api/files/${files[0].handle}"`)
   expect(html).toContain(`src="/api/files/${files[1].handle}"`)
+  const control =
+    'class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"'
   const expected = [
     ['walkthrough.mp4', 'MP4 video · 18.0 MB'],
     ['chart.png', 'PNG image · 182.0 KB'],
@@ -149,6 +155,9 @@ it('shows a report_user bubble with four files as two media tiles and two rows, 
     expect(html).toContain(name)
     expect(html).toContain(meta)
     expect(controlTag(html, `Download ${name}`), `a download control for ${name}`).toBeDefined()
+    const tag = controlTag(html, `Download ${name}`)!
+    expect(tag).toContain(`title="Download ${name}"`)
+    expect(tag).toContain(control)
   }
   for (const one of files.slice(0, 2)) {
     const tag = controlTag(html, `Download ${one.name}`)!
@@ -165,6 +174,15 @@ it('shows a report_user bubble with four files as two media tiles and two rows, 
 it('shows the files of a report_user and an ask_user bubble from the tool result details when the log no longer holds the message', () => {
   shell.board = { messages: [], next: 1 }
   const files = [file('e', 'gone.pdf', 2048, 'application/pdf')]
+  expect(filesOfDetails(undefined)).toBeUndefined()
+  expect(filesOfDetails(null)).toBeUndefined()
+  expect(filesOfDetails('text')).toBeUndefined()
+  expect(filesOfDetails({})).toBeUndefined()
+  expect(filesOfDetails({ files: [] })).toBeUndefined()
+  expect(filesOfDetails({ files: 'not a list' })).toBeUndefined()
+  expect(filesOfDetails({ files })).toEqual(files)
+  expect(renderToStaticMarkup(createElement(MessageFiles, { files: [] }))).toBe('')
+  expect(renderToStaticMarkup(createElement(MessageFiles, { files: undefined }))).toBe('')
   const report = renderCall(
     callView({
       id: 'call-report',
@@ -176,7 +194,29 @@ it('shows the files of a report_user and an ask_user bubble from the tool result
   )
   expect(report).toContain('gone.pdf')
   expect(report).toContain('PDF document · 2.0 KB')
+  expect(report).toContain('data-file-row')
+  expect(report).not.toContain('data-file-tiles')
   expect(controlTag(report, 'Download gone.pdf')).toBeDefined()
+  const image = renderCall(
+    callView({
+      id: 'call-image',
+      name: 'report_user',
+      args: { text: 'One image.' },
+      output: 'Message 10 sent with 1 file.',
+      details: { files: [file('1', 'one.png', 186_368, 'image/png')] },
+    }),
+  )
+  expect(image).toContain('<img')
+  expect(image).not.toContain('<video')
+  const bare = renderCall(
+    callView({
+      id: 'call-bare',
+      name: 'report_user',
+      args: { text: 'Nothing attached.' },
+      output: 'Message 9 sent.',
+    }),
+  )
+  expect(bare).not.toContain('data-message-files')
 
   const ask = renderCall(
     callView({
@@ -221,9 +261,51 @@ it('places an ask_user bubble attachments before its answer card', () => {
       output: '',
     }),
   )
+  expect(html).toContain('class="grid min-w-0 gap-2 grid-cols-1" data-file-tiles=""')
+  expect(html).toContain('<video')
+  expect(html).not.toContain('<img')
   const filesAt = html.indexOf('data-message-files')
   const answerAt = html.indexOf('data-answer-card')
   expect(filesAt).toBeGreaterThanOrEqual(0)
   expect(answerAt).toBeGreaterThanOrEqual(0)
   expect(filesAt).toBeLessThan(answerAt)
+})
+
+it('finds the message of a message tool call by its output id or its call id', () => {
+  const bare = {
+    id: 1,
+    from: 7,
+    to: 'user',
+    text: 'Bare',
+    at: 0,
+    reply: false,
+    state: 'delivered',
+  } as const
+  const called = {
+    id: 2,
+    from: 7,
+    to: 'user',
+    text: 'Called',
+    at: 0,
+    reply: false,
+    state: 'delivered',
+    call: 'call-b',
+  } as const
+  expect(messageOfCall([bare, called], { id: 'call-b', output: 'Message 1 sent.' })).toBe(bare)
+  expect(messageOfCall([bare, called], { id: 'call-b', output: 'Message 9 sent.' })).toBe(called)
+  expect(messageOfCall([bare], { id: 'call-x', output: 'Message 1 sent.' })).toBe(bare)
+  expect(messageOfCall([bare, called], { id: 'call-x', output: 'Message 9 sent.' })).toBeUndefined()
+  expect(messageOfCall(undefined, { id: 'call-b', output: 'Message 2 sent.' })).toBeUndefined()
+})
+
+it('reads the message id of a message tool result line, with or without files', () => {
+  expect(sentMessageId('Message 4 sent.')).toBe(4)
+  expect(sentMessageId('Message 12 sent.')).toBe(12)
+  expect(sentMessageId('Message 1 sent with 1 file.')).toBe(1)
+  expect(sentMessageId('Message 4 sent with 12 files.')).toBe(4)
+  expect(sentMessageId('Message 4 sent with 2 files.')).toBe(4)
+  expect(sentMessageId('x Message 4 sent.')).toBeUndefined()
+  expect(sentMessageId('Message 4 sent. more')).toBeUndefined()
+  expect(sentMessageId('Message abc sent.')).toBeUndefined()
+  expect(sentMessageId('Message 4 sent with 2 files')).toBeUndefined()
 })

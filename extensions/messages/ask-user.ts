@@ -37,10 +37,6 @@ import type { MessageFile } from './refs.ts'
 
 /** What the call parked with: the card it waits on, when that wait gives up, how long it was to last, and its files. */
 type Park = { message: number; deadline: number; timeoutMs: number; files?: MessageFile[] }
-const text = (value: string, files?: MessageFile[]) => ({
-  output: [{ type: 'text' as const, text: value }],
-  ...(files?.length ? { details: { files } } : {}),
-})
 /**
  * Whether this call runs inside a Codemode script. Codemode runs a tool as a nested call, whose id it derives as
  * `${outer}/${n}` (`extensions/codemode/server.ts`), the one place tool call ids carry a slash. Such a call cannot
@@ -62,6 +58,10 @@ const parked = (
 })
 
 export function askUserTool(host: ExtensionHost) {
+  const text = (value: string, files?: MessageFile[]) => ({
+    output: [{ type: 'text' as const, text: value }],
+    ...(files?.length ? { details: { files } } : {}),
+  })
   /** The answer the board recorded for `message`, preferred over the signal's copy while the log still holds it. */
   async function recorded(message: number, ctx: Context) {
     const log = await host.harness().snapshot(Messages, ROOT_CONVERSATION_ID, ctx)
@@ -96,7 +96,7 @@ export function askUserTool(host: ExtensionHost) {
   const parameters = obj({
     text: str({ minLength: 1 }),
     images: opt(imagesParameter),
-    files: filesParameter,
+    files: filesParameter(),
     questions: questionsParameter,
     // The bounds live in `parkTimeout()`, whose guided error tells the model what to do; the schema only names them.
     timeout: opt(
@@ -167,7 +167,7 @@ export function askUserTool(host: ExtensionHost) {
           reply: true,
           questions: input.questions,
           ...(input.images === undefined ? {} : { images: input.images }),
-          ...(input.files === undefined ? {} : { files: input.files }),
+          files: input.files,
           imagesFrom: api.conversationId,
         },
         ctx,

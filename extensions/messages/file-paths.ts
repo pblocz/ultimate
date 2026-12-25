@@ -12,7 +12,6 @@ export function checkFileCount(paths: readonly string[]) {
 
 /** `path` as the file it names: `~/` against `home`, an absolute path as written, any other against `folder`. */
 export function resolveFilePath(path: string, folder: string, home: string) {
-  if (path === '~') return home
   if (path.startsWith('~/')) return join(home, path.slice(2))
   return isAbsolute(path) ? path : resolve(folder, path)
 }
@@ -24,9 +23,11 @@ export function resolveFilePaths(paths: readonly string[], folder: string, home:
 }
 
 /** The `files` parameter of `report_user` and `ask_user`: paths of local files to attach. */
-export const filesParameter = opt(
-  arr(str({ minLength: 1 }), {
-    description:
-      "Paths of local files to send with the message, at most 20. A relative path resolves against the conversation's folder; ~/ against the home folder; an absolute path as written.",
-  }),
-)
+export function filesParameter() {
+  return opt(
+    arr(str({ minLength: 1 }), {
+      description:
+        "Paths of local files to send with the message, at most 20. A relative path resolves against the conversation's folder; ~/ against the home folder; an absolute path as written.",
+    }),
+  )
+}

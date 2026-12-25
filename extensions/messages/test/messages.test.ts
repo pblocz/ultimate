@@ -1881,7 +1881,7 @@ it('sends a report_user with files: refs in the message, a send record for each 
       mimeType: 'application/zip',
     },
   ]
-  expect(message).toMatchObject({ to: 'user', text: 'Here are the two files', files })
+  expect(message).toMatchObject({ to: 'user', reply: false, text: 'Here are the two files', files })
   const handles = await handlesOf(f)
   expect(Object.keys(handles)).toHaveLength(2)
   for (const [index, file] of message.files!.entries()) {

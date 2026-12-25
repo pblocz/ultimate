@@ -307,7 +307,10 @@ export function QuestionPane({
         </div>
       )}
       {message.files && message.files.length > 0 && (
-        <div className="mt-4 overflow-hidden rounded-lg border border-border/70 bg-card/60">
+        <div
+          className="mt-4 overflow-hidden rounded-lg border border-border/70 bg-card/60"
+          data-inbox-files=""
+        >
           <MessageFiles files={message.files} />
         </div>
       )}

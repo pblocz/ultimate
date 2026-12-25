@@ -12,10 +12,6 @@ import { api, cn, formatBytes } from '@/sdk'
 import { CheckAction, fileUrl } from '@ultimate/ext/files/ui.tsx'
 import type { MessageFile } from './refs.ts'
 
-/** The quiet square around a download control: a 32 px target on a phone. */
-const CONTROL =
-  'flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring'
-
 /** Follow the file's download URL through a link of this document, as a click on an anchor does. */
 function clickDownload(handle: string) {
   const link = document.createElement('a')
@@ -26,8 +22,7 @@ function clickDownload(handle: string) {
 
 /** The refs a message tool result kept in its details, or undefined when it has none. */
 export function filesOfDetails(details: unknown): MessageFile[] | undefined {
-  if (!details || typeof details !== 'object') return undefined
-  const files = (details as { files?: unknown }).files
+  const files = (details as { files?: unknown } | null | undefined)?.files
   return Array.isArray(files) && files.length > 0 ? (files as MessageFile[]) : undefined
 }
 
@@ -66,7 +61,7 @@ function MediaTile({ file }: { file: MessageFile }) {
         </span>
         <a
           aria-label={`Download ${file.name}`}
-          className={CONTROL}
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
           download
           href={fileUrl(file.handle, { download: true })}
           title={`Download ${file.name}`}
@@ -81,12 +76,12 @@ function MediaTile({ file }: { file: MessageFile }) {
 /** One row of a file that is not a media type; its download control checks the file before it downloads. */
 export function FileRow({
   file,
-  gone = false,
+  gone,
   onGone,
 }: {
   file: MessageFile
-  gone?: boolean
-  onGone?: (handle: string) => void
+  gone: boolean
+  onGone: (handle: string) => void
 }) {
   const meta = `${fileTypeLabel(file.mimeType)} · ${formatBytes(file.size)}`
   return (
@@ -118,11 +113,11 @@ export function FileRow({
       {!gone && (
         <button
           aria-label={`Download ${file.name}`}
-          className={CONTROL}
+          className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
           onClick={async () => {
             const { available } = await api.action(CheckAction, { handle: file.handle })
             if (available) clickDownload(file.handle)
-            else onGone?.(file.handle)
+            else onGone(file.handle)
           }}
           title={`Download ${file.name}`}
           type="button"
@@ -155,6 +150,7 @@ export function MessageFiles({
             'grid min-w-0 gap-2',
             media.length === 1 ? 'grid-cols-1' : 'grid-cols-2 max-sm:grid-cols-1',
           )}
+          data-file-tiles=""
         >
           {media.map((file) => (
             <MediaTile file={file} key={file.handle} />
