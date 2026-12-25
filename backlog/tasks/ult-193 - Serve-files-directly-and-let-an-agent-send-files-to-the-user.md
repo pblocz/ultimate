@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T13:20:55Z'
+updated_date: '2026-12-25T13:30:50Z'
 labels:
   - files
   - messages
@@ -266,4 +266,16 @@ Every lasting decision becomes true only when its child ships, so each document 
 ### Ledger settings
 
 Type `epic`; milestone `m-6` stays; no external dependency. Child 2 and child 3 depend on child 1. ULT-166 depends on child 1, as Decision 11 says.
+
+Refinement in progress, #367719. Independent architecture review of Draft 3 (Opus 5.5, read-only subagent, at the user's request, message 3625). Verdict: sound for an epic, no blocker; ten findings. Sorted results (claims checked in the code by #367719):
+1 (minor, web reload waits on file streams): `/api/files/...` matches the `settling` pattern in `extensions/web/server.ts:121`, and `drain` waits on it (`:127`). Draft fix: child 1 keeps the file route out of `settling`, as pages and extension actions are, so a reload does not wait on an open video stream.
+2 (answered, browser check): `admit` admits a loopback request with no Origin before it reads `Sec-Fetch-Site` (`server/request-security.ts:41-45`), so on loopback a link from another site would pass. Draft 2 Decision 3 had "admit plus the GET browser check", and the user's later decisions did not remove it; Draft 3 dropped it by mistake. Draft fix: the route also requires `Sec-Fetch-Site: same-origin` or `none`, as `runAction` checks (`extensions/web/routes.ts:130`). This corrects the earlier answer in #367719 that a loopback `curl` reads a handle URL: it gets 403; the address bar still works.
+3 (minor, race between check and open): draft fix for child 1: `open` opens the recorded real path with `O_RDONLY|O_NOFOLLOW|O_NONBLOCK`, runs `fstat` and requires a regular file, then requires that `realpath` of the recorded path is unchanged and that its device and inode match the open file, and streams from that open file.
+4 (answered, deny list names): Ultimate's env files are `~/.ultimate/env` and `<project>/.ultimate/env` (`docs/settings.md:210`); the secrets file is `<userHome>/.ultimate/secrets.json` (`lib/secrets.ts:21`). The user's choice (message 3605) named "Ultimate's `secrets.json` and `.env` files" after a card that named `~/.ultimate/secrets.json` and `/repo/.env`. Draft fix: the deny list is `<userHome>/.ultimate/secrets.json`, `<userHome>/.ultimate/env`, `<project>/.ultimate/env` and any file named `.env` or `.env.*`, compared by real path and by device and inode, checked at `register` and at `open` for sends. It prevents mistakes and does not stop an agent with a shell. It applies to sends only; the preview keeps the `read` rules, as said in message 3605.
+5 (the user, preview records grow): `useAction` calls `read` again on each mount and after each restart (`docs/extensions/actions.md:60-66`), so each would add a durable preview record. Ask the user.
+6 (minor, sent refs after the log trim): cards find their message in the root log, which keeps 300 items (`extensions/messages/log.ts:20`, `cards.tsx:458-460`). Draft fix for child 3: also write `{ handle, name, size, mimeType }` into the tool result details, which the transcript keeps and a fork copies.
+7 (the user, shared viewer by URL): `ToolImage` takes only base64 (`web/src/components/ai/tool.tsx:222`), and no shared video viewer exists. Children 2 and 3 both need an image and video view by URL and a download panel. Ask the user whether one child builds it and the other waits.
+8 (answered, documentation gaps): add to the documentation check `docs/extensions/channel-host.md` (the web section), `docs/extensions/actions.md:121-122` (the browser-only HTTP endpoint), the "Which channel" table in `docs/architecture/patterns.md`, the list of today's core tier in `docs/extensions/core-tier.md`, and the link to `../files/README.md` in `extensions/coding-tools/README.md`.
+9 (minor, rename details): child 1 also changes `tsconfig.web.json`, a comment in `extensions/coding-tools/ui.tsx`, and two test fixtures; a setting `extensions.disable: ["files"]` would then target the core extension (neither settings file here has it).
+10 (minor, other gaps): handles use at least 128 random bits from `crypto`, as `web/uploads.ts` does; a reused worktree path serves the current file there, consistent with Decision 4; `register` writes in its own commit or the caller's transaction, settled in child 1; the record kind allows another kind for ULT-166. The ULT-166 line said "no second store", but ULT-166 still writes image bytes to files; draft fix of #367719's wording: "with no second registry or route".
 <!-- SECTION:NOTES:END -->
