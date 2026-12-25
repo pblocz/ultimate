@@ -4,7 +4,7 @@ title: Serve files directly and let an agent send files to the user
 status: To refine
 assignee: []
 created_date: '2026-12-23T13:51:39Z'
-updated_date: '2026-12-25T13:30:50Z'
+updated_date: '2026-12-25T13:39:01Z'
 labels:
   - files
   - messages
@@ -278,4 +278,6 @@ Refinement in progress, #367719. Independent architecture review of Draft 3 (Opu
 8 (answered, documentation gaps): add to the documentation check `docs/extensions/channel-host.md` (the web section), `docs/extensions/actions.md:121-122` (the browser-only HTTP endpoint), the "Which channel" table in `docs/architecture/patterns.md`, the list of today's core tier in `docs/extensions/core-tier.md`, and the link to `../files/README.md` in `extensions/coding-tools/README.md`.
 9 (minor, rename details): child 1 also changes `tsconfig.web.json`, a comment in `extensions/coding-tools/ui.tsx`, and two test fixtures; a setting `extensions.disable: ["files"]` would then target the core extension (neither settings file here has it).
 10 (minor, other gaps): handles use at least 128 random bits from `crypto`, as `web/uploads.ts` does; a reused worktree path serves the current file there, consistent with Decision 4; `register` writes in its own commit or the caller's transaction, settled in child 1; the record kind allows another kind for ULT-166. The ULT-166 line said "no second store", but ULT-166 still writes image bytes to files; draft fix of #367719's wording: "with no second registry or route".
+
+Refinement in progress, #367719. Review finding 7, user decision (message 3627): child 2 builds the shared file view in `web/src/components/ai/` (image and video by URL, download panel) and uses it in the preview dialog; child 3 reuses it in the cards and waits on children 1 and 2. Replaces the order of message 3619 where child 3 waited on child 1 only. Rejected: child 1 builds the view (UI with no consumer); each child builds its own view (two viewers to keep alike).
 <!-- SECTION:NOTES:END -->
