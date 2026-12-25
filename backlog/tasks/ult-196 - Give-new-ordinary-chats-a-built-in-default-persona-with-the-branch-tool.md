@@ -1,10 +1,10 @@
 ---
 id: ULT-196
 title: Give new ordinary chats a built-in default persona with the branch tool
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-25T18:06:51Z'
-updated_date: '2026-12-25T19:15:18Z'
+updated_date: '2026-12-25T19:24:43Z'
 labels:
   - conversations
   - agents
@@ -29,17 +29,17 @@ Facts from the investigation in #371293:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A chat created with no `definition` has the persona `assistant`: its configuration names `assistant`, its tools include `branch` and `remember` and exclude `workspace`, and its instructions hold the persona text. Check: one fast test on `extensionHarness()`, which loads every built-in extension and the shipped definitions: `conversations.create({})`, then assert the definition, the tool names and the instructions. It fails on the base revision.
-- [ ] #2 A create with no `definition` and a `preset` gets `assistant` with the preset's model and thinking level. Check: one fast test: `conversations.create({ preset })` gives definition `assistant` and the preset's model and thinking level. It fails on the base revision.
-- [ ] #3 A create with `definition: null` gives a chat with no persona and without `branch`. Check: a fast regression test on `extensionHarness()` that passes before and after the change.
-- [ ] #4 When no `assistant` definition is found, a create with no `definition` succeeds and the chat has no persona. Check: a fast regression test on a fixture without `agents/assistant.md` asserts the create succeeds and the configuration names no definition.
-- [ ] #5 Clear conversation on a chat with no persona gives a fresh chat with no persona, and on a chat with a persona gives a fresh chat with that persona. Check: one fast test of the `subagents` clear action for both cases. The no-persona case fails when the clear passes an empty `definition` after the default exists.
-- [ ] #6 **No persona** on a chat created with no `definition` removes the persona and the `branch` tool. Check: one fast test on `extensionHarness()`: `conversations.create({})`, then `configure({ definition: null })`, then assert no definition and no `branch`.
-- [ ] #7 A `configure` with only a preset on a chat created with no `definition` keeps `assistant`. Check: one fast test: `conversations.create({})`, then `configure({ preset })`, then assert the definition is still `assistant`. It fails on the base revision.
-- [ ] #8 A branch started from a chat created with no `definition` offers `workspace` and `conclude`. Check: a regression test next to the existing test that a branch from @ultimate offers the workflow tools, with the source chat from `conversations.create({})`.
-- [ ] #9 The shipped `agents/assistant.md` has `deferredTools: [branch, remember]`, `denyTools: [workspace]`, no model, family or thinking level, and the approved description and instructions. Check: one fast test that parses the shipped file and compares these fields and the body with the file in this task's plan.
-- [ ] #10 The docs state that a new chat starts with the core's default persona `assistant`, that `definition: null` and **No persona** give none, that a user or project `assistant.md` replaces or extends it, that the core names it as `lineage` names `coordinator`, and why (a new chat needs the `branch` tool). Check: read the "Personas" sections of `extensions/subagents/README.md` and `docs/subagents.md`, the Ordinary chat row of `docs/architecture/conversations-and-branches.md` and the create rules of `docs/extensions/channel-host.md`; each states these points.
-- [ ] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 A chat created with no `definition` has the persona `assistant`: its configuration names `assistant`, its tools include `branch` and `remember` and exclude `workspace`, and its instructions hold the persona text. Check: one fast test on `extensionHarness()`, which loads every built-in extension and the shipped definitions: `conversations.create({})`, then assert the definition, the tool names and the instructions. It fails on the base revision.
+- [x] #2 A create with no `definition` and a `preset` gets `assistant` with the preset's model and thinking level. Check: one fast test: `conversations.create({ preset })` gives definition `assistant` and the preset's model and thinking level. It fails on the base revision.
+- [x] #3 A create with `definition: null` gives a chat with no persona and without `branch`. Check: a fast regression test on `extensionHarness()` that passes before and after the change.
+- [x] #4 When no `assistant` definition is found, a create with no `definition` succeeds and the chat has no persona. Check: a fast regression test on a fixture without `agents/assistant.md` asserts the create succeeds and the configuration names no definition.
+- [x] #5 Clear conversation on a chat with no persona gives a fresh chat with no persona, and on a chat with a persona gives a fresh chat with that persona. Check: one fast test of the `subagents` clear action for both cases. The no-persona case fails when the clear passes an empty `definition` after the default exists.
+- [x] #6 **No persona** on a chat created with no `definition` removes the persona and the `branch` tool. Check: one fast test on `extensionHarness()`: `conversations.create({})`, then `configure({ definition: null })`, then assert no definition and no `branch`.
+- [x] #7 A `configure` with only a preset on a chat created with no `definition` keeps `assistant`. Check: one fast test: `conversations.create({})`, then `configure({ preset })`, then assert the definition is still `assistant`. It fails on the base revision.
+- [x] #8 A branch started from a chat created with no `definition` offers `workspace` and `conclude`. Check: a regression test next to the existing test that a branch from @ultimate offers the workflow tools, with the source chat from `conversations.create({})`.
+- [x] #9 The shipped `agents/assistant.md` has `deferredTools: [branch, remember]`, `denyTools: [workspace]`, no model, family or thinking level, and the approved description and instructions. Check: one fast test that parses the shipped file and compares these fields and the body with the file in this task's plan.
+- [x] #10 The docs state that a new chat starts with the core's default persona `assistant`, that `definition: null` and **No persona** give none, that a user or project `assistant.md` replaces or extends it, that the core names it as `lineage` names `coordinator`, and why (a new chat needs the `branch` tool). Check: read the "Personas" sections of `extensions/subagents/README.md` and `docs/subagents.md`, the Ordinary chat row of `docs/architecture/conversations-and-branches.md` and the create rules of `docs/extensions/channel-host.md`; each states these points.
+- [x] #11 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -308,3 +308,11 @@ Landing audit #374711 checked a6a1505: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 1cdfa28f281065584864dc838480bea1aaebff92 on ulti-agent-main (#24069), 3 commits.
+
+A new ordinary chat with no definition now starts with the built-in assistant persona from agents/assistant.md, with the branch and remember tools and without workspace. Clear conversation in subagents passes null when a chat has no persona, so that chat stays without one. Fast tests on the harness prove criteria 1 to 9, the four documents state the default for criterion 10, and the recorded review covers the tip a6a150579 with its P2 finding fixed. The lander has not yet run the full checks and the landing.
+<!-- SECTION:FINAL_SUMMARY:END -->
