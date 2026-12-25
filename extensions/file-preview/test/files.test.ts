@@ -738,6 +738,18 @@ it('rethrows an unexpected registration failure as it happened', async () => {
   }
 })
 
+it('rethrows an EACCES cause when the refusal is not an unreadable file', async () => {
+  const base = await root('one\n')
+  const cause = Object.assign(new Error('open denied'), { code: 'EACCES' })
+  const failure = Object.assign(new Error('other failure', { cause }), { code: 'other' })
+  const { ctx } = context(base, 7, {
+    register: async () => {
+      throw failure
+    },
+  })
+  await expect(actions.read({ path: 'src/a.ts' }, ctx)).rejects.toBe(cause)
+})
+
 it('refuses an argument that does not name a path', async () => {
   const { ctx } = context(await root('one\n'), 7)
   const wrong: unknown[] = [null, 'src/a.ts', {}, { path: '' }, { path: 3 }, [['src/a.ts']]]

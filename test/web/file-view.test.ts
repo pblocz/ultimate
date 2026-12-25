@@ -140,16 +140,16 @@ it('draws the download panel with the file icon, name, type label, size and down
 
 it('draws the file icon for the type in the download panel', () => {
   const icons: [string, string][] = [
-    ['image/png', 'lucide-file-image'],
-    ['video/mp4', 'lucide-file-video'],
-    ['application/zip', 'lucide-file-archive'],
-    ['application/pdf', 'lucide-file-text'],
-    ['text/plain', 'lucide-file-text'],
-    ['application/octet-stream', 'lucide-file'],
+    ['image/png', 'file-image'],
+    ['video/mp4', 'file-video'],
+    ['application/zip', 'file-archive'],
+    ['application/pdf', 'file-text'],
+    ['text/plain', 'file-text'],
+    ['application/octet-stream', 'file'],
   ]
   for (const [mimeType, icon] of icons) {
     const html = render(h(FileDownload, { url: DOWNLOAD, name: 'file', mimeType, size: 1 }))
-    expect(html).toContain(icon)
+    expect(html).toMatch(new RegExp(`lucide-${icon}(?="| )`))
   }
 })
 

@@ -204,13 +204,13 @@ it('shows one line instead of content when the read has no file, and the protect
   const missing = panel({ state: 'missing', path: '/repo/src/a.ts' })
   expect(missing).toContain('No file at /repo/src/a.ts')
   // A file that is not there has no size, no line count and nothing to copy or download.
-  expect(missing).not.toMatch(/\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
+  expect(missing).not.toMatch(/NaN|\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
   expect(missing).not.toContain('Copy the file')
   expect(missing).not.toContain('Download the file')
 
   const protectedRead = panel({ state: 'protected', path: '/repo/src/.env' })
   expect(protectedRead).toContain('This file is protected')
-  expect(protectedRead).not.toMatch(/\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
+  expect(protectedRead).not.toMatch(/NaN|\d+(?:\.\d+)? (?:B|KB|MB|GB)/)
   expect(protectedRead).not.toContain('Copy the file')
   expect(protectedRead).not.toContain('Download the file')
   expect(protectedRead).not.toContain('<pre')
