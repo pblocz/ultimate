@@ -4,7 +4,7 @@ title: Give new ordinary chats a built-in default persona with the branch tool
 status: In progress
 assignee: []
 created_date: '2026-12-25T18:06:51Z'
-updated_date: '2026-12-25T19:14:24Z'
+updated_date: '2026-12-25T19:15:18Z'
 labels:
   - conversations
   - agents
@@ -284,3 +284,27 @@ Review follow-up, #374460, range 0996d45d58579ee601320f0aa69c0e1256d705f1..a6a15
 - Whole range covered: 0290a7e7a440ef964fced03b740166c80d7eef9b..a6a1505798541bcadebae637341646430a6665f7
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-25T19:15:18Z
+
+---
+
+Landing audit #374711 checked a6a1505: passed.
+- Criterion 1: met. test/assistant-persona.test.ts > 'starts a new chat with the built-in assistant persona, its tools and instructions' on extensionHarness(): create({}) gives definition assistant, tools branch and remember, no workspace, and the persona instructions. Commit 0996d45d5 records the fail on base 0290a7e7a and the pass at the tip.
+- Criterion 2: met. test/assistant-persona.test.ts > 'gives a new chat with a preset the assistant persona and the preset model': create({ preset: 'deliberate' }) gives definition assistant, model faux/faux-2 and thinking high. Commit 0996d45d5 records the fail on base and the pass.
+- Criterion 3: met. test/assistant-persona.test.ts > 'gives a chat created with a null definition no persona and no branch tool' checks definition undefined and no branch tool. Commit 0996d45d5 records that it passes on base and at the tip.
+- Criterion 4: met. test/ordinary-definition.test.ts > 'creates a chat with no persona when no assistant definition is shipped' uses agentCoreFixture, which copies no agents/assistant.md, and asserts create({}) succeeds with definition undefined. Commit 0996d45d5 records the pass.
+- Criterion 5: met. test/assistant-persona.test.ts > 'keeps the chat persona and selection when Clear conversation starts a fresh chat' calls the subagents clearConversation action for a chat with definition null and for a chat with definition helper, and checks the fresh configurations. Commit 0996d45d5 records that the no-persona case failed before the clear fix and passed after it.
+- Criterion 6: met. test/assistant-persona.test.ts > 'removes the persona and branch tool when No persona is chosen on a default chat': create({}) then configure({ definition: null }) gives no definition and no branch tool. Commit 0996d45d5 records the pass.
+- Criterion 7: met. test/assistant-persona.test.ts > 'keeps the assistant persona when configure changes only the preset': create({}) then configure({ preset: 'deliberate' }) keeps definition assistant. Commit 0996d45d5 records the fail on base and the pass.
+- Criterion 8: met. test/ultimate.test.ts > 'offers the workflow tools to a branch started from a chat with no definition' starts a branch from conversations.create({}) and asserts the branch offers workspace and conclude. Commit 0996d45d5 records the fail on base and the pass at the tip.
+- Criterion 9: met. test/assistant-persona.test.ts > 'ships the assistant definition with the approved fields and instructions' parses agents/assistant.md and asserts name assistant, the approved description, deferredTools [branch, remember], denyTools [workspace], no tools, model, family or thinking, and the exact approved body. Commit 0996d45d5 records the fail on base and the pass.
+- Criterion 10: met. The changed sections in extensions/subagents/README.md, docs/subagents.md, docs/architecture/conversations-and-branches.md and docs/extensions/channel-host.md each state the default assistant persona, that definition: null and No persona give none, that a user or project assistant.md replaces or extends it, that the core names it as lineage names coordinator, and that a new chat needs the branch tool.
+- Criterion 11: met. Review #374460 on 0290a7e7a..0996d45d5 and its follow-up on 0996d45d5..a6a150579 together cover the tip. The P2 finding is fixed in a6a150579, which is in target..tip, and no P0 or P1 finding exists.
+
+---
+<!-- COMMENTS:END -->
