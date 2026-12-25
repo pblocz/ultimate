@@ -166,7 +166,7 @@ export function askUserTool(host: ExtensionHost) {
           text: input.text,
           reply: true,
           questions: input.questions,
-          ...(input.images === undefined ? {} : { images: input.images }),
+          images: input.images,
           files: input.files,
           imagesFrom: api.conversationId,
         },

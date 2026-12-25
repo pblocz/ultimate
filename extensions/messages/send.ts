@@ -176,6 +176,7 @@ export async function send(
         : await tx.doc(Requests, from as ConversationId)
     if (requestId !== undefined && requests?.ids[requestId] !== undefined)
       return { id: requests.ids[requestId] }
+    // Stryker disable next-line ConditionalExpression: a receipt has no undefined call id, so the body is a no-op without one
     if (callId !== undefined) {
       const id = receipt?.ids[callId]
       if (id !== undefined) {
