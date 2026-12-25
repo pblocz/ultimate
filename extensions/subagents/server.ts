@@ -470,7 +470,7 @@ export const actions = {
       )
     const { definition, preset, model, thinkingLevel } = configuration
     const fresh = await conversations.create(
-      { definition, ...(preset ? { preset } : { model }), thinkingLevel },
+      { definition: definition ?? null, ...(preset ? { preset } : { model }), thinkingLevel },
       async (tx) => {
         if ((await tx.doc(host.metadata, target)).label !== 'chat')
           throw new ChannelError('conflict', `#${id} is no longer an ordinary chat`)

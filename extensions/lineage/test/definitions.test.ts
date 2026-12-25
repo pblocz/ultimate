@@ -68,7 +68,7 @@ async function bundled() {
 }
 it('supplies bundled definitions only through their enabled owners', async () => {
   const f = await fixture()
-  expect(await readdir(resolve('agents'))).toEqual(['scout.md'])
+  expect((await readdir(resolve('agents'))).toSorted()).toEqual(['assistant.md', 'scout.md'])
   const found = await f.discover()
   expect(found.errors).toEqual([])
   const { owners, files } = await bundled()
@@ -82,6 +82,7 @@ it('supplies bundled definitions only through their enabled owners', async () =>
   const disabled = await f.discover()
   expect(disabled.errors).toEqual([])
   expect(disabled.definitions.map((definition) => definition.path)).toEqual([
+    resolve('agents', 'assistant.md'),
     resolve('agents', 'scout.md'),
   ])
 })

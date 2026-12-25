@@ -148,13 +148,20 @@ with its source, path and fields.
 
 ## Personas
 
-A persona is an agent definition selected for an ordinary conversation. There is no second format or registry: the
-**Persona** button (`persona.tsx`, in the composer toolbar of conversations labelled `chat`) lists the definitions
-from `definitions` and calls `api.configure({ definition })`, or `{ definition: null }` for none. The server applies
-the definition as for a child, in one commit (`server/conversation-configuration.ts`): instructions, tools, model,
-thinking and summaries, with the same discovery, overlays, scope precedence and trust. The selection is recorded in
-the `Profile` document (`ultimate.agent-profile`, `ProfileDoc` in `refs.ts`), which children and standing agents
-already use.
+A persona is an agent definition selected for an ordinary conversation. A new ordinary chat starts with the core's
+default persona `assistant`. The core ships it in `agents/assistant.md` and names it in the create path of
+`server/conversation-host.ts`, as `lineage` names `coordinator` for a branch. The reason is that `branch` and
+`remember` are deferred tools, and a new chat needs the `branch` tool to start a branch. The definition loads `branch`
+and `remember` and denies `workspace`. `definition: null` in a create request and **No persona** give no persona. A
+`configure` request that omits `definition` keeps the current persona. A user or project `assistant.md` replaces the
+built-in definition, and an overlay with `addTools` extends it.
+
+There is no second format or registry: the **Persona** button (`persona.tsx`, in the composer toolbar of conversations
+labelled `chat`) lists the definitions from `definitions` and calls `api.configure({ definition })`, or
+`{ definition: null }` for none. The server applies the definition as for a child, in one commit
+(`server/conversation-configuration.ts`): instructions, tools, model, thinking and summaries, with the same
+discovery, overlays, scope precedence and trust. The selection is recorded in the `Profile` document
+(`ultimate.agent-profile`, `ProfileDoc` in `refs.ts`), which children and standing agents already use.
 
 - **Model choices.** A preset or model choice keeps the definition and its tools. A preset or model in the same
   request as the definition wins over the definition's model. On an existing chat, a definition that names no

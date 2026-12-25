@@ -125,7 +125,7 @@ it('composes selected instructions, refreshes only at the next turn, and retains
 it('uses a neutral prompt without a selected definition or a compulsory primary conversation', async () => {
   const f = await fixture()
   expect(f.requests).toEqual([])
-  const chat = await f.create()
+  const chat = await f.create({ definition: null })
   await f.ask(chat.id, 'Hello')
   expect(f.requests.at(-1)!.system).toContain(
     'You are an assistant running in a durable agent runtime',
@@ -141,7 +141,7 @@ it('uses a neutral prompt without a selected definition or a compulsory primary 
 
 it('keeps coding guidance in coding conversations and gives an ordinary chat a neutral prompt', async () => {
   const f = await fixture()
-  const chat = await f.create()
+  const chat = await f.create({ definition: null })
   await f.ask(chat.id, 'Hello')
   const ordinary = f.requests.at(-1)!.system
   const ultimate = (await f.server.extensions.invoke(
@@ -319,7 +319,13 @@ it('keeps the ordinary chat free of full coding procedures even with coding-work
   await f.ask(chat.id, 'Draft a short thank-you note')
   const sections = f.requests.at(-1)!.sections
   expect(sections.identity).toContain('durable agent runtime')
-  for (const key of ['instructions', 'coding_workflow', 'principles', 'shared_checkout']) {
+  expect(sections.instructions).toContain(
+    'You work in an ordinary chat that the user leads directly.',
+  )
+  expect(sections.instructions).not.toContain('Understand before you change')
+  // The assistant has the branch tool, so it gets the short coding-workflow section, not the full procedures.
+  expect(sections.coding_workflow).toContain('For coding work, build, verify, and report.')
+  for (const key of ['principles', 'shared_checkout']) {
     expect(sections[key]).toBeUndefined()
   }
   expect(sections.skills).toContain('<name>ui-preview-round</name>')

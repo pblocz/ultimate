@@ -375,6 +375,21 @@ it.concurrent.each(['denyTools: [agent_message, workspace]', 'tools: [read]'])(
   },
 )
 
+it.concurrent('offers the workflow tools to a branch started from a chat with no definition', async () => {
+  const f = await fixture()
+  const { id: chat } = await f.server.channel.conversations.create({})
+  await ask(
+    f.server,
+    chat as ConversationId,
+    'BRANCH ' + JSON.stringify({ prompt: 'From chat', isolated: false }),
+  )
+  const message = (await log(f.server)).find((m) => m.text === 'From chat')!
+  const branch = (await f.server.harness.conversation(message.to as ConversationId, context))!
+  const offered = (await branch.agent(context)).tools.map((tool) => tool.name)
+  expect(offered).toContain('workspace')
+  expect(offered).toContain('conclude')
+})
+
 async function startConcludeBranch(
   f: Awaited<ReturnType<typeof fixture>>,
   starter: ConversationId,

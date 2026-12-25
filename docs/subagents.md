@@ -107,10 +107,16 @@ A definition with `resident: true` has one standing conversation in each project
 
 ## Personas
 
-The agent definitions are also the personas of ordinary conversations. The user selects a persona with the **Persona**
-button of the composer. The button applies all fields of the definition in one commit. A typed input later refreshes
-only the instructions. A change of model preset or model keeps the persona and its tools. See "Personas" in
-`extensions/subagents/README.md`.
+The agent definitions are also the personas of ordinary conversations. A new ordinary chat starts with the core's
+default persona `assistant`, a definition in `agents/assistant.md`. The core names it in the create path of
+`server/conversation-host.ts`, as `lineage` names `coordinator` for a branch. A new chat needs the `branch` tool, so
+the definition loads the deferred tools `branch` and `remember` and denies `workspace`. `definition: null` in a
+create request and **No persona** give none. A user or project `assistant.md` replaces the built-in definition, and an
+overlay with `addTools` extends it.
+
+The user selects a persona with the **Persona** button of the composer. The button applies all fields of the
+definition in one commit. A typed input later refreshes only the instructions. A change of model preset or model
+keeps the persona and its tools. See "Personas" in `extensions/subagents/README.md`.
 
 ## The review team
 
