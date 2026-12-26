@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T10:24:44Z'
+updated_date: '2026-12-26T11:16:32Z'
 labels:
   - ui
   - settings
@@ -35,4 +35,6 @@ ULT-191 added the user env file (`~/.ultimate/env`) and a trusted project env fi
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #377286: The user chose key/value rows for the Environment variables section (option a). The user noted that the first mock does not clearly separate the user and project env layers.
+
+Refinement in progress, #377286: The user chose to hide the Project environment group when the project's setup is not trusted. The section shows only the User environment group, with one muted line that names the project env path and says it applies when this project's setup is trusted, with a button that opens the Extensions section.
 <!-- SECTION:NOTES:END -->
