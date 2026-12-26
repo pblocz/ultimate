@@ -4,7 +4,7 @@ title: Add the open-in-new-tab link to an image media tile
 status: In progress
 assignee: []
 created_date: '2026-12-26T17:57:03Z'
-updated_date: '2026-12-26T18:20:31Z'
+updated_date: '2026-12-26T18:20:56Z'
 labels:
   - files
   - messages
@@ -212,6 +212,22 @@ Landing audit #380632 checked 3a480cf: passed.
 - Criterion 5: met. The task notes hold the observations and link the screenshots branch-media-tile-desktop.png and branch-media-tile-phone.png in backlog/assets/ULT-202/, next to the approved mocks. I read both images: at 1280 px and at 390 px the image tile shows the open link left of Download as the same 32 px icon control, the caption row is complete with nothing cut off, and the video tile and file row keep Download only.
 - Criterion 6: met. I read the Files paragraph under Messages to the user in extensions/messages/README.md. It says an image tile has an `Open the image in a new tab` link beside Download, and that the link opens the inline handle URL `/api/files/<handle>` in a new tab.
 - Criterion 7: met. The notes hold 'Review, #380464, range 9d095ccf8..c655794fb: APPROVED' and 'Review follow-up, #380464, range c655794fb..3a480cf90: APPROVED'. The ranges end at the submitted tip 3a480cf90. The two findings are P3 and have results (fixed in 3a480cf90; no change with a reason).
+
+---
+
+author: landing-audit
+created: 2026-12-26T18:20:56Z
+
+---
+
+Landing audit #380632 checked 23035c5: passed.
+- Criterion 1: met. Audit #380632 checked commit 3a480cf. The only commit since it, 23035c587, wraps one line of the same test and keeps every assertion identical; its message records the 9 tests passing. The test asserts both anchors in the figcaption, the open anchor's href, target, rel, title, 32 px class, the icon and its order before Download, and committed evidence shows it failing on base 9d095ccf8.
+- Criterion 2: met. Audit #380632 checked commit 3a480cf. Neither that test, extensions/inbox/test/web/question-files.test.ts, nor anything else this verdict rests on changed since then. It renders QuestionPane and asserts the anchor and href="/api/files/<handle>", and the committed evidence shows it failing on base.
+- Criterion 3: met. Audit #380632 checked commit 3a480cf. The regression test and the source it tests did not change since then. It renders an MP4 video tile and a PDF row and asserts no open link or icon, and it passed on base and at the tip.
+- Criterion 4: met. Audit #380632 checked commit 3a480cf. The existing render test and files.tsx did not change since then. That test still asserts the Download href with ?download=1, the download attribute and the caption, and the committed evidence shows it passing on base and at the tip.
+- Criterion 5: met. Audit #380632 checked commit 3a480cf. The notes, the mocks, the screenshots in backlog/assets/ULT-202/ and files.tsx did not change since then. The notes record the observations and the images match the approved mocks at 1280 px and 390 px.
+- Criterion 6: met. Audit #380632 checked commit 3a480cf. extensions/messages/README.md did not change since then, and its Files paragraph under Messages to the user names the `Open the image in a new tab` link beside Download and the inline handle URL `/api/files/<handle>`.
+- Criterion 7: met. The notes hold 'Review, #380464, range 9d095ccf8..c655794fb: APPROVED', 'Review follow-up, #380464, range c655794fb..3a480cf90: APPROVED' and the new 'Review follow-up, #380464, range 3a480cf90..23035c587: APPROVED'. The ranges end at the submitted tip 23035c587 and the follow-up reports no blocking findings. The two P3 findings have results: fixed in 3a480cf90, and no change with a reason.
 
 ---
 <!-- COMMENTS:END -->
