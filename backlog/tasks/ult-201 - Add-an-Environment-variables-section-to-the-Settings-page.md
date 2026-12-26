@@ -1,10 +1,10 @@
 ---
 id: ULT-201
 title: Add an Environment variables section to the Settings page
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T17:56:23Z'
+updated_date: '2026-12-26T17:56:47Z'
 labels:
   - ui
   - settings
