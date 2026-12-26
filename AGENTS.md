@@ -76,7 +76,7 @@ model provider and choose a model, and Continue writes the first-run marker. A s
 focus in its composer, and nothing is sent to it.
 
 The Settings page (`⌘K` → Open settings) collects the configuration in one full-screen surface, each section written by
-the extension that owns it: **Models & logins**, **Agents & model families**, **Extensions** and **Secrets**. The **Extensions**
+the extension that owns it: **Models & logins**, **Agents & model families**, **Extensions**, **Environment variables** and **Secrets**. The **Extensions**
 section (`extensions/extensions/`, `⌘K` → Extensions…) holds the project decision, one switch per extension and a button
 that copies the project's extension choices into the user's settings. A switch saves to `~/.ultimate/settings.json` or,
 once the project is chosen, to its `.ultimate/settings.json`. **About this setup** expands in place to the project's chips

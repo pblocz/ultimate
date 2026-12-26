@@ -40,7 +40,8 @@ const SECRET_NAME = /^[A-Z][A-Z0-9_]*$/
 const REFERENCE = /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g
 const PATH_KEYS = new Set(['PATH_PREPEND', 'PATH_APPEND'])
 
-const isBlocked = (key: string) =>
+/** Whether the env loader drops `key`, wherever an env file sets it. */
+export const isBlockedEnvKey = (key: string) =>
   BLOCKED_KEYS.has(key) || BLOCKED_PREFIXES.some((prefix) => key.startsWith(prefix))
 
 const splitPath = (value: string | undefined) =>
@@ -89,9 +90,25 @@ async function resolveValue(
   return { ok: true, value: result + value.slice(end) }
 }
 
-/** `parseEnv` returns keys sorted, so scan lines for the assignments in file order. */
-function assignmentKeys(content: string): string[] {
-  const keys = new Set<string>()
+/** One assignment in an env file, with the offsets an editor changes and the lines it occupies. */
+export type EnvAssignment = {
+  key: string
+  /** Offset of the key's first character, after indentation and any `export ` prefix. */
+  keyStart: number
+  /** Offset just past the value: after a closing quote or the trimmed unquoted value. */
+  valueEnd: number
+  /** Offset of the assignment's first line. */
+  lineStart: number
+  /** Offset just past the assignment's last line and its newline when it has one. */
+  lineStop: number
+}
+
+/**
+ * `parseEnv` returns keys sorted, so scan lines for the assignments in file order. A quoted value may span lines:
+ * the closing quote on a later line ends that assignment, and an unquoted value ends at `#` or the line end.
+ */
+export function envAssignments(content: string): EnvAssignment[] {
+  const assignments: EnvAssignment[] = []
   let lineStart = 0
   while (lineStart < content.length) {
     const newline = content.indexOf('\n', lineStart)
@@ -109,23 +126,41 @@ function assignmentKeys(content: string): string[] {
       const equal = assignment.indexOf('=')
       if (equal !== -1) {
         const key = assignment.slice(0, equal).replace(/[ \t]+$/, '')
-        if (key) keys.add(key)
         let valuePos = equal + 1
         while (assignment[valuePos] === ' ' || assignment[valuePos] === '\t') valuePos++
+        const valueStart = pos + valuePos
         const quote = assignment[valuePos]
+        let valueEnd = lineEnd
         if (quote === '"' || quote === "'" || quote === '`') {
-          const close = content.indexOf(quote, pos + valuePos + 1)
+          const close = content.indexOf(quote, valueStart + 1)
           if (close > lineEnd) {
             const afterClose = content.indexOf('\n', close)
             // Stryker disable next-line ArithmeticOperator: the single character before the newline has no assignment key, so the scan advances the same way
             next = afterClose === -1 ? content.length : afterClose + 1
+            valueEnd = close + 1
+          } else if (close !== -1) {
+            valueEnd = close + 1
           }
+        } else {
+          const hash = assignment.indexOf('#', valuePos)
+          valueEnd = hash === -1 ? lineEnd : pos + hash
+          while (
+            valueEnd > valueStart &&
+            (content[valueEnd - 1] === ' ' || content[valueEnd - 1] === '\t')
+          )
+            valueEnd--
         }
+        if (key) assignments.push({ key, keyStart: pos, valueEnd, lineStart, lineStop: next })
       }
     }
     lineStart = next
   }
-  return [...keys]
+  return assignments
+}
+
+/** The keys of `envAssignments`, each once, in the order its first assignment appears. */
+function assignmentKeys(content: string): string[] {
+  return [...new Set(envAssignments(content).map((assignment) => assignment.key))]
 }
 
 async function readEnvFile(options: {
@@ -151,7 +186,7 @@ async function readEnvFile(options: {
   const resolved = new Map<string, string>()
   for (const key of assignmentKeys(content)) {
     const value = parsed[key]!
-    if (isBlocked(key)) {
+    if (isBlockedEnvKey(key)) {
       report?.({
         level: 'warning',
         message: `Ignored blocked env key ${key} in ${file}`,
