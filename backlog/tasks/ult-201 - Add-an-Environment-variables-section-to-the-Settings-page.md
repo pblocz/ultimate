@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T13:52:38Z'
+updated_date: '2026-12-26T14:33:50Z'
 labels:
   - ui
   - settings
@@ -47,4 +47,6 @@ Refinement in progress, #377286: Independent refinement review of Draft 1 return
 Refinement in progress, #377286: The user chose an optional `extensions/env` extension, not core tier: "This would be only the UI, so optional makes sense". The extension is on by default; with it off, the Environment variables section and its actions are absent while the env files still load and reload. It declares no `api.ts` or core-tier entry, and it imports core `settings` for the section point and `openSettings`.
 
 Refinement in progress, #377286: The user chose to refuse blocked keys in the form: `env.set` refuses a key in the loader's blocklist with `PATH is blocked; use PATH_PREPEND or PATH_APPEND` for `PATH` and `<KEY> is blocked; the loader ignores it` for other blocked keys, and writes nothing. An existing blocked row stays listed and can be deleted.
+
+Refinement in progress, #377286: Second refinement review findings resolved. User decision: record the host-owns-loading / env-owns-Settings-editing boundary in `docs/architecture/core-and-extensions.md` only; `patterns.md` stays unchanged (the user notes the host-layer pattern already exists). Draft fixes: criterion 1 checks the optional extension info (enabled, `core` false); criteria 3, 4 and 17 use the project path `list` returns in full and the mock's top note; criterion 9 covers failed `list`, `delete` and `set` inline; criteria 12 and 13 check action input and quote rules, with `This value cannot be written to a .env file` for an unrepresentable value; criterion 11 returns the parsed value before `${NAME}` resolution and `false` without `projectAccess`; Files names the assignment span scan and blocklist export in `lib/env.ts`; Files lists `extensions/env/` only; a regression criterion covers the existing env layer tests. No change: the `userActions` guard check and the required last code-review criterion stay.
 <!-- SECTION:NOTES:END -->
