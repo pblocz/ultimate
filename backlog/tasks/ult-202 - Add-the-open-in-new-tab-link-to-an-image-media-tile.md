@@ -4,7 +4,7 @@ title: Add the open-in-new-tab link to an image media tile
 status: In progress
 assignee: []
 created_date: '2026-12-26T17:57:03Z'
-updated_date: '2026-12-26T18:19:54Z'
+updated_date: '2026-12-26T18:20:31Z'
 labels:
   - files
   - messages
@@ -190,6 +190,10 @@ Decisions: none
 Review follow-up, #380464, range c655794fbfd66e3183078ece4c9f4b808b4c9899..3a480cf904a26d9644189f5e1689a8cc216cc7f2: APPROVED. Whole range 9d095ccf8d0f4e734b8c1b2902b1a5abfa8171e4..3a480cf904a26d9644189f5e1689a8cc216cc7f2 covered; order finding resolved.
 
 Divergence: none.
+
+Landing check fix: the first submit failed `pnpm check` on formatting in `extensions/messages/test/web/message-files.test.ts`. Fixed in commit 23035c587 "Format the image tile open-link test" with `vp fmt`. `pnpm exec vp fmt --check` on the three changed ts/tsx files passes; the 9 tests pass. No behavior change.
+
+Review follow-up, #380464, range 3a480cf904a26d9644189f5e1689a8cc216cc7f2..23035c5873ac761eb80b930c03019b8f686e1e3c: APPROVED. Whole range 9d095ccf8d0f4e734b8c1b2902b1a5abfa8171e4..23035c5873ac761eb80b930c03019b8f686e1e3c covered. Blocking findings: none. Earlier low finding unchanged.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
