@@ -1,10 +1,10 @@
 ---
 id: ULT-201
 title: Add an Environment variables section to the Settings page
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T14:34:21Z'
+updated_date: '2026-12-26T17:56:23Z'
 labels:
   - ui
   - settings
@@ -23,6 +23,29 @@ ordinal: 244000
 ULT-191 added the user env file (`~/.ultimate/env`) and a trusted project env file (`<project>/.ultimate/env`), loaded live into tool commands, but the Settings UI stayed out of its scope and the only way to edit values is to edit the files by hand. The user wants a Settings section for environment variables similar to the Secrets section that ULT-200 moved into the Settings page. Refinement decides what the section shows and edits, and how it handles the user and project layers and Secrets references.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 The `env` extension is optional (not core, enabled by default) and supplies a Settings section with id `env` and title `Environment variables` through the `settings.section` web point, and declares no command. Check: one fast test in `extensions/env/` over the extension info and the facet: the extension list shows `env` enabled with `core` false, its provider returns `{ id: 'env', title: 'Environment variables', ... }`, and it has no commands.
+- [ ] #2 The closed row reads the visible layer counts: `2 user · 2 project` when both layers have variables, `2 user` when only the user layer has variables, `2 project` when only the project layer has variables, `none set` when neither has variables, and no summary until the list loads. Check: one fast test in `extensions/env/` that reads the section hook with stubbed list data for those five cases.
+- [ ] #3 The open section shows the top note (which names `~/.ultimate/env`, the trusted project's `.ultimate/env` and `${SECRET_NAME}`), the User environment group (`~/.ultimate/env`, `every project`), and the trusted Project environment group (the project path that `list` returns, shown in full, and `trusted`) as two separate groups, each with its Add button; each row shows the key, the value, Edit and Delete; a project row whose key is also in the user group reads `overrides the user value`. Check: one fast test in `extensions/env/` that renders the body with stubbed list data and asserts the note, group names, paths, scope words, rows and override text.
+- [ ] #4 With the project's setup not trusted, the open section hides the Project environment group and shows one muted line that names the project env path from `list` in full, says it applies when this project's setup is trusted, and has a button that opens the Settings page at the Extensions section. When the project's decision changes to trusted, the list reads again and the Project environment group and its rows show. Check: one fast test in `extensions/env/` that renders the body with untrusted data (no project rows, the line text, and a click that sets the settings surface with `extensions` open), then changes the stubbed project decision to trusted and asserts the list read and the group with its rows.
+- [ ] #5 Clicking Add in a layer group opens a key field and a value field in that group; saving a valid key calls `env.set` with `{ layer, key, value }` and reads the list again; Escape closes the form without a call. Check: one fast test in `extensions/env/` that renders the body with stubbed list data and stubbed action, clicks Add, fills the fields, saves, asserts the action arguments and the list read, and asserts Escape closes without a call.
+- [ ] #6 An empty or malformed key shows `Start with a letter or _; use only A–Z, a–z, 0–9 and _`, and a key that already exists in that layer shows `<KEY> is already in this file; use Edit`; both show inline and call no action. Check: one fast test in `extensions/env/` that renders the Add form and tries those three keys.
+- [ ] #7 Edit opens a value field in the row with the key fixed; saving calls `env.set` with `{ layer, key, value }` and reads the list again, and the row shows the new value; Escape closes without a call. Check: one fast test in `extensions/env/` that renders the body with stubbed data, clicks Edit, saves a new value, asserts the action arguments and the new row value, and asserts Escape closes without a call.
+- [ ] #8 Delete shows `Delete this variable?` in the row with focus on Cancel; Cancel closes it without a call; confirming calls `env.delete` with `{ layer, key }`, reads the list again and the row is gone. Check: one fast test in `extensions/env/` that renders the body, clicks Delete, asserts the question and the focus on Cancel, clicks Cancel (no call), then opens it again and confirms, asserting the action arguments, the list read and the missing row.
+- [ ] #9 A failed `env.set`, `env.delete` or `env.list` shows the action's message inline in the form, row or body; a failed `set` or `delete` keeps its row. Check: one fast test in `extensions/env/` with stubbed actions that reject: `set` with `PATH is blocked; use PATH_PREPEND or PATH_APPEND`, `delete` with its message, and `list` with its message.
+- [ ] #10 `env.set` refuses a key in the loader's blocklist with `PATH is blocked; use PATH_PREPEND or PATH_APPEND` for `PATH` and `<KEY> is blocked; the loader ignores it` for another blocked key, and leaves the file unchanged. An existing blocked row lists like any row and Delete removes it. Check: one fast test over the `set`, `list` and `delete` actions with a temporary file that holds a blocked key.
+- [ ] #11 `env.list` returns both layer paths, whether the project is trusted (`false` without `projectAccess`), the user rows from `<userHome>/.ultimate/env`, and the project rows from `<project>/.ultimate/env` only while the project is trusted; each row's value is the `parseEnv` value before `${NAME}` resolution; a key that appears more than once shows one row, at the position of its last assignment, with the last value. Check: one fast test over the `list` action with temporary files and a stub project trust: untrusted returns the `false` flag and no project rows, trusted returns both layers' rows, a quoted value decodes without `${NAME}` resolution, and a duplicate key shows once at its last assignment with the last value.
+- [ ] #12 `env.set` checks its input before it writes: the layer must be `user` or `project` (`Layer must be user or project`), the key must match the form rule (its message), and the value must be a string (`Value must be a string`); an invalid call writes nothing. A valid call writes the chosen layer's file: it creates the `.ultimate` folder and the file when missing and appends a new key as `KEY=value` at the end; for an existing key it rewrites only the last assignment as a whole (including a quoted value that spans lines), keeps an `export ` prefix on that line, and keeps comments, blank lines, other assignments and their quoting unchanged; a value with spaces, `#`, quotes, a backslash or a newline is quoted with the style that the env loader reads back as the same value, and a value that no quote style can hold (one with `'`, `"` and a backtick) fails with `This value cannot be written to a .env file` and writes nothing. Check: one fast test over the `set` action with temporary user and project folders and file contents.
+- [ ] #13 `env.delete` checks the layer and the key with the same rules as `set`, removes every assignment of the key from the chosen layer's file and keeps comments, blank lines and other assignments; a key that is not in the file leaves the file unchanged. Check: one fast test over the `delete` action with temporary files.
+- [ ] #14 `env.set` and `env.delete` are user-only actions, and a project-layer call while the project's setup is not trusted fails with `This project's setup is not trusted` and leaves the project file unchanged. Check: one fast test over the action module: `userActions` names `set` and `delete` and not `list`, and a project-layer `set` and `delete` with an untrusted project throw that message and leave the file unchanged.
+- [ ] #15 The env layer keeps today's behavior: both files load and reload as before under trust, the blocklist, `${NAME}` references and the `PATH` keys. Check: the existing fast tests of the env layer pass unchanged before and after the change.
+- [ ] #16 The file `env.set` writes is read back by the env loader: after `env.set` writes the user file, a reload of the env controller puts the new value in `process.env`. Check: one fast test in `extensions/env/` that starts the env controller with a temporary user home, runs the `set` action, calls the controller's reload, and asserts `process.env` holds the new value.
+- [ ] #17 The closed row, the open section, the untrusted-project state and the open section at 390 px match the approved mocks: the closed row reads `2 user · 2 project`; the open section shows the top note, the two group headers with their paths (the user path as `~/.ultimate/env`, the project path in full) and scope words, the rows with values, the override text and the Add, Edit and Delete controls; the untrusted state shows the muted project line with `Open Extensions`; and at 390 px the group headers stay readable and no row is cut off. Check: screenshots of the branch's Settings page in those states next to the attached images `env-section-closed.png`, `env-section-open.png`, `env-section-untrusted.png` and `env-section-open-phone.png`.
+- [ ] #18 The documents state the section and its rules: `docs/settings.md` (Environment files) describes the optional `env` extension's Environment variables section, the two layer groups, the hidden Project group when untrusted, plain values with `${NAME}`, the kept lines on a row edit, blocked-key refusal, the user-only actions and that a save reloads live; `docs/architecture/core-and-extensions.md` records that `env` edits the files while the host owns the environment layer and reload; `extensions/env/README.md` describes the section, the actions, the edit rules and why `set` and `delete` are user-only; `extensions/settings/README.md`, `README.md` and `AGENTS.md` list Environment variables among the Settings sections. Check: read the named documents and confirm each fact.
+- [ ] #19 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -30,6 +53,89 @@ ULT-191 added the user env file (`~/.ultimate/env`) and a trusted project env fi
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+ULT-191 loads `~/.ultimate/env` and the trusted `<project>/.ultimate/env` into the server process environment at startup and reloads them live when the files change. The only way to change a value is to edit the files by hand. The Settings page has sections for Models, Agents, Extensions and Secrets, and no section for environment variables.
+
+**Why:** the user's request in #361055: "similar to that one, we should create another task, but for Environment variables." Success: a user can see and change both env files in the Settings page, and a save takes effect without a restart.
+
+### Outcome
+
+The Settings page has an **Environment variables** section, supplied by a new optional `extensions/env` extension. It lists the variables in `~/.ultimate/env` and in a trusted project's `<project>/.ultimate/env` as key/value rows in two separate groups, and writes Add, Edit and Delete to the file of the chosen layer.
+
+### Approach
+
+The optional extension `extensions/env` provides the section through the core `settings.section` web point (the Web point pattern) and three server actions behind `actionRef`s (the Action pattern): `list`, `set` and `delete`. `set` and `delete` are user-only (`userActions` in `server.ts`): agents already edit the env files directly as the prompt says, so these actions serve the Settings UI alone. The extension is on by default; with it off in the Extensions section, the section and its actions are absent while the env files still load and reload. The section reuses the Secrets section's rows: an inline form for Add and Edit, a row confirmation for Delete, and inline errors.
+
+The approved look is in the refinement mocks: [closed row](../assets/ULT-201/env-section-closed.png), [open section](../assets/ULT-201/env-section-open.png), [untrusted project](../assets/ULT-201/env-section-untrusted.png), [open section at 390 px](../assets/ULT-201/env-section-open-phone.png).
+
+The open body has one top note and two separate groups. The note reads as in the mock: plain text in `~/.ultimate/env` and the trusted project's `.ultimate/env`, applied live to every command and automation; use `${SECRET_NAME}` for a secret.
+- **User environment:** header `User environment`, path `~/.ultimate/env`, scope `every project`, an **Add** button, and one row per variable: key at the left, value at the right, **Edit** and **Delete**.
+- **Project environment:** header `Project environment`, path `<project>/.ultimate/env` written in full (for example `/workspace/.ultimate/env`), scope `trusted`, an **Add** button, and the same rows. A project row whose key is also in the user group reads `overrides the user value` under the value.
+
+When the project's setup is not trusted, the Project group is hidden. One muted line names the project env path, says it applies when this project's setup is trusted, and has a button that opens the Extensions section.
+
+`list` returns both layer paths, whether the project is trusted, and the rows of each file; the project rows are empty while the project is not trusted, and each row's value is what `parseEnv` decodes, before any `${NAME}` resolution. Trust reads `host.projectAccess?.trusted() === true`, the same decision the env loader and the Extensions section use; without `projectAccess` the project layer is not trusted. `set` and `delete` change the chosen file in a `.env` form that the loader reads back. `set` refuses a blocked key with the same blocklist as the loader. A save writes the file atomically at the path the server env watcher already watches. The existing reload then updates `process.env`, shows its notice and sets the restart warning as for a manual edit. No env loading or reload code changes. If `list` fails (for example, an unreadable env file), the section shows its message inline instead of rows.
+
+Ownership and dependencies: `server/harness.ts` and `lib/env.ts` keep the startup load, the live reload, the trust check, the blocklist and the `${NAME}` resolution. `extensions/env` owns the Settings section, its actions and the file edit rules. `env` is optional and imports only core `settings`, for the section point and `openSettings`; no other extension imports `env`. [Core and extensions](../docs/architecture/core-and-extensions.md) records the boundary: the host owns the environment layer and reload, and `env` edits only the files.
+
+### Scope
+
+**Size:** one branch. The change adds one optional extension and its documents; no other module changes behavior.
+
+**Non-goals:**
+- Do not change env loading, live reload, the trust gate, the blocklist, `${NAME}` resolution, `PATH_PREPEND`/`PATH_APPEND`, notices or the restart warning.
+- Do not change the system prompt or its environment section. The user chose to keep it unchanged. [user]
+- Do not resolve `${NAME}` in the section, show secret state, offer an Insert secret control or check `${NAME}` before saving. The user chose plain values only. [user]
+- Do not add an `api.ts`, a service or a core-tier entry for `env`. [user]
+- Do not add a palette command for the section.
+- Do not add a `settings.json` key or a new env file path.
+- Do not build a raw file editor, and do not let a row save rewrite the whole file. Do not change another Settings section.
+- Do not edit the project env file while the project's setup is not trusted.
+- Do not add `PATH` or the other blocked keys to the form's accepted keys; only Delete can remove an existing blocked row.
+- Do not persist shell exports, add skill declarations, read a project root `.env`, or add an extension point for env settings.
+
+**Files:**
+- `extensions/env/`: new optional extension (the Settings section, actions, README and tests).
+- `lib/env.ts`: add an assignment scan that returns each assignment's line span (keeping `assignmentKeys` as its key view) and export the blocklist for the editor; no loader behavior change.
+- `docs/settings.md`: the Environment files section describes the optional extension's Settings section and the edit rules.
+- `docs/architecture/core-and-extensions.md`: record that `env` edits the files and the host owns the environment layer and its reload.
+- `extensions/settings/README.md`: the section list names Environment variables.
+- `README.md`, `AGENTS.md`: the Settings section list names Environment variables.
+
+**Related tasks:** ULT-191 (In progress) owns the env files and the live reload that this section edits. ULT-200 (Done) moved Secrets into the Settings page; this section copies its pattern. ULT-195 (Done) settled the prompt guidance, which stays unchanged.
+
+### Decisions
+
+1. The section shows key/value rows in a User group and a Project group, not a text file editor. [user]
+2. The layers are two separate groups; each has its own header, path, scope and Add button. [user]
+3. With the project's setup not trusted, the Project group is hidden, and one muted line names the project env path and opens the Extensions section. [user]
+4. Values show as written, including `${NAME}`: no secret state, no Insert secret control and no check of `${NAME}` before saving. [user]
+5. A row edit keeps the rest of the file: only that variable's assignment line changes; comments, blank lines, an `export` prefix on that line, the quoting of untouched lines and every other line stay. Add appends one line; Delete removes that variable's assignment. [user]
+6. The system prompt stays unchanged. [user]
+7. `env` is an optional extension, not core tier. [user]
+8. Add or Edit refuses to save a blocked key with an inline message; an existing blocked row stays listed and can be deleted. [user]
+
+### Choices I made
+
+- The section title is `Environment variables` and its id is `env`; the page's existing title order puts it after Extensions and before Secrets.
+- The closed row reads the visible layer counts: `2 user · 2 project`, omits a layer with no variables, reads `none set` when none has variables, and shows no summary until the list loads.
+- Rows show in file order.
+- Edit keeps the key fixed and edits the value; a rename is Delete then Add. Reason: the Secrets Replace form does this, and it removes a second key-conflict path.
+- Add checks a non-empty key against `^[A-Za-z_][A-Za-z0-9_]*$`. A malformed key reads `Start with a letter or _; use only A–Z, a–z, 0–9 and _`; a key that is already in that layer reads `<KEY> is already in this file; use Edit`. Both show inline and call no action. The value may be empty.
+- `set` refuses a blocked key with `PATH is blocked; use PATH_PREPEND or PATH_APPEND` for `PATH` and `<KEY> is blocked; the loader ignores it` for the other blocked keys. The web form shows the action's message inline. Reason: the loader's blocklist stays the one rule, and `set` is the one check both Add and Edit reach.
+- Delete asks `Delete this variable?` in the row, with focus on Cancel, as Secrets does. Reason: reuse the existing confirmation pattern.
+- One row per key sits at the position of its last assignment and shows the last value; an edit changes the last assignment and Delete removes every assignment of that key. Reason: `parseEnv` takes the last value for a duplicate key.
+- A save writes the file atomically (temp file then rename), creates the `.ultimate` folder and the file when missing, and quotes a value with the quote style that the parser reads back as the same value. A value that no quote style can hold (one with `'`, `"` and a backtick) fails with `This value cannot be written to a .env file`. Reason: the watcher never reads a partial file, and untouched lines keep their quoting.
+- `set` and `delete` check the layer (`user` or `project`) and the key against the form rule; `set` also checks that the value is a string. Invalid input fails with `Layer must be user or project`, the form's key message, or `Value must be a string`, and writes nothing.
+- `set` and `delete` refuse the project layer while the project's setup is not trusted, with `This project's setup is not trusted`. Reason: the trust decision is the server's rule; the hidden group is only the UI.
+- The section reads the list again after a save or delete and when the project's setup decision changes. Reason: a trust change in Extensions changes which group shows. A failed `list` shows its message inline instead of rows.
+- No palette command. Reason: the user asked for a section; the Settings page is its entry.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -191,4 +297,42 @@ Two rounds of the independent `refinement-review` agent on the draft. No finding
 - The section, edit rules, blocked-key refusal, trust hiding, plain values and user-only actions: `docs/settings.md` and `extensions/env/README.md`; criterion 18.
 - The Settings section lists: `extensions/settings/README.md`, `README.md`, `AGENTS.md`; criterion 18.
 - No lasting decision needs a document outside the Files list.
+
+Approved by the user on 2026-12-26 in #377286. Approved draft: Draft 1 (unapproved), #377286. The plan and criteria are the task fields; the full draft and two-round review report stay in the Draft 1 note.
+
+Rejected:
+- Rejected: a text area per env file, because the user chose key/value rows.
+- Rejected: a read-only or editable Project group while the project's setup is not trusted, because the user chose to hide the group and show one muted line that opens Extensions.
+- Rejected: showing secret state, an Insert secret control or checking `${NAME}` before saving, because the user chose plain values only.
+- Rejected: rebuilding the file from the rows on save, because the user chose to keep the rest of the file.
+- Rejected: a core-tier `env` extension, because the user chose an optional extension (the extension is UI only).
+- Rejected: marking blocked keys as ignored in the row or allowing them with no marker, because the user chose to refuse blocked keys in the form.
+- Rejected: naming the section in the system prompt, because the user chose to leave the prompt unchanged.
+- Rejected: adding a sentence to `docs/architecture/patterns.md`, because the user chose to record the boundary in `docs/architecture/core-and-extensions.md` only (the host-layer pattern already exists).
+
+Refinement review outcome for Draft 1 (two independent rounds):
+- Round 1 evidence: criterion 4 did not prove the refetch on a project decision change. Fixed in criterion 4.
+- Round 1 evidence: criterion 14 hand-reloaded the controller. Fixed in criterion 16 (states the loader reads the file `set` writes; existing watcher tests cover live reload).
+- Round 1 evidence: the look criterion named no visible parts and mocks were unattached. Fixed in criterion 17; mocks attached.
+- Round 1 documentation: no reason for core tier. User decision: optional extension, on by default; criterion 1 checks the extension info.
+- Round 1 documentation: no reason for user-only actions. Fixed in Approach and criterion 18 (`extensions/env/README.md`).
+- Round 1 gap: blocked keys. User decision: refuse blocked keys in the form; criteria 9, 10 and 12.
+- Round 1 gap: `list` trust flag. Fixed in criterion 11.
+- Round 1 gap: where trust is read. Fixed in Approach and criterion 11 (`host.projectAccess?.trusted() === true`, false without `projectAccess`).
+- Round 1 gap: duplicate key position, multi-line assignment replacement, newline quoting, `lib/env.ts` exports. Fixed in criteria 11, 12 and the Files line.
+- Round 1 excess: literal `userActions` list. No change: user-only guard contract, checked in criterion 14 (as in `extensions/files`).
+- Round 1 excess: exact key messages and duplicate row-order line. Fixed: duplicate row-order line left Choices; key messages stay, checked in criterion 6.
+- Round 2 evidence: criterion 9 stubbed only `set`. Fixed: criterion 9 also stubs failing `delete` and `list`.
+- Round 2 evidence: optional extension had no check. Fixed in criterion 1.
+- Round 2 documentation: possible conflict with the owner-of-data rule in `patterns.md`. User decision: record the boundary in `docs/architecture/core-and-extensions.md` only; `patterns.md` unchanged.
+- Round 2 gap: project path shown in full and the top note. Fixed in criteria 3, 4 and 17.
+- Round 2 gap: quoting rules and unrepresentable values. Fixed in criterion 12 and Choices (`This value cannot be written to a .env file`).
+- Round 2 gap: action input validation. Fixed in criteria 12 and 13 with messages.
+- Round 2 gap: what `list` returns as value. Fixed in Approach and criterion 11 (parsed value before `${NAME}` resolution).
+- Round 2 gap: assignment span scan in `lib/env.ts`. Fixed in the Files line.
+- Round 2 gap: missing `projectAccess` and unreadable file. Fixed in Approach and criterion 9.
+- Round 2 excess: file names in the Files list. Fixed: lists `extensions/env/` only.
+- Round 2 excess: the required last code-review criterion. No change: the refine-task skill requires it for every task that changes source (criterion 19).
+
+Documentation check: the boundary, section rules and lists are in the Files list and checked by criterion 18. No lasting decision needs a document outside the Files list.
 <!-- SECTION:NOTES:END -->
