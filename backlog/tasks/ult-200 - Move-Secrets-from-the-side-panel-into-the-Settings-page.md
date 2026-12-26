@@ -4,7 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-26T00:19:31Z'
+updated_date: '2026-12-26T00:41:20Z'
 labels:
   - ui
   - settings
@@ -276,4 +276,40 @@ Refinement review outcome for Draft 1 (independent `refinement-review` subagent;
 - The existing e2e test: fixed; the Approach keeps `extensions/secrets/test/e2e/secrets-add.test.ts` reaching the section and runs it as an extra check.
 - Criteria 7 and 8 replayed unchanged editor details: fixed; merged into criterion 7.
 - Criterion 3 listed unchanged row texts: fixed; it asserts the top line, the absent second heading, one row per listed secret and the empty message.
+
+Implementation evidence (base 06284fe9dff768e01d61b41a152499b984e66a81, tip 1995371a6; code commit dfc1a0cbd, README commit 1995371a6).
+
+Drift from the approved plan: none. Every changed file is inside the Files list or a test serving the task. No user decisions came up during implementation.
+
+Checks:
+- Failing run before the change: `pnpm test --run extensions/secrets/test/web/section.test.ts extensions/secrets/test/prompt.test.ts extensions/extensions/test/web/section.test.ts extensions/prompt/test/environment-section.test.ts` failed 9 tests, passed 8 (missing exports/facet, old command id and openPanel call, old wording); output recorded in this conversation.
+- Passing run after the change: `pnpm test --run extensions/secrets extensions/extensions extensions/prompt extensions/mcp extensions/cloud extensions/setup extensions/settings test/env.test.ts test/cloud-config.test.ts` passed 135 tests in 25 files.
+- Extra e2e: `pnpm test:e2e extensions/secrets/` passed 4 tests in 2 files.
+- Type and lint: `pnpm exec vp check --no-fmt extensions/secrets extensions/extensions extensions/prompt extensions/mcp extensions/cloud extensions/setup extensions/settings lib/cloud.ts lib/env.ts scripts/restore.ts test/env.test.ts test/cloud-config.test.ts` passed with no warnings or errors.
+- Mutation: `pnpm test:mutation --force --mutate <the changed line ranges in dfc1a0cbd's commit message> --testFiles <the 11 test files listed there>`: 68 killed, 0 survived, 0 no coverage, 0 errors (100%). That covers extensions/secrets/web.tsx, extensions/secrets/server.ts, extensions/extensions/panel.tsx, extensions/prompt/server.ts, extensions/mcp/server.ts, extensions/cloud/server.ts, lib/cloud.ts, scripts/restore.ts and the remaining changed source lines.
+- Docs greps: `rg -nF 'Secrets section of the Settings page (⌘K → Secrets…)' extensions/mcp/server.ts extensions/cloud/server.ts lib/cloud.ts scripts/restore.ts` lists all four files; `rg -ni 'secrets panel' README.md AGENTS.md docs extensions lib scripts shared server test web` prints nothing; `rg -ni 'panel' extensions/secrets docs/extensions/core-tier.md` prints nothing.
+
+Evidence by criterion:
+1. `extensions/secrets/test/web/section.test.ts` > "supplies the Secrets section through the settings.section point and declares no other contribution": asserts the facet keys are exactly commands, provides and slots (no panels declaration), and the `settings.section` provider returns `{ id: 'secrets', title: 'Secrets', body: SecretsBody }`; passed.
+2. `extensions/secrets/test/web/section.test.ts` > "reads the set and missing counts in the closed row, and no summary before the list loads": mixed -> `2 set · 1 missing`, via -> `1 set · 1 missing`, all set -> `2 set · 0 missing`, empty -> `none needed`, unloaded -> no summary property; passed.
+3. `extensions/secrets/test/web/section.test.ts` > "shows the storage note, Add a secret and one row per listed secret, without a second heading": asserts the `~/.ultimate/secrets.json` note, the unpressed `Add a secret` button, no section-label heading or `>Secrets<` title, two rows matching the two listed secrets, and `No enabled extension needs a secret.` for an empty list; passed.
+4. `extensions/secrets/test/web/section.test.ts` > "opens Settings at the secrets section from the Secrets… command on any surface": asserts command id `secrets.open`, title `Secrets…`, the stub surface switch to `settings`, `ext.secrets.open` holding `secrets`, and the section request naming `secrets`; passed.
+5. `extensions/secrets/test/web/section.test.ts` > "opens Settings at the section on secrets:open and edits a listed row once the list loads": renders the facet's overlay Opener, calls the registered `secrets:open` handler with a name, asserts Settings/surface/open set/request, no editor while unloaded or loading, the editor input `New value for ANTHROPIC_API_KEY` for the listed name only (not the other row), no editor for an empty list or an unlisted name, and no-name opens the section; passed.
+6. `extensions/extensions/test/web/section.test.ts` > "emits secrets:open from the Secrets line and a row link, without switching surfaces": clicks the rendered Secrets line and an Add row link, asserts `['secrets:open', {}]` and `['secrets:open', { name: 'API_KEY' }]`, and no surface switch; passed.
+7. `extensions/secrets/test/web/section.test.ts` > "reaches the set and delete actions from the section controls and shows a failure inline": replays Add a secret (open/close/pressed state), Save new -> `secrets.set { name: 'MY_KEY', value: 'secret-value' }` + `secrets:changed { name: 'MY_KEY' }`; Replace row -> `New value for ANTHROPIC_API_KEY` + `secrets.set` + `secrets:changed`; Add missing row -> `Value for MCP_TOKEN`; Delete -> `Delete this secret?` confirmation -> `secrets.delete` + `secrets:changed`; failed set -> inline `disk full` with no `secrets:changed`; passed.
+8. `extensions/secrets/test/prompt.test.ts` renders the secrets prompt section and asserts `Secrets section of the Settings page (⌘K → Secrets…)`; `extensions/prompt/test/environment-section.test.ts` asserts the phrase in the environment section (plus the UI-address and no-UI cases); passed.
+9. `rg -nF` over the four message files lists extensions/mcp/server.ts:95, extensions/cloud/server.ts:100, lib/cloud.ts:35 and scripts/restore.ts:211; `extensions/mcp/test/mcp.test.ts`, `extensions/cloud/test/cloud-api.test.ts`, `test/cloud-config.test.ts` and `extensions/cloud/test/cloud-backup.test.ts` assert the messages with the phrase; all passed.
+10. Read README.md, AGENTS.md, extensions/settings/README.md, extensions/secrets/README.md, extensions/extensions/README.md, extensions/push/README.md (tip 1995371a6), docs/extensions/core-tier.md, docs/settings.md, docs/running.md, docs/extensions/places.md and docs/architecture/core-and-extensions.md; the section lists name Secrets, core-tier.md puts secrets in the layer with models and says it imports settings for the section point and openSettings, drops the removed panel wording from the extensions -> secrets edge, and names secrets among the settings.section providers. Both criterion 10 greps print no match.
+11. Screenshots of the branch's Settings page (seeded list: 2 set · 1 missing; 1280x720 desktop and 390x844 phone, dark theme) beside the approved mock: closed row and open section match the mock's spacing, typography, top line (note + Add a secret), rows and action controls. The real branch data uses its own three secret names instead of the mock's example names.
+![branch closed](../assets/ULT-200/branch-secrets-section-closed.png)
+![branch open](../assets/ULT-200/branch-secrets-section-open.png)
+![branch open phone](../assets/ULT-200/branch-secrets-section-open-phone.png)
+12. Code review below; every P0 to P2 finding is resolved.
+
+Review, #376882, range 06284fe9dff768e01d61b41a152499b984e66a81..dfc1a0cbd: NEEDS CHANGES
+- [P2] Task notes have no Review section (criterion 12), extensions/secrets/web.tsx: fixed in this ledger note recording the review for the tip.
+- [P2] Branch screenshots are not attached or referenced (criterion 11): fixed in ledger commits a1683d189, c0a275c5d and 8f8df4438, referenced with criterion 11 above.
+- [P3] extensions/push/README.md:24 wording: fixed in 1995371a6 ("Name the Secrets section in the push README").
+- [P3] extensions/secrets/web.tsx:29 orphan doc comment: no change; pre-existing comment above the requested-row comment, left as it was.
+Decisions: none.
 <!-- SECTION:NOTES:END -->
