@@ -4,7 +4,7 @@ title: The file route refuses media on plain HTTP without Sec-Fetch-Site
 status: In progress
 assignee: []
 created_date: '2026-12-26T20:08:40Z'
-updated_date: '2026-12-26T20:47:21Z'
+updated_date: '2026-12-26T20:47:58Z'
 labels:
   - files
   - web
@@ -253,3 +253,25 @@ Review follow-up, #382608, range 8b8470d35f86..aed3fb73f: APPROVED
 
 Divergence: None. The extra refusal cases in criterion 3's test cover malformed Origin credentials/path/query/fragment, malformed and repeated Referer, and repeated Host, all within the approved plan's "missing, malformed or repeated Host, Origin or Referer".
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-26T20:47:58Z
+
+---
+
+Landing audit #382705 checked aed3fb7: passed.
+- Criterion 1: met. extensions/web/test/file-route.test.ts adds `admits a same-origin Referer without Sec-Fetch-Site on a plain-HTTP non-loopback origin`, with Host `ultimate.example:4747`, no Sec-Fetch-Site and Referer `http://ultimate.example:4747/chat/1`; it asserts 200 and body `hello`. The task note records the failing run at base 05a88eaa0890 (403 to 200 failures) and the passing run at 8b8470d35f86.
+- Criterion 2: met. The test `admits a same-origin Origin without Sec-Fetch-Site on a plain-HTTP non-loopback origin` sends Host `ultimate.example:4747`, no Sec-Fetch-Site and Origin `http://ultimate.example:4747`; it asserts 200 and body `hello`. The task note records it failing at base 05a88eaa0890 and passing at 8b8470d35f86.
+- Criterion 3: met. The test `refuses a request without Sec-Fetch-Site when its origin evidence does not match` sends a foreign Origin, `null`, a malformed Origin, a repeated Origin, a foreign Referer, a Referer on port 4748 and on https, the three lookalike hosts, a request with no Host and a request with neither header; it asserts 403 and an empty body. The task note records it passing at base 05a88eaa0890 and at 8b8470d35f86.
+- Criterion 4: met. The test `gives a present Sec-Fetch-Site priority over same-origin Origin and Referer` sends `cross-site` and `same-site` with a same-origin Origin and Referer and asserts 403 with an empty body. The diff leaves the existing test `requires Sec-Fetch-Site same-origin or none and GET or HEAD` unchanged, and the task note records both passing at base and at 8b8470d35f86.
+- Criterion 5: met. The test `keeps refusing a missing Sec-Fetch-Site on a loopback target` calls the route with hosts `127.0.0.1:4747`, `localhost:4747`, `[::1]:4747` and `ultimate.localhost:4747`, each with a same-origin Referer and with a same-origin Origin, and asserts 403 with an empty body. The task note records it passing at base 05a88eaa0890 and at 8b8470d35f86.
+- Criterion 6: met. The File route section of extensions/web/README.md at the tip names `Sec-Fetch-Site: same-origin` or `none`, the same-origin `Origin` or else `Referer` fallback on a plain-HTTP non-loopback origin, the 403 result for other requests and for a loopback target without the header, and the reason: browsers send Fetch Metadata headers only to potentially trustworthy origins, which are HTTPS and loopback hosts.
+- Criterion 7: met. docs/extensions/actions.md at the tip says the route uses `admit` and the browser check of the web README's File route section, not the browser check of extension actions, and links `../../extensions/web/README.md#file-route`. docs/extensions/channel-host.md replaces the same-check claim with a link to the File route section of the web README. The heading `## File route` exists in that README.
+- Criterion 8: met. The file-bytes bullet of the Action pattern in docs/architecture/patterns.md at the tip states `Sec-Fetch-Site` `same-origin` or `none`, the same-origin `Origin` or `Referer` fallback on a plain-HTTP non-loopback origin, the 403 result, the reason, and the link `../../extensions/web/README.md#file-route`.
+- Criterion 9: met. The task notes hold `Review, #382608, range 05a88eaa0890..8b8470d35f86` and `Review follow-up, #382608, range 8b8470d35f86..aed3fb73f`, which end at the tip aed3fb73f. The only finding is a P3 wording item, fixed in aed3fb73f, a commit in the range from the target to the tip.
+
+---
+<!-- COMMENTS:END -->
