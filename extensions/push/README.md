@@ -21,7 +21,7 @@ says why it cannot. On Android, install the app first (Chrome ⋮ → Install ap
 Each origin (host and port) is its own installed app with its own subscription, so a project or preview on another
 port is subscribed separately.
 
-The VAPID key is the user-global secret `WEB_PUSH_VAPID_KEY`, made on first use; deleting it in Secrets rotates it,
+The VAPID key is the user-global secret `WEB_PUSH_VAPID_KEY`, made on first use; deleting it in the Secrets section of the Settings page rotates it,
 and every browser must turn notifications on again. Subscriptions (endpoint, keys, origin) live in the private
 `push.subscriptions` document on the root, never sent to the page. A push service's 404 or 410 drops the
 subscription; other failures become notices. Encryption (RFC 8291) and VAPID signing use `node:crypto`.
