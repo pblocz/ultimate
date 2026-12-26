@@ -4,7 +4,7 @@ title: The file route refuses media on plain HTTP without Sec-Fetch-Site
 status: In progress
 assignee: []
 created_date: '2026-12-26T20:08:40Z'
-updated_date: '2026-12-26T20:42:25Z'
+updated_date: '2026-12-26T20:47:21Z'
 labels:
   - files
   - web
@@ -224,4 +224,32 @@ Approved by the user on 2026-12-26 in #382018. The approved draft is Draft 1 (un
 Rejected approaches: none.
 
 Refinement review outcome for Draft 1 (independent refinement-review, #382018): four minor evidence gaps fixed in criteria 1, 2, 3, 5 and 7; three minor gaps settled in the Approach and Choices (the loopback host list, refusing missing/malformed/repeated Host/Origin/Referer, and keeping the Origin branch with the file links' rel="noopener"); two documentation gaps fixed by adding docs/extensions/actions.md, docs/extensions/channel-host.md and docs/architecture/patterns.md with criteria 7 and 8. No finding asked for a change of scope. Documentation check: the browser-check rule goes in docs/architecture/patterns.md and extensions/web/README.md, checked by criteria 6 and 8; the false file-route claims in docs/extensions/actions.md and docs/extensions/channel-host.md are checked by criterion 7. No milestone or dependency changed.
+
+Implementation evidence, #382404
+
+Failing run, base 05a88eaa0890 with the new tests and no source change: `pnpm test extensions/web/test/file-route.test.ts` -> 2 failed, 16 passed (`admits a same-origin Referer...` and `admits a same-origin Origin...`, expected 403 to be 200; file-route.test.ts:330, :342).
+
+Passing run, tip 8b8470d35f86: `pnpm test extensions/web/test/file-route.test.ts` -> 18 passed.
+Mutation at 8b8470d35f86: `pnpm test:mutation --mutate extensions/web/file-route.ts:35-75,extensions/web/file-route.ts:185-186,extensions/web/file-route.ts:194-194 --testFiles extensions/web/test/file-route.test.ts` -> 73 killed, 0 survived, 0 no coverage.
+Checks: `pnpm check` exit 0; `pnpm test extensions/web/` -> 7 files, 68 passed. `pnpm exec vp check --no-fmt extensions/web/file-route.ts extensions/web/test/file-route.test.ts` pass. The last commit aed3fb73f changes only one line of extensions/web/README.md, which no check reads.
+
+Acceptance criteria:
+1. `extensions/web/test/file-route.test.ts` > `admits a same-origin Referer without Sec-Fetch-Site on a plain-HTTP non-loopback origin`: calls `serveFile` with Host `ultimate.example:4747`, no Sec-Fetch-Site, Referer `http://ultimate.example:4747/chat/1`; asserts 200 and body `hello`. Failed 403 at base, passed 200 at 8b8470d35f86.
+2. Same file > `admits a same-origin Origin without Sec-Fetch-Site on a plain-HTTP non-loopback origin`: Host `ultimate.example:4747`, no Sec-Fetch-Site, Origin `http://ultimate.example:4747`; asserts 200 and body `hello`. Failed 403 at base, passed 200 at 8b8470d35f86.
+3. Same file > `refuses a request without Sec-Fetch-Site when its origin evidence does not match`: every listed header set (foreign/`null`/malformed/repeated/userinfo/path/query/fragment Origin, foreign Referer and other port/scheme, three lookalike hosts, missing/malformed/repeated Host, no Host, neither header); asserts 403 and empty body. Passed at base (16 passed run) and at 8b8470d35f86.
+4. Same file > `gives a present Sec-Fetch-Site priority over same-origin Origin and Referer`: `cross-site` and `same-site` with same-origin Origin and Referer; asserts 403 and empty body. The existing `requires Sec-Fetch-Site same-origin or none and GET or HEAD` test is unchanged and still passes. Both passed at base and at 8b8470d35f86.
+5. Same file > `keeps refusing a missing Sec-Fetch-Site on a loopback target`: hosts `127.0.0.1:4747`, `localhost:4747`, `[::1]:4747`, `ultimate.localhost:4747`, each with a same-origin Referer and with a same-origin Origin; asserts 403 and empty body. Passed at base and at 8b8470d35f86.
+6. Read `extensions/web/README.md` File route section at aed3fb73f: it names `Sec-Fetch-Site: same-origin` or `none`, the same-origin Origin or else Referer fallback on a plain-HTTP non-loopback origin, 403 otherwise, loopback refusal, and the reason that browsers send Fetch Metadata headers only to potentially trustworthy origins (HTTPS and loopback).
+7. Read `docs/extensions/actions.md:128-131` and `docs/extensions/channel-host.md:176-177` at aed3fb73f: both link to `../../extensions/web/README.md#file-route`; actions.md says "not the browser check of extension actions" and channel-host.md no longer claims the same check.
+8. Read the file-bytes bullet in `docs/architecture/patterns.md:146-153` at aed3fb73f: states `Sec-Fetch-Site` same-origin or none, the same-origin Origin or Referer fallback on a plain-HTTP non-loopback origin, the reason, and links to the web README File route section.
+9. Review below covers the submitted tip aed3fb73f.
+
+Review, #382608, range 05a88eaa0890..8b8470d35f86: APPROVED
+- [P3] Pronoun "It" after the browser-check sentences, extensions/web/README.md:41: fixed in aed3fb73f (now "The route sets").
+Decisions: none
+
+Review follow-up, #382608, range 8b8470d35f86..aed3fb73f: APPROVED
+- [P3] Pronoun fix confirmed in extensions/web/README.md:41; no new findings; earlier review stands.
+
+Divergence: None. The extra refusal cases in criterion 3's test cover malformed Origin credentials/path/query/fragment, malformed and repeated Referer, and repeated Host, all within the approved plan's "missing, malformed or repeated Host, Origin or Referer".
 <!-- SECTION:NOTES:END -->
