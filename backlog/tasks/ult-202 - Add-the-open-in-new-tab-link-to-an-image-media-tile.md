@@ -1,10 +1,10 @@
 ---
 id: ULT-202
 title: Add the open-in-new-tab link to an image media tile
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-26T17:57:03Z'
-updated_date: '2026-12-26T18:20:56Z'
+updated_date: '2026-12-26T18:28:23Z'
 labels:
   - files
   - messages
@@ -28,13 +28,13 @@ Tool result images and forwarded images show through `ToolImage` in `web/src/com
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An image media tile has a link labelled `Open the image in a new tab` in its caption next to its Download control; the link is an anchor to the image's inline URL `/api/files/<handle>` with `target="_blank"`, `rel="noopener"`, `title` `Open the image in a new tab` and the square arrow-up-right icon. Check: one fast test in `extensions/messages/test/web/` renders `MessageFiles` with a PNG image and finds both anchors in the tile caption, with the open link's `href`, `target`, `rel`, `title` and icon; it fails before the change.
-- [ ] #2 An image tile in the Inbox question pane has the same open link. Check: one fast test in `extensions/inbox/test/web/` renders `QuestionPane` with a PNG image and finds the `Open the image in a new tab` anchor with `href="/api/files/<handle>"`; it fails before the change.
-- [ ] #3 A video media tile and a file row show no open link, as today. Check: one fast regression test in `extensions/messages/test/web/` renders an MP4 video tile and a PDF file row and finds no `Open the image in a new tab` control; it passes before and after the change.
-- [ ] #4 An image media tile keeps its existing Download link and caption: the link to `/api/files/<handle>?download=1` with the `download` attribute, and the name, type label and size. Check: the existing fast render test for `MessageFiles` with an image asserts the Download link's `href` and `download` attribute and the caption, and it passes unchanged on the base revision and after the change.
-- [ ] #5 The image tile at desktop width and at 390 px matches the approved mock: the open link sits left of Download as the same 32 px icon control with a 14 px icon; the name, meta and controls stay in one caption row with nothing cut off; the video tile and the file row stay as in the mock. Check: screenshots of the branch's message files view at 1280 px and at 390 px next to the attached images `media-tile-open-link-desktop.png` and `media-tile-open-link-phone.png` (from `../assets/ULT-202/`), with each observation recorded in the task notes.
-- [ ] #6 The **Files.** paragraph under Messages to the user in `extensions/messages/README.md` describes the image tile controls: it names the `Open the image in a new tab` link beside Download and says the link opens the inline handle URL in a new tab. Check: read that paragraph and confirm it names the link, its place beside Download and its inline URL.
-- [ ] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 An image media tile has a link labelled `Open the image in a new tab` in its caption next to its Download control; the link is an anchor to the image's inline URL `/api/files/<handle>` with `target="_blank"`, `rel="noopener"`, `title` `Open the image in a new tab` and the square arrow-up-right icon. Check: one fast test in `extensions/messages/test/web/` renders `MessageFiles` with a PNG image and finds both anchors in the tile caption, with the open link's `href`, `target`, `rel`, `title` and icon; it fails before the change.
+- [x] #2 An image tile in the Inbox question pane has the same open link. Check: one fast test in `extensions/inbox/test/web/` renders `QuestionPane` with a PNG image and finds the `Open the image in a new tab` anchor with `href="/api/files/<handle>"`; it fails before the change.
+- [x] #3 A video media tile and a file row show no open link, as today. Check: one fast regression test in `extensions/messages/test/web/` renders an MP4 video tile and a PDF file row and finds no `Open the image in a new tab` control; it passes before and after the change.
+- [x] #4 An image media tile keeps its existing Download link and caption: the link to `/api/files/<handle>?download=1` with the `download` attribute, and the name, type label and size. Check: the existing fast render test for `MessageFiles` with an image asserts the Download link's `href` and `download` attribute and the caption, and it passes unchanged on the base revision and after the change.
+- [x] #5 The image tile at desktop width and at 390 px matches the approved mock: the open link sits left of Download as the same 32 px icon control with a 14 px icon; the name, meta and controls stay in one caption row with nothing cut off; the video tile and the file row stay as in the mock. Check: screenshots of the branch's message files view at 1280 px and at 390 px next to the attached images `media-tile-open-link-desktop.png` and `media-tile-open-link-phone.png` (from `../assets/ULT-202/`), with each observation recorded in the task notes.
+- [x] #6 The **Files.** paragraph under Messages to the user in `extensions/messages/README.md` describes the image tile controls: it names the `Open the image in a new tab` link beside Download and says the link opens the inline handle URL in a new tab. Check: read that paragraph and confirm it names the link, its place beside Download and its inline URL.
+- [x] #7 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -231,3 +231,11 @@ Landing audit #380632 checked 23035c5: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as afe3e2ee7bab872a9cae449766fdfa8a3452f67a on ulti-agent-main (#24069), 4 commits.
+
+MediaTile in extensions/messages/files.tsx adds an Open the image in a new tab anchor beside the Download control for image tiles only, with the inline handle URL, target=_blank, rel=noopener and the square arrow-up-right icon. Fast tests prove the link in the message bubble and in the Inbox question pane, prove no link on a video tile or a file row, and keep the existing Download and caption assertions unchanged. The messages README Files paragraph names the new link, and screenshots at 1280 px and 390 px match the approved mocks. The last commit reformats one test statement and keeps the 9 tests passing. The branch has landed nothing yet and the lander still runs the full checks.
+<!-- SECTION:FINAL_SUMMARY:END -->
