@@ -157,7 +157,11 @@ type Facet = {
   }[]
   slots?: { overlay?: readonly (ComponentType | { component: ComponentType })[] }
 }
-const { default: facet, SecretsBody, useSecretsSection } = (await import('../../web.tsx')) as {
+const {
+  default: facet,
+  SecretsBody,
+  useSecretsSection,
+} = (await import('../../web.tsx')) as {
   default: Facet
   SecretsBody: ComponentType
   useSecretsSection: () => Section
@@ -393,7 +397,9 @@ it('reaches the set and delete actions from the section controls and shows a fai
   render(SecretsBody)
   button('Add').onClick()
   render(SecretsBody)
-  expect(state.records.some((item) => item.props['aria-label'] === 'Value for MCP_TOKEN')).toBe(true)
+  expect(state.records.some((item) => item.props['aria-label'] === 'Value for MCP_TOKEN')).toBe(
+    true,
+  )
 
   // Delete asks first; confirming removes the secret and announces it.
   reset()

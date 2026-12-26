@@ -1,10 +1,4 @@
-import {
-  ExternalLinkIcon,
-  EyeIcon,
-  EyeOffIcon,
-  LoaderCircleIcon,
-  PlusIcon,
-} from 'lucide-react'
+import { ExternalLinkIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon, PlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
@@ -366,8 +360,7 @@ export function SecretsBody() {
   const [open, setOpen] = useState<Mode | 'add'>()
   // A row another facet asked for opens for editing once the list holds it.
   const target = useSyncExternalStore(subscribe, () => requested)
-  const pending =
-    target && data && !loading ? { name: target, mode: 'edit' as const } : undefined
+  const pending = target && data && !loading ? { name: target, mode: 'edit' as const } : undefined
   useEffect(() => {
     if (!target || !data || loading) return
     request(undefined)
@@ -378,8 +371,8 @@ export function SecretsBody() {
     <div>
       <div className="flex items-center gap-2 px-3 pb-2">
         <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted-foreground">
-          Plain text in <span className="font-mono">~/.ultimate/secrets.json</span>, readable only by
-          your user, shared by every project.
+          Plain text in <span className="font-mono">~/.ultimate/secrets.json</span>, readable only
+          by your user, shared by every project.
         </p>
         {data && (
           <Button
@@ -419,9 +412,7 @@ export function SecretsBody() {
           {data.map((secret) => (
             <Row
               key={secret.name}
-              mode={
-                typeof row === 'object' && row.name === secret.name ? row.mode : undefined
-              }
+              mode={typeof row === 'object' && row.name === secret.name ? row.mode : undefined}
               now={now}
               onMode={(mode) => setOpen(mode ? { name: secret.name, mode } : undefined)}
               secret={secret}

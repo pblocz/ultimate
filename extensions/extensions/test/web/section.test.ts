@@ -246,12 +246,12 @@ it('emits secrets:open from the Secrets line and a row link, without switching s
         (child) =>
           child &&
           typeof child === 'object' &&
-          String((child as { props?: { children?: unknown } }).props?.children).includes(
-            'Secrets',
-          ),
+          String((child as { props?: { children?: unknown } }).props?.children).includes('Secrets'),
       )
     // The line is a button; its click asks for the Secrets section of the Settings page.
-    const line = state.records.find((item) => item.type === 'button' && control(item.props.children))
+    const line = state.records.find(
+      (item) => item.type === 'button' && control(item.props.children),
+    )
     expect(line, 'no Secrets line').toBeDefined()
     ;(line!.props.onClick as () => void)()
     // A secret row's Add asks for that row.
