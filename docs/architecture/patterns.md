@@ -147,7 +147,10 @@ A server function that the UI calls through a typed `actionRef`, and that an age
   `/api/files/<handle>` directly; browser code still calls actions and does not `fetch` that route. The core `files`
   registry is the one place that decides which file the browser may read, and the route relies on `admit`, not on a
   signed URL. Every registry rule applies to every kind of registration and open, and every reader of file bytes goes
-  through `Files.open`. A reload does not wait on a file response.
+  through `Files.open`. A reload does not wait on a file response. The route's browser check admits `Sec-Fetch-Site`
+  `same-origin` or `none`, and on a plain-HTTP non-loopback origin a same-origin `Origin` or `Referer`; every other
+  request answers 403. The reason: browsers send Fetch Metadata headers only to potentially trustworthy origins, which
+  are HTTPS and loopback hosts; see [File route](../../extensions/web/README.md#file-route).
 - **Mechanism:** [Actions](../extensions/actions.md).
 
 ### Wrapped tool

@@ -125,6 +125,7 @@ as the `Origin` header, either another local instance over loopback or a remote 
 instance's `remoteAccess.origins`, as the `projects` rail does. The reason: no other path reads another project's live
 state, because `host.projects()` reads only manifests and locks, never another project's SQLite.
 
-One route serves file bytes outside the action protocol: `GET|HEAD /api/files/<handle>` uses the same admission and
-browser check, and the core `files` registry decides which file the handle names. Browser code does not `fetch` it;
+One route serves file bytes outside the action protocol: `GET|HEAD /api/files/<handle>` uses `admit` and the browser
+check of the [web README's File route section](../../extensions/web/README.md#file-route), not the browser check of
+extension actions. The core `files` registry decides which file the handle names. Browser code does not `fetch` it;
 native elements load it directly.
