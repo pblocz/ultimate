@@ -4,7 +4,7 @@ title: Add the open-in-new-tab link to an image media tile
 status: In progress
 assignee: []
 created_date: '2026-12-26T17:57:03Z'
-updated_date: '2026-12-26T18:12:30Z'
+updated_date: '2026-12-26T18:19:06Z'
 labels:
   - files
   - messages
@@ -166,4 +166,28 @@ Approved by the user on 2026-12-26 in #379335. The approved draft is Draft 1 (un
 Rejected approaches: none.
 
 Refinement review outcome for Draft 1 (independent refinement-review, #379335): criterion 4 overclaimed the full-view trigger; fixed to name only the Download link and caption that the existing `MessageFiles` render test asserts. Criterion 6 named the wrong README location; fixed to name the **Files.** paragraph under Messages to the user. The final code-review criterion was flagged as a process step; kept because the refine-task skill requires it for every task that changes source, and the landing audit checks it (criterion 7). The Inbox question pane criterion was flagged as acceptable but redundant; kept as a fast test that fails before the change (criterion 2). No documentation gap; the file-route exception for a new tab is already in `docs/architecture/patterns.md`. The user's note "Show me a mock" is answered by the attached approved visuals `../assets/ULT-202/media-tile-open-link-desktop.png` and `../assets/ULT-202/media-tile-open-link-phone.png`.
+
+Implementation evidence, branch ultimate/2d418b-380123 (base 9d095ccf8d0f4e734b8c1b2902b1a5abfa8171e4, tip 3a480cf904a26d9644189f5e1689a8cc216cc7f2), commits c655794fb and 3a480cf90:
+
+- Criterion 1: `extensions/messages/test/web/message-files.test.ts` "shows an open-in-new-tab link beside the download control of an image tile". On base 9d095ccf8 with only the test change: failed, `controlTag(caption, 'Open the image in a new tab')` undefined. At tip 3a480cf90: passes. It asserts both anchors inside the figcaption, the open anchor's `href="/api/files/<handle>"`, `target="_blank"`, `rel="noopener"`, `title` and aria-label `Open the image in a new tab`, the 32 px control class, the `lucide-square-arrow-out-up-right` icon, the Download anchor's `href="/api/files/<handle>?download=1"` and `download` attribute, and that the open link comes before Download.
+- Criterion 2: `extensions/inbox/test/web/question-files.test.ts` "shows an open-in-new-tab link on the question image tile". On base: failed, the `Open the image in a new tab` aria-label was not found. At tip: passes; asserts the `<a` anchor with `href="/api/files/<handle>"` in the QuestionsPane render.
+- Criterion 3: `extensions/messages/test/web/message-files.test.ts` "shows no open-in-new-tab link on a video tile or a file row". Passed on base 9d095ccf8 and at tip; asserts the video tile and PDF file row render and the open label and its icon do not appear.
+- Criterion 4: existing `extensions/messages/test/web/message-files.test.ts` "shows a report_user bubble with four files as two media tiles and two rows, each with its name, type, size and download control" was not changed; it passed on base 9d095ccf8 and at tip. It asserts the Download anchor href with `?download=1`, the `download` attribute, and the name, type label and size captions.
+- Criterion 5: screenshots at 1280x900 and 390x844 of the branch MessageFiles markup rendered with `renderToStaticMarkup` at tip 3a480cf90 and the app CSS: [desktop](../assets/ULT-202/branch-media-tile-desktop.png) and [phone](../assets/ULT-202/branch-media-tile-phone.png), next to the attached mocks [desktop](../assets/ULT-202/media-tile-open-link-desktop.png) and [phone](../assets/ULT-202/media-tile-open-link-phone.png). Observations: at 1280 px the image tile shows the open link (square arrow-up-right at 14 px) left of Download in the same 32 px icon control; name, meta and both controls stay on one caption row with nothing clipped; the video tile and PDF file row show Download only. At 390 px the tiles stack one per row, the image tile keeps the open link left of Download, and the caption row stays complete without clipping; the video tile and file row stay as in the mock. The one difference from the mock is that the real `<video>` element shows its controls bar instead of the mock's static poster. The screenshots render the branch component markup with the branch CSS, not a running app; the image `src` used the local chart.svg and the video used a local poster stand-in.
+- Criterion 6: `extensions/messages/README.md` Files paragraph now says: "An image tile has an `Open the image in a new tab` link beside Download; the link opens the inline handle URL `/api/files/<handle>` in a new tab."
+- Criterion 7: the Review section below covers base..3a480cf90 with APPROVED.
+
+Checks:
+- `pnpm test --run extensions/messages/test/web/message-files.test.ts extensions/inbox/test/web/question-files.test.ts`: base with tests only 2 failed, 7 passed; tip 2 files, 9 tests passed.
+- `pnpm exec vp lint` on the three changed ts/tsx files: 0 errors. `pnpm exec vp check --no-fmt` on the three files: no type errors.
+- Mutation: `pnpm test:mutation --mutate extensions/messages/files.tsx:2-2,extensions/messages/files.tsx:29-29,extensions/messages/files.tsx:62-73 --testFiles extensions/messages/test/web/message-files.test.ts,extensions/inbox/test/web/question-files.test.ts`: 6 mutants, 6 killed, 0 survived, 0 no coverage, 0 errors (first run 11 s; incremental after the test-only commit 4 s). The range is the changed source line range from the base..tip diff.
+- Commits: c655794fb "Add open-in-new-tab link to image media tiles", 3a480cf90 "Pin the open link order before Download in the tile test".
+
+Review, #380464, range 9d095ccf8d0f4e734b8c1b2902b1a5abfa8171e4..c655794fbfd66e3183078ece4c9f4b808b4c9899: APPROVED
+- [P3] Open link order before Download not asserted, extensions/messages/test/web/message-files.test.ts:174: fixed in 3a480cf90
+- [P3] Inbox question pane test checks only the anchor tag and href, extensions/inbox/test/web/question-files.test.ts:126: no change: the shared MediaTile test covers target and rel, and criterion 2 names only the href.
+Decisions: none
+Review follow-up, #380464, range c655794fbfd66e3183078ece4c9f4b808b4c9899..3a480cf904a26d9644189f5e1689a8cc216cc7f2: APPROVED. Whole range 9d095ccf8d0f4e734b8c1b2902b1a5abfa8171e4..3a480cf904a26d9644189f5e1689a8cc216cc7f2 covered; order finding resolved.
+
+Divergence: none.
 <!-- SECTION:NOTES:END -->
