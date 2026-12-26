@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T18:32:58Z'
+updated_date: '2026-12-26T18:36:40Z'
 labels:
   - ui
   - settings
@@ -362,4 +362,10 @@ Implementation, 2026-12-26 (branch ultimate/2d418b-379226):
   17. Screenshots attached as branch-env-section-closed.png, branch-env-section-open.png, branch-env-section-untrusted.png, branch-env-section-open-phone.png and branch-env-section-open-phone-bottom.png. Looked at each next to the approved mocks: closed row reads 2 user · 2 project; open shows top note, User/Project headers with ~/.ultimate/env and full project path, scopes every project/trusted, rows with values, override text on project OBSIDIAN_VAULT, Add/Edit/Delete controls; untrusted shows 2 user, muted full-path line and Open Extensions (click opened Extensions, no console errors); at 390 px group headers wrap title+Add then path+scope readably and rows/buttons fit without horizontal clipping. Live UI check on scratch server: added PREVIEW_TEST='hello world' (row/summary updated to 3 user · 2 project and file wrote quoted value), Delete asked with focus on Cancel, Cancel closed without call, confirm removed the row and restored the file; zero console errors.
   18. Docs checked: docs/settings.md Environment files (optional env section, groups, hidden Project when untrusted, plain reference-syntax values, kept lines, blocked-key refusal, user-only actions, live reload); docs/architecture/core-and-extensions.md host owns environment layer/reload while env edits files; extensions/env/README.md section/actions/edit rules/user-only reasons; extensions/settings/README.md, README.md, AGENTS.md list Environment variables.
   19. Code review pending before submit.
+
+Review follow-up, 2026-12-26:
+- Review, #381021, range 490b292b4..03424f81f: APPROVED
+- [P2] Edit on a multi-line value silently removes its newlines, extensions/env/web.tsx:180: fixed in 03424f81f (textarea for values containing a newline, Enter inserts newline there, Escape closes, newlines saved unchanged; test "edits a multi-line value in a textarea and sends its newlines unchanged" failed on 8b4d1cb1c and passes at tip; passing run 6 files/58 tests, check clean, mutation 449 killed/0 survived/0 no coverage).
+- [P3] A listed key that fails the form rule cannot be deleted from the section, extensions/env/store.ts:26: no change, criterion 13 requires the layer and key validation; documented in extensions/env/README.md ("A key in the file that does not match the form rule lists like any row but cannot be edited or deleted from the section; fix it in the file.").
+Decisions: none (optional P3 user decision whether delete should accept any key it lists was left as approved criterion 13 states).
 <!-- SECTION:NOTES:END -->
