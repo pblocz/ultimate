@@ -4,7 +4,7 @@ title: Add the open-in-new-tab link to an image media tile
 status: In progress
 assignee: []
 created_date: '2026-12-26T17:57:03Z'
-updated_date: '2026-12-26T18:19:06Z'
+updated_date: '2026-12-26T18:19:54Z'
 labels:
   - files
   - messages
@@ -191,3 +191,23 @@ Review follow-up, #380464, range c655794fbfd66e3183078ece4c9f4b808b4c9899..3a480
 
 Divergence: none.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-26T18:19:54Z
+
+---
+
+Landing audit #380632 checked 3a480cf: passed.
+- Criterion 1: met. The new test 'shows an open-in-new-tab link beside the download control of an image tile' in extensions/messages/test/web/message-files.test.ts asserts both anchors inside the figcaption, the open anchor's href, target, rel, title, 32 px class, the lucide-square-arrow-out-up-right icon, and its order before Download. Commit c655794fb records the test failing on base 9d095ccf8 and passing at the tip with 9 tests passed.
+- Criterion 2: met. The new test 'shows an open-in-new-tab link on the question image tile' in extensions/inbox/test/web/question-files.test.ts renders QuestionPane and asserts the anchor and href="/api/files/<handle>". Commit c655794fb records it failing on base and passing at the tip.
+- Criterion 3: met. The new test 'shows no open-in-new-tab link on a video tile or a file row' renders an MP4 video tile and a PDF row and asserts neither the open link label nor its icon appears. Commit c655794fb records it passing on base and at the tip.
+- Criterion 4: met. The existing test 'shows a report_user bubble with four files as two media tiles and two rows...' is not changed in the diff, and it asserts the Download anchor href with ?download=1, the download attribute, and the name, type label and size captions. Commit c655794fb records it passing on base and at the tip.
+- Criterion 5: met. The task notes hold the observations and link the screenshots branch-media-tile-desktop.png and branch-media-tile-phone.png in backlog/assets/ULT-202/, next to the approved mocks. I read both images: at 1280 px and at 390 px the image tile shows the open link left of Download as the same 32 px icon control, the caption row is complete with nothing cut off, and the video tile and file row keep Download only.
+- Criterion 6: met. I read the Files paragraph under Messages to the user in extensions/messages/README.md. It says an image tile has an `Open the image in a new tab` link beside Download, and that the link opens the inline handle URL `/api/files/<handle>` in a new tab.
+- Criterion 7: met. The notes hold 'Review, #380464, range 9d095ccf8..c655794fb: APPROVED' and 'Review follow-up, #380464, range c655794fb..3a480cf90: APPROVED'. The ranges end at the submitted tip 3a480cf90. The two findings are P3 and have results (fixed in 3a480cf90; no change with a reason).
+
+---
+<!-- COMMENTS:END -->
