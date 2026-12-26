@@ -4,7 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-26T00:42:44Z'
+updated_date: '2026-12-26T00:44:12Z'
 labels:
   - ui
   - settings
@@ -316,6 +316,10 @@ Decisions: none.
 Review follow-up, #376882, range dfc1a0cbd..1995371a6: APPROVED. The range changes only extensions/push/README.md:24 (the P3 wording fix). Earlier findings: P2 criterion 12 Review section recorded; P2 criterion 11 branch screenshots attached and linked; P3 push README wording fixed in 1995371a6; P3 orphan comment unchanged with reason. Reviewer confirmed the open screenshot matches the approved plan; the code range from the first review still applies unchanged. No P0 to P2 finding remains.
 
 Correction to criterion 4 above: the durable open-set key is `ext.settings.open`.
+
+Review follow-up, #376882, range 1995371a6..fbd323c96: APPROVED. Formatting only (vp check --fix) in extensions/secrets/web.tsx and the two Secrets/Extensions section tests; no behavior change. Earlier findings stay resolved. Final tip fbd323c96; earlier follow-up dfc1a0cbd..1995371a6 APPROVED.
+
+Final tip checks: pnpm test --run extensions/secrets/test/web/section.test.ts extensions/extensions/test/web/section.test.ts (13 passed); pnpm exec vp check on the 3 formatted files passes formatting, lint and types; mutation rerun on the final changed ranges for fbd323c96: 68 killed, 0 survived, 0 no coverage, 0 errors (100%).
 <!-- SECTION:NOTES:END -->
 
 ## Comments
