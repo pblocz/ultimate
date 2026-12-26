@@ -189,7 +189,9 @@ it('shows an open-in-new-tab link beside the download control of an image tile',
   expect(openTag).toContain(
     'class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"',
   )
-  const open = caption.slice(caption.lastIndexOf('<', caption.indexOf('aria-label="Open the image in a new tab"')))
+  const open = caption.slice(
+    caption.lastIndexOf('<', caption.indexOf('aria-label="Open the image in a new tab"')),
+  )
   const openEnd = open.indexOf('</a>')
   expect(openEnd).toBeGreaterThan(0)
   expect(open.slice(0, openEnd)).toContain('lucide-square-arrow-out-up-right')
