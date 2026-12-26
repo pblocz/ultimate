@@ -4,6 +4,7 @@ title: The file route refuses media on plain HTTP without Sec-Fetch-Site
 status: To refine
 assignee: []
 created_date: '2026-12-26T20:08:40Z'
+updated_date: '2026-12-26T20:19:12Z'
 labels:
   - files
   - web
@@ -37,3 +38,9 @@ Sources:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #382018: Independent refinement-review findings resolved in Draft 1. Evidence gaps (minor): criterion 3 now gives the three lookalike host values, a malformed value, a repeated Origin, a request with no Host and neither header; criterion 5 covers the loopback hosts 127.0.0.1, localhost, [::1] and ultimate.localhost; criteria 1 and 2 state that the shared get helper adds Sec-Fetch-Site: same-origin, so the new tests omit it; criterion 7 requires the doc paragraphs to link to the web README. Gaps (minor): loopback is decided from the Host host name (127.0.0.1, localhost, [::1], *.localhost); a missing, malformed or repeated Host, Origin or Referer answers 403, and origins compare as URL origins. Documentation gaps: docs/extensions/actions.md and docs/extensions/channel-host.md are in the Files list and criterion 7 points their file-route paragraphs to the web README; the lasting browser-check rule goes in the file-bytes bullet of the Action pattern in docs/architecture/patterns.md, in the Files list and criterion 8. No finding asked for a change of scope. Kept: the Origin branch and the file links' rel="noopener" (no noreferrer).
+<!-- SECTION:NOTES:END -->
