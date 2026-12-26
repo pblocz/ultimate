@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T18:38:03Z'
+updated_date: '2026-12-26T18:41:14Z'
 labels:
   - ui
   - settings
@@ -376,6 +376,10 @@ Screenshots for criterion 17 (branch ultimate/2d418b-379226, compared with the a
 - Untrusted project: ![branch untrusted project state](../assets/ULT-201/branch-env-section-untrusted.png)
 - Open section at 390 px: ![branch open Environment variables section at 390 px](../assets/ULT-201/branch-env-section-open-phone.png)
 - Open section at 390 px, scrolled to the project rows: ![branch phone project rows at 390 px](../assets/ULT-201/branch-env-section-open-phone-bottom.png)
+
+Review follow-up, #381021, range 03424f81f..ee000a21c: APPROVED
+- Formatting only (vp fmt rewrapped five files: refs.ts, store.ts, web.tsx, test/actions.test.ts, test/web/section.test.ts); no logic, assertion or exported name changed. Passing: vp check extensions/env lib/env.ts clean (format, lint, type); 6 files/58 tests; mutation 449 killed/0 survived/0 no coverage.
+- Whole range covered by reviews: 490b292b4..ee000a21c. No open P0-P2 finding. P3 documented; user decision on whether delete should accept any listed key remains optional.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
