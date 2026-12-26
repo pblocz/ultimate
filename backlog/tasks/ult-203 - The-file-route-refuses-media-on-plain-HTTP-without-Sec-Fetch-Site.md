@@ -1,10 +1,10 @@
 ---
 id: ULT-203
 title: The file route refuses media on plain HTTP without Sec-Fetch-Site
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-26T20:08:40Z'
-updated_date: '2026-12-26T20:42:07Z'
+updated_date: '2026-12-26T20:42:25Z'
 labels:
   - files
   - web
