@@ -107,6 +107,8 @@ The controller keeps a boot snapshot of the effective values of `PATH` and every
 
 The core blocklist protects only names the host process or the operating system and Git interfaces own, such as `ULTIMATE_HOME`, `HOME`, `PATH` and `NODE_ENV`. Extension-owned names such as `ULTIMATE_BASH_TIMEOUT`, `ULTIMATE_CLOUD_*`, `ULTIMATE_PREVIEW_BRANCH` and `ULTIMATE_MODEL` stay outside the core blocklist. The core does not know which optional extensions are enabled, and naming their variables in a core blocklist would make core depend on optional features and stop those extensions from being configured through env files. Extensions can register their own env settings or blocklists later through an extension point; the core keeps only its own names now.
 
+The optional `env` extension owns only the Settings page's **Environment variables** section and its user-only `set` and `delete` actions: it edits the two env files atomically and lists their parsed rows. It holds no loading or reload policy of its own: the host still owns the environment layer and its live reload, the extension reads the assignment scan and blocklist from `lib/env.ts`, and each save reaches `process.env` through the host's existing watcher. Disabling `env` removes the section and its actions and leaves the env files loading and reloading unchanged.
+
 [Environment files](../settings.md#environment-files) states the paths, syntax, precedence, PATH keys, blocklist and notices.
 
 ## Where helpers belong

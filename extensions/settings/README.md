@@ -8,7 +8,7 @@ service.
 existing `mod+1…9` keys do not move.
 
 The page draws one row per supplied section, in the order a person sets things up: **Models & logins**, **Agents & model
-families**, **Extensions**, then any other section by title (such as **Secrets**). A row shows a chevron, its title at 14 px medium and
+families**, **Extensions**, then any other section by title (such as **Environment variables** and **Secrets**). A row shows a chevron, its title at 14 px medium and
 its one-line summary in monospace 12 px at the right; a section without a summary shows only its title. A row is 14 px
 above and below, 12 px at the sides, and a hairline separates it from the next. The rows sit in one centred column at most
 768 px wide. An open row shows its body below it, with the row design of the panel the body came from.

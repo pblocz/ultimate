@@ -107,7 +107,7 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
   there expands to the chips and the `.ultimate/README.md` it would bring. The status line's **project setup** link
   opens that section while the choice is open.
 - **Settings** (`Ctrl+K` → "Open settings", or the last surface in the switcher) collects the configuration: **Models &
-  logins**, **Agents & model families**, **Extensions** and **Secrets**, each section written by the extension that owns
+  logins**, **Agents & model families**, **Extensions**, **Environment variables** and **Secrets**, each section written by the extension that owns
   it. **The Extensions** section lists every extension and turns it on or off live, for this project or everywhere, and
   can change the project choice.
 - On another machine: `ssh -L 4747:127.0.0.1:4747 <host>`, then open `http://127.0.0.1:4747`. Ultimate only listens on
