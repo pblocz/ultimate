@@ -4,7 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-26T00:41:20Z'
+updated_date: '2026-12-26T00:41:44Z'
 labels:
   - ui
   - settings
@@ -312,4 +312,8 @@ Review, #376882, range 06284fe9dff768e01d61b41a152499b984e66a81..dfc1a0cbd: NEED
 - [P3] extensions/push/README.md:24 wording: fixed in 1995371a6 ("Name the Secrets section in the push README").
 - [P3] extensions/secrets/web.tsx:29 orphan doc comment: no change; pre-existing comment above the requested-row comment, left as it was.
 Decisions: none.
+
+Review follow-up, #376882, range dfc1a0cbd..1995371a6: APPROVED. The range changes only extensions/push/README.md:24 (the P3 wording fix). Earlier findings: P2 criterion 12 Review section recorded; P2 criterion 11 branch screenshots attached and linked; P3 push README wording fixed in 1995371a6; P3 orphan comment unchanged with reason. Reviewer confirmed the open screenshot matches the approved plan; the code range from the first review still applies unchanged. No P0 to P2 finding remains.
+
+Correction to criterion 4 above: the durable open-set key is `ext.settings.open`.
 <!-- SECTION:NOTES:END -->
