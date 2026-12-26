@@ -1,5 +1,5 @@
 /** Files in a message bubble and the Inbox question pane: media tiles and file rows from their handles. */
-import { DownloadIcon } from 'lucide-react'
+import { DownloadIcon, SquareArrowOutUpRightIcon } from 'lucide-react'
 import { useState } from 'react'
 import {
   FileImage,
@@ -26,7 +26,7 @@ export function filesOfDetails(details: unknown): MessageFile[] | undefined {
   return Array.isArray(files) && files.length > 0 ? (files as MessageFile[]) : undefined
 }
 
-/** The caption of a media tile: name, type label and size, with a plain download link. */
+/** The caption of a media tile: name, type label and size, with a download link and, for an image, an open link. */
 function MediaTile({ file }: { file: MessageFile }) {
   const kind = fileMediaKind(file.mimeType)
   const url = fileUrl(file.handle)
@@ -59,6 +59,18 @@ function MediaTile({ file }: { file: MessageFile }) {
             {meta}
           </span>
         </span>
+        {kind === 'image' && (
+          <a
+            aria-label="Open the image in a new tab"
+            className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            href={url}
+            rel="noopener"
+            target="_blank"
+            title="Open the image in a new tab"
+          >
+            <SquareArrowOutUpRightIcon aria-hidden="true" className="size-3.5" />
+          </a>
+        )}
         <a
           aria-label={`Download ${file.name}`}
           className="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
