@@ -1,10 +1,10 @@
 ---
 id: ULT-202
 title: Add the open-in-new-tab link to an image media tile
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-26T17:57:03Z'
-updated_date: '2026-12-26T18:11:15Z'
+updated_date: '2026-12-26T18:12:30Z'
 labels:
   - files
   - messages
