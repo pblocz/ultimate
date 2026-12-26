@@ -64,9 +64,9 @@ it('refuses blocked keys on set, lists an existing blocked row and deletes it', 
   await expect(
     actions.set({ layer: 'user', key: 'PATH', value: '/bin' }, ctxValue),
   ).rejects.toThrow('PATH is blocked; use PATH_PREPEND or PATH_APPEND')
-  await expect(actions.set({ layer: 'user', key: 'HOME', value: '/home' }, ctxValue)).rejects.toThrow(
-    'HOME is blocked; the loader ignores it',
-  )
+  await expect(
+    actions.set({ layer: 'user', key: 'HOME', value: '/home' }, ctxValue),
+  ).rejects.toThrow('HOME is blocked; the loader ignores it')
   await expect(
     actions.set({ layer: 'user', key: 'GIT_CONFIG_KEY_0', value: 'a' }, ctxValue),
   ).rejects.toThrow('GIT_CONFIG_KEY_0 is blocked; the loader ignores it')
@@ -80,9 +80,9 @@ it('refuses blocked keys on set, lists an existing blocked row and deletes it', 
       { key: 'OTHER', value: 'ok' },
     ],
   })
-  await expect(actions.set({ layer: 'user', key: 'PATH', value: '/new' }, ctxValue)).rejects.toThrow(
-    'PATH is blocked; use PATH_PREPEND or PATH_APPEND',
-  )
+  await expect(
+    actions.set({ layer: 'user', key: 'PATH', value: '/new' }, ctxValue),
+  ).rejects.toThrow('PATH is blocked; use PATH_PREPEND or PATH_APPEND')
   expect(await readFile(f.userEnv, 'utf8')).toBe('# keep\nPATH=/old\nOTHER=ok\n')
   await actions.delete({ layer: 'user', key: 'PATH' }, ctxValue)
   expect(await readFile(f.userEnv, 'utf8')).toBe('# keep\nOTHER=ok\n')
@@ -162,11 +162,11 @@ it('validates set input, appends new keys, rewrites the last assignment and quot
     ['x', 'Layer must be user or project'],
     [['x'], 'Layer must be user or project'],
     [{ layer: 'other', key: 'GOOD', value: 'x' }, 'Layer must be user or project'],
-    [{ layer: 'user', key: '', value: 'x' }, 'Start with a letter or _; use only A–Z, a–z, 0–9 and _'],
     [
-      { layer: 'user', value: 'x' },
+      { layer: 'user', key: '', value: 'x' },
       'Start with a letter or _; use only A–Z, a–z, 0–9 and _',
     ],
+    [{ layer: 'user', value: 'x' }, 'Start with a letter or _; use only A–Z, a–z, 0–9 and _'],
     [
       { layer: 'user', key: 5, value: 'x' },
       'Start with a letter or _; use only A–Z, a–z, 0–9 and _',
@@ -260,7 +260,7 @@ it('validates set input, appends new keys, rewrites the last assignment and quot
     HASH: 'hash#value',
     SINGLE: "quote's",
     DOUBLE: 'say "hi"',
-    BOTH: "both'\"",
+    BOTH: 'both\'"',
     BACKTICK: 'back`tick',
     BACKSLASH: 'C:\\path',
     NEWLINE: 'line1\nline2',
@@ -275,7 +275,7 @@ it('validates set input, appends new keys, rewrites the last assignment and quot
   expect(content).toContain("SPACED='hello world'")
   expect(content).toContain("HASH='hash#value'")
   expect(content).toContain('SINGLE="quote\'s"')
-  expect(content).toContain("DOUBLE='say \"hi\"'")
+  expect(content).toContain('DOUBLE=\'say "hi"\'')
   expect(content).toContain("BACKTICK='back`tick'")
 
   // No quote style can hold a value with ', " and a backtick: it fails and changes nothing.
@@ -325,18 +325,9 @@ it('removes every assignment of a key and keeps every other line unchanged', asy
     [undefined, 'Layer must be user or project'],
     [{ layer: 'other', key: 'KEEP' }, 'Layer must be user or project'],
     [{ layer: 'user', key: '' }, 'Start with a letter or _; use only A–Z, a–z, 0–9 and _'],
-    [
-      { layer: 'user' },
-      'Start with a letter or _; use only A–Z, a–z, 0–9 and _',
-    ],
-    [
-      { layer: 'user', key: 5 },
-      'Start with a letter or _; use only A–Z, a–z, 0–9 and _',
-    ],
-    [
-      { layer: 'user', key: 'BAD-KEY' },
-      'Start with a letter or _; use only A–Z, a–z, 0–9 and _',
-    ],
+    [{ layer: 'user' }, 'Start with a letter or _; use only A–Z, a–z, 0–9 and _'],
+    [{ layer: 'user', key: 5 }, 'Start with a letter or _; use only A–Z, a–z, 0–9 and _'],
+    [{ layer: 'user', key: 'BAD-KEY' }, 'Start with a letter or _; use only A–Z, a–z, 0–9 and _'],
   ]
   for (const [args, message] of invalid)
     await expect(actions.delete(args as never, ctxValue)).rejects.toThrow(message)
@@ -351,9 +342,9 @@ it('removes every assignment of a key and keeps every other line unchanged', asy
   await expect(readFile(missing.projectEnv, 'utf8')).rejects.toThrow('ENOENT')
 
   await write(f.projectEnv, 'PROJECT_KEY=1\n')
-  await expect(
-    actions.delete({ layer: 'project', key: 'PROJECT_KEY' }, ctxValue),
-  ).resolves.toEqual({ key: 'PROJECT_KEY' })
+  await expect(actions.delete({ layer: 'project', key: 'PROJECT_KEY' }, ctxValue)).resolves.toEqual(
+    { key: 'PROJECT_KEY' },
+  )
   expect(await readFile(f.projectEnv, 'utf8')).toBe('')
 })
 
@@ -369,9 +360,9 @@ it('is user-only for set and delete, and refuses the project layer while untrust
   await write(f.projectEnv, 'KEEP=1\nFOO=old\n')
   for (const untrusted of [host(f, false), bareHost(f)]) {
     const ctxValue = ctx(untrusted)
-    await expect(actions.set({ layer: 'project', key: 'FOO', value: 'new' }, ctxValue)).rejects.toThrow(
-      "This project's setup is not trusted",
-    )
+    await expect(
+      actions.set({ layer: 'project', key: 'FOO', value: 'new' }, ctxValue),
+    ).rejects.toThrow("This project's setup is not trusted")
     await expect(actions.delete({ layer: 'project', key: 'FOO' }, ctxValue)).rejects.toThrow(
       "This project's setup is not trusted",
     )

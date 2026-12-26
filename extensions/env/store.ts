@@ -11,9 +11,7 @@ export const KEY_MESSAGE = 'Start with a letter or _; use only A–Z, a–z, 0�
 
 /** The layer's file: `~/.ultimate/env` or `<project>/.ultimate/env`. */
 export function envFile(userHome: string, projectRoot: string, layer: EnvLayer) {
-  return layer === 'user'
-    ? join(userHome, '.ultimate/env')
-    : join(projectRoot, '.ultimate/env')
+  return layer === 'user' ? join(userHome, '.ultimate/env') : join(projectRoot, '.ultimate/env')
 }
 
 /** Validate the layer argument of `set` or `delete`. */
@@ -79,11 +77,7 @@ export async function listVariables(path: string): Promise<EnvVariable[]> {
 }
 
 /** Set `key` in `path`: rewrite its last assignment, or append one when the file has none. */
-export async function setVariable(
-  path: string,
-  key: string,
-  value: string,
-): Promise<EnvVariable> {
+export async function setVariable(path: string, key: string, value: string): Promise<EnvVariable> {
   checkWritableKey(key)
   const quoted = quoteEnvValue(value)
   const content = await readContent(path)

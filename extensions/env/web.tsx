@@ -423,12 +423,7 @@ function LayerGroup({
       </div>
       {adding && (
         <div className="border-b border-border/70 px-3 py-2.5">
-          <AddForm
-            layer={layer}
-            onDone={() => onOpen(undefined)}
-            refetch={refetch}
-            taken={taken}
-          />
+          <AddForm layer={layer} onDone={() => onOpen(undefined)} refetch={refetch} taken={taken} />
         </div>
       )}
       {variables.length > 0 && (
@@ -465,8 +460,8 @@ export function EnvBody() {
     <div className="flex flex-col gap-3 px-3">
       <p className="text-[12px] leading-snug text-muted-foreground">
         Plain text in <span className="font-mono">~/.ultimate/env</span> and the trusted project's{' '}
-        <span className="font-mono">.ultimate/env</span>, applied live to every command and automation.
-        Use <span className="font-mono">{'${SECRET_NAME}'}</span> for a secret.
+        <span className="font-mono">.ultimate/env</span>, applied live to every command and
+        automation. Use <span className="font-mono">{'${SECRET_NAME}'}</span> for a secret.
       </p>
       {error !== undefined && (
         <p className="font-mono text-[11px] leading-snug break-words text-error">

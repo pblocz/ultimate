@@ -28,10 +28,10 @@ export const ListAction = actionRef<null, EnvLayers>('env', 'list')
  * `{ layer, key, value }` -> writes the variable in that layer's env file: replaces the key's last assignment
  * or appends one, and leaves every other line as it is.
  */
-export const SetAction = actionRef<
-  { layer: EnvLayer; key: string; value: string },
-  EnvVariable
->('env', 'set')
+export const SetAction = actionRef<{ layer: EnvLayer; key: string; value: string }, EnvVariable>(
+  'env',
+  'set',
+)
 /** `{ layer, key }` -> removes every assignment of `key` from that layer's env file. */
 export const DeleteAction = actionRef<{ layer: EnvLayer; key: string }, { key: string }>(
   'env',

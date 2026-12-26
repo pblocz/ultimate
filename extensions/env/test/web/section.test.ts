@@ -573,9 +573,7 @@ it('adds a variable in a layer group with Save or Enter, closes on Escape withou
   render(EnvBody)
   expect(press(input('Key'), 'Enter')).toEqual({ prevent: 1, stop: 0 })
   await settle()
-  expect(state.actions).toEqual([
-    ['set', { layer: 'user', key: 'NEW_KEY', value: 'new value' }],
-  ])
+  expect(state.actions).toEqual([['set', { layer: 'user', key: 'NEW_KEY', value: 'new value' }]])
   expect(state.reads).toBe(1)
   const saved = render(EnvBody)
   expect(saved).toContain('aria-label="NEW_KEY"')
@@ -767,10 +765,7 @@ it('asks before delete with focus on Cancel, cancels without a call, and removes
   render(EnvBody)
   button('Delete API_BASE_URL').onClick()
   await settle()
-  expect(state.actions.at(-1)).toEqual([
-    'delete',
-    { layer: 'project', key: 'API_BASE_URL' },
-  ])
+  expect(state.actions.at(-1)).toEqual(['delete', { layer: 'project', key: 'API_BASE_URL' }])
   expect(render(EnvBody)).not.toContain('aria-label="API_BASE_URL"')
 })
 
