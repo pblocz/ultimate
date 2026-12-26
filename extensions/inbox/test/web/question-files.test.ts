@@ -122,3 +122,30 @@ it("shows the question's media tiles and rows under the question", () => {
     expect(bare).not.toContain('data-message-files')
   }
 })
+
+it('shows an open-in-new-tab link on the question image tile', () => {
+  const image = file('a', 'chart.png', 186_368, 'image/png')
+  const message: Message = {
+    id: 9,
+    from: 7,
+    to: 'user',
+    text: 'Which file should I upload?',
+    at: 1_000,
+    reply: true,
+    state: 'delivered',
+    questions: [{ text: 'Which file?', kind: 'text' }],
+    files: [image],
+  }
+  const html = renderToStaticMarkup(
+    createElement(QuestionPane, {
+      now: 2_000,
+      phone: false,
+      row: { kind: 'question', key: 'question:9', at: 1_000, message },
+    }),
+  )
+  const openAt = html.indexOf('aria-label="Open the image in a new tab"')
+  expect(openAt).toBeGreaterThanOrEqual(0)
+  const openTag = html.slice(html.lastIndexOf('<', openAt), html.indexOf('>', openAt) + 1)
+  expect(openTag).toContain('<a')
+  expect(openTag).toContain(`href="/api/files/${image.handle}"`)
+})

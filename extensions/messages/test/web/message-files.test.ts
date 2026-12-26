@@ -171,6 +171,50 @@ it('shows a report_user bubble with four files as two media tiles and two rows, 
   expect(html).toContain('lucide-file-archive')
 })
 
+it('shows an open-in-new-tab link beside the download control of an image tile', () => {
+  const image = file('a', 'chart.png', 186_368, 'image/png')
+  const html = renderToStaticMarkup(createElement(MessageFiles, { files: [image] }))
+  const captionAt = html.indexOf('<figcaption')
+  const captionEnd = html.indexOf('</figcaption>')
+  expect(captionAt).toBeGreaterThanOrEqual(0)
+  expect(captionEnd).toBeGreaterThan(captionAt)
+  const caption = html.slice(captionAt, captionEnd)
+  const openTag = controlTag(caption, 'Open the image in a new tab')
+  expect(openTag).toBeDefined()
+  expect(openTag).toContain('<a')
+  expect(openTag).toContain(`href="/api/files/${image.handle}"`)
+  expect(openTag).toContain('target="_blank"')
+  expect(openTag).toContain('rel="noopener"')
+  expect(openTag).toContain('title="Open the image in a new tab"')
+  expect(openTag).toContain(
+    'class="flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"',
+  )
+  const open = caption.slice(
+    caption.lastIndexOf('<', caption.indexOf('aria-label="Open the image in a new tab"')),
+  )
+  const openEnd = open.indexOf('</a>')
+  expect(openEnd).toBeGreaterThan(0)
+  expect(open.slice(0, openEnd)).toContain('lucide-square-arrow-out-up-right')
+  const downloadTag = controlTag(caption, 'Download chart.png')
+  expect(downloadTag).toBeDefined()
+  expect(downloadTag).toContain('<a')
+  expect(downloadTag).toContain(`href="/api/files/${image.handle}?download=1"`)
+  expect(downloadTag).toContain('download')
+  expect(caption.indexOf('Open the image in a new tab')).toBeLessThan(
+    caption.indexOf('Download chart.png'),
+  )
+})
+
+it('shows no open-in-new-tab link on a video tile or a file row', () => {
+  const video = file('b', 'walkthrough.mp4', 18_874_368, 'video/mp4')
+  const pdf = file('c', 'report.pdf', 2_516_582, 'application/pdf')
+  const html = renderToStaticMarkup(createElement(MessageFiles, { files: [video, pdf] }))
+  expect(html).toContain('data-file-tile="video"')
+  expect(html).toContain('data-file-row=""')
+  expect(html).not.toContain('Open the image in a new tab')
+  expect(html).not.toContain('lucide-square-arrow-out-up-right')
+})
+
 it('shows the files of a report_user and an ask_user bubble from the tool result details when the log no longer holds the message', () => {
   shell.board = { messages: [], next: 1 }
   const files = [file('e', 'gone.pdf', 2048, 'application/pdf')]

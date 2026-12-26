@@ -136,8 +136,9 @@ file registers with the core `files` registry as kind `send` in the message's co
 commit together; a refused path fails the whole call with `files: <the registry's error>` and sends nothing. The
 message keeps `{ handle, name, size, mimeType }` for each file, in order, and the tool result details keep the same
 refs. A message bubble shows images and videos as media tiles and every other file as a row, each with its name, type
-label, size and download control; the Inbox question pane shows the same list under the question. A row's download
-control first calls the user-only `files.check` action.
+label, size and download control; the Inbox question pane shows the same list under the question. An image tile has an
+`Open the image in a new tab` link beside Download; the link opens the inline handle URL `/api/files/<handle>` in a new
+tab. A row's download control first calls the user-only `files.check` action.
 When @ultimate reads an open message from the user, a message to the user still records the answer.
 
 An `ask_user` message stays open, and its sender shows as awaiting reply, until the user answers that
