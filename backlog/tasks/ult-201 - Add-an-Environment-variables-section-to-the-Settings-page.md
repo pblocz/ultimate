@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T18:41:14Z'
+updated_date: '2026-12-26T18:41:42Z'
 labels:
   - ui
   - settings
@@ -410,6 +410,34 @@ Landing audit #381172 checked 03424f8: blocked.
 - Criterion 17: unmet. The task notes name the branch screenshots only in plain text. They hold no Markdown image link, so the notes do not carry the screenshot evidence this criterion asks for.
 - Criterion 18: met. The diffs of `docs/settings.md`, `docs/architecture/core-and-extensions.md`, `extensions/env/README.md`, `extensions/settings/README.md`, `README.md` and `AGENTS.md` state each fact the criterion lists.
 - Criterion 19: met. The notes hold `Review, #381021, range 490b292b4..03424f81f: APPROVED`, which ends at the tip. The P2 finding is `fixed in 03424f81f`, a commit in the range, and the P3 finding is `no change` with a reason.
+
+---
+
+author: landing-audit
+created: 2026-12-26T18:41:42Z
+
+---
+
+Landing audit #381172 checked ee000a2: passed.
+- Criterion 1: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c only reformats refs.ts, store.ts, web.tsx and the tests without changing a value, and the recorded run after it gives 58 tests passed; the notes changed only by the review follow-up record and the screenshot links. enablement.test.ts and section.test.ts prove the optional extension info and the `settings.section` provider.
+- Criterion 2: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. section.test.ts checks the five closed-row cases and the missing summary before the list loads.
+- Criterion 3: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c rewraps the JSX note and the test lines without changing the rendered words or the asserted text, and the run after it gives 58 tests passed. section.test.ts checks the note, both groups, the paths, the scopes, the rows and the override text.
+- Criterion 4: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. section.test.ts checks the untrusted line, the Open Extensions click and the new read and group after the decision becomes trusted.
+- Criterion 5: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. section.test.ts checks the Add fields, the `env.set` arguments, the list read and the Escape close with no call.
+- Criterion 6: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. section.test.ts checks the empty key, the malformed key and the duplicate message with no action call.
+- Criterion 7: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. section.test.ts checks the fixed key, the `env.set` arguments, the new row value and the Escape close with no call.
+- Criterion 8: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. section.test.ts checks `Delete this variable?`, the focus on Cancel, the cancel, the confirm call, the list read and the missing row.
+- Criterion 9: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. section.test.ts checks the inline messages for a failed set, delete and list and the kept rows.
+- Criterion 10: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c rewraps the same assertions and keeps the same messages, and the run after it gives 58 tests passed. actions.test.ts checks both blocked-key messages, the unchanged file, the listed blocked row and its deletion.
+- Criterion 11: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the notes changed only by the review follow-up record and the screenshot links. actions.test.ts checks both paths, the `trusted` flag, the `false` flag without `projectAccess`, the project rows only while trusted and the duplicate at its last assignment.
+- Criterion 12: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c only changes quote style and line wrapping in the same test literals, so each string keeps its value. actions.test.ts checks the input messages, the append, the whole last-assignment rewrite, the kept lines, the quoting round trip and the refusal of an unrepresentable value.
+- Criterion 13: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c only moves entries within the same invalid-input list and rewraps lines, so the same cases run with the same messages. actions.test.ts checks the removal of every assignment, the kept lines, the unchanged file for a missing key and the layer and key messages.
+- Criterion 14: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c rewraps the same assertions and the notes changed only by the review follow-up record and the screenshot links. actions.test.ts checks `userActions` is `['set', 'delete']` and the untrusted project refusal.
+- Criterion 15: met. Audit #381172 checked commit 03424f81f. Neither commit changes `test/env.test.ts` or `test/env-reload.test.ts`, and the commit ee000a21c records 58 tests passed including those files.
+- Criterion 16: met. Audit #381172 checked commit 03424f81f. Commit ee000a21c is formatting only and the run after it gives 58 tests passed. actions.test.ts runs `env.set`, calls the controller reload and asserts the value in `process.env`.
+- Criterion 17: met. Audit #381172 checked commit 03424f81f and found the screenshot links in the notes, and I opened each image. Commit ee000a21c rewraps the note JSX without changing its rendered words, so the images still show the tip.
+- Criterion 18: met. Audit #381172 checked commit 03424f81f. Neither commit changes a document, and the notes changed only by the review follow-up record and the screenshot links. The diffs of the six named documents state each fact the criterion lists.
+- Criterion 19: met. Checked again because the tip moved to ee000a21c. The notes hold `Review follow-up, #381021, range 03424f81f..ee000a21c: APPROVED`, so the reviewed ranges end at the tip. The P2 finding is fixed in 03424f81f, which is in the range from the target to the tip, and the P3 finding gives a reason.
 
 ---
 <!-- COMMENTS:END -->
