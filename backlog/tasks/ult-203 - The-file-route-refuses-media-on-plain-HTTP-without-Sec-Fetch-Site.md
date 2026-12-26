@@ -1,10 +1,10 @@
 ---
 id: ULT-203
 title: The file route refuses media on plain HTTP without Sec-Fetch-Site
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-26T20:08:40Z'
-updated_date: '2026-12-26T20:47:58Z'
+updated_date: '2026-12-26T20:53:28Z'
 labels:
   - files
   - web
@@ -33,15 +33,15 @@ Sources:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 On a plain-HTTP non-loopback origin, a file request without `Sec-Fetch-Site` and with a same-origin `Referer` answers 200 with the file bytes. Check: one fast test in `extensions/web/test/` calls `serveFile` with `Host: ultimate.example:4747`, no `Sec-Fetch-Site` header and `Referer: http://ultimate.example:4747/chat/1` (the shared `get` helper always sends `Sec-Fetch-Site: same-origin`, so the test omits it); it asserts 200 and the bytes, and fails before the change with 403.
-- [ ] #2 On that origin, a file request without `Sec-Fetch-Site` and with a same-origin `Origin` answers 200 with the file bytes. Check: one fast test in `extensions/web/test/` calls `serveFile` with `Host: ultimate.example:4747`, no `Sec-Fetch-Site` header and `Origin: http://ultimate.example:4747`; it asserts 200 and the bytes, and fails before the change with 403.
-- [ ] #3 A request without `Sec-Fetch-Site` whose origin evidence does not match the request's origin answers 403: a foreign `Origin`, `Origin: null`, a malformed or repeated `Origin`, a foreign `Referer`, a `Referer` on another port or scheme, a lookalike host (`http://ultimate.example.evil:4747/`, `http://evil-ultimate.example:4747/`, `http://ultimate.example:4747.evil.test/`), no `Host`, or neither header. Check: one fast test in `extensions/web/test/` calls `serveFile` with each header set and asserts 403 with an empty body; it passes before and after the change.
-- [ ] #4 A present `Sec-Fetch-Site` decides the request by today's rule: `same-origin` and `none` answer 200, `cross-site` and `same-site` answer 403, also when a same-origin `Origin` or `Referer` is present. Check: one fast test in `extensions/web/test/` calls `serveFile` with `cross-site` and `same-site` and a same-origin `Origin` and `Referer` and asserts 403; the existing test of the `Sec-Fetch-Site` values passes unchanged; both pass before and after the change.
-- [ ] #5 On a loopback target, a request without `Sec-Fetch-Site` still answers 403 even when it has a same-origin `Origin` or `Referer`. Check: one fast test in `extensions/web/test/` calls `serveFile` with each loopback `Host` (`127.0.0.1:4747`, `localhost:4747`, `[::1]:4747`, `ultimate.localhost:4747`) and a same-origin `Referer`, and with a same-origin `Origin`, and asserts 403; it passes before and after the change.
-- [ ] #6 The **File route** section of `extensions/web/README.md` describes the check: `Sec-Fetch-Site` `same-origin` or `none`; without it on a plain-HTTP non-loopback origin, a same-origin `Origin` or else `Referer`; 403 otherwise; and the reason that Fetch Metadata headers go only to potentially trustworthy origins. Check: read that section and confirm it names each value, the fallback and the reason.
-- [ ] #7 The file-route paragraphs of `docs/extensions/actions.md` and `docs/extensions/channel-host.md` point to the **File route** section of `extensions/web/README.md` for the browser check, instead of claiming the same browser check as extension actions. Check: read both paragraphs and confirm each links to that section and no longer claims the same browser check as extension actions.
-- [ ] #8 The **Action** rule for file bytes in `docs/architecture/patterns.md` states the browser check: `Sec-Fetch-Site` `same-origin` or `none`, and on a plain-HTTP non-loopback origin a same-origin `Origin` or `Referer`, with the reason and a link to the **File route** section of `extensions/web/README.md`. Check: read the file-bytes bullet in the **Action** pattern and confirm it states the rule, its reason and the link.
-- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 On a plain-HTTP non-loopback origin, a file request without `Sec-Fetch-Site` and with a same-origin `Referer` answers 200 with the file bytes. Check: one fast test in `extensions/web/test/` calls `serveFile` with `Host: ultimate.example:4747`, no `Sec-Fetch-Site` header and `Referer: http://ultimate.example:4747/chat/1` (the shared `get` helper always sends `Sec-Fetch-Site: same-origin`, so the test omits it); it asserts 200 and the bytes, and fails before the change with 403.
+- [x] #2 On that origin, a file request without `Sec-Fetch-Site` and with a same-origin `Origin` answers 200 with the file bytes. Check: one fast test in `extensions/web/test/` calls `serveFile` with `Host: ultimate.example:4747`, no `Sec-Fetch-Site` header and `Origin: http://ultimate.example:4747`; it asserts 200 and the bytes, and fails before the change with 403.
+- [x] #3 A request without `Sec-Fetch-Site` whose origin evidence does not match the request's origin answers 403: a foreign `Origin`, `Origin: null`, a malformed or repeated `Origin`, a foreign `Referer`, a `Referer` on another port or scheme, a lookalike host (`http://ultimate.example.evil:4747/`, `http://evil-ultimate.example:4747/`, `http://ultimate.example:4747.evil.test/`), no `Host`, or neither header. Check: one fast test in `extensions/web/test/` calls `serveFile` with each header set and asserts 403 with an empty body; it passes before and after the change.
+- [x] #4 A present `Sec-Fetch-Site` decides the request by today's rule: `same-origin` and `none` answer 200, `cross-site` and `same-site` answer 403, also when a same-origin `Origin` or `Referer` is present. Check: one fast test in `extensions/web/test/` calls `serveFile` with `cross-site` and `same-site` and a same-origin `Origin` and `Referer` and asserts 403; the existing test of the `Sec-Fetch-Site` values passes unchanged; both pass before and after the change.
+- [x] #5 On a loopback target, a request without `Sec-Fetch-Site` still answers 403 even when it has a same-origin `Origin` or `Referer`. Check: one fast test in `extensions/web/test/` calls `serveFile` with each loopback `Host` (`127.0.0.1:4747`, `localhost:4747`, `[::1]:4747`, `ultimate.localhost:4747`) and a same-origin `Referer`, and with a same-origin `Origin`, and asserts 403; it passes before and after the change.
+- [x] #6 The **File route** section of `extensions/web/README.md` describes the check: `Sec-Fetch-Site` `same-origin` or `none`; without it on a plain-HTTP non-loopback origin, a same-origin `Origin` or else `Referer`; 403 otherwise; and the reason that Fetch Metadata headers go only to potentially trustworthy origins. Check: read that section and confirm it names each value, the fallback and the reason.
+- [x] #7 The file-route paragraphs of `docs/extensions/actions.md` and `docs/extensions/channel-host.md` point to the **File route** section of `extensions/web/README.md` for the browser check, instead of claiming the same browser check as extension actions. Check: read both paragraphs and confirm each links to that section and no longer claims the same browser check as extension actions.
+- [x] #8 The **Action** rule for file bytes in `docs/architecture/patterns.md` states the browser check: `Sec-Fetch-Site` `same-origin` or `none`, and on a plain-HTTP non-loopback origin a same-origin `Origin` or `Referer`, with the reason and a link to the **File route** section of `extensions/web/README.md`. Check: read the file-bytes bullet in the **Action** pattern and confirm it states the rule, its reason and the link.
+- [x] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -275,3 +275,11 @@ Landing audit #382705 checked aed3fb7: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 980f927ea166215cb849215f630a8d9c0b83c856 on ulti-agent-main (#24069), 3 commits.
+
+The branch changes the browser check of the file route in extensions/web/file-route.ts. A present Sec-Fetch-Site still decides the request. Without the header on a plain-HTTP non-loopback origin, the check admits a same-origin Origin, or else a same-origin Referer, and refuses all other requests. Tests in extensions/web/test/file-route.test.ts prove the 200 cases, the 403 cases, the Sec-Fetch-Site priority and the loopback refusal. The change also updates the File route section of extensions/web/README.md, the file-route paragraphs of docs/extensions/actions.md and docs/extensions/channel-host.md, and the file-bytes bullet of the Action pattern in docs/architecture/patterns.md. The landing itself and the push have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
