@@ -19,7 +19,7 @@ import type { SetupIssue } from './refs.ts'
 const mark = { warn: '⚠', info: '·', ok: '✓' } as const
 const tone = { warn: 'text-warning', info: 'text-muted-foreground', ok: 'text-success' } as const
 
-/** The fix button of a row: runs its command, or opens the Secrets panel at its secret. */
+/** The fix button of a row: runs its command, or opens the Secrets section of the Settings page at its secret. */
 function Fix({ fix }: { fix: NonNullable<SetupIssue['fix']> }) {
   const ui = useUltimate()
   const commands = useCommands()

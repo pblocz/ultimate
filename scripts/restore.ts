@@ -207,7 +207,9 @@ export async function main(args = process.argv.slice(2)) {
     throw new Error('Cloud backups are off: set cloud.url (⌘K → Join cloud backups) and try again.')
   const secret = process.env[SNAPSHOT_KEY] ?? (await readSecret(userHome, SNAPSHOT_KEY))
   if (!secret)
-    throw new Error(`Missing ${SNAPSHOT_KEY}. Add it in the Secrets panel (⌘K → Secrets).`)
+    throw new Error(
+      `Missing ${SNAPSHOT_KEY}. Add it in the Secrets section of the Settings page (⌘K → Secrets…).`,
+    )
   const key = identity.key
   // A named snapshot needs no register: its project is this checkout's, and older backups predate the register.
   const project = values.snapshot

@@ -91,12 +91,14 @@ const placeholders = (entry: Entry) =>
 class MissingSecret extends Error {
   secret: string
   constructor(secret: string) {
-    super(`Missing secret ${secret}: add it in the Secrets panel (⌘K → Secrets)`)
+    super(
+      `Missing secret ${secret}: add it in the Secrets section of the Settings page (⌘K → Secrets…)`,
+    )
     this.secret = secret
   }
 }
 
-/** `${NAME}` in a value becomes the secret `NAME` from the Secrets panel, taken literally; `found` collects them. */
+/** `${NAME}` in a value becomes the secret `NAME` from the Secrets section of the Settings page, taken literally; `found` collects them. */
 async function expand(home: string, value: string, found: string[]) {
   const values = new Map<string, string>()
   for (const [, name] of value.matchAll(SECRET)) {
@@ -152,7 +154,7 @@ async function configured(host: ExtensionHost) {
   return servers
 }
 
-/** Every `${NAME}` in the configured servers, declared so the Secrets panel lists it with its Add button. */
+/** Every `${NAME}` in the configured servers, declared so the Secrets section of the Settings page lists it with its Add button. */
 export async function secrets(host: ExtensionHost) {
   const users = new Map<string, Set<string>>()
   for (const server of (await configured(host)).values())

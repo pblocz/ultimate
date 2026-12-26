@@ -179,7 +179,7 @@ it('resolves a self-reference from the server environment and not from the file'
   expect(process.env.ENV_SELF).toBe('server-file')
 })
 
-it('resolves ${NAME} from the Secrets panel without naming the value in a notice', async () => {
+it('resolves ${NAME} from the Secrets section of the Settings page without naming the value in a notice', async () => {
   const f = await fixture()
   const secret = 'secret-panel-value-123'
   await writeFile(
@@ -229,7 +229,7 @@ it('skips an entry whose reference resolves nowhere, applies the rest, and names
   ])
 })
 
-it('skips only entries that need the Secrets panel when the secret store is invalid', async () => {
+it('skips only entries that need the Secrets section of the Settings page when the secret store is invalid', async () => {
   const f = await fixture()
   await writeFile(join(f.userHome, '.ultimate/secrets.json'), 'not json')
   await chmod(join(f.userHome, '.ultimate/secrets.json'), 0o600)

@@ -394,6 +394,23 @@ async function cli(user: string, home: string, ...args: string[]) {
   }
 }
 
+it('names the Secrets section of the Settings page when the snapshot key is missing', async () => {
+  const source = await checkout(own())
+  const target = await machine([])
+  const user = await temp()
+  vi.stubEnv('HOME', user)
+  vi.stubEnv('ULTIMATE_HOME', target.home)
+  vi.stubEnv('ULTIMATE_CLOUD_URL', cloud.url)
+  vi.stubEnv('ULTIMATE_CLOUD_TOKEN', cloud.token)
+  try {
+    await expect(main(['app', '--dir', source.projectRoot, '--yes'])).rejects.toThrow(
+      'Missing ULTIMATE_CLOUD_SNAPSHOT_KEY. Add it in the Secrets section of the Settings page (⌘K → Secrets…).',
+    )
+  } finally {
+    vi.unstubAllEnvs()
+  }
+})
+
 it('restores a backup by project name, by snapshot and by key into the project home', async () => {
   const worker = cloudStub()
   vi.stubGlobal('fetch', worker.fetch)

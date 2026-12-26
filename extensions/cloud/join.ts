@@ -110,7 +110,7 @@ export const saveCloud = (userHome: string) => (cloud: { url: string; machine: s
 
 /** Whether this machine has joined: `cloud.url` and both secrets set; `cloud.machine` or the hostname otherwise. */
 export async function joinState(userHome: string): Promise<JoinState> {
-  // Invalid settings or a broken secret store read as unset; the settings loader and Secrets panel report them.
+  // Invalid settings or a broken secret store read as unset; the settings loader and the Secrets section report them.
   const settings = await readSettings(userSettingsPath(userHome)).catch((): JsonObject => ({}))
   const stored = await secretMetadata(userHome).catch(() => [])
   const cloud =

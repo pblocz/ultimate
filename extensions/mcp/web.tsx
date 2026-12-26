@@ -62,7 +62,7 @@ function Row({ server, onChanged }: { server: McpServerStatus; onChanged: () => 
       onChanged()
     }
   }
-  // Its missing secret, once saved in the Secrets panel, connects it again at once instead of at the next retry.
+  // Its missing secret, once saved in the Secrets section of the Settings page, connects it again at once instead of at the next retry.
   useEvent('secrets:changed', (data) => {
     if (server.missing && (data as { name?: unknown } | undefined)?.name === server.missing)
       // oxlint-disable-next-line typescript/no-floating-promises -- reconnect reports its failure in the row.

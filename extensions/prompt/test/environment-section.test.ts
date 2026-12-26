@@ -1,5 +1,5 @@
 /**
- * The environment section names the two env files with the host paths, the Secrets panel reference, the PATH keys and
+ * The environment section names the two env files with the host paths, the Secrets section reference, the PATH keys and
  * the installed env reference, for a conversation in any working folder.
  */
 import type { Context } from '@earendil-works/chord/context'
@@ -12,12 +12,12 @@ const userHome = '/home/test-user'
 const projectRoot = '/srv/shared-workspace'
 const ultimateRoot = '/opt/ultimate'
 
-async function renderEnvironment(cwd: string) {
+async function renderEnvironment(cwd: string, url?: string) {
   const host = {
     userHome,
     projectRoot,
     ultimateRoot,
-    system: () => ({ process: { url: undefined } }),
+    system: () => ({ process: { url } }),
   } as unknown as ExtensionHost
   const section = prompt(host).sections!.find((item) => item.key === 'environment')!
   const text = await section.render(
@@ -40,10 +40,15 @@ it('leaves out the UI line when the host serves no web channel', async () => {
   expect(text).toContain('\nCommands and paths use the server process environment')
 })
 
+it('names the UI address when the host serves a web channel', async () => {
+  const text = await renderEnvironment('/home/test-user/another-checkout', 'http://127.0.0.1:4747')
+  expect(text).toContain('UI: http://127.0.0.1:4747 (shared host)')
+})
+
 it('states trust, secrets, blocked PATH and the installed env reference', async () => {
   const text = await renderEnvironment('/home/test-user/another-checkout')
   expect(text).toContain('only when the project is trusted')
-  expect(text).toContain('Secrets panel (⌘K → Secrets)')
+  expect(text).toContain('Secrets section of the Settings page (⌘K → Secrets…)')
   expect(text).toContain('${SECRET_NAME}')
   expect(text).toContain('Direct PATH is blocked')
   expect(text).toContain('PATH_PREPEND')

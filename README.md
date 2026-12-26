@@ -107,9 +107,9 @@ cd ~/Projects/app && ultimate  # or Ultimate on one of your projects
   there expands to the chips and the `.ultimate/README.md` it would bring. The status line's **project setup** link
   opens that section while the choice is open.
 - **Settings** (`Ctrl+K` → "Open settings", or the last surface in the switcher) collects the configuration: **Models &
-  logins**, **Agents & model families** and **Extensions**, each section written by the extension that owns it. **The
-  Extensions** section lists every extension and turns it on or off live, for this project or everywhere, and can change
-  the project choice.
+  logins**, **Agents & model families**, **Extensions** and **Secrets**, each section written by the extension that owns
+  it. **The Extensions** section lists every extension and turns it on or off live, for this project or everywhere, and
+  can change the project choice.
 - On another machine: `ssh -L 4747:127.0.0.1:4747 <host>`, then open `http://127.0.0.1:4747`. Ultimate only listens on
   loopback.
 
@@ -213,7 +213,7 @@ stays docked on every surface, and the choice is durable: reloads, other tabs, a
   conversation carries on in the new generation. A failed boot rolls back.
 - Press `Ctrl+Alt+B` for the right panel: To-dos, Tasks, Activity, Automations (triggers, conditions and actions),
   Agents, Documents (the codemode store and every other extension document), Info (workspace, model,
-  build, machine, skills) and Extensions, each a tab; Secrets open from ⌘K.
+  build, machine, skills) and Extensions, each a tab.
 - Use @ultimate's row in the sidebar header (on phones, the top-bar **@ultimate** button) to ask for work, explore an idea, or start an independent line of work. Its messages and questions appear in its transcript, with answer cards beneath questions; open questions also wait at the top of the right panel's To-dos tab until you answer or dismiss them, and @ultimate's mark turns amber meanwhile.
 
 ## How it is put together

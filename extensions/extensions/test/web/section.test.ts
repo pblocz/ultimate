@@ -9,6 +9,8 @@ import { expect, it, vi } from 'vitest'
 const state = vi.hoisted(() => ({
   /** The rows of the section, and the values its actions read, as the shell reports them. */
   system: undefined as unknown,
+  /** The secret list the section reads, as the secrets action returns it. */
+  secrets: [] as unknown[],
   setup: undefined as unknown,
   described: undefined as unknown,
   /** What the section asked of the shell, and the durable keys it read. */
@@ -59,11 +61,17 @@ vi.mock('@/sdk/resume.ts', () => ({ resumed: false, covered: () => false }))
 vi.mock('@/sdk/hooks.ts', async (original) => ({
   ...(await original<typeof import('@/sdk/hooks.ts')>()),
   useAction: (ref: { name: string }) => ({
-    data: ref.name === 'setup' ? state.setup : ref.name === 'extensions' ? state.described : [],
+    data:
+      ref.name === 'setup'
+        ? state.setup
+        : ref.name === 'extensions'
+          ? state.described
+          : ref.name === 'list'
+            ? state.secrets
+            : [],
     refetch: async () => undefined,
   }),
   useEvent: () => undefined,
-  useCommands: () => [{ id: 'secrets.panel' }],
   useExtensionUiState: (key: string, initial: unknown) => {
     state.uiKeys.push(key)
     return [state.open ?? initial, () => undefined]
@@ -223,24 +231,50 @@ it("keeps its open rows under a key of its own, not the page's", () => {
   expect(state.uiKeys).not.toContain('open')
 })
 
-it('opens the Secrets panel on the surface that holds it', () => {
+it('emits secrets:open from the Secrets line and a row link, without switching surfaces', () => {
   state.surfaces.length = 0
   state.emitted.length = 0
   state.records.length = 0
-  renderToStaticMarkup(createElement(ExtensionsSection))
-  const control = (children: unknown) =>
-    (Array.isArray(children) ? children : [children]).some(
-      (child) =>
-        child &&
-        typeof child === 'object' &&
-        String((child as { props?: { children?: unknown } }).props?.children).includes('Secrets'),
+  state.secrets = [
+    { name: 'API_KEY', set: false, declaredBy: ['activity'] },
+    { name: 'OTHER_KEY', set: true, declaredBy: ['activity'] },
+  ]
+  try {
+    renderToStaticMarkup(createElement(ExtensionsSection))
+    const control = (children: unknown) =>
+      (Array.isArray(children) ? children : [children]).some(
+        (child) =>
+          child &&
+          typeof child === 'object' &&
+          String((child as { props?: { children?: unknown } }).props?.children).includes(
+            'Secrets',
+          ),
+      )
+    // The line is a button; its click asks for the Secrets section of the Settings page.
+    const line = state.records.find((item) => item.type === 'button' && control(item.props.children))
+    expect(line, 'no Secrets line').toBeDefined()
+    ;(line!.props.onClick as () => void)()
+    // A secret row's Add asks for that row.
+    const text = (children: unknown): string => {
+      if (typeof children === 'string') return children
+      if (Array.isArray(children)) return children.map(text).join('')
+      if (children && typeof children === 'object' && 'props' in children)
+        return text((children as { props?: { children?: unknown } }).props?.children)
+      return ''
+    }
+    const row = state.records.filter(
+      (item) => item.type === 'button' && text(item.props.children).trim() === 'Add',
     )
-  // The line is a button; its click asks for the Secrets panel, which only the Agent surface shows.
-  const node = state.records.find((item) => item.type === 'button' && control(item.props.children))
-  expect(node, 'no Secrets line').toBeDefined()
-  ;(node!.props.onClick as () => void)()
-  expect(state.surfaces).toEqual(['agent'])
-  expect(state.emitted).toEqual([['secrets:open', {}]])
+    expect(row).toHaveLength(1)
+    ;(row[0].props.onClick as () => void)()
+    expect(state.emitted).toEqual([
+      ['secrets:open', {}],
+      ['secrets:open', { name: 'API_KEY' }],
+    ])
+    expect(state.surfaces).toEqual([])
+  } finally {
+    state.secrets = []
+  }
 })
 
 it('ties each value to its own row', () => {

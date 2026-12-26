@@ -5,7 +5,7 @@ Telegram connects private chats to Ultimate through Vercel Chat SDK. The extensi
 ## Setup
 
 1. Create a bot in BotFather. Keep its token private.
-2. Add the token as `TELEGRAM_BOT_TOKEN` in Ultimate's user secret store. Use the Secrets panel if web is enabled.
+2. Add the token as `TELEGRAM_BOT_TOKEN` in Ultimate's user secret store. Use the Secrets section of the Settings page if web is enabled.
 3. Add your Telegram numeric user ID to the user settings. Enable `telegram` in the same file:
 
    ```json

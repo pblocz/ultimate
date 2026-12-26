@@ -5,7 +5,7 @@ import { projectIdentity } from 'ultimate-project-git-support/backup-identity'
 import { backUp } from '../backup.ts'
 import { CloudApi } from '../api.ts'
 import cloud, { backup } from '../server.ts'
-import { apis } from '@ultimate/test/helpers.ts'
+import { apis, temp } from '@ultimate/test/helpers.ts'
 
 vi.mock('@ultimate/lib/cloud.ts', async (original) => ({
   ...(await original<typeof import('@ultimate/lib/cloud.ts')>()),
@@ -27,6 +27,7 @@ it('publishes optional status and non-forced backup services for the project', a
     ...services,
     projectRoot: '/project',
     home: '/home',
+    userHome: await temp(),
     resource: (key: string, create: () => unknown) => {
       if (!resources.has(key)) resources.set(key, create())
       return resources.get(key)
@@ -52,6 +53,10 @@ it('publishes optional status and non-forced backup services for the project', a
     rootCommit: 'hash',
   })
   expect(await service.status()).toBe('on')
+  await expect(service.backup()).rejects.toThrow(
+    'Missing ULTIMATE_CLOUD_SNAPSHOT_KEY. Add it in the Secrets section of the Settings page (⌘K → Secrets…).',
+  )
+  expect(backUp).not.toHaveBeenCalled()
   const done = { id: 'final', at: 1, machine: 'here', bytes: 12, uploaded: 10 }
   vi.mocked(backUp).mockResolvedValue(done)
   vi.stubEnv('ULTIMATE_CLOUD_SNAPSHOT_KEY', 'test-only')
