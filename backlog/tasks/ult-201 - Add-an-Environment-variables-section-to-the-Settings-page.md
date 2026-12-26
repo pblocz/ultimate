@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T12:49:45Z'
+updated_date: '2026-12-26T13:52:38Z'
 labels:
   - ui
   - settings
@@ -45,4 +45,6 @@ Refinement in progress, #377286: The user chose to keep the rest of the env file
 Refinement in progress, #377286: Independent refinement review of Draft 1 returned findings. Draft fixes (agent fixes, not user decisions): criterion 4 checks the list reads again when the project decision changes; criterion 10 asserts the `trusted` flag and that a duplicate key's row sits at its last assignment; criterion 11 covers whole multi-line assignment replacement and newline quoting; criterion 14 says the loader applies the file `set` wrote (the existing watcher carries live reload); criterion 15 names the visible parts that must match each mock; the trust read names `host.projectAccess?.trusted()`; the `lib/env.ts` line names the shared assignment scan; criterion 16 checks the README explains the user-only actions; the duplicate row-order line in Choices is removed. Open user decisions: whether `env` is core tier or optional; what the section does with blocked keys (PATH, HOME, ...).
 
 Refinement in progress, #377286: The user chose an optional `extensions/env` extension, not core tier: "This would be only the UI, so optional makes sense". The extension is on by default; with it off, the Environment variables section and its actions are absent while the env files still load and reload. It declares no `api.ts` or core-tier entry, and it imports core `settings` for the section point and `openSettings`.
+
+Refinement in progress, #377286: The user chose to refuse blocked keys in the form: `env.set` refuses a key in the loader's blocklist with `PATH is blocked; use PATH_PREPEND or PATH_APPEND` for `PATH` and `<KEY> is blocked; the loader ignores it` for other blocked keys, and writes nothing. An existing blocked row stays listed and can be deleted.
 <!-- SECTION:NOTES:END -->
