@@ -34,6 +34,9 @@ const small = 'h-7 gap-1.5 px-2 font-mono text-[11px]'
 const field =
   'h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-[12px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40'
 
+const area =
+  'min-h-16 w-full min-w-0 resize-y rounded-md border border-input bg-background px-2 py-1.5 font-mono text-[12px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40'
+
 /** The form's key rule and message, the same rule `set` and `delete` enforce. */
 const KEY_RULE = /^[A-Za-z_][A-Za-z0-9_]*$/
 const KEY_MESSAGE = 'Start with a letter or _; use only A–Z, a–z, 0–9 and _'
@@ -49,9 +52,13 @@ export function envSummary(layers: EnvLayers) {
   return parts.join(' · ')
 }
 
-function keys(event: KeyboardEvent<HTMLInputElement>, save: () => void, onDone: () => void) {
+function keys(
+  event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+  save: (() => void) | undefined,
+  onDone: () => void,
+) {
   if (event.nativeEvent.isComposing) return
-  if (event.key === 'Enter') {
+  if (event.key === 'Enter' && save) {
     event.preventDefault()
     save()
   }
@@ -177,16 +184,29 @@ function EditForm({
   }
   return (
     <div className="mt-2 flex flex-col gap-1.5">
-      <input
-        aria-label={`Value for ${variableKey}`}
-        autoComplete="off"
-        className={field}
-        disabled={busy}
-        onChange={(event) => setValue(event.target.value)}
-        onKeyDown={(event) => keys(event, () => void save(), onDone)}
-        spellCheck={false}
-        value={value}
-      />
+      {current.includes('\n') ? (
+        <textarea
+          aria-label={`Value for ${variableKey}`}
+          autoComplete="off"
+          className={area}
+          disabled={busy}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => keys(event, undefined, onDone)}
+          spellCheck={false}
+          value={value}
+        />
+      ) : (
+        <input
+          aria-label={`Value for ${variableKey}`}
+          autoComplete="off"
+          className={field}
+          disabled={busy}
+          onChange={(event) => setValue(event.target.value)}
+          onKeyDown={(event) => keys(event, () => void save(), onDone)}
+          spellCheck={false}
+          value={value}
+        />
+      )}
       <div className="flex items-center gap-1.5">
         <Button
           className={small}

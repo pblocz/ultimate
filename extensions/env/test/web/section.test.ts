@@ -309,8 +309,29 @@ function input(label: string) {
     }) => void
   }
 }
+/** The one textarea with this accessible label. */
+function textarea(label: string) {
+  const found = state.records.filter(
+    (item) => item.type === 'textarea' && item.props['aria-label'] === label,
+  )
+  expect(found, `no single textarea ${label}`).toHaveLength(1)
+  return found[0].props as {
+    autoComplete?: string
+    className?: string
+    disabled?: boolean
+    spellCheck?: boolean
+    value?: string
+    onChange: (event: { target: { value: string } }) => void
+    onKeyDown: (event: {
+      key: string
+      nativeEvent: { isComposing: boolean }
+      preventDefault: () => void
+      stopPropagation: () => void
+    }) => void
+  }
+}
 const press = (
-  field: ReturnType<typeof input>,
+  field: ReturnType<typeof input> | ReturnType<typeof textarea>,
   key: string,
   options: { isComposing?: boolean } = {},
 ) => {
@@ -675,6 +696,39 @@ it('edits a row value with its key fixed, reads the list again, and closes on Es
     { layer: 'project', key: 'API_BASE_URL', value: 'http://localhost:9090' },
   ])
   expect(plainText(render(EnvBody))).toContain('http://localhost:9090')
+})
+
+it('edits a multi-line value in a textarea and sends its newlines unchanged', async () => {
+  setList(layers({ user: [variable('PEM_KEY', 'line1\nline2')] }))
+  render(EnvBody)
+  button('Edit PEM_KEY').onClick()
+  const editing = render(EnvBody)
+  expect(editing).toContain('<textarea')
+  expect(editing).not.toContain('aria-label="Key"')
+  const area = textarea('Value for PEM_KEY')
+  expect(area.value).toBe('line1\nline2')
+  expect(area.spellCheck).toBe(false)
+  expect(area.autoComplete).toBe('off')
+  expect(area.className).toContain('resize-y')
+  expect(press(area, 'Enter')).toEqual({ prevent: 0, stop: 0 })
+  expect(render(EnvBody)).toContain('aria-label="Value for PEM_KEY"')
+  expect(state.actions).toEqual([])
+  expect(press(area, 'Escape')).toEqual({ prevent: 1, stop: 1 })
+  const closed = render(EnvBody)
+  expect(closed).not.toContain('aria-label="Value for PEM_KEY"')
+  expect(state.actions).toEqual([])
+
+  button('Edit PEM_KEY').onClick()
+  render(EnvBody)
+  textarea('Value for PEM_KEY').onChange({ target: { value: 'line1\nline2\nline3' } })
+  render(EnvBody)
+  button('Save').onClick()
+  await settle()
+  expect(state.actions).toEqual([
+    ['set', { layer: 'user', key: 'PEM_KEY', value: 'line1\nline2\nline3' }],
+  ])
+  expect(state.reads).toBe(1)
+  expect(plainText(render(EnvBody))).toContain('line1\nline2\nline3')
 })
 
 it('asks before delete with focus on Cancel, cancels without a call, and removes the row on confirm', async () => {
