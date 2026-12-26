@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T18:36:40Z'
+updated_date: '2026-12-26T18:37:56Z'
 labels:
   - ui
   - settings
@@ -369,3 +369,35 @@ Review follow-up, 2026-12-26:
 - [P3] A listed key that fails the form rule cannot be deleted from the section, extensions/env/store.ts:26: no change, criterion 13 requires the layer and key validation; documented in extensions/env/README.md ("A key in the file that does not match the form rule lists like any row but cannot be edited or deleted from the section; fix it in the file.").
 Decisions: none (optional P3 user decision whether delete should accept any key it lists was left as approved criterion 13 states).
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-26T18:37:56Z
+
+---
+
+Landing audit #381172 checked 03424f8: blocked.
+- Criterion 1: met. enablement.test.ts checks `env` as a built-in enabled extension with no core field; section.test.ts checks the `settings.section` provider returns id `env` and title `Environment variables` and that the facet declares no command. The commit message records 58 tests passed.
+- Criterion 2: met. section.test.ts "reads the visible layer counts in the closed row and no summary before the list loads" checks `2 user · 2 project`, `2 user`, `2 project`, `none set` and the undefined summary.
+- Criterion 3: met. section.test.ts "shows the note, both layer groups with paths and scopes, the rows and the override text" checks the note text, both group headers, `~/.ultimate/env`, `every project`, the full project path, `trusted`, the rows, Edit and Delete, the two Add buttons and one `overrides the user value` on the matching project row.
+- Criterion 4: met. section.test.ts "hides the Project group while untrusted, opens Extensions, and reads again when the project becomes trusted" checks the muted full-path line, the missing Project group, the Open Extensions click that sets the settings surface with `extensions` open, and the new list read and group after the decision becomes trusted.
+- Criterion 5: met. section.test.ts "adds a variable in a layer group..." checks the Key and Value fields inside the group, the `env.set` call with `{ layer, key, value }`, the list read, the Escape close with no call, and the project layer.
+- Criterion 6: met. section.test.ts "shows the key rule and duplicate message inline for Add and calls no action" checks the empty key, the malformed key and the duplicate message `EXISTING_KEY is already in this file; use Edit` with no action call; actions.test.ts asserts the literal key-rule message.
+- Criterion 7: met. section.test.ts "edits a row value with its key fixed, reads the list again, and closes on Escape without a call" checks the fixed key, the `env.set` arguments, the new row value, Escape with no call and the project layer.
+- Criterion 8: met. section.test.ts "asks before delete with focus on Cancel, cancels without a call, and removes the row on confirm" checks `Delete this variable?`, focus on Cancel, the cancel with no call, the confirm `env.delete` call, the list read and the missing row.
+- Criterion 9: met. section.test.ts "shows failed set, delete and list messages inline, guards a pending action, and closes on a retry" checks the inline message and the kept row for a failed set and a failed delete, and the inline message for a failed list.
+- Criterion 10: met. actions.test.ts "refuses blocked keys on set, lists an existing blocked row and deletes it" checks both blocked-key messages, an unchanged file, the listed blocked row and its deletion.
+- Criterion 11: met. actions.test.ts "lists both paths, trust and each layer rows..." checks `userPath`, `projectPath`, `trusted`, the `false` flag without `projectAccess`, project rows only while trusted, the `parseEnv` value of a quoted row and the reference string kept, and one duplicate row at its last assignment with the last value.
+- Criterion 12: met. actions.test.ts "validates set input, appends new keys, rewrites the last assignment and quotes values" checks the three input messages with no write, the folder and file creation, the append, the whole last-assignment rewrite with a multi-line value, the kept export prefix, comments, blank lines and other quoting, the quoting round trip through `parseEnv`, and the refusal of a value with `'`, `"` and a backtick.
+- Criterion 13: met. actions.test.ts "removes every assignment of a key and keeps every other line unchanged" checks the removal of all assignments, the kept lines, the untouched file and mode for a missing key, the missing file case and the layer and key messages.
+- Criterion 14: met. actions.test.ts "is user-only for set and delete, and refuses the project layer while untrusted" checks `userActions` is `['set', 'delete']` and not `list`, and that project `set` and `delete` throw `This project's setup is not trusted` and leave the file unchanged.
+- Criterion 15: met. The diff does not change `test/env.test.ts` or `test/env-reload.test.ts`. The commit message records 38 of those tests passing at base and the combined run of 58 tests passing at the tip.
+- Criterion 16: met. actions.test.ts "writes a file the env controller loads on its next reload" runs `env.set`, calls the controller reload and asserts the new value in `process.env`, then checks that a delete clears it.
+- Criterion 17: unmet. The task notes name the branch screenshots only in plain text. They hold no Markdown image link, so the notes do not carry the screenshot evidence this criterion asks for.
+- Criterion 18: met. The diffs of `docs/settings.md`, `docs/architecture/core-and-extensions.md`, `extensions/env/README.md`, `extensions/settings/README.md`, `README.md` and `AGENTS.md` state each fact the criterion lists.
+- Criterion 19: met. The notes hold `Review, #381021, range 490b292b4..03424f81f: APPROVED`, which ends at the tip. The P2 finding is `fixed in 03424f81f`, a commit in the range, and the P3 finding is `no change` with a reason.
+
+---
+<!-- COMMENTS:END -->
