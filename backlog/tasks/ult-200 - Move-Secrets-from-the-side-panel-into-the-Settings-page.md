@@ -4,7 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-26T00:44:12Z'
+updated_date: '2026-12-26T00:44:33Z'
 labels:
   - ui
   - settings
@@ -343,6 +343,27 @@ Landing audit #377012 checked 1995371: passed.
 - Criterion 10: met. README.md, AGENTS.md and extensions/settings/README.md name Secrets in the section lists; docs/extensions/core-tier.md puts secrets in layer 2 with models, records the settings import and removes the panel wording; both case-insensitive greps print no match.
 - Criterion 11: met. The task notes reference the three branch screenshots at desktop and 390 px next to the approved mocks, the images are in assets/ULT-200/, and the reviewer confirmed the open screenshot matches the approved plan.
 - Criterion 12: met. Review #376882 covers 06284fe9d..dfc1a0cbd and the follow-up covers dfc1a0cbd..1995371a6, ending at the tip; both P2 findings have a result and the follow-up is approved with no P0 to P2 finding open.
+
+---
+
+author: landing-audit
+created: 2026-12-26T00:44:33Z
+
+---
+
+Landing audit #377012 checked fbd323c: passed.
+- Criterion 1: met. Audit #377012 checked 1995371. The commits since it only reformat extensions/secrets/web.tsx and the two section tests, with the same assertions. The facet key check and the settings.section provider check still hold.
+- Criterion 2: met. Audit #377012 checked 1995371. The formatting commit changes no assertion or test data in the summary test. The five summary cases still hold.
+- Criterion 3: met. Audit #377012 checked 1995371. The formatting commit changes no assertion in the body test; it only wraps lines. The note, Add a secret, absent second heading, rows and empty message still hold.
+- Criterion 4: met. Audit #377012 checked 1995371. The formatting commit leaves the command test assertions and extensions/secrets/web.tsx behavior unchanged.
+- Criterion 5: met. Audit #377012 checked 1995371. The formatting commit only joins and wraps lines in web.tsx and the handler test; the logged behavior and assertions stay the same.
+- Criterion 6: met. Audit #377012 checked 1995371. The formatting commit only rewraps two expressions in extensions/extensions/test/web/section.test.ts; the Secrets line and row link assertions stay the same.
+- Criterion 7: met. Audit #377012 checked 1995371. The formatting commit only wraps the Value for MCP_TOKEN assertion and the web.tsx lines; the control assertions stay the same.
+- Criterion 8: met. Audit #377012 checked 1995371. The formatting commit changes no prompt source and no prompt test assertion.
+- Criterion 9: met. Audit #377012 checked 1995371. The formatting commit changes none of the four message files; the phrase is still in all four.
+- Criterion 10: met. Audit #377012 checked 1995371. The formatting commit changes no docs, README or AGENTS.md; both case-insensitive greps still print no match.
+- Criterion 11: met. Audit #377012 checked 1995371. The formatting commit changes only whitespace in JSX and tests, which does not change the rendered page; the three branch screenshots in the notes still match the approved mocks.
+- Criterion 12: met. Audit #377012 checked 1995371. The task notes now add a review follow-up, #376882, for 1995371a6..fbd323c96, approved, with the earlier follow-up and findings still recorded. The reviewed ranges end at the tip fbd323c96, and no P0 to P2 finding is open.
 
 ---
 <!-- COMMENTS:END -->
