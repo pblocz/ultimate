@@ -1,10 +1,10 @@
 ---
 id: ULT-200
 title: Move Secrets from the side panel into the Settings page
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-26T00:19:12Z'
+updated_date: '2026-12-26T00:19:31Z'
 labels:
   - ui
   - settings
