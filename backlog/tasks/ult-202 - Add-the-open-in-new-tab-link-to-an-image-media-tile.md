@@ -4,6 +4,7 @@ title: Add the open-in-new-tab link to an image media tile
 status: To refine
 assignee: []
 created_date: '2026-12-26T17:57:03Z'
+updated_date: '2026-12-26T18:02:20Z'
 labels:
   - files
   - messages
@@ -32,3 +33,9 @@ Tool result images and forwarded images show through `ToolImage` in `web/src/com
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #379335: Independent refinement-review findings resolved. Criterion 4 overclaimed the full-view trigger; fixed: it now names only the Download link and caption that the existing MessageFiles render test asserts (the FileImage trigger is tested separately and this change does not touch it). Criterion 6 named the wrong README location; fixed: it now names the **Files.** paragraph under Messages to the user in `extensions/messages/README.md`. The review flagged the final code-review criterion as a process step: no change, the refine-task skill requires it for every task that changes source, and the landing audit checks it (criterion 7). The review called the Inbox question pane criterion redundant because the tile is shared: no change, it is a fast test that fails before the change and proves the tile in the pane where the user saw the missing control. Documentation check: no lasting design decision comes from this task; the file-route exception for a new tab is already in `docs/architecture/patterns.md`. The one document made false is `extensions/messages/README.md`, which is in the Files list and checked by criterion 6.
+<!-- SECTION:NOTES:END -->
