@@ -4,7 +4,7 @@ title: Move Secrets from the side panel into the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-25T18:49:44Z'
-updated_date: '2026-12-26T00:41:44Z'
+updated_date: '2026-12-26T00:42:44Z'
 labels:
   - ui
   - settings
@@ -317,3 +317,28 @@ Review follow-up, #376882, range dfc1a0cbd..1995371a6: APPROVED. The range chang
 
 Correction to criterion 4 above: the durable open-set key is `ext.settings.open`.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-26T00:42:44Z
+
+---
+
+Landing audit #377012 checked 1995371: passed.
+- Criterion 1: met. extensions/secrets/test/web/section.test.ts checks the facet keys are exactly commands, provides and slots, and the settings.section provider returns id secrets, title Secrets and body SecretsBody; the recorded run passed.
+- Criterion 2: met. The summary test checks mixed 2 set · 1 missing, via 1 set · 1 missing, all set 2 set · 0 missing, empty none needed and unloaded without a summary property; the recorded run passed.
+- Criterion 3: met. The body test checks the ~/.ultimate/secrets.json note, the Add a secret button, no second Secrets heading, one row per listed secret, and No enabled extension needs a secret. for an empty list; the recorded run passed.
+- Criterion 4: met. The command test runs Secrets… with a stub context and asserts surface settings, ext.settings.open holding secrets and the section request naming secrets; the recorded run passed.
+- Criterion 5: met. The handler test calls the registered secrets:open handler with a listed name, an unlisted name and no name, and renders the body to assert the New value for ANTHROPIC_API_KEY input shows only for the listed name; the recorded run passed.
+- Criterion 6: met. extensions/extensions/test/web/section.test.ts clicks the Secrets line and a row link and asserts secrets:open with {} and { name: 'API_KEY' }, with no surface switch; the recorded run passed.
+- Criterion 7: met. The control test replays Add a secret, Replace, Add, Delete, Save and a failed save, and asserts set and delete actions, secrets:changed emissions and the inline disk full message; the recorded run passed.
+- Criterion 8: met. extensions/secrets/test/prompt.test.ts and extensions/prompt/test/environment-section.test.ts assert Secrets section of the Settings page (⌘K → Secrets…) in the secrets prompt section and the environment section; the recorded run passed.
+- Criterion 9: met. rg -nF over the four files lists extensions/mcp/server.ts:95, extensions/cloud/server.ts:100, lib/cloud.ts:35 and scripts/restore.ts:211, and the message tests assert the phrase; the recorded run passed.
+- Criterion 10: met. README.md, AGENTS.md and extensions/settings/README.md name Secrets in the section lists; docs/extensions/core-tier.md puts secrets in layer 2 with models, records the settings import and removes the panel wording; both case-insensitive greps print no match.
+- Criterion 11: met. The task notes reference the three branch screenshots at desktop and 390 px next to the approved mocks, the images are in assets/ULT-200/, and the reviewer confirmed the open screenshot matches the approved plan.
+- Criterion 12: met. Review #376882 covers 06284fe9d..dfc1a0cbd and the follow-up covers dfc1a0cbd..1995371a6, ending at the tip; both P2 findings have a result and the follow-up is approved with no P0 to P2 finding open.
+
+---
+<!-- COMMENTS:END -->
