@@ -4,6 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: To refine
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
+updated_date: '2026-12-26T10:24:44Z'
 labels:
   - ui
   - settings
@@ -29,3 +30,9 @@ ULT-191 added the user env file (`~/.ultimate/env`) and a trusted project env fi
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #377286: The user chose key/value rows for the Environment variables section (option a). The user noted that the first mock does not clearly separate the user and project env layers.
+<!-- SECTION:NOTES:END -->
