@@ -4,7 +4,7 @@ title: Add an Environment variables section to the Settings page
 status: In progress
 assignee: []
 created_date: '2026-12-26T09:52:38Z'
-updated_date: '2026-12-26T18:37:56Z'
+updated_date: '2026-12-26T18:38:03Z'
 labels:
   - ui
   - settings
@@ -368,6 +368,14 @@ Review follow-up, 2026-12-26:
 - [P2] Edit on a multi-line value silently removes its newlines, extensions/env/web.tsx:180: fixed in 03424f81f (textarea for values containing a newline, Enter inserts newline there, Escape closes, newlines saved unchanged; test "edits a multi-line value in a textarea and sends its newlines unchanged" failed on 8b4d1cb1c and passes at tip; passing run 6 files/58 tests, check clean, mutation 449 killed/0 survived/0 no coverage).
 - [P3] A listed key that fails the form rule cannot be deleted from the section, extensions/env/store.ts:26: no change, criterion 13 requires the layer and key validation; documented in extensions/env/README.md ("A key in the file that does not match the form rule lists like any row but cannot be edited or deleted from the section; fix it in the file.").
 Decisions: none (optional P3 user decision whether delete should accept any key it lists was left as approved criterion 13 states).
+
+Screenshots for criterion 17 (branch ultimate/2d418b-379226, compared with the approved mocks env-section-closed.png, env-section-open.png, env-section-untrusted.png and env-section-open-phone.png):
+
+- Closed row: ![branch closed Environment variables row](../assets/ULT-201/branch-env-section-closed.png)
+- Open section: ![branch open Environment variables section](../assets/ULT-201/branch-env-section-open.png)
+- Untrusted project: ![branch untrusted project state](../assets/ULT-201/branch-env-section-untrusted.png)
+- Open section at 390 px: ![branch open Environment variables section at 390 px](../assets/ULT-201/branch-env-section-open-phone.png)
+- Open section at 390 px, scrolled to the project rows: ![branch phone project rows at 390 px](../assets/ULT-201/branch-env-section-open-phone-bottom.png)
 <!-- SECTION:NOTES:END -->
 
 ## Comments
