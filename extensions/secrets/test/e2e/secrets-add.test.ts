@@ -1,4 +1,4 @@
-// The panel listed only declared and stored names, so a user could not store a secret of their own.
+// The list held only declared and stored names, so a user could not store a secret of their own.
 import { mkdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { chromium } from 'playwright-core'

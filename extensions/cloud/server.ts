@@ -96,7 +96,9 @@ async function upload(
   try {
     const secret = process.env[SNAPSHOT_KEY] ?? (await readSecret(host.userHome, SNAPSHOT_KEY))
     if (!secret)
-      throw new Error(`Missing ${SNAPSHOT_KEY}. Add it in the Secrets panel (⌘K → Secrets).`)
+      throw new Error(
+        `Missing ${SNAPSHOT_KEY}. Add it in the Secrets section of the Settings page (⌘K → Secrets…).`,
+      )
     const done = await backUp({
       ...ready.config,
       secret,

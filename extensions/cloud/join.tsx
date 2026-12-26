@@ -242,7 +242,7 @@ function JoinForm({ state, onJoined }: { state: JoinState; onJoined: () => void 
   return (
     <>
       {!done && (
-        // No <form>: browsers then don't offer to save the secrets as passwords (as in the Secrets panel).
+        // No <form>: browsers then don't offer to save the secrets as passwords (as in the Secrets section).
         <div
           className="space-y-2 px-3 py-2"
           onKeyDown={(event) => {

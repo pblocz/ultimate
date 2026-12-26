@@ -204,7 +204,12 @@ it('declares each ${NAME} of the configured servers as a secret, missing until i
   ])
   const status = () => actions.status(null, { host } as never) as unknown as McpServerStatus[]
   await until(() => status().every((server) => server.state !== 'connecting'))
-  expect(status()[0]).toMatchObject({ name: 'executor', missing: 'CF_ACCESS_CLIENT_ID' })
+  expect(status()[0]).toMatchObject({
+    name: 'executor',
+    missing: 'CF_ACCESS_CLIENT_ID',
+    error:
+      'Missing secret CF_ACCESS_CLIENT_ID: add it in the Secrets section of the Settings page (⌘K → Secrets…)',
+  })
 
   await writeSecret(root, 'CF_ACCESS_CLIENT_ID', 'id')
   expect(await list()).toMatchObject([{ name: 'CF_ACCESS_CLIENT_ID', set: true }])

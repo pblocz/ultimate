@@ -285,7 +285,7 @@ export interface EnvController {
 }
 
 /**
- * Load the env files and watch them, the Secrets panel store and the project trust store for live reload.
+ * Load the env files and watch them, the secret store and the project trust store for live reload.
  * Each reload rebuilds the layer from the fixed base environment and applies only the keys the layer owns,
  * restoring a removed, skipped or blocked key to its base value. A reload whose effective values change
  * reports one info notice; identical warnings and errors from consecutive reloads report once.

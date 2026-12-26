@@ -1,6 +1,6 @@
 What isn't set up on this machine, and what that costs: one status-line item, `⚠ N setup issues`, shown only while
 something warns. Its popover lists every area with what is set up, what is missing, what the user loses and a fix
-button (a ⌘K command, or the Secrets panel at the missing secret).
+button (a ⌘K command, or the Secrets section of the Settings page at the missing secret).
 
 | Area              | Warns when                                                                                                                    | Fix                   |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------- |
@@ -8,7 +8,7 @@ button (a ⌘K command, or the Secrets panel at the missing secret).
 | Summary model     | the configured model has no login here (the default falls back, see below)                                                    | Summary model…        |
 | Agent models      | a definition pins a model whose provider has no login here                                                                    | Log in                |
 | Agent definitions | a definition file fails to parse, or a user or project file replaces a built-in whole instead of extending it with `addTools` |                       |
-| Secrets           | an extension the user turned on lacks a secret it declares; `info` (optional) for a built-in that is on by default            | the Secrets panel     |
+| Secrets           | an extension the user turned on lacks a secret it declares; `info` (optional) for a built-in that is on by default            | Settings → Secrets    |
 | Extensions        | an enabled extension's server facet failed to load                                                                            | Settings → Extensions |
 | Cloud backup      | `cloud.url` is set but `ULTIMATE_CLOUD_TOKEN` or the snapshot key is missing; `info` while unset                              | Join                  |
 | Lander checks     | never; `info` while `lander.checks` is empty                                                                                  |                       |

@@ -23,13 +23,11 @@ import {
   events,
   shortenPath,
   useAction,
-  useCommands,
   useEvent,
   useExtensionUiState,
   useExtensions,
   Provided,
   useSystem,
-  useUltimate,
 } from '@/sdk'
 import type { ExtensionInfo, SystemInfo } from '@/sdk'
 import { Heading, Line, Segmented, projectLists, sources, useDescribed } from './parts.tsx'
@@ -280,15 +278,9 @@ function ProjectSetup({ system }: { system: SystemInfo }) {
   )
 }
 
-/**
- * Open the Secrets panel at a row. The panel is the Agent surface's right panel, so a click here shows it there:
- * the Settings page has no panel region of its own.
- */
+/** Open the Secrets section of the Settings page at a row, from any surface. */
 function useOpenSecrets() {
-  const ui = useUltimate()
-  const known = useCommands().some((command) => command.id === 'secrets.panel')
   return (name?: string) => {
-    if (known) ui.showSurface('agent')
     events.emit('secrets:open', name ? { name } : {})
   }
 }
@@ -298,7 +290,7 @@ function useOpenSecrets() {
  * or off, which changes who declares it.
  */
 function useSecrets(system: SystemInfo | undefined) {
-  // A failure only hides the secret lines; the Secrets panel shows it.
+  // A failure only hides the secret lines; the Secrets section of the Settings page shows it.
   const secrets = useAction(ListAction, null, {
     onError: () => {},
     on: system?.extensions.map((extension) => [extension.name, extension.enabled]),
@@ -307,7 +299,7 @@ function useSecrets(system: SystemInfo | undefined) {
   return secrets.data
 }
 
-/** One line to the full Secrets panel, with how many declared secrets are still missing. */
+/** One line to the Secrets section of the Settings page, with how many declared secrets are still missing. */
 function SecretsLine({ secrets }: { secrets: readonly Secret[] | undefined }) {
   const openSecrets = useOpenSecrets()
   const missing = secrets?.filter(
@@ -340,7 +332,7 @@ function SecretsLine({ secrets }: { secrets: readonly Secret[] | undefined }) {
   )
 }
 
-/** The secrets an extension declares, set or missing, each opening the Secrets panel at its row. Never a value. */
+/** The secrets an extension declares, set or missing, each opening the Secrets section of the Settings page at its row. Never a value. */
 function RowSecrets({ secrets }: { secrets: readonly Secret[] }) {
   const openSecrets = useOpenSecrets()
   if (secrets.length === 0) return null

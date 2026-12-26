@@ -1,13 +1,6 @@
-import {
-  ExternalLinkIcon,
-  EyeIcon,
-  EyeOffIcon,
-  KeyRoundIcon,
-  LoaderCircleIcon,
-  PlusIcon,
-} from 'lucide-react'
+import { ExternalLinkIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon, PlusIcon } from 'lucide-react'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { KeyboardEvent, ReactNode } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import {
   api,
@@ -16,19 +9,22 @@ import {
   errorMessage,
   events,
   formatAgo,
+  provide,
   useAction,
   useEvent,
   useNow,
   useSystem,
   useUltimate,
 } from '@/sdk'
+import { openSettings, SettingsSection } from '@ultimate/ext/settings/ui.tsx'
+import type { Section } from '@ultimate/ext/settings/ui.tsx'
 import { DeleteAction, ListAction, SetAction } from './refs.ts'
 import type { Secret } from './refs.ts'
 
 /** One row of the `list` action: a declared or stored secret, never its value. */
 /**
- * The row another facet asked for with `secrets:open { name }`, until the panel opens it. Kept outside React: the
- * panel mounts only once the request has opened it.
+ * The row another facet asked for with `secrets:open { name }`, until the section opens it. Kept outside React: the
+ * section body mounts only once the request has opened it.
  */
 let requested: string | undefined
 const listeners = new Set<() => void>()
@@ -50,7 +46,7 @@ const subscribe = (listener: () => void) => {
  */
 function useSecrets() {
   const system = useSystem()
-  // Failures show inline in the panel, not as notices: the status line reads the list on every page.
+  // Failures show inline in the section, not as notices: the status line reads the list on every page.
   const secrets = useAction(ListAction, null, {
     onError: () => {},
     on: system?.extensions.map((extension) => [
@@ -63,23 +59,11 @@ function useSecrets() {
   return secrets
 }
 
-const missing = (secrets: readonly Secret[] | undefined) =>
-  secrets?.filter((secret) => !secret.set && !secret.via && secret.declaredBy.length > 0) ?? []
-
 /** The rule `set` enforces (`lib/secrets.ts` `validateName`), checked here so the form can say so before saving. */
 const validName = /^[A-Z][A-Z0-9_]*$/
 
 const dot = (tone: string) => <span className={cn('size-1.5 shrink-0 rounded-full', tone)} />
 const small = 'h-7 gap-1.5 px-2 font-mono text-[11.5px]'
-
-function Heading({ children, meta }: { children: ReactNode; meta?: ReactNode }) {
-  return (
-    <div className="flex items-center gap-2 px-3 section-label">
-      {children}
-      {meta !== undefined && <span className="ml-auto flex items-center gap-1.5">{meta}</span>}
-    </div>
-  )
-}
 
 const field =
   'h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-2 font-mono text-[12px] outline-none placeholder:text-muted-foreground/60 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40'
@@ -368,56 +352,42 @@ function Row({
   )
 }
 
-function SecretsPanel() {
+/** The body: the storage note and Add a secret, the rows, the add form and a delete confirmation. */
+export function SecretsBody() {
   const { data, error, loading } = useSecrets()
   const now = useNow(30000)
   // One form at a time: a row's, or the new-secret form's.
   const [open, setOpen] = useState<Mode | 'add'>()
-  const row = open === 'add' ? undefined : open
-  // A row another facet asked for opens for editing once the list has it.
+  // A row another facet asked for opens for editing once the list holds it.
   const target = useSyncExternalStore(subscribe, () => requested)
+  const pending = target && data && !loading ? { name: target, mode: 'edit' as const } : undefined
   useEffect(() => {
     if (!target || !data || loading) return
     request(undefined)
     if (data.some((secret) => secret.name === target)) setOpen({ name: target, mode: 'edit' })
   }, [target, data, loading])
-  const absent = missing(data).length
-  const meta =
-    loading && !data ? (
-      <LoaderCircleIcon className="size-3 animate-spin" />
-    ) : absent > 0 ? (
-      <span className="flex items-center gap-1.5 text-warning">
-        {dot('bg-warning')}
-        {absent} missing
-      </span>
-    ) : data?.length ? (
-      <span className="text-muted-foreground/70">all set</span>
-    ) : undefined
+  const row = pending ?? open
   return (
-    <section className="pt-3 pb-3.5">
-      <Heading
-        meta={
-          <>
-            {meta}
-            {data && (
-              <Button
-                aria-label="Add a secret"
-                aria-pressed={open === 'add'}
-                className="-my-1 -mr-1.5 size-6 text-muted-foreground"
-                onClick={() => setOpen(open === 'add' ? undefined : 'add')}
-                size="icon-sm"
-                title="Add a secret"
-                type="button"
-                variant="ghost"
-              >
-                <PlusIcon className="size-3.5" />
-              </Button>
-            )}
-          </>
-        }
-      >
-        Secrets
-      </Heading>
+    <div>
+      <div className="flex items-center gap-2 px-3 pb-2">
+        <p className="min-w-0 flex-1 text-[12px] leading-snug text-muted-foreground">
+          Plain text in <span className="font-mono">~/.ultimate/secrets.json</span>, readable only
+          by your user, shared by every project.
+        </p>
+        {data && (
+          <Button
+            aria-pressed={open === 'add'}
+            className="h-7 shrink-0 gap-1.5 px-2 font-mono text-[11px]"
+            onClick={() => setOpen(open === 'add' ? undefined : 'add')}
+            size="sm"
+            type="button"
+            variant="outline"
+          >
+            <PlusIcon className="size-3.5" />
+            Add a secret
+          </Button>
+        )}
+      </div>
       {data && open === 'add' && (
         <div className="px-3 pb-2.5">
           <ValueInput
@@ -438,11 +408,11 @@ function SecretsPanel() {
         </p>
       )}
       {data && data.length > 0 && (
-        <ul className="mt-2 divide-y divide-border/70 border-y border-border/70">
+        <ul className="divide-y divide-border/70 border-y border-border/70">
           {data.map((secret) => (
             <Row
               key={secret.name}
-              mode={row?.name === secret.name ? row.mode : undefined}
+              mode={typeof row === 'object' && row.name === secret.name ? row.mode : undefined}
               now={now}
               onMode={(mode) => setOpen(mode ? { name: secret.name, mode } : undefined)}
               secret={secret}
@@ -450,43 +420,47 @@ function SecretsPanel() {
           ))}
         </ul>
       )}
-      <p className="mx-3 mt-3 text-[11.5px] leading-snug text-muted-foreground/80">
-        Plain text in <span className="font-mono">~/.ultimate/secrets.json</span>, readable only by
-        your user, shared by every project.
-      </p>
-    </section>
+    </div>
   )
 }
 
-/** Other facets open the panel at a row with `events.emit('secrets:open', { name })`. */
+/** What the section is: its title, how many secrets are set and missing, and the body that lists them. */
+export function useSecretsSection(): Section {
+  const { data } = useSecrets()
+  const missing = data?.filter((secret) => !secret.set && !secret.via).length ?? 0
+  const summary =
+    data === undefined
+      ? undefined
+      : data.length === 0
+        ? 'none needed'
+        : `${data.length - missing} set · ${missing} missing`
+  return {
+    id: 'secrets',
+    title: 'Secrets',
+    ...(summary === undefined ? {} : { summary }),
+    body: SecretsBody,
+  }
+}
+
+/** Other facets open the section at a row with `events.emit('secrets:open', { name })`. */
 function Opener() {
   const ui = useUltimate()
   useEvent('secrets:open', (data) => {
     const name = (data as { name?: unknown } | undefined)?.name
     request(typeof name === 'string' ? name : undefined)
-    ui.openPanel('secrets')
+    openSettings(ui, 'secrets')
   })
   return null
 }
 
 export default defineWebExtension({
+  provides: [provide(SettingsSection, useSecretsSection)],
   slots: { overlay: [Opener] },
-  panels: [
-    // Opened from ⌘K and missing-secret prompts.
-    {
-      id: 'secrets',
-      title: 'Secrets',
-      icon: KeyRoundIcon,
-      component: SecretsPanel,
-      order: 9,
-      tab: false,
-    },
-  ],
   commands: [
     {
-      id: 'secrets.panel',
+      id: 'secrets.open',
       title: 'Secrets…',
-      run: (context) => context.openPanel('secrets'),
+      run: (context) => openSettings(context, 'secrets'),
     },
   ],
 })

@@ -82,6 +82,18 @@ it('prefers environment overrides, including on previews', async () => {
   })
 })
 
+it('names the Secrets section of the Settings page when the cloud token is missing', async () => {
+  const userHome = await temp()
+  const notice = vi.fn<ExtensionHost['notice']>()
+  await writeJson(join(userHome, '.ultimate/settings.json'), {
+    cloud: { url: 'wss://user/sync', machine: 'user-machine' },
+  })
+  expect(await cloudConfig({ userHome, notice }, {})).toBeUndefined()
+  expect(notice).toHaveBeenCalledWith(
+    'Missing ULTIMATE_CLOUD_TOKEN. Add it in the Secrets section of the Settings page (⌘K → Secrets…).',
+  )
+})
+
 it('defaults the machine name to the OS hostname', async () => {
   const { host, settings } = await fixture()
   await settings({ url: 'wss://user/sync' })

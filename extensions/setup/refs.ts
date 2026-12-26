@@ -1,7 +1,7 @@
 /** Setup in the browser: what isn't set up on this machine and what that costs. Browser-safe. */
 import { actionRef } from '@ultimate/shared/extension-api.ts'
 
-/** What fixes an issue: a command to run, or a secret to open in the Secrets panel. */
+/** What fixes an issue: a command to run, or a secret to open in the Secrets section of the Settings page. */
 export type SetupFix = { label: string; command?: string; secret?: string }
 
 /**

@@ -31,16 +31,15 @@ extensions; lint's `core-tier-deps` enforces the imports, and the catalogue has 
 type, re-export, dynamic) and every `need`/`want` of another extension's token, and fails on a cycle or a core-tier
 extension depending on an optional one. The core layers, lowest first, each depending only on layers below it:
 
-1. prompt, coding-tools, documents, files, notices, secrets, settings, theme: stand alone. `files` is the durable
+1. prompt, coding-tools, documents, files, notices, settings, theme: stand alone. `files` is the durable
    registry of file handles and the access rules that every registration and every open follows.
-2. models.
+2. models and secrets. `secrets` imports `settings` for the `settings.section` point and `openSettings`.
 3. conversations: titles, summaries, overview, concluding; `ConversationRef`, `FeatureTag`, `AgentMark`.
 4. subagents and status-line: child conversations and standing agents; the status-line body, its sections and the
    `status-line.layout` and `status-line.cwd` points.
 5. messages: delivery, replies, and optional points.
 6. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
-   settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list and the panel it
-   opens).
+   settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list).
 7. sidebar: the sidebar column and its three sections (`sidebar.header`, `sidebar.main`, `sidebar.footer`), the title
    row, the pinned chats, the ordinary conversation list and the `sidebar.layout` point. `lineage` adds In flight and
    the Earlier and Concluded lists, and `supercoordinator` adds the title-bar shortcut.
@@ -58,7 +57,7 @@ events
 core the same way: questions, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
 facet (see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
-`<AllProvided>`, so `models`, `subagents` and `extensions` each add their section without the page importing them.
+`<AllProvided>`, so `models`, `subagents`, `extensions` and `secrets` each add their section without the page importing them.
 
 `workspaces`, `lineage`, `memory` and `supercoordinator` are optional and stay enabled by default in the full checkout.
 `memory` needs only `conversations` and wants `subagents`; `memory` fills `conversations.compaction-brief`

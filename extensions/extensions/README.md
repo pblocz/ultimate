@@ -13,8 +13,8 @@ The section's row reads how many extensions are on, such as `47 on · 8 availabl
    adds, the built-ins it turns on or off, and its agents and skills) and its `.ultimate/README.md` text behind "What's in
    it". Below it are the choices **This project's setup** and **Global setup**, and the button that copies the project's
    extension choices into `~/.ultimate/settings.json`. It asks nothing of @ultimate.
-2. A **Secrets** line, with how many declared secrets are missing. It opens the Secrets panel, which is the Agent
-   surface's right panel: the Settings page has no panel region of its own, so the click shows the panel there.
+2. A **Secrets** line, with how many declared secrets are missing. It opens the Secrets section of the Settings
+   page, and each extension's secret row opens that secret there.
 3. **Changes apply**, the scope of the switches: **this project** (available once the project's setup is chosen) or
    **everywhere**, with the file they save to below in monospace. Switches save everywhere by default: a project's
    settings file is usually committed, so a personal toggle never lands there by default.
