@@ -34,7 +34,11 @@ The core's side is `server/web-channel.ts`: `host.webChannel()`, which only this
 ## File route
 
 `GET|HEAD /api/files/:handle` serves a file the core `files` registry registered, behind `admit` and the browser
-check (`Sec-Fetch-Site: same-origin` or `none`). It sets `Content-Type` from the bytes, `Content-Disposition`
+check. The browser check admits `Sec-Fetch-Site: same-origin` or `none`. Without `Sec-Fetch-Site` on a plain-HTTP
+non-loopback origin, it admits a request with a same-origin `Origin`, or with a same-origin `Referer` when `Origin`
+is absent; every other request answers `403`. A loopback target without `Sec-Fetch-Site` also answers `403`. The
+reason: browsers send Fetch Metadata headers only to potentially trustworthy origins, which are HTTPS and loopback
+hosts, so pages on a plain-HTTP origin send none. The route sets `Content-Type` from the bytes, `Content-Disposition`
 `inline` only for the six safe types and `attachment` otherwise, `Cache-Control: private, no-cache`, a weak `ETag`,
 `Accept-Ranges: bytes`, `X-Content-Type-Options: nosniff` and `Content-Security-Policy: sandbox`. One byte range
 answers `206` with `Content-Range`; several ranges answer `200` with the whole file. `?download=1` makes any file an

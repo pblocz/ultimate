@@ -317,6 +317,114 @@ it('requires Sec-Fetch-Site same-origin or none and GET or HEAD', async () => {
   expect(post.headers.allow).toBe('GET, HEAD')
 })
 
+const PLAIN_HTTP_ORIGIN = 'ultimate.example:4747'
+
+it('admits a same-origin Referer without Sec-Fetch-Site on a plain-HTTP non-loopback origin', async () => {
+  const files = await book()
+  const handle = await files.register('note.txt', 'hello')
+
+  const result = await files.request(`/api/files/${handle}`, {
+    host: PLAIN_HTTP_ORIGIN,
+    referer: `http://${PLAIN_HTTP_ORIGIN}/chat/1`,
+  })
+  expect(result.status).toBe(200)
+  expect(result.body.toString()).toBe('hello')
+})
+
+it('admits a same-origin Origin without Sec-Fetch-Site on a plain-HTTP non-loopback origin', async () => {
+  const files = await book()
+  const handle = await files.register('note.txt', 'hello')
+
+  const result = await files.request(`/api/files/${handle}`, {
+    host: PLAIN_HTTP_ORIGIN,
+    origin: `http://${PLAIN_HTTP_ORIGIN}`,
+  })
+  expect(result.status).toBe(200)
+  expect(result.body.toString()).toBe('hello')
+})
+
+it('refuses a request without Sec-Fetch-Site when its origin evidence does not match', async () => {
+  const files = await book()
+  const handle = await files.register('note.txt', 'hello')
+  const sameReferer = `http://${PLAIN_HTTP_ORIGIN}/chat/1`
+  const cases: Record<string, string | string[]>[] = [
+    { host: PLAIN_HTTP_ORIGIN, origin: 'http://evil.example:4747' },
+    { host: PLAIN_HTTP_ORIGIN, origin: 'null' },
+    { host: PLAIN_HTTP_ORIGIN, origin: 'not a url' },
+    {
+      host: PLAIN_HTTP_ORIGIN,
+      origin: ['http://ultimate.example:4747', 'http://evil.example:4747'],
+    },
+    { host: PLAIN_HTTP_ORIGIN, origin: ['http://ultimate.example:4747'] },
+    { host: PLAIN_HTTP_ORIGIN, origin: `http://user@${PLAIN_HTTP_ORIGIN}` },
+    { host: PLAIN_HTTP_ORIGIN, origin: `http://${PLAIN_HTTP_ORIGIN}/chat` },
+    { host: PLAIN_HTTP_ORIGIN, origin: `http://${PLAIN_HTTP_ORIGIN}?x=1` },
+    { host: PLAIN_HTTP_ORIGIN, origin: `http://${PLAIN_HTTP_ORIGIN}#x` },
+    { host: PLAIN_HTTP_ORIGIN, origin: 'http://evil.example:4747', referer: sameReferer },
+    { host: PLAIN_HTTP_ORIGIN, origin: 'null', referer: sameReferer },
+    { host: PLAIN_HTTP_ORIGIN, referer: 'http://evil.example/chat/1' },
+    { host: PLAIN_HTTP_ORIGIN, referer: 'http://ultimate.example:4748/chat/1' },
+    { host: PLAIN_HTTP_ORIGIN, referer: 'https://ultimate.example:4747/chat/1' },
+    { host: PLAIN_HTTP_ORIGIN, referer: 'http://ultimate.example.evil:4747/' },
+    { host: PLAIN_HTTP_ORIGIN, referer: 'http://evil-ultimate.example:4747/' },
+    { host: PLAIN_HTTP_ORIGIN, referer: 'http://ultimate.example:4747.evil.test/' },
+    { host: PLAIN_HTTP_ORIGIN, referer: 'not a url' },
+    { host: PLAIN_HTTP_ORIGIN, referer: [sameReferer, 'http://evil.example/chat/1'] },
+    { referer: sameReferer },
+    { origin: `http://${PLAIN_HTTP_ORIGIN}` },
+    { host: ['ultimate.example:4747', 'evil.example:4747'], referer: sameReferer },
+    { host: ['ultimate.example:4747'], referer: sameReferer },
+    { host: `user@${PLAIN_HTTP_ORIGIN}`, referer: sameReferer },
+    { host: `ultimate.example:4747/extra`, referer: sameReferer },
+    { host: 'ultimate.example:notaport', referer: sameReferer },
+    { host: PLAIN_HTTP_ORIGIN },
+  ]
+  for (const headers of cases) {
+    const result = await files.request(`/api/files/${handle}`, headers)
+    expect(result.status).toBe(403)
+    expect(result.body).toHaveLength(0)
+  }
+})
+
+it('gives a present Sec-Fetch-Site priority over same-origin Origin and Referer', async () => {
+  const files = await book()
+  const handle = await files.register('note.txt', 'hello')
+  for (const site of ['cross-site', 'same-site']) {
+    const result = await files.request(`/api/files/${handle}`, {
+      host: PLAIN_HTTP_ORIGIN,
+      'sec-fetch-site': site,
+      origin: `http://${PLAIN_HTTP_ORIGIN}`,
+      referer: `http://${PLAIN_HTTP_ORIGIN}/chat/1`,
+    })
+    expect(result.status).toBe(403)
+    expect(result.body).toHaveLength(0)
+  }
+})
+
+it('keeps refusing a missing Sec-Fetch-Site on a loopback target', async () => {
+  const files = await book()
+  const handle = await files.register('note.txt', 'hello')
+  for (const host of [
+    '127.0.0.1:4747',
+    'localhost:4747',
+    '[::1]:4747',
+    'ultimate.localhost:4747',
+  ]) {
+    const withReferer = await files.request(`/api/files/${handle}`, {
+      host,
+      referer: `http://${host}/chat/1`,
+    })
+    expect(withReferer.status).toBe(403)
+    expect(withReferer.body).toHaveLength(0)
+    const withOrigin = await files.request(`/api/files/${handle}`, {
+      host,
+      origin: `http://${host}`,
+    })
+    expect(withOrigin.status).toBe(403)
+    expect(withOrigin.body).toHaveLength(0)
+  }
+})
+
 it('answers 404 with no reason for unknown, malformed, deleted, swapped and denied handles', async () => {
   const files = await book()
 

@@ -32,6 +32,47 @@ function refuse(response: ServerResponse, status: number, headers: Record<string
   response.end()
 }
 
+const LOOPBACK_HOSTNAMES = ['127.0.0.1', 'localhost', '[::1]']
+
+/** The `http` URL that a single valid `Host` header names, or null when it is absent, repeated or malformed. */
+function requestOrigin(host: string | string[] | undefined) {
+  if (typeof host !== 'string' || /[/?#@\s]/.test(host)) return null
+  return URL.parse(`http://${host}`)
+}
+
+/** The URL origin of a single `Origin` header value with no credentials, path, query or fragment. */
+function originHeaderOrigin(value: string | string[] | undefined) {
+  if (typeof value !== 'string') return undefined
+  const url = URL.parse(value)
+  if (!url || url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+    return undefined
+  }
+  return url.origin
+}
+
+/** The URL origin of a single `Referer` header value. */
+function refererHeaderOrigin(value: string | string[] | undefined) {
+  if (typeof value !== 'string') return undefined
+  return URL.parse(value)?.origin
+}
+
+/**
+ * The browser check: `Sec-Fetch-Site` same-origin or none, also when Origin or Referer is present. Without it, a
+ * loopback target refuses; a plain-HTTP non-loopback target falls back to a same-origin `Origin`, or else a
+ * same-origin `Referer`. Fetch Metadata headers go only to potentially trustworthy origins (HTTPS and loopback),
+ * so browsers on a plain-HTTP origin send none.
+ */
+function browserAllowed(request: Pick<IncomingMessage, 'headers'>) {
+  const site = request.headers['sec-fetch-site']
+  if (site !== undefined) return site === 'same-origin' || site === 'none'
+  const url = requestOrigin(request.headers.host)
+  if (!url) return false
+  if (LOOPBACK_HOSTNAMES.includes(url.hostname) || url.hostname.endsWith('.localhost')) return false
+  const origin = request.headers.origin
+  if (origin !== undefined) return originHeaderOrigin(origin) === url.origin
+  return refererHeaderOrigin(request.headers.referer) === url.origin
+}
+
 /** Whether `header` names the validator `etag`, using weak comparison. */
 export function matchesEtag(header: string | string[] | undefined, etag: string) {
   const value = headerValue(header)
@@ -141,9 +182,8 @@ async function sendOpened(
 }
 
 /**
- * Serve `request` on the file route: the browser check (`Sec-Fetch-Site` same-origin or none), GET or HEAD, a handle
- * that `files.open` answers, and the response. Unknown, malformed, gone, swapped and denied handles answer 404 with no
- * body naming a reason.
+ * Serve `request` on the file route: the browser check, GET or HEAD, a handle that `files.open` answers, and the
+ * response. Unknown, malformed, gone, swapped and denied handles answer 404 with no body naming a reason.
  */
 export async function serveFile(
   request: Pick<IncomingMessage, 'method' | 'headers'>,
@@ -151,8 +191,7 @@ export async function serveFile(
   files: Pick<FilesService, 'open'>,
   url: URL,
 ): Promise<void> {
-  const site = request.headers['sec-fetch-site']
-  if (site !== 'same-origin' && site !== 'none') {
+  if (!browserAllowed(request)) {
     refuse(response, 403)
     return
   }

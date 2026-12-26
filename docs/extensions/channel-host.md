@@ -173,8 +173,8 @@ The web is a channel like the others: the optional `web` extension starts its ow
 it on release, through `host.webChannel()` (`server/web-channel.ts`), which only it may use. The core starts no
 listener, so a runtime without the web has no open port. Local calls between extensions use `host.need`, `host.want`
 and `host.invoke`, never HTTP. `/api/extensions/:name/actions/:action` is the browser's route to the same dispatcher.
-`GET|HEAD /api/files/:handle` serves a file the core `files` registry registered, under the same admission and
-browser check.
+`GET|HEAD /api/files/:handle` serves a file the core `files` registry registered, under `admit` and the browser check
+of the [File route section of the web README](../../extensions/web/README.md#file-route).
 
 The browser keeps its own private protocol: `/api/events` views, Chord operations and documents, the history
 `before` and `after` parameters, and the HTTP statuses. Its conversation endpoints call the same shared operations,
