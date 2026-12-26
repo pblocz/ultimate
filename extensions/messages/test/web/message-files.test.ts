@@ -198,6 +198,9 @@ it('shows an open-in-new-tab link beside the download control of an image tile',
   expect(downloadTag).toContain('<a')
   expect(downloadTag).toContain(`href="/api/files/${image.handle}?download=1"`)
   expect(downloadTag).toContain('download')
+  expect(caption.indexOf('Open the image in a new tab')).toBeLessThan(
+    caption.indexOf('Download chart.png'),
+  )
 })
 
 it('shows no open-in-new-tab link on a video tile or a file row', () => {
