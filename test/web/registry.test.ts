@@ -1,4 +1,3 @@
-import type { EntryRecord } from '@earendil-works/pi-durable'
 import { describe, expect, it, vi } from 'vitest'
 import {
   commandApplies,
@@ -23,11 +22,8 @@ import {
   codeBlockRenderers,
   messageItems,
   composerRenderers,
-  compactDocs,
-  compactTools,
 } from '../../web/src/sdk/registry.ts'
 import type { ExtensionLoader, PanelItem, SurfaceItem } from '../../web/src/sdk/registry.ts'
-import { attention } from '../../web/src/sdk/types.ts'
 import type { WebExtension } from '../../web/src/sdk/types.ts'
 
 const path = (name: string) => `../../extensions/${name}/web.tsx`
@@ -38,8 +34,6 @@ const ids = ({ active, tabs }: ReturnType<typeof shownPanels>) => [
 ]
 const component = (label: string) => Object.assign(() => null, { displayName: label })
 const module = (extension: WebExtension) => ({ default: extension })
-/** A compact row of an entry of `kind`. */
-const row = (kind: string) => ({ entry: { kind } as EntryRecord, calls: [] })
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (error: unknown) => void
@@ -358,128 +352,6 @@ describe('web extension registry', () => {
       )
       expect(messageItems(registry.getSnapshot(), 'answerLabels')).toHaveLength(3)
     }
-  })
-
-  it('makes a conversation compact when a facet says so, combining their visible tools', async () => {
-    const registry = createRegistry()
-    await registry.setLoaders({
-      [path('a')]: async () =>
-        module({ compact: { when: (c) => c.label === 'agent', tools: ['message', 'branch'] } }),
-      [path('b')]: async () =>
-        module({ compact: { when: (c) => c.id === 7, tools: ['workspace'] } }),
-      [path('b2')]: async () =>
-        module({
-          compact: {
-            when: (c, docs) => (docs.index as { main?: number } | undefined)?.main === c.id,
-            tools: ['setup'],
-            docs: ['index'],
-          },
-        }),
-      [path('c')]: async () =>
-        module({
-          compact: {
-            when: () => {
-              throw new Error('broken')
-            },
-          },
-        }),
-    })
-    const report = vi.fn<(extension: string, error: unknown) => void>()
-    const records = registry.getSnapshot()
-    const kept = (conversation: { id: number; label?: string }, docs = {}) => {
-      const { keeps } = compactTools(records, { ...conversation, busy: false }, docs, report)!
-      return ['message', 'branch', 'workspace', 'setup', 'bash'].filter((name) =>
-        keeps({ type: 'toolCall', id: name, name, arguments: {} }, {}),
-      )
-    }
-    expect(kept({ id: 7, label: 'agent' })).toEqual(['message', 'branch', 'workspace'])
-    expect(kept({ id: 3, label: 'agent' })).toEqual(['message', 'branch'])
-    // `when` reads the root documents passed in.
-    expect(kept({ id: 4 }, { index: { main: 4 } })).toEqual(['setup'])
-    expect(compactTools(records, { id: 4, busy: false }, { index: { main: 5 } }, report)).toBe(
-      undefined,
-    )
-    expect(compactTools(records, { id: 3, busy: false }, {}, report)).toBeUndefined()
-    expect(compactTools(records, undefined, {}, report)).toBeUndefined()
-    expect(report).toHaveBeenCalledWith('c', new Error('broken'))
-    const shape = 'compact must be a { when, tools?, docs?, thread?, summary? } object'
-    registry.replace('b', { default: { compact: { tools: ['workspace'] } } })
-    expect(registry.getSnapshot()[1]?.error).toBe(shape)
-    registry.replace('b', { default: { compact: { when: () => true, docs: [1] } } })
-    expect(registry.getSnapshot()[1]?.error).toBe(shape)
-    registry.replace('b', { default: { compact: { when: () => true, thread: true } } })
-    expect(registry.getSnapshot()[1]?.error).toBe(shape)
-  })
-
-  it('never folds a row an attention renderer draws: thread, and its calls kept', async () => {
-    const Summary = component('summary')
-    const registry = createRegistry()
-    await registry.setLoaders({
-      [path('a')]: async () =>
-        module({
-          compact: { when: () => true, thread: () => false, summary: Summary },
-        }),
-      [path('b')]: async () =>
-        module({
-          entries: { 'dream.prepared': attention(component('card')), other: component('other') },
-          tools: { setup: attention(component('setup')) },
-        }),
-    })
-    const { thread, keeps, summary } = compactTools(
-      registry.getSnapshot(),
-      { id: 1, busy: false },
-      {},
-      vi.fn(),
-    )!
-    const setup = { type: 'toolCall' as const, id: 's', name: 'setup', arguments: {} }
-    expect(thread!(row('dream.prepared'), {})).toBe(true)
-    expect(thread!(row('other'), {})).toBe(false)
-    expect(summary).toMatchObject({ extension: 'a', component: Summary })
-    expect(keeps(setup, {})).toBe(true)
-    expect(thread!({ entry: { kind: 'pi.assistant' } as EntryRecord, calls: [setup] }, {})).toBe(
-      true,
-    )
-  })
-
-  it('keeps a call its test keeps from the root documents, and counts a throwing test as no', async () => {
-    const registry = createRegistry()
-    await registry.setLoaders({
-      [path('a')]: async () =>
-        module({
-          compact: {
-            when: () => true,
-            tools: [
-              'message',
-              (call, docs) =>
-                call.name === 'codemode' &&
-                !!(docs.log as { calls?: string[] } | undefined)?.calls?.includes(call.id),
-            ],
-            docs: ['log'],
-          },
-        }),
-      [path('b')]: async () =>
-        module({
-          compact: {
-            when: () => true,
-            tools: [
-              () => {
-                throw new Error('broken')
-              },
-            ],
-            docs: ['log', 'board'],
-          },
-        }),
-    })
-    const report = vi.fn<(extension: string, error: unknown) => void>()
-    const records = registry.getSnapshot()
-    expect(compactDocs(records)).toEqual(['board', 'log'])
-    const { keeps } = compactTools(records, { id: 1, busy: false }, {}, report)!
-    const script = { type: 'toolCall' as const, id: 's', name: 'codemode', arguments: {} }
-    expect(keeps(script, {})).toBe(false)
-    expect(keeps(script, { log: { calls: ['t'] } })).toBe(false)
-    expect(keeps(script, { log: { calls: ['s'] } })).toBe(true)
-    expect(keeps({ ...script, name: 'message' }, {})).toBe(true)
-    expect(report).toHaveBeenCalledWith('b', new Error('broken'))
   })
 
   it('lists message actions in discovery and contribution order, validating their shape', async () => {

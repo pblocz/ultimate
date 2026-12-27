@@ -19,7 +19,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import type { ComponentType, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useStickToBottomContext } from 'use-stick-to-bottom'
 import type { StickToBottomContext } from 'use-stick-to-bottom'
 import { useEvent } from '../sdk/events.ts'
@@ -33,13 +33,10 @@ import {
 import { Message, MessageResponse } from '@/components/ai/message'
 import { Reasoning, ReasoningContent, ReasoningTrigger } from '@/components/ai/reasoning'
 import { Shimmer } from '@/components/ai/shimmer'
-import { ToolStatusIcon } from '@/components/ai/tool'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { elidePath, formatDuration, shortenPath } from '../sdk/format.ts'
 import {
   TranscriptContext,
-  useCompact,
-  useCompactThread,
   useConversation,
   useExtensions,
   useModels,
@@ -48,25 +45,12 @@ import {
   useSystem,
   useUltimate,
 } from '../sdk/hooks.ts'
-import { entryRenderers, messageItems, toolLine } from '../sdk/registry.ts'
+import { entryRenderers, messageItems } from '../sdk/registry.ts'
 import { covered } from '../sdk/resume.ts'
 import { ExtensionBoundary, Provided, Slot } from './boundary.tsx'
 import { ParkedRuns, RunStart } from '../sdk/types.ts'
-import type { CompactSummaryProps } from '../sdk/types.ts'
 import { MessageActions } from './message-actions.tsx'
 import { textOf, UserView } from './user-turn.tsx'
-import {
-  anchorSelector,
-  compactRows,
-  groupBetween,
-  isOpenIn,
-  openIn,
-  partKey,
-  partsOf,
-  runOf,
-} from './compact.ts'
-import type { BetweenGroup, CompactPart, WorkRun } from './compact.ts'
-import { foldKey, readFold, writeFold } from './fold.tsx'
 import { useHistory } from './history.ts'
 import { TranscriptPins } from './input-strip.tsx'
 import { readerLeft } from './follow.ts'
@@ -196,10 +180,6 @@ function TranscriptEntries() {
   const [tailSpace, setTailSpace] = useState(0)
   const anchor = useRef<{
     entryId: number
-    /** The last entry of a folded run: its row keeps that id when a page brings earlier entries into the run. */
-    last?: number
-    /** A row inside an opened run. */
-    inner?: boolean
     toolCallId?: string
     top: number
   } | null>(null)
@@ -245,8 +225,8 @@ function TranscriptEntries() {
   }, [scrollRef, stopScroll])
   useLayoutEffect(() => {
     if (anchor.current && scrollRef.current) {
-      const { toolCallId: callId, top } = anchor.current
-      const entry = contentRef.current?.querySelector(anchorSelector(anchor.current))
+      const { entryId, toolCallId: callId, top } = anchor.current
+      const entry = contentRef.current?.querySelector(`[data-entry-id="${entryId}"]`)
       const tool =
         callId === undefined
           ? undefined
@@ -285,20 +265,14 @@ function TranscriptEntries() {
           )
           .map((entry) => entry.id),
       )
-      // Rows the reader sees: top-level rows, and the rows inside an opened run instead of the run itself, whose top stays
-      // put while a page reaches into it and grows it above them; an inner anchor is found inside its run only.
+      // The top-level rows the reader sees.
       const shown = (contentRef.current?.querySelectorAll(':scope > [data-entry-id]') ??
         []) as Iterable<Element>
-      const candidates = [...shown]
-        .flatMap((row) => {
-          const inside = [...row.querySelectorAll('[data-entry-id]')]
-          return inside.length ? inside : [row]
-        })
-        .filter(
-          (row) =>
-            row.getBoundingClientRect().bottom >
-            (scrollRef.current?.getBoundingClientRect().top ?? 0),
-        )
+      const candidates = [...shown].filter(
+        (row) =>
+          row.getBoundingClientRect().bottom >
+          (scrollRef.current?.getBoundingClientRect().top ?? 0),
+      )
       // A result row disappears when this page brings its assistant call. Anchor a surviving
       // row, or its matching replacement tool when no existing displayed row survives.
       const element = candidates.find((row) =>
@@ -307,8 +281,6 @@ function TranscriptEntries() {
       if (element) {
         anchor.current = {
           entryId: Number(element.getAttribute('data-entry-id')),
-          last: Number(element.getAttribute('data-run-last')) || undefined,
-          inner: !element.parentElement?.isSameNode(contentRef.current),
           top: element.getBoundingClientRect().top,
         }
       } else if (candidates[0]) {
@@ -368,26 +340,6 @@ function TranscriptEntries() {
       entry.conversationId === id &&
       !(entry.kind === 'pi.tool-result' && calls.has(toolCallId(entry) ?? '')),
   )
-  const thread = useCompactThread()
-  const compact = useCompact()
-  const keeps = (call: ToolCall) => !!compact?.(call)
-  const rows: (CompactPart | WorkRun)[] = compact
-    ? compactRows(visible, keeps)
-    : visible.map((entry) => ({ entry }))
-  // What lies between two rows of what the reader follows folds into one line that opens it.
-  const follows = thread?.test
-  const threaded = follows
-    ? groupBetween(
-        rows,
-        (row) => !('work' in row) && follows({ entry: row.entry, calls: shownCalls(row) }),
-      )
-    : rows.map((row) => row)
-  const [shownBetween, setShownBetween] = useState(0)
-  // Folded runs the reader or a reveal opened, by the keys of all their parts: a run that gains earlier entries from a
-  // page, or later ones live, stays open.
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
-  const isOpen = (run: WorkRun) => isOpenIn(opened, run)
-  const open = (run: WorkRun, value: boolean) => setOpened((keys) => openIn(keys, run, value))
   // A revealed row keeps its top at the top of the view, below what `transcript.top` pins over the rows, while what is
   // above it settles: the pinned strip arriving after the jump, rows above finishing their layout (Safari does not
   // anchor scrolling). The reader's own scroll or tap, or following the newest row again, lets it go.
@@ -426,7 +378,7 @@ function TranscriptEntries() {
     }
   }, [scrollRef, contentRef])
   // Reveal a stored row, or one tool call in it, without the auto-follow animation overriding the jump; a row older than
-  // those loaded needs the history down to it first, and one in a folded run needs the run open.
+  // those loaded needs the history down to it first.
   const [reveal, setReveal] = useState<{ entry: number; call?: string }>()
   useEvent('ultimate:reveal-entry', (value) => {
     const target = value as
@@ -452,23 +404,6 @@ function TranscriptEntries() {
       // Inside the window's range: a fill still reading it brings it.
       if (filling) return
     }
-    // Open its stretch between thread rows and folded run first; the next commit scrolls.
-    const between = threaded.find(
-      (row): row is BetweenGroup<CompactPart | WorkRun> =>
-        'between' in row &&
-        row.between.some((inner) => itemParts(inner).some((part) => part.entry.id === revealed)),
-    )
-    if (between && !readBetween(id, between)) {
-      writeBetween(id, between, true)
-      setShownBetween((count) => count + 1)
-      return
-    }
-    const run = compact && runOf(rows, revealed)
-    if (run && !isOpen(run)) {
-      open(run, true)
-      return
-    }
-    // In compact mode an entry's text and its kept tools are separate rows, each with the entry's id.
     const row = `[data-entry-id="${revealed}"]`
     const block =
       call === undefined
@@ -485,45 +420,7 @@ function TranscriptEntries() {
     }
     setReveal(undefined)
   })
-  useLayoutEffect(
-    () => revealStep(),
-    [reveal, loading, pending, error, history, opened, filling, shownBetween],
-  )
-  const render = (row: CompactPart | WorkRun, last: boolean, faded = ''): ReactNode =>
-    'work' in row ? (
-      <div
-        className={cn('empty:hidden', faded)}
-        data-conversation-id={id}
-        data-entry-id={row.work[0].entry.id}
-        data-run-last={row.work.at(-1)!.entry.id}
-        key={partKey(row.work[0])}
-      >
-        <WorkRow
-          busy={busy}
-          onOpenChange={(value) => open(row, value)}
-          open={isOpen(row)}
-          results={results}
-          run={row}
-          slots={slots}
-          working={busy && last}
-        />
-      </div>
-    ) : (
-      <div
-        className={cn('empty:hidden', faded)}
-        data-conversation-id={id}
-        data-entry-id={row.entry.id}
-        key={partKey(row)}
-      >
-        <EntryView
-          blocks={row.blocks}
-          busy={busy}
-          entry={row.entry}
-          results={results}
-          slots={slots}
-        />
-      </div>
-    )
+  useLayoutEffect(() => revealStep(), [reveal, loading, pending, error, history, filling])
   return (
     <TranscriptContext value={entries}>
       {/* At the top of the view as it scrolls, taking no room: its margin cancels the gap after it. */}
@@ -558,32 +455,16 @@ function TranscriptEntries() {
       )}
       {!loading && visible.length === 0 && !partial && <EmptyState />}
       {!loading && visible.length > 0 && cursor === undefined && <Slot name="transcript.start" />}
-      {threaded.map((item, index) => {
-        const last = index === threaded.length - 1
-        if (!('between' in item)) return render(item, last)
-        const key = `between:${partKey(itemParts(item.between[0])[0])}`
-        // The stretch the agent works in now stays in view while it works.
-        const shown = (busy && last) || readBetween(id, item)
-        const faded = item.between.map((inner, inside) =>
-          render(inner, last && inside === item.between.length - 1, recedeRow),
-        )
-        return (
-          <Fragment key={key}>
-            <BetweenLine
-              group={item}
-              onOpen={() => {
-                writeBetween(id, item, !shown)
-                setShownBetween((count) => count + 1)
-              }}
-              open={shown}
-              summary={thread?.summary}
-              working={busy && last}
-            />
-            {shown && faded}
-            {shown && index < threaded.length - 1 && <BetweenRule />}
-          </Fragment>
-        )
-      })}
+      {visible.map((entry) => (
+        <div
+          className="empty:hidden"
+          data-conversation-id={id}
+          data-entry-id={entry.id}
+          key={entry.id}
+        >
+          <EntryView busy={busy} entry={entry} results={results} slots={slots} />
+        </div>
+      ))}
       {partial && (
         <AssistantView busy message={partial} results={results} slots={slots} streaming />
       )}
@@ -593,239 +474,6 @@ function TranscriptEntries() {
         <div aria-hidden="true" data-history-anchor-space style={{ height: tailSpace }} />
       )}
     </TranscriptContext>
-  )
-}
-
-/** Opened rows between thread rows stay faded and tighter, back to full on hover or focus. */
-const recedeRow =
-  '-mt-1.5 opacity-45 transition-opacity duration-200 hover:opacity-100 focus-within:opacity-100'
-
-/** All parts of a top-level row. */
-const itemParts = (item: CompactPart | WorkRun) => partsOf(item)
-
-/**
- * Whether the reader opened a stretch: kept in this browser per conversation, under its first and its last part, so it
- * stays open when a page brings earlier rows into it or live rows join it.
- */
-const betweenKeys = (id: number | undefined, group: BetweenGroup<CompactPart | WorkRun>) => {
-  const parts = group.between.flatMap(itemParts)
-  return [parts[0], parts.at(-1)!].map((part) => foldKey(id, `between:${partKey(part)}`))
-}
-const readBetween = (id: number | undefined, group: BetweenGroup<CompactPart | WorkRun>) =>
-  betweenKeys(id, group).some(readFold)
-const writeBetween = (
-  id: number | undefined,
-  group: BetweenGroup<CompactPart | WorkRun>,
-  open: boolean,
-) => {
-  for (const key of betweenKeys(id, group)) writeFold(key, open)
-}
-
-/** The hairline that closes a stretch between thread rows. */
-function BetweenRule() {
-  return <div aria-hidden="true" className="my-1 h-px bg-border/50" />
-}
-
-/**
- * A stretch between thread rows as a hairline divider carrying its summary, which opens or closes it.
- */
-function BetweenLine({
-  group,
-  open,
-  onOpen,
-  working,
-  summary: Summary,
-}: {
-  group: BetweenGroup<CompactPart | WorkRun>
-  open: boolean
-  onOpen: () => void
-  working: boolean
-  summary:
-    | {
-        extension: string
-        version: number
-        component: ComponentType<CompactSummaryProps>
-      }
-    | undefined
-}) {
-  // Rows outside runs of work, which count as steps instead.
-  const rows = group.between.flatMap((row) =>
-    'work' in row ? [] : [{ entry: row.entry, calls: shownCalls(row) }],
-  )
-  const steps = group.between.reduce((sum, row) => sum + ('work' in row ? row.steps : 0), 0)
-  const entries = group.between
-    .flatMap((row) => ('work' in row ? row.work : [row]))
-    .map((part) => part.entry)
-  const fallback = <>{rows.length} updates</>
-  return (
-    <button
-      aria-expanded={open}
-      className="my-1 flex w-full min-w-0 cursor-pointer items-center gap-3 font-mono text-[11px] text-muted-foreground/60 transition-colors before:h-px before:w-6 before:shrink-0 before:bg-border/60 after:h-px after:flex-1 after:bg-border/60 hover:text-muted-foreground"
-      data-between={rows.length}
-      onClick={onOpen}
-      type="button"
-    >
-      <span className="flex min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap">
-        {Summary ? (
-          <ExtensionBoundary
-            extension={Summary.extension}
-            fallback={fallback}
-            variant="inline"
-            version={Summary.version}
-          >
-            <Summary.component entries={entries} rows={rows} steps={steps} working={working} />
-          </ExtensionBoundary>
-        ) : (
-          fallback
-        )}
-        <ChevronRightIcon
-          className={cn('size-3 shrink-0 transition-transform', open && 'rotate-90')}
-        />
-      </span>
-    </button>
-  )
-}
-
-/** The tool calls a row shows: all of its entry's, or those of its blocks. */
-function shownCalls({ entry, blocks }: CompactPart): ToolCall[] {
-  const message = entry.model?.[0]
-  if (message?.role !== 'assistant') return []
-  return message.content.flatMap((block, index) =>
-    block.type === 'toolCall' && (!blocks || blocks.includes(index)) ? [block] : [],
-  )
-}
-
-/** A run of work in compact mode as one quiet row that expands to the usual rendering. */
-function WorkRow({
-  run,
-  working,
-  open,
-  onOpenChange,
-  results,
-  slots,
-  busy,
-}: {
-  run: WorkRun
-  working: boolean
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  results: Map<string, ToolResult>
-  slots: Map<string, ToolSlot>
-  busy: boolean
-}) {
-  return (
-    <Collapsible className="group/work" onOpenChange={onOpenChange} open={open}>
-      <CollapsibleTrigger
-        className="flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-muted-foreground/70 hover:text-muted-foreground"
-        data-ui="transcript-meta"
-      >
-        {working ? 'working' : 'worked'} · {run.steps} step
-        {run.steps === 1 ? '' : 's'}
-        <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]/work:rotate-90" />
-      </CollapsibleTrigger>
-      {!open && (
-        <StepLines
-          busy={busy}
-          onOpen={() => onOpenChange(true)}
-          results={results}
-          run={run}
-          slots={slots}
-        />
-      )}
-      <CollapsibleContent
-        className="mt-3 flex flex-col gap-3 border-l border-border/70 pl-3"
-        data-ui="transcript-steps"
-      >
-        {run.work.map((part) => (
-          <div className="empty:hidden" data-entry-id={part.entry.id} key={partKey(part)}>
-            <EntryView
-              blocks={part.blocks}
-              busy={busy}
-              entry={part.entry}
-              results={results}
-              slots={slots}
-            />
-          </div>
-        ))}
-      </CollapsibleContent>
-    </Collapsible>
-  )
-}
-
-/** The tool calls of a folded run, in order. */
-function runCalls(run: WorkRun): { block: ToolCall; startedAt: number }[] {
-  return run.work.flatMap(({ entry, blocks }) => {
-    const message = entry.model?.[0]
-    if (message?.role !== 'assistant') return []
-    const startedAt = callsStart(message)
-    return message.content.flatMap((block, index) =>
-      block.type === 'toolCall' && (!blocks || blocks.includes(index))
-        ? [{ block, startedAt }]
-        : [],
-    )
-  })
-}
-
-/** Lines a folded run lists before “+N earlier”: the newest ones. */
-const STEP_LINES = 8
-
-/** A folded run's tool calls as a quiet list of one-line steps, newest last; clicking it opens the run. */
-function StepLines({
-  run,
-  results,
-  slots,
-  busy,
-  onOpen,
-}: {
-  run: WorkRun
-  results: Map<string, ToolResult>
-  slots: Map<string, ToolSlot>
-  busy: boolean
-  onOpen: () => void
-}) {
-  const extensions = useExtensions()
-  const calls = runCalls(run)
-  if (calls.length === 0) return null
-  const shown = calls.slice(-STEP_LINES)
-  return (
-    <button
-      className="mt-1.5 flex w-full min-w-0 cursor-pointer flex-col gap-0.5 border-l border-border/70 pl-3 text-left font-mono text-[11.5px] leading-[1.6] text-muted-foreground hover:text-foreground/90"
-      onClick={onOpen}
-      type="button"
-    >
-      {calls.length > shown.length && (
-        <span className="text-muted-foreground/60">+{calls.length - shown.length} earlier</span>
-      )}
-      {shown.map(({ block, startedAt }) => {
-        const call = toolCallView(block, {
-          result: results.get(block.id),
-          slot: slots.get(block.id),
-          streaming: false,
-          busy,
-          startedAt,
-        })
-        const line = toolLine(extensions, call.name)
-        return (
-          <span className="flex min-w-0 items-center gap-2" key={block.id}>
-            <ToolStatusIcon className="size-3" state={call.status} />
-            <span className="min-w-0 flex-1 truncate">
-              {line ? (
-                <ExtensionBoundary
-                  extension={line.extension}
-                  fallback={call.name}
-                  variant="inline"
-                  version={line.version}
-                >
-                  <line.component call={call} />
-                </ExtensionBoundary>
-              ) : (
-                call.name
-              )}
-            </span>
-          </span>
-        )
-      })}
-    </button>
   )
 }
 
@@ -901,22 +549,20 @@ function toolCallId(entry: EntryRecord) {
 
 interface RowProps {
   entry: EntryRecord
-  /** The content blocks of an assistant message shown in this row; all when absent. */
-  blocks?: readonly number[]
   results: Map<string, ToolResult>
   slots: Map<string, ToolSlot>
   busy: boolean
 }
 
-const EntryView = memo(function EntryView({ entry, blocks, results, slots, busy }: RowProps) {
+const EntryView = memo(function EntryView({ entry, results, slots, busy }: RowProps) {
   // Renderers compose in discovery order: each receives the one before it as `core`, and falls back to it.
   return entryRenderers(useExtensions(), entry.kind).reduce<ReactNode>(
     (inner, { extension, version, component: Renderer }) => (
       <ExtensionBoundary extension={extension} fallback={inner} key={extension} version={version}>
-        <Renderer blocks={blocks} core={inner} entry={entry} />
+        <Renderer core={inner} entry={entry} />
       </ExtensionBoundary>
     ),
-    coreEntry(entry, results, slots, busy, blocks),
+    coreEntry(entry, results, slots, busy),
   )
 }, sameRow)
 
@@ -930,7 +576,7 @@ function rowCalls(entry: EntryRecord): string[] {
 
 /** A row changes only with its entry and its own calls, so a new entry or run re-renders just the rows it touches. */
 function sameRow(a: RowProps, b: RowProps) {
-  if (a.entry !== b.entry || a.blocks?.join() !== b.blocks?.join()) return false
+  if (a.entry !== b.entry) return false
   return rowCalls(b.entry).every((id) => {
     const result = b.results.get(id)?.message
     return (
@@ -946,7 +592,6 @@ function coreEntry(
   results: Map<string, ToolResult>,
   slots: Map<string, ToolSlot>,
   busy: boolean,
-  blocks?: readonly number[],
 ): ReactNode {
   const message = entry.model?.[0]
   switch (entry.kind) {
@@ -955,7 +600,6 @@ function coreEntry(
     case 'pi.assistant':
       return message?.role === 'assistant' ? (
         <AssistantView
-          blocks={blocks}
           busy={busy}
           entry={entry}
           message={message}
@@ -995,7 +639,6 @@ function coreEntry(
 function AssistantView({
   entry,
   message,
-  blocks,
   results,
   slots,
   busy,
@@ -1003,8 +646,6 @@ function AssistantView({
 }: {
   entry?: EntryRecord
   message: AssistantMessage
-  /** Show only these content blocks; the notice and actions go with the last block. */
-  blocks?: readonly number[]
   results: Map<string, ToolResult>
   slots: Map<string, ToolSlot>
   busy: boolean
@@ -1019,7 +660,6 @@ function AssistantView({
     !message.content.some((block) => block.type === 'toolCall') &&
     message.content.some((block) => block.type === 'text' && block.text.trim())
   const ended = !streaming && message.stopReason !== 'toolUse'
-  const tail = !blocks || blocks.includes(last)
   const text = message.content
     .flatMap((block) => (block.type === 'text' && block.text.trim() ? [block.text] : []))
     .join('\n\n')
@@ -1046,7 +686,6 @@ function AssistantView({
         </div>
       )}
       {message.content.map((block, index) => {
-        if (blocks && !blocks.includes(index)) return null
         switch (block.type) {
           case 'thinking':
             if (!block.thinking && !block.redacted) return null
@@ -1082,10 +721,10 @@ function AssistantView({
         }
         return null
       })}
-      {tail && !streaming && (message.stopReason !== 'toolUse' || message.errorMessage) && (
+      {!streaming && (message.stopReason !== 'toolUse' || message.errorMessage) && (
         <AssistantNotice message={message} />
       )}
-      {tail && entry && (text || ended) && (
+      {entry && (text || ended) && (
         <MessageActions entry={entry} text={text} timestamp={message.timestamp} />
       )}
     </Message>

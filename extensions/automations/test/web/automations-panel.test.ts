@@ -405,7 +405,7 @@ it('reads the live tail each second while open and running, and stops while fold
     enabled: true,
     every: 1000,
   })
-  // Fold: the read stops and the block closes, and the click prevents the native toggle.
+  // Folding: the read stops and the block closes, and the click prevents the native toggle.
   const prevent = vi.fn<() => void>()
   shell.summaryClick?.({ preventDefault: prevent })
   expect(prevent).toHaveBeenCalled()

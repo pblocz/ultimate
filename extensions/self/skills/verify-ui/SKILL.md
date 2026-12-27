@@ -55,7 +55,7 @@ For visual checks, look at the page in a browser that you can drive. If the proj
 3. Transcript UI, on a long conversation:
    1. scrollback: scroll up and back down; nothing jumps or reflows;
    2. live streaming: watch a reply and its tool calls stream in;
-   3. folding: fold and unfold tool calls and update groups;
+   3. folding: fold and unfold tool calls;
    4. phone width: look at it 390 pixels wide.
 4. No new console errors.
 

@@ -13,12 +13,13 @@ const conversations = [
   { id: 70 },
 ]
 vi.mock('@/sdk', async () => ({
+  AllProvided: ({ children }: { children: (values: readonly unknown[]) => ReactNode }) =>
+    children([]),
   Card: (await import('../../web/src/app/card.tsx')).Card,
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   api: { action: () => new Promise(() => {}) },
   definePoint: (name: string) => ({ name }),
   events: { emit: () => {} },
-  Fold: ({ summary }: { summary: ReactNode }) => createElement('div', null, summary),
   Provided: () => null,
   useConversation: () => 1,
   useConversations: () => conversations,
@@ -40,11 +41,10 @@ const text = (node: ReactNode) =>
     .replaceAll(/\s+/g, ' ')
     .trim()
 
-it("folds a standing agent's landing to its @name, not the feature it carried at submit time", () => {
+it("shows a standing agent's landing by its @name, not the feature it carried at submit time", () => {
   const landing = (from: number) =>
     text(
       createElement(LandingCard, {
-        card: 1,
         tone: 'landed',
         headline: 'Landed',
         from,
@@ -52,8 +52,10 @@ it("folds a standing agent's landing to its @name, not the feature it carried at
         subject: { feature: 'Chat Cards', title: 'Fold cards in the chat' },
       }),
     )
-  expect(landing(43)).toBe('landed @ultimate #43 · 5e1f0a2')
-  expect(landing(60)).toBe('landed Chat Cards Fold cards in the chat #60 · 5e1f0a2')
+  expect(landing(43)).toContain('@ultimate')
+  expect(landing(43)).not.toContain('Chat Cards')
+  expect(landing(60)).toContain('Chat Cards')
+  expect(landing(60)).toContain('Fold cards in the chat')
 })
 
 it('names a sender by its standing agent, a subagent by its definition', () => {

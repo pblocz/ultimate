@@ -2,14 +2,7 @@ import { TimerIcon } from 'lucide-react'
 import { MessageResponse } from '@/components/ai/message'
 import { Tool, ToolContent, ToolDiagnostics, ToolHeader, ToolOutput } from '@/components/ai/tool'
 import { Button } from '@/components/ui/button'
-import {
-  defineWebExtension,
-  Fold,
-  InputSummary,
-  provide,
-  useToolDuration,
-  useUltimate,
-} from '@/sdk'
+import { defineWebExtension, InputSummary, provide, useToolDuration, useUltimate } from '@/sdk'
 import type { EntryRecord, InputLine, ToolCallView } from '@/sdk'
 import { plainText } from '@ultimate/lib/plain.ts'
 import { Chip } from './chip.tsx'
@@ -48,38 +41,28 @@ function AutomationEntry({ entry }: { entry: EntryRecord }) {
     </>
   )
   return (
-    <Fold
-      card={entry.id}
-      summary={
-        <>
-          <Dot look="watching" />
-          <span className="flex min-w-0 items-center gap-1.5 text-foreground/80">{label}</span>
-        </>
-      }
+    <section
+      className="min-w-0 rounded-md border border-l-2 border-border border-l-success/70 bg-muted/20"
+      data-automation-entry="fired"
     >
-      <section
-        className="min-w-0 rounded-md border border-l-2 border-border border-l-success/70 bg-muted/20"
-        data-automation-entry="fired"
-      >
-        <header className="flex min-w-0 items-center gap-2 px-3 py-2 font-mono text-[11px]">
-          <TimerIcon className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="flex min-w-0 items-center gap-1.5">{label}</span>
-          <button
-            className="ml-auto shrink-0 cursor-pointer text-muted-foreground hover:text-foreground hover:underline"
-            onClick={() => open(id)}
-            title={`Show ${id} in Automations`}
-            type="button"
-          >
-            open {id}
-          </button>
-        </header>
-        {text && (
-          <div className="min-w-0 border-t border-border/60 px-3 py-2.5 text-[13px] leading-relaxed">
-            <MessageResponse>{body(text)}</MessageResponse>
-          </div>
-        )}
-      </section>
-    </Fold>
+      <header className="flex min-w-0 items-center gap-2 px-3 py-2 font-mono text-[11px]">
+        <TimerIcon className="size-3.5 shrink-0 text-muted-foreground" />
+        <span className="flex min-w-0 items-center gap-1.5">{label}</span>
+        <button
+          className="ml-auto shrink-0 cursor-pointer text-muted-foreground hover:text-foreground hover:underline"
+          onClick={() => open(id)}
+          title={`Show ${id} in Automations`}
+          type="button"
+        >
+          open {id}
+        </button>
+      </header>
+      {text && (
+        <div className="min-w-0 border-t border-border/60 px-3 py-2.5 text-[13px] leading-relaxed">
+          <MessageResponse>{body(text)}</MessageResponse>
+        </div>
+      )}
+    </section>
   )
 }
 

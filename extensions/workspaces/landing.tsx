@@ -14,7 +14,6 @@ import {
   AllProvided,
   api,
   definePoint,
-  Fold,
   formatTime,
   Provided,
   useConversationSummary,
@@ -189,7 +188,7 @@ export type LandingCardAdditionsInput = {
   outcome?: LanderOutcome
   /** The submitter's breadcrumb, when the card has it. */
   sourceEntry?: number
-  /** The landed commit, also where the folded line shows none. */
+  /** The landed commit. */
   sha?: string
 }
 
@@ -248,10 +247,9 @@ export function LandedAt({ at }: { at?: number }) {
 /**
  * A landing as one card: the feature it lands (tag, title, summary) from its conversation's summary at submit time,
  * the outcome's headline, then `children` (commits, flaky checks, steps). The lander's log, the submitter's report and
- * the root's note all show it. In a chat it folds to one line: the outcome, the feature, `sha`.
+ * the root's note all show it.
  */
 export function LandingCard({
-  card,
   tone,
   headline,
   subject,
@@ -263,14 +261,12 @@ export function LandingCard({
   outcome,
   children,
 }: {
-  /** The entry that shows it, which keeps its fold state. */
-  card: number
   tone: LandingTone
   headline: ReactNode
   subject?: ConversationSubject
   /** The submitting conversation. */
   from: number
-  /** The landed commit, for the folded line. */
+  /** The landed commit, for providers of `LandingCardAdditions`. */
   sha?: string
   at?: ReactNode
   divergence?: string
@@ -279,58 +275,43 @@ export function LandingCard({
   outcome?: LanderOutcome
   children?: ReactNode
 }) {
-  const [border, color, Icon, label] = tones[tone]
-  const named = useSubject(from, subject)
+  const [border, color, Icon] = tones[tone]
   return (
-    <Fold
-      card={card}
-      summary={
-        <>
-          <Icon className={cn('size-3 shrink-0', color)} />
-          <span className={cn('shrink-0', color)}>{label}</span>
-          {named?.feature && <FeatureTag className="shrink-0" feature={named.feature} />}
-          <span className="min-w-0 truncate text-foreground/80">{named?.title ?? `#${from}`}</span>
-          {named?.title && <span className="shrink-0">#{from}</span>}
-          {sha && <span className="shrink-0">· {sha.slice(0, 7)}</span>}
-        </>
-      }
+    <section
+      className={cn(
+        'min-w-0 rounded-md border border-l-2 border-border bg-muted/20 font-mono text-[12px]',
+        border,
+      )}
+      data-landing={tone}
     >
-      <section
-        className={cn(
-          'min-w-0 rounded-md border border-l-2 border-border bg-muted/20 font-mono text-[12px]',
-          border,
-        )}
-        data-landing={tone}
-      >
-        <header className="space-y-1 border-b border-border/60 px-3 py-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <Icon className={cn('size-3.5 shrink-0', color)} />
-            <Subject className="flex-1" from={from} subject={subject} />
-            {sourceEntry !== undefined && <Open id={from} entry={sourceEntry} />}
-          </div>
-          {subject?.summary && (
-            <p className="pl-5.5 font-sans text-[12.5px] leading-relaxed text-muted-foreground">
-              {subject.summary}
-            </p>
-          )}
-        </header>
-        <div className="space-y-1.5 px-3 py-2.5 pl-8.5">
-          <div className="flex items-start gap-2">
-            <span className="min-w-0 flex-1 break-words text-foreground/90">{headline}</span>
-            {at}
-          </div>
-          {divergence && (
-            <p className="flex items-baseline gap-2 text-muted-foreground">
-              <span className="shrink-0 text-[11px]">Diverged</span>
-              <span className="min-w-0 font-sans text-[12.5px] break-words">
-                <MentionText text={divergence} />
-              </span>
-            </p>
-          )}
-          {children}
-          <Additions input={{ from, outcome, sourceEntry, sha: outcome?.sha ?? sha }} />
+      <header className="space-y-1 border-b border-border/60 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Icon className={cn('size-3.5 shrink-0', color)} />
+          <Subject className="flex-1" from={from} subject={subject} />
+          {sourceEntry !== undefined && <Open id={from} entry={sourceEntry} />}
         </div>
-      </section>
-    </Fold>
+        {subject?.summary && (
+          <p className="pl-5.5 font-sans text-[12.5px] leading-relaxed text-muted-foreground">
+            {subject.summary}
+          </p>
+        )}
+      </header>
+      <div className="space-y-1.5 px-3 py-2.5 pl-8.5">
+        <div className="flex items-start gap-2">
+          <span className="min-w-0 flex-1 break-words text-foreground/90">{headline}</span>
+          {at}
+        </div>
+        {divergence && (
+          <p className="flex items-baseline gap-2 text-muted-foreground">
+            <span className="shrink-0 text-[11px]">Diverged</span>
+            <span className="min-w-0 font-sans text-[12.5px] break-words">
+              <MentionText text={divergence} />
+            </span>
+          </p>
+        )}
+        {children}
+        <Additions input={{ from, outcome, sourceEntry, sha: outcome?.sha ?? sha }} />
+      </div>
+    </section>
   )
 }

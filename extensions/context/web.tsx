@@ -8,7 +8,6 @@ import {
   plural,
   Rendered,
   useConversation,
-  useFold,
   useTranscript,
 } from '@/sdk'
 import type { EntryRecord } from '@/sdk'
@@ -56,14 +55,8 @@ function ContextStart({ entry, core }: { entry: EntryRecord; core: ReactNode }) 
 
 /** A divider line that opens to the prompt diff under it. */
 function Marker({ id, diff, children }: { id: number; diff: Diff; children: ReactNode }) {
-  // In a chat its open state is kept like a card's; elsewhere it opens and closes on its own.
-  const fold = useFold(id)
   return (
-    <Collapsible
-      className="group/marker"
-      data-context-diff={id}
-      {...(fold.folds && { open: fold.open, onOpenChange: fold.setOpen })}
-    >
+    <Collapsible className="group/marker" data-context-diff={id}>
       <CollapsibleTrigger className="w-full cursor-pointer">
         <div
           className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground/70 before:h-px before:flex-1 before:bg-border/70 after:h-px after:flex-1 after:bg-border/70 hover:text-muted-foreground"
@@ -117,17 +110,9 @@ const causes: Record<CacheBust['cause'], (bust: CacheBust) => string> = {
  * against the prompt before, and why; other extensions may redraw it (`CacheRebuiltLine`). A response split over
  * several rows shows it on its first.
  */
-function CacheRebuilt({
-  entry,
-  core,
-  blocks,
-}: {
-  entry: EntryRecord
-  core: ReactNode
-  blocks?: readonly number[]
-}) {
+function CacheRebuilt({ entry, core }: { entry: EntryRecord; core: ReactNode }) {
   const bust = cacheBusts(useTranscript()).get(entry.id)
-  if (!bust || (blocks && blocks[0] !== 0)) return core
+  if (!bust) return core
   return (
     <div className="flex flex-col gap-3">
       <Rendered input={{ entry, bust }} point={CacheRebuiltLine}>

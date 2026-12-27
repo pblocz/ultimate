@@ -134,18 +134,6 @@ function SummaryText({ summary }: { summary: CallSummary }) {
   )
 }
 
-/** A codemode call as one step line: its summary, else its first line of code. */
-function CodemodeLine({ call }: { call: ToolCallView }) {
-  const summary = useSummary(call.id)
-  if (summary) return <SummaryText summary={summary} />
-  const code = typeof call.args.code === 'string' ? call.args.code : ''
-  return (
-    <>
-      <span className="text-foreground/80">codemode</span> {firstLine(code)}
-    </>
-  )
-}
-
 function CodemodeCall({ call }: { call: ToolCallView }) {
   const duration = useToolDuration(call)
   const summary = useSummary(call.id)
@@ -261,7 +249,6 @@ const messageReference = ({ conversation, id }: { conversation: number; id: numb
 export default defineWebExtension({
   provides: [provide(MessageReference, messageReference)],
   tools: { codemode: CodemodeCall },
-  toolLines: { codemode: CodemodeLine },
   documents: [
     { kind: 'codemode.store', title: 'Store', icon: DatabaseIcon, component: StoreDocument },
   ],

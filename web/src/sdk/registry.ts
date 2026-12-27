@@ -1,14 +1,8 @@
 import type { ComponentType } from 'react'
-import type { ConversationSummary } from '../../../shared/protocol.ts'
 import { events } from './events.ts'
 import { errorMessage } from './format.ts'
-import { needsAttention } from './types.ts'
 import type {
   CodeBlockRenderer,
-  CompactCallTest,
-  CompactDocs,
-  CompactRow,
-  CompactSummaryProps,
   CommandContribution,
   ComposerRenderer,
   Contribution,
@@ -137,7 +131,6 @@ const shapes: Record<keyof WebExtension, [Check, string]> = {
     'an array of { id, title, icon, description?, order?, component }',
   ],
   tools: [objectOf(isComponent), 'an object of tool name → component'],
-  toolLines: [objectOf(isComponent), 'an object of tool name → line component'],
   entries: [objectOf(isComponent), 'an object of entry kind → component'],
   inbox: [isComponent, 'an inbox renderer component'],
   composer: [isComponent, 'a composer renderer component'],
@@ -148,16 +141,6 @@ const shapes: Record<keyof WebExtension, [Check, string]> = {
   messageDetails: [arrayOf(isComponent), 'an array of message detail components'],
   answerLabels: [arrayOf(isComponent), 'an array of answer label components'],
   userBubble: [arrayOf(isComponent), 'an array of user bubble components'],
-  compact: [
-    fields({
-      when: isFunction,
-      tools: optional(arrayOf((tool) => isString(tool) || isFunction(tool))),
-      docs: optional(arrayOf(isString)),
-      thread: optional(isFunction),
-      summary: optional(isComponent),
-    }),
-    'a { when, tools?, docs?, thread?, summary? } object',
-  ],
   documents: [
     arrayOf(
       fields({
@@ -530,18 +513,6 @@ export function toolRenderers(
   })
 }
 
-/** The one-line renderer of tool `name`: the last facet providing it. */
-export function toolLine(records: readonly ExtensionRecord[], name: string) {
-  const record = records.findLast((candidate) => candidate.extension?.toolLines?.[name])
-  return (
-    record && {
-      extension: record.name,
-      version: record.version,
-      component: record.extension!.toolLines![name],
-    }
-  )
-}
-
 /** Every Markdown link renderer in discovery order: each receives the previous rendering as `core`. */
 export function linkRenderers(
   records: readonly ExtensionRecord[],
@@ -591,101 +562,4 @@ export function messageItems(
       component,
     })),
   )
-}
-
-/** The kinds of the root conversation's documents that `compact` contributions read (`docs`), sorted. */
-export const compactDocs = (records: readonly ExtensionRecord[]) =>
-  [...new Set(records.flatMap(({ extension }) => extension?.compact?.docs ?? []))].toSorted()
-
-/**
- * Which calls stay visible when `conversation` uses compact mode, or `undefined` when no facet makes it one; `docs` are
- * the root documents of `compactDocs` kinds. A `when` or a call test that throws counts as no and goes to `report`, so
- * one broken extension cannot take down the transcript.
- */
-export function compactTools(
-  records: readonly ExtensionRecord[],
-  conversation: ConversationSummary | undefined,
-  rootDocs: CompactDocs,
-  report: (extension: string, error: unknown) => void,
-):
-  | {
-      keeps: CompactCallTest
-      thread?: (row: CompactRow, docs: CompactDocs) => boolean | 'hidden'
-      summary?: {
-        extension: string
-        version: number
-        component: ComponentType<CompactSummaryProps>
-      }
-    }
-  | undefined {
-  if (!conversation) return undefined
-  const matching = records.flatMap(({ name, version, extension }) => {
-    if (!extension?.compact) return []
-    try {
-      return extension.compact.when(conversation, rootDocs)
-        ? [{ name, version, compact: extension.compact }]
-        : []
-    } catch (error) {
-      report(name, error)
-      return []
-    }
-  })
-  if (!matching.length) return undefined
-  // Rows that ask the user to act (`attention` renderers) never fold: their calls stay out of runs of work, and the rows
-  // count as thread.
-  const asks = (kind: 'entries' | 'tools') =>
-    new Set(
-      records.flatMap(({ extension }) =>
-        Object.entries(extension?.[kind] ?? {}).flatMap(([key, renderer]) =>
-          needsAttention(renderer) ? [key] : [],
-        ),
-      ),
-    )
-  const askingKinds = asks('entries')
-  const askingTools = asks('tools')
-  const asking = (row: CompactRow) =>
-    askingKinds.has(row.entry.kind) || row.calls.some((call) => askingTools.has(call.name))
-  const tools = matching.flatMap(({ name, compact }) =>
-    (compact.tools ?? []).map((tool) => ({ name, tool })),
-  )
-  const names = new Set([
-    ...askingTools,
-    ...tools.flatMap(({ tool }) => (typeof tool === 'string' ? [tool] : [])),
-  ])
-  const tests = tools.flatMap(({ name, tool }) =>
-    typeof tool === 'function' ? [{ name, test: tool }] : [],
-  )
-  return {
-    keeps: (call, docs) =>
-      names.has(call.name) ||
-      tests.some(({ name, test }) => {
-        try {
-          return test(call, docs)
-        } catch (error) {
-          report(name, error)
-          return false
-        }
-      }),
-    thread: matching.some(({ compact }) => compact.thread)
-      ? (row, docs) => {
-          if (asking(row)) return true
-          const verdicts = matching.map(({ name, compact }) => {
-            try {
-              return compact.thread?.(row, docs) ?? false
-            } catch (error) {
-              report(name, error)
-              // A broken test keeps the row readable.
-              return true
-            }
-          })
-          // Hidden only when every facet says so: a row any facet shows counts in its stretch.
-          return (
-            verdicts.includes(true) || (verdicts.every((v) => v === 'hidden') ? 'hidden' : false)
-          )
-        }
-      : undefined,
-    summary: matching.flatMap(({ name, version, compact }) =>
-      compact.summary ? [{ extension: name, version, component: compact.summary }] : [],
-    )[0],
-  }
 }

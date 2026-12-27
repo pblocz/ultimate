@@ -32,7 +32,6 @@ vi.mock('@/sdk/client.ts', () => ({
 }))
 vi.mock('@/sdk/hooks.ts', async (original) => ({
   ...(await original<typeof import('@/sdk/hooks.ts')>()),
-  useCompact: () => undefined,
   useConversation: (select?: (conversation: { id: number }) => unknown) =>
     select ? select({ id: 5 }) : { id: 5 },
   useConversationSummary: () => undefined,
@@ -48,13 +47,6 @@ vi.mock('@/components/ui/collapsible', () => ({
     createElement('div', null, children),
   CollapsibleTrigger: ({ children }: { children?: ReactNode }) => children,
 }))
-const stored = new Map<string, string>()
-vi.stubGlobal('localStorage', {
-  getItem: (key: string) => stored.get(key) ?? null,
-  setItem: (key: string, value: string) => stored.set(key, value),
-  removeItem: (key: string) => stored.delete(key),
-})
-
 /** An extension whose `LandingCardAdditions` provider is `add`. */
 const adding = (
   name: string,
@@ -70,7 +62,6 @@ const adding = (
 const card = (props: Partial<Parameters<typeof LandingCard>[0]> = {}) =>
   renderToStaticMarkup(
     createElement(LandingCard, {
-      card: 12,
       tone: 'landed',
       headline: 'Landed 115f168 on main',
       from: 5,
@@ -118,9 +109,9 @@ it('gives a provider the submitter, the outcome, the breadcrumb and the commit S
   ).toContain('#5/88 landed audit 115f1680d1')
 })
 
-it('passes the outcome SHA even where the folded line shows none', () => {
+it('passes the outcome SHA even when the report lists no commits', () => {
   state.records = [adding('gates', ({ sha }) => createElement('p', null, `sha ${sha}`))]
-  // Nothing new to land: the report keeps the SHA off its folded line, and a provider still gets it.
+  // Nothing new to land: the report lists no commits, and a provider still gets the outcome's SHA.
   expect(card({ outcome: { outcome: 'landed', sha: '115f1680d1', commits: [] } })).toContain(
     'sha 115f1680d1',
   )

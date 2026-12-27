@@ -62,7 +62,7 @@ of a thread would nest without end and its line would stop naming one thread.
   section draws one as a branch, in In flight, in Earlier or in Concluded.
 
 `logic.ts` holds the parts the tests exercise without a store: `unlistedIds`, `threadsBySource`, `threadsByMessage`,
-`lineText`, `showsEnd`, `rowWindow`, `messageCalls`, `resultCalls` and `isCompleteMessage`. It is browser-safe.
+`lineText`, `rowWindow`, `messageCalls`, `resultCalls` and `isCompleteMessage`. It is browser-safe.
 
 ## Tests
 

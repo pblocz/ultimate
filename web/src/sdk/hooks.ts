@@ -9,7 +9,6 @@ import {
   useSyncExternalStore,
 } from 'react'
 import type { JsonValue } from '@earendil-works/chord/json'
-import type { ToolCall } from '@earendil-works/pi-ai'
 import type {
   AgentState,
   EntryRecord,
@@ -29,17 +28,10 @@ import { docRef } from '../../../shared/extension-api.ts'
 import type { ActionRef, DocRef } from '../../../shared/extension-api.ts'
 import { api, reads, registry, store, uiState } from './client.ts'
 import type { Reader } from './reads.ts'
-import {
-  HOME,
-  compactDocs,
-  compactTools,
-  documentItems,
-  panelItems,
-  shownPanels,
-} from './registry.ts'
+import { HOME, documentItems, panelItems, shownPanels } from './registry.ts'
 import type { State } from './store.ts'
 import { errorMessage, formatDuration } from './format.ts'
-import type { CompactRow, ToolCallView, UltimateContext } from './types.ts'
+import type { ToolCallView, UltimateContext } from './types.ts'
 import { useViewport } from './viewport.ts'
 import { ConversationIdContext, TranscriptContext } from './conversation-scope.tsx'
 export { TranscriptContext } from './conversation-scope.tsx'
@@ -318,51 +310,6 @@ export function useDialog(id: string): [boolean, (open: boolean) => void] {
 /** Installed web facets, in folder order. */
 export function useExtensions() {
   return useSyncExternalStore(registry.subscribe, registry.getSnapshot)
-}
-const compactFailures = new Set<string>()
-/** Reports a `compact.when` that threw once per message, as a notice naming its extension. */
-function reportCompact(extension: string, error: unknown) {
-  const message = `extension ${extension}: compact is off, its when() threw: ${errorMessage(error)}`
-  if (compactFailures.has(message)) return
-  compactFailures.add(message)
-  // Predicates run while React renders the transcript; notify after that render.
-  queueMicrotask(() => store.notify({ level: 'error', message }))
-}
-const noDocs = {}
-/**
- * Which calls stay visible when the shown conversation uses compact mode (`compact` contributions), else `undefined`; it
- * follows the root documents the contributions' tests read.
- */
-export function useCompact(): ((call: ToolCall) => boolean) | undefined {
-  const { compact, docs } = useCompactConfig()
-  return useMemo(() => compact && ((call: ToolCall) => compact.keeps(call, docs)), [compact, docs])
-}
-/**
- * Which rows of the shown compact transcript are the thread the reader follows, and the line a receded stretch between
- * them shows (`compact` contributions' `thread` and `summary`), else `undefined`.
- */
-export function useCompactThread() {
-  const { compact, docs } = useCompactConfig()
-  return useMemo(() => {
-    const thread = compact?.thread
-    return thread && { test: (row: CompactRow) => thread(row, docs), summary: compact.summary }
-  }, [compact, docs])
-}
-function useCompactConfig() {
-  const records = useExtensions()
-  const id = useConversation((conversation) => conversation.id)
-  const conversation = useConversationSummary(id)
-  const kinds = useMemo(() => compactDocs(records).join(','), [records])
-  useEffect(() => {
-    const releases = kinds ? kinds.split(',').map((kind) => store.watchDocOf(1, kind)) : []
-    return () => releases.forEach((release) => release())
-  }, [kinds])
-  const docs = useStore((state) => (kinds ? state.docsOf[1] : undefined)) ?? noDocs
-  const compact = useMemo(
-    () => compactTools(records, conversation, docs, reportCompact),
-    [records, conversation, docs],
-  )
-  return { compact, docs }
 }
 /** Document renderers by kind (`documents` contributions); the Documents tab shows the rest as JSON. */
 export function useDocumentRenderers() {

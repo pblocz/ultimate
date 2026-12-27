@@ -2,7 +2,7 @@
 
 Durable messages between conversations, standing agents and the user. Built in and on by default.
 
-The default conversation uses the primary sender colour. Old answers retain the address of the conversation that answered. The coding compact view and remote-project labels keep their coding meaning.
+The default conversation uses the primary sender colour. Old answers retain the address of the conversation that answered. The remote-project label keeps its coding meaning.
 
 ## Messaging
 
@@ -266,7 +266,4 @@ A row elsewhere shows the conversation state with `conversations/ui.tsx`'s `Stat
   without Markdown marks, or the first line of the message text when the card asks no questions. A call with
   `wait: false` and a call refused before any card showed give no anchor. The row is the same in every state its card
   renders in: open, including a stopped or timed-out call whose card stays open, answered and dismissed.
-- **Compact mode** (@ultimate's conversation): tool calls and thinking fold into “worked · N steps” rows, while
-  messages, branch starts, workspace outcomes and answers stay. Its messages to you are bubbles in its
-  accent with the answer card beneath; one sent from codemode is a bubble too, under a quiet “sent with codemode” line.
-  Final answers stay visible, even in a turn that also reads an agent message.
+- **Messages to you:** a message to you is a bubble in its sender's accent, with the answer card beneath it.

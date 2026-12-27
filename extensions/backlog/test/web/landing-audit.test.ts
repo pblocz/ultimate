@@ -34,7 +34,6 @@ vi.mock('@/sdk/client.ts', () => ({
 }))
 vi.mock('@/sdk/hooks.ts', async (original) => ({
   ...(await original<typeof import('@/sdk/hooks.ts')>()),
-  useCompact: () => undefined,
   useConversation: (select?: (conversation: { id: number }) => unknown) =>
     select ? select({ id: 5 }) : { id: 5 },
   useConversationSummary: () => undefined,
@@ -46,13 +45,6 @@ vi.mock('@/sdk/hooks.ts', async (original) => ({
   useNow: () => Date.parse('2026-12-08T10:00:00Z'),
   useUltimate: () => ({ switchConversation: () => {} }),
 }))
-const stored = new Map<string, string>()
-vi.stubGlobal('localStorage', {
-  getItem: (key: string) => stored.get(key) ?? null,
-  setItem: (key: string, value: string) => stored.set(key, value),
-  removeItem: (key: string) => stored.delete(key),
-})
-
 /** Backlog's provider, installed as the page installs it. */
 const backlog: ExtensionRecord = {
   name: 'backlog',
@@ -65,7 +57,6 @@ const backlog: ExtensionRecord = {
 const card = (tone: LandingTone, sourceEntry = 88) =>
   renderToStaticMarkup(
     createElement(LandingCard, {
-      card: 12,
       tone,
       headline: tone === 'landed' ? 'Landed 115f168 on main' : 'was not landed: checks failed',
       from: 5,

@@ -167,19 +167,6 @@ export function threadsByMessage(
   return byMessage
 }
 
-/**
- * Whether this row shows the end of its message: the compact transcript renders an assistant message in several rows,
- * each with the blocks it shows, and the line under the message goes with the last one.
- */
-export function showsEnd(
-  blocks: readonly number[] | undefined,
-  entry: { model?: readonly { content: unknown }[] },
-): boolean {
-  if (blocks === undefined) return true
-  const content = entry.model?.[0]?.content
-  return !Array.isArray(content) || blocks.includes(content.length - 1)
-}
-
 /** What the line under a message says: the thread's title, whether it answers right now, and whether it is closed. */
 export const lineText = (thread: Thread) =>
   [

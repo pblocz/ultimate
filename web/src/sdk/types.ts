@@ -94,16 +94,12 @@ export interface ToolCallView {
 
 /** `core` is the rendering so far, starting with the generic tool card. */
 export type ToolRenderer = ComponentType<{ call: ToolCallView; core: ReactNode }>
-/** A tool call as one short line of plain text, for a folded run's step list; hooks are allowed. */
-export type ToolLineRenderer = ComponentType<{ call: ToolCallView }>
 /**
- * `core` is the core's rendering of the entry: return it for entries you leave alone, or wrap it. `blocks` are the
- * content blocks of an assistant message a compact row shows, when it shows only some.
+ * `core` is the core's rendering of the entry: return it for entries you leave alone, or wrap it.
  */
 export type EntryRenderer = ComponentType<{
   entry: EntryRecord
   core: ReactNode
-  blocks?: readonly number[]
 }>
 
 /**
@@ -196,48 +192,6 @@ export interface CommandContribution {
   /** Return a promise to have its failure reported. */
   run(context: UltimateContext): void | Promise<unknown>
 }
-
-/**
- * A conversation that uses compact mode: each run of tool calls and thinking between its inputs, messages and answers folds
- * into one "worked · N steps" row that expands to the usual rendering.
- */
-export interface CompactContribution {
-  /** Whether a conversation uses compact mode, from its summary and the root documents of `docs`. */
-  when: (conversation: ConversationSummary, docs: CompactDocs) => boolean
-  /**
-   * Calls that stay visible between folded runs, such as the messages it sends: a tool name, or a test of a call, such
-   * as a script whose nested calls sent a message.
-   */
-  tools?: readonly (string | CompactCallTest)[]
-  /** Kinds of the root conversation's documents `when` and the tests read; the transcript follows them and passes them in. */
-  docs?: readonly string[]
-  /**
-   * Rows that are the conversation the reader follows, such as @ultimate's messages to the user: everything between two of
-   * them recedes into one faded stretch. A row is a stored entry with the visible calls it shows; `hidden` marks one that
-   * renders nothing, so a stretch of only those shows no line.
-   */
-  thread?: (row: CompactRow, docs: CompactDocs) => boolean | 'hidden'
-  /** The line a receded stretch shows; the first matching facet's wins, an update count otherwise. */
-  summary?: ComponentType<CompactSummaryProps>
-}
-/** A compact transcript row: an entry, and the visible tool calls it shows when it shows only some of its blocks. */
-export interface CompactRow {
-  entry: EntryRecord
-  calls: readonly ToolCall[]
-}
-export interface CompactSummaryProps {
-  /** The stretch's rows that are no runs of work. */
-  rows: readonly CompactRow[]
-  /** Steps in its runs of work. */
-  steps: number
-  /** Every entry in it, those in its runs of work included. */
-  entries: readonly EntryRecord[]
-  /** Whether the agent still works in it. */
-  working: boolean
-}
-/** The root conversation's documents of the contributions' `docs` kinds, by kind, as `useDocOf(1, kind)` reads them. */
-export type CompactDocs = Readonly<Record<string, Readonly<JsonObject> | null | undefined>>
-export type CompactCallTest = (call: ToolCall, docs: CompactDocs) => boolean
 
 /**
  * A value one extension's browser code asks for and another provides: the web's extension point. The asking extension
@@ -455,8 +409,6 @@ export interface WebExtension {
   surfaces?: readonly SurfaceContribution[]
   /** Tool-call renderers by tool name. */
   tools?: Readonly<Record<string, ToolRenderer>>
-  /** One-line step texts by tool name, for the compact transcript's folded work rows; the last facet providing a name wins. */
-  toolLines?: Readonly<Record<string, ToolLineRenderer>>
   /** Entry renderers by entry kind; they also replace the core renderer of a `pi.*` kind. */
   entries?: Readonly<Record<string, EntryRenderer>>
   inbox?: InboxRenderer
@@ -476,8 +428,6 @@ export interface WebExtension {
   answerLabels?: readonly ComponentType<{ entry: EntryRecord }>[]
   /** Overlays on the user's bubble, rendered after it inside a positioned box exactly its size (`absolute inset-0`). */
   userBubble?: readonly ComponentType<{ entry: EntryRecord }>[]
-  /** Shows matching conversations in compact mode; the visible tools of every matching facet combine. */
-  compact?: CompactContribution
   /** Document renderers; a later facet wins a kind. */
   documents?: readonly DocumentContribution[]
   commands?: readonly CommandContribution[]
@@ -491,9 +441,8 @@ export function defineWebExtension(extension: WebExtension): WebExtension {
 
 const marked = new WeakSet<object>()
 /**
- * Marks an entry or tool renderer as one that asks the user to act or decide, such as a Fall asleep card: in a compact
- * transcript its rows never fold away, and the stretch around them splits. Register it wrapped:
- * `entries: { 'my.kind': attention(MyCard) }`. The card shows it is still open with `<Card attention>`.
+ * Marks an entry or tool renderer as one that asks the user to act or decide, such as a Fall asleep card. Register it
+ * wrapped: `entries: { 'my.kind': attention(MyCard) }`. The card shows it is still open with `<Card attention>`.
  */
 export function attention<T extends EntryRenderer | ToolRenderer>(renderer: T): T {
   marked.add(renderer)
