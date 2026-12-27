@@ -4,7 +4,7 @@ title: Decide whether to remove compact mode or refactor it
 status: To refine
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-27T21:53:10Z'
+updated_date: '2026-12-27T22:00:54Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -39,4 +39,6 @@ Refinement in progress, #383811. Refinement review (refinement-review subagent) 
 - "Eleven modules" was wrong: draft fix: replace the count with the list of areas.
 
 Refinement in progress, #383811. User decision (review finding on `blocks`): remove the entry renderer's `blocks` property and its readers. Scope adds `extensions/threads/` (`showsEnd` in `logic.ts`, `web.tsx`, README) and `extensions/wire/link.tsx`; `extensions/context/web.tsx` (`CacheRebuilt`) was already in scope.
+
+Refinement in progress, #383811. User decision (review finding on check kinds): no new tests, because the task adds no feature or code. Every test of the removed code is removed too (for example `test/web/compact.test.ts`, `test/web/fold.test.ts`, the compact parts of `test/web/registry.test.ts`, `extensions/messages/test/web/messages.test.ts` and `extensions/threads/test/logic.test.ts`, and the `useCompact` and `Fold` mocks in other tests). The criteria use observation checks: a search for leftover names over source, tests and documents, and preview screenshots. This is an exception to the workspace rule "Prove each acceptance criterion with a fast test", approved by the user.
 <!-- SECTION:NOTES:END -->
