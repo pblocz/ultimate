@@ -4,7 +4,7 @@ title: Decide whether to remove compact mode or refactor it
 status: To refine
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-27T21:40:40Z'
+updated_date: '2026-12-27T21:53:10Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -37,4 +37,6 @@ Refinement in progress, #383811. Refinement review (refinement-review subagent) 
 - The document criterion needed a manual read: minor, draft fix: merge it into the search check.
 - The review criterion is a process check: no change. The refine-task skill requires it word for word for a task that changes source.
 - "Eleven modules" was wrong: draft fix: replace the count with the list of areas.
+
+Refinement in progress, #383811. User decision (review finding on `blocks`): remove the entry renderer's `blocks` property and its readers. Scope adds `extensions/threads/` (`showsEnd` in `logic.ts`, `web.tsx`, README) and `extensions/wire/link.tsx`; `extensions/context/web.tsx` (`CacheRebuilt`) was already in scope.
 <!-- SECTION:NOTES:END -->
