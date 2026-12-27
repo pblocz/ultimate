@@ -34,7 +34,6 @@ import {
   openQuestion,
   scriptMessaged,
   threadRow,
-  ultimateCompact,
 } from './data.tsx'
 import { callerOf } from './caller.ts'
 import { AgentMessageCall, Finished, Note } from './notes.tsx'
@@ -259,8 +258,7 @@ export default defineWebExtension({
     branch: BranchCall,
   },
   compact: {
-    when: (conversation, docs) =>
-      ultimateCompact(conversation, docs[StandingDoc.kind], docs[CoordinatorDoc.kind]?.name),
+    when: () => false,
     tools: [
       'agent_message',
       'ask_user',
