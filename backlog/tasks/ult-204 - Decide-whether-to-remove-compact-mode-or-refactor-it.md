@@ -4,7 +4,7 @@ title: Decide whether to remove compact mode or refactor it
 status: To implement
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-27T22:08:57Z'
+updated_date: '2026-12-27T22:09:12Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -257,4 +257,6 @@ The `refinement-review` subagent read the first draft. Results:
 - No criterion needs a post-landing check.
 
 Documentation check: the removal makes `docs/extensions/renderers.md`, `docs/extensions/slots.md`, `docs/extensions/sdk.md`, `extensions/README.md`, `extensions/messages/README.md`, `extensions/codemode/README.md`, `extensions/threads/README.md` and `extensions/self/skills/verify-ui/SKILL.md` false. Each one is in the Files list, and criterion 1 searches them. The reason for the removal is a decision of this task, not an architecture rule, so it stays in this task. No document lands from the refinement branch.
+
+Follow-up task created at approval: ULT-205 "Fold a finished turn's work into one line in every conversation" (To refine, milestone Conversation improvements).
 <!-- SECTION:NOTES:END -->
