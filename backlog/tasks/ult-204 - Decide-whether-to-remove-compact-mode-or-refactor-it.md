@@ -1,10 +1,10 @@
 ---
 id: ULT-204
 title: Decide whether to remove compact mode or refactor it
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-27T22:01:59Z'
+updated_date: '2026-12-27T22:08:57Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -17,6 +17,15 @@ ordinal: 247000
 Compact mode in @ultimate feels more like a hassle than normal conversations, and the user sees little value in it. An interim one-line change disables compact mode for @ultimate. Then decide whether to remove compact mode in this fork completely, or refactor it, for example to match upstream's `compact-transcript` extension (compact mode on for every conversation with a settings toggle, no `thread` and `summary` in the web SDK contract).
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 No source, test or document refers to the removed compact-mode code. Check: this command gives no hit: `rg -n -i "\b(useCompact|useCompactThread|CompactContribution|CompactRow|CompactSummaryProps|CompactDocs|CompactCallTest|compactTools|compactDocs|compactRows|useFold|foldKey|readFold|writeFold|toolLines|ToolLineRenderer|toolLine|threadRow|backgroundRow|ultimateCompact|StretchSummary|CompactAnswer|ScriptMessages|ReplyFold|WorkRow|showsEnd)\b|worked · |compact mode|compact view|compact transcript|compact row|update groups|web\?\.compact|app/(fold|compact)\.tsx?|blocks\?: readonly number\[\]" web/src extensions lib shared server docs test`. Record the command and its output in the task notes.
+- [ ] #2 No code imports or mocks `Fold` from the web SDK, and the SDK does not define it. Check: `rg -n -U "import \{[^}]*\bFold\b[^}]*\} from '@/sdk'|\bFold\b: " web/src extensions test` and `rg -n "\bFold\b" web/src` give no hit, and `web/src/app/compact.ts` and `web/src/app/fold.tsx` do not exist. Record the commands and their output in the task notes.
+- [ ] #3 The @ultimate conversation renders like an ordinary conversation. Check: in a preview, open the @ultimate conversation. A tool call shows as its own tool card, thinking shows as a collapsed `Thought` block, a message from a branch shows as a full message card, conversation summary lines show, and a final answer shows as a `Final answer` card. No `worked · N steps` row and no stretch line shows. Record a screenshot.
+- [ ] #4 A branch conversation renders its cards in full, as before. Check: in the same preview, open a branch conversation that holds a message card, a branch-start card and a landing card. Each card shows in full, with no fold line. Record a screenshot.
+- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -24,6 +33,88 @@ Compact mode in @ultimate feels more like a hassle than normal conversations, an
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+Compact mode is a special transcript view that only the @ultimate conversation uses. It folds tool calls and thinking into `worked · N steps` rows. It moves messages from branches, notes and landing reports into one "stretch" line. It folds message, branch and landing cards to one line, and it shows final answers as bubbles. The user finds this view more of a hassle than the normal transcript and sees little value in it. Branch #383661 turns it off for now with a one-line edit (`compact.when` returns `false`). The code stays in the core web app and in many extensions.
+
+**Why:** the user's words: "To be honest, I don't see too much value on it ... At the moment the compact in ultimate is more of a hustle Vs how normal conversationa work." Success: the @ultimate conversation reads like every other conversation, and no compact-mode code stays.
+
+### Outcome
+
+Compact mode no longer exists in this fork: every conversation, @ultimate included, uses the normal transcript, and the web SDK no longer offers the compact contract.
+
+### Approach
+
+Delete the code. Do not port anything or replace it.
+
+- In the core transcript, remove the compact rows, the `worked · N steps` row and the stretch line. Every conversation then renders its visible entries in order, as an ordinary conversation does today.
+- In the web SDK, remove these items, because each one exists only for compact mode:
+  - the `compact` contribution and its types;
+  - `useCompact` and `useCompactThread`;
+  - the `Fold` card wrapper and `useFold`;
+  - `toolLines` and `ToolLineRenderer`;
+  - the `blocks` property of an entry renderer.
+- Each card that `Fold` wraps today renders its full card directly. Outside compact mode, `Fold` already returns the card unchanged.
+- In `messages`, remove the `compact` contribution and all of its compact-only code:
+  - the classification of thread and background rows;
+  - the stretch summary;
+  - the `pi.assistant` renderer that turns answers and script messages into bubbles.
+- In `messages`, keep the message bubble and the user turn, because every conversation uses them. Their comments stop naming compact mode.
+- Remove the readers of `blocks` in `threads` (`showsEnd`), `wire` and `context`.
+- Remove the `toolLines` entries and their line components from `codemode`, `coding-tools` and `processes`. Remove the `compact` and `step line` rows from the Extensions panel.
+- Remove every test of the removed code, and remove the `useCompact` and `Fold` mocks from other tests. Add no new tests.
+- Update the documents that describe compact mode, `toolLines`, `blocks` or the compact hooks.
+
+### Scope
+
+**Size:** one branch. It is a mechanical deletion across the areas below.
+
+**Follow-up tasks:**
+- Fold a finished turn's work into one line in every conversation: a `To refine` idea, created at approval. It adds a fold per turn ("Worked for Xm · N steps") in every conversation, with a settings switch, which is the common pattern in other agents. It is a new feature, not part of this removal.
+
+**Non-goals:**
+- Do not port upstream's `compact-transcript` extension, and do not add a fold per turn. The follow-up idea owns the fold.
+- Do not show messages that a `codemode` script sends to the user as bubbles in the transcript. They stay in the codemode call card's nested-call log and in the Inbox, as in every ordinary conversation today.
+- Do not rename the `data-compact-*` attributes that general cards keep (`messages`, `questions`).
+- Do not clean the `ultimate.fold.*` keys that browsers already hold in `localStorage`.
+- Do not change how an ordinary or a branch conversation renders.
+- Do not add new tests or a lint rule for the removal.
+
+**Files:**
+- `web/src/app/`: delete `compact.ts` and `fold.tsx`; remove the compact paths and `WorkRow` from `transcript.tsx`.
+- `web/src/sdk/`: remove the compact contract, its hooks, `Fold`, `useFold`, `toolLines` and the `blocks` property of an entry renderer.
+- `extensions/messages/`: remove the `compact` contribution and its compact-only code, unwrap `Fold`, and update the README.
+- `extensions/conversations/summary-entry.tsx`: summary lines show in every conversation.
+- `extensions/context/web.tsx`: the prompt marker opens and closes with no stored fold state, and `CacheRebuilt` stops reading `blocks`.
+- `extensions/threads/`: remove `showsEnd` and the `blocks` property of the thread line; update the README.
+- `extensions/wire/link.tsx`: stop reading `blocks`.
+- `extensions/subagents/messages.tsx`, `extensions/automations/web.tsx`, `extensions/workspaces/landing.tsx`: unwrap `Fold`.
+- `extensions/codemode/`, `extensions/coding-tools/web.tsx`, `extensions/processes/web.tsx`: remove the `toolLines` entries and their line components. Also update the codemode README.
+- `extensions/extensions/panel.tsx`: remove the `compact` and `step line` rows.
+- `docs/extensions/renderers.md`, `docs/extensions/slots.md`, `docs/extensions/sdk.md`, `extensions/README.md`, `extensions/self/skills/verify-ui/SKILL.md`: remove compact mode, `toolLines`, `blocks`, the compact hooks and the "update groups" check.
+
+**Related work:**
+- Branch #383661 (interim, not a ledger task) makes `compact.when` return `false` in `extensions/messages/web.tsx`. This task deletes the same block. If that branch has not landed when the work starts, this task still removes compact mode completely.
+
+### Decisions
+
+1. Remove compact mode completely. Rejected: port upstream's `compact-transcript` (compact mode on in every conversation, a Settings switch, a toggle command and a live work summary model), because it is an epic for a view the user does not want. Rejected: keep compact mode disabled, because the unused code would stay. [user]
+2. File a separate idea for a fold per turn in every conversation, with a settings switch. [user]
+3. Remove the `blocks` property of an entry renderer and its readers in `threads`, `wire` and `context`. [user]
+4. Add no new tests, because the task adds no feature or code. Remove every test of the removed code. The criteria use observation checks. This is an exception to the workspace rule "Prove each acceptance criterion with a fast test". [user]
+
+### Choices I made
+
+- One task, not a split: the work is a mechanical deletion. A split into a `messages` part and a core part would add a second review and a second landing, and it would not make the work clearer.
+- Remove `toolLines` as well: only the `worked · N steps` row reads it. The follow-up fold can add a step line again if it needs one.
+- Keep the `data-compact-*` attribute names on general cards: they are selector hooks with no behavior, and an e2e test reads one. A rename would add the `questions` extension and an e2e change, and the user would see no difference.
+- The context marker keeps the open and closed behavior that it has today in every conversation except @ultimate: it opens on its own click, and the state is not stored.
+- No migration for stored data: compact mode stores nothing on the server, and the `localStorage` fold keys are harmless.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -129,6 +220,27 @@ Delete the code. Do not port anything or replace it.
 3. The @ultimate conversation renders like an ordinary conversation. Check: in a preview, open the @ultimate conversation. A tool call shows as its own tool card, thinking shows as a collapsed `Thought` block, a message from a branch shows as a full message card, conversation summary lines show, and a final answer shows as a `Final answer` card. No `worked · N steps` row and no stretch line shows. Record a screenshot.
 4. A branch conversation renders its cards in full, as before. Check: in the same preview, open a branch conversation that holds a message card, a branch-start card and a landing card. Each card shows in full, with no fold line. Record a screenshot.
 5. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+The `refinement-review` subagent read the first draft. Results:
+
+- `blocks` is read by `threads`, `wire` and `context`, which were outside the Files list. **User decision:** remove `blocks` and its readers. Files list and Decision 3.
+- `data-compact-*` attributes on general cards (`extensions/questions/card.tsx:333`, the e2e selector in `extensions/messages/test/e2e/reply-without-question.test.ts:89`). **Fixed:** a choice and a non-goal keep the names, because they carry no behavior.
+- `docs/extensions/sdk.md:62` names the compact hooks. **Fixed:** the Files list includes it, and criterion 1 searches `docs`.
+- The search in criterion 1 was case-sensitive, missed comments, tests and `blocks`, and did not search `test/`. **Fixed:** criterion 1 is a case-insensitive search over source, tests and documents with word boundaries. A dry run on the base finds exactly the expected files and no unrelated hits. Criterion 2 covers the `Fold` imports and mocks, which a plain name search cannot tell apart from the local `Fold` components in `subagents` and `wire`.
+- Criteria 2 to 4 were not fast tests and partly pass on the interim edit. **User decision:** no new tests, observation checks, tests of the removed code removed. Decision 4. Criteria 1 and 2 fail on the interim edit, because the code is still there.
+- The document criterion needed a manual read. **Fixed:** merged into criterion 1.
+- The review criterion is a process check. **No change:** the refine-task skill requires it word for word for a task that changes source.
+- "Eleven modules" was a wrong count. **Fixed:** the Scope names the areas instead.
+- No criterion needs a post-landing check.
+
+Documentation check: the removal makes `docs/extensions/renderers.md`, `docs/extensions/slots.md`, `docs/extensions/sdk.md`, `extensions/README.md`, `extensions/messages/README.md`, `extensions/codemode/README.md`, `extensions/threads/README.md` and `extensions/self/skills/verify-ui/SKILL.md` false. Each one is in the Files list, and criterion 1 searches them. The reason for the removal is a decision of this task, not an architecture rule, so it stays in this task. No document lands from the refinement branch.
+
+Approved by the user on 2026-12-27 in #383811 (approval card, "Approve and request implementation"). Approved draft: "Draft 1 (unapproved), #383811".
+Rejected: port upstream's compact-transcript extension to React (compact mode in every conversation, Settings switch, toggle command, live work summary model): an epic for a view the user does not want.
+Rejected: keep compact mode disabled after the interim change: the unused code stays.
+Rejected: add fast regression tests for the removal: the task adds no feature or code (user decision).
 
 ### Refinement review
 
