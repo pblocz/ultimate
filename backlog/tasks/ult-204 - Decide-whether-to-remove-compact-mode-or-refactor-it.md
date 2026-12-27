@@ -4,7 +4,7 @@ title: Decide whether to remove compact mode or refactor it
 status: In progress
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-27T22:09:27Z'
+updated_date: '2026-12-27T22:35:01Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -259,4 +259,28 @@ The `refinement-review` subagent read the first draft. Results:
 Documentation check: the removal makes `docs/extensions/renderers.md`, `docs/extensions/slots.md`, `docs/extensions/sdk.md`, `extensions/README.md`, `extensions/messages/README.md`, `extensions/codemode/README.md`, `extensions/threads/README.md` and `extensions/self/skills/verify-ui/SKILL.md` false. Each one is in the Files list, and criterion 1 searches them. The reason for the removal is a decision of this task, not an architecture rule, so it stays in this task. No document lands from the refinement branch.
 
 Follow-up task created at approval: ULT-205 "Fold a finished turn's work into one line in every conversation" (To refine, milestone Conversation improvements).
+
+Implementation evidence, #384352.
+
+Commit: 1c640e60f7679b092e9f334b730d9b538683c327 on ultimate/2d418b-384352.
+
+Criterion 1 (search): no hit. Rerun after the final change:
+rg -n -i "\b(useCompact|useCompactThread|CompactContribution|CompactRow|CompactSummaryProps|CompactDocs|CompactCallTest|compactTools|compactDocs|compactRows|useFold|foldKey|readFold|writeFold|toolLines|ToolLineRenderer|toolLine|threadRow|backgroundRow|ultimateCompact|StretchSummary|CompactAnswer|ScriptMessages|ReplyFold|WorkRow|showsEnd)\b|worked · |compact mode|compact view|compact transcript|compact row|update groups|web\?\.compact|app/(fold|compact)\.tsx?|blocks\?: readonly number\[\]" web/src extensions lib shared server docs test
+exit 1, no output.
+
+Criterion 2 (Fold and compact files): no hit. Rerun after the final change:
+- rg -n -U "import \{[^}]*\bFold\b[^}]*\} from '@/sdk'|\bFold\b: " web/src extensions test -> exit 1, no output. One pre-existing test comment in extensions/automations/test/web/automations-panel.test.ts said "Fold: ..." and matched the second pattern; reworded to "Folding: ..." so the check is clean.
+- rg -n "\bFold\b" web/src -> exit 1, no output.
+- ls web/src/app/compact.ts web/src/app/fold.tsx -> both no such file; web/src/app/compact.ts and web/src/app/fold.tsx deleted.
+
+Criterion 3 (@ultimate renders as an ordinary conversation): preview on http://127.0.0.1:4797 (preview-demo from this worktree), conversation #47 @ultimate. Screenshot: ../assets/ULT-204/ult-204-ultimate.png. It shows: the bash tool call as its own tool card ($ echo hello-from-preview), a skill card, the Started branch card, the Branched card, codemode tool cards, collapsed Thought blocks (▸ Thought), the message from branch #90 as a full message card, Final answer cards, and no worked · N steps row and no stretch line.
+Summary lines: @ultimate is a standing agent, and extensions/subagents/server.ts:799 runs conversations.setAutomaticSummaries(tx, id, false) for every standing agent, so @ultimate receives no automatic summary entries and no conversations.* summary line can be produced in its transcript by prompts alone. The change in extensions/conversations/summary-entry.tsx removes the useCompact guard so summary lines render in every conversation when present; the same preview's branch #241 shows SummaryAction lines ("Intent: ...", "Title changed to ...", "Reply: ...") in ../assets/ULT-204/ult-204-branch-cards.png. Verifying summary lines inside @ultimate itself would need injected state, which verify-ui forbids. Recorded as a product limitation, not a code gap.
+Also checked at phone width 390 on @ultimate (screenshot /tmp/playwright-cli/c384352-phone.png): no horizontal overflow, cards stack.
+
+Criterion 4 (branch conversation cards in full): same preview, branch conversation #241 (title "Append Sub edit to README"), screenshot: ../assets/ULT-204/ult-204-branch-cards.png. It shows the message card from @ultimate, the branch-start card (Started branch · coordinator README Documentation ... #285 isolated), the Branched → line, and the landing card (README Documentation Append a line to README and submit the commit #285, Landed 3ecc2aa on main), each as a full card with no fold line.
+
+Criterion 5 (review): pending.
+
+Checks: pnpm check (vp check, deps, pi-upstream) passed. pnpm test test/web extensions/messages extensions/threads extensions/context extensions/workspaces extensions/codemode extensions/extensions extensions/subagents extensions/automations extensions/conversations extensions/wire extensions/backlog extensions/status-line -> 229 files, 1694 tests passed.
+Mutation: pnpm test:mutation --mutate <ranges from pnpm test:mutation:ranges d4e74005d HEAD> --testFiles <33 covering fast tests>: 205 mutants, 23 killed, 0 timeout, 0 errors, 41 survived, 141 no coverage. All survived and uncovered mutants are on unchanged rendering lines that only moved out of the removed Fold wrapper, or on rendering lines with no fast test; task decision 4 forbids new tests for this removal.
 <!-- SECTION:NOTES:END -->
