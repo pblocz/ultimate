@@ -1,10 +1,10 @@
 ---
 id: ULT-204
 title: Decide whether to remove compact mode or refactor it
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-27T22:09:12Z'
+updated_date: '2026-12-27T22:09:27Z'
 labels: []
 milestone: m-6
 dependencies: []
