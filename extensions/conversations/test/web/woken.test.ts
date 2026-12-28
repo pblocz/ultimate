@@ -23,7 +23,6 @@ vi.mock('@/sdk/client.ts', () => ({
 }))
 vi.mock('@/sdk/hooks.ts', async (original) => ({
   ...(await original<typeof import('@/sdk/hooks.ts')>()),
-  useCompact: () => undefined,
   useConversation: (select?: (conversation: { id: number }) => unknown) =>
     select ? select({ id: 7 }) : { id: 7 },
   useConversationSummary: () => undefined,

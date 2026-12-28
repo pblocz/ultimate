@@ -129,24 +129,6 @@ answer was sent, or that a one-way message's answer was not sent.
 bubble inside a positioned box exactly its size, so an `absolute inset-0` element decorates it. Return `null` when
 there is nothing to show. A bubble can use it for a light running around a message's border while it checks it.
 
-`toolLines` maps tool names to components receiving `{ call: ToolCallView }` that render the call as one short line
-of plain text. A folded "worked · N steps" row lists its newest calls this way under its header (a status icon and the
-line, the tool name when no facet provides one); the last facet providing a name wins. Coding tools give their verb and
-path or programs, codemode its one-line summary.
-
-`compact` makes conversations use compact mode: `{ when(conversation, docs), tools? }` decides from a conversation's
-summary and the root conversation's documents, and in a matching transcript each run of tool calls and thinking
-between inputs, messages and answers folds into one quiet "worked · N steps" row that expands to the usual rendering.
-Calls the listed `tools` keep stay visible and split the run: a tool name, or a test `(call, docs) => boolean` of a
-call; `docs` lists the kinds of the root conversation's documents `when` and the tests read, which the transcript
-follows and passes to them by kind. The tools of every matching facet combine. Renderers check `useCompact()`, that
-test for the shown conversation or `undefined`, to adapt to it. Messages turns it on for @ultimate's conversation, found
-by the standing agents' index (`StandingDoc`) rather than its title, keeping messages, branch starts,
-workspace outcomes and scripts its log says messaged you, and shows its messages to you as bubbles. Revealing an entry
-in a folded run opens the run. `thread: (row, docs) => boolean` names the rows the reader follows; everything between two
-of them recedes into one line that opens it, worded by the first matching facet's `summary` component (`rows`, `steps`,
-`working`), an update count otherwise. Messages marks your inputs and @ultimate's messages to you as thread.
-
 ## Entry renderers
 
 How an entry kind looks in the transcript. Extensions that append their own entries render them here; a renderer for a
@@ -157,8 +139,7 @@ entries: { 'notes.pinned': ({ entry }) => <div className="text-muted-foreground"
 ```
 
 A renderer also gets `core`, the rendering of the same entry so far: return it for the entries you leave alone, wrap
-it, or return `null` to hide the entry. In compact mode, a row can show only some content blocks of a response; `blocks`
-lists their indexes then. Several extensions can render one kind: they compose in discovery order, each
+it, or return `null` to hide the entry. Several extensions can render one kind: they compose in discovery order, each
 receiving the rendering of the one before it as `core`, down to the core's own. Each runs in its own error boundary,
 which falls back to its `core` when it throws. `self` renders `pi.system` entries that change the build section as a
 reload marker and returns `core` for the rest; `subagents` and `workspaces` both render `pi.user`, each only the inputs

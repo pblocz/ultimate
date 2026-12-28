@@ -52,15 +52,7 @@ function callFor(
  * Wraps a response with a quiet `wire` link at its top right, shown on hover, that opens Wire at the call behind it;
  * on a response that rebuilt the cache it stays visible on the warning line, where the reason is the question.
  */
-export function WireLink({
-  entry,
-  core,
-  blocks,
-}: {
-  entry: EntryRecord
-  core: ReactNode
-  blocks?: readonly number[]
-}) {
+export function WireLink({ entry, core }: { entry: EntryRecord; core: ReactNode }) {
   const message = entry.model?.[0]
   const busy = useConversation((conversation) => conversation.busy)
   // A failed read only leaves the link out; the transcript has no place for a notice per response.
@@ -68,7 +60,7 @@ export function WireLink({
   const bust = cacheBusts(useTranscript()).has(entry.id)
   const [, setPicked] = useExtensionUiState<Picked | null>('picked', null)
   const openWire = useOpenWire()
-  if (message?.role !== 'assistant' || (blocks && blocks[0] !== 0)) return core
+  if (message?.role !== 'assistant') return core
   const call = calls.data && callFor(calls.data, message.responseId, message.timestamp)
   if (!call) return core
   return (

@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest'
 vi.mock('@/sdk', () => ({
   definePoint: (point: string) => ({ point }),
   defineWebExtension: (facet: unknown) => facet,
-  Fold: () => null,
   InputSummary: { point: 'ultimate.inputSummary' },
   provide: (point: { point: string }, use: unknown) => ({ point: point.point, use }),
   useToolDuration: () => undefined,

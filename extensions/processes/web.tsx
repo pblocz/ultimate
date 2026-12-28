@@ -340,20 +340,6 @@ function ProcessEndCard({ entry }: { entry: EntryRecord }) {
   )
 }
 
-/** A process call as a step line: the tool and what it works on. */
-function ProcessLine({ call }: { call: ToolCallView }) {
-  const details = detailsOf(call)
-  const operation = text(call.args.operation)
-  return (
-    <>
-      <span className="text-foreground/80">process</span>{' '}
-      {operation === 'run' || operation === ''
-        ? (details.command ?? text(call.args.command))
-        : `${operation} ${details.id ?? ''}`.trim()}
-    </>
-  )
-}
-
 /** A `run`, `status`, `output`, `wait` or `kill` call. */
 function Process(props: { call: ToolCallView }) {
   return waiting(props.call) ? <WaitCall {...props} /> : <ProcessCall {...props} />
@@ -361,6 +347,5 @@ function Process(props: { call: ToolCallView }) {
 
 export default defineWebExtension({
   tools: { process: Process },
-  toolLines: { process: ProcessLine },
   entries: { 'processes.ended': ProcessEndCard },
 })

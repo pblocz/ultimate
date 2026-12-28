@@ -3,15 +3,7 @@ import { ArrowLeftIcon, BotIcon, SquareArrowOutUpRightIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { MessageResponse } from '@/components/ai/message'
-import {
-  Card,
-  events,
-  Fold,
-  useEvent,
-  useConversation,
-  useConversationSummary,
-  useUltimate,
-} from '@/sdk'
+import { Card, events, useEvent, useConversation, useConversationSummary, useUltimate } from '@/sdk'
 import type { AgentOrigin } from './message-types.ts'
 import { agentSender, AgentSender, openAgentSource } from './ui.tsx'
 
@@ -55,53 +47,38 @@ export function AgentInput({ entry }: { entry: EntryRecord }) {
   const sender = useConversationSummary(origin.sender)
   const body = origin.body
   return (
-    <Fold
-      card={entry.id}
-      summary={
-        <>
-          <BotIcon className="size-3 shrink-0 text-brand" />
-          <span className="flex min-w-0 truncate text-foreground/80">
-            <AgentSender origin={origin} />
-          </span>
-          <span className="shrink-0">
-            {origin.kind === 'instruction' ? 'instruction' : 'report'}
-          </span>
-        </>
-      }
-    >
-      <Card data-agent-origin={origin.kind}>
-        <header className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
-          <BotIcon className="size-3.5 text-brand" />
-          <span className="min-w-0 text-foreground">
-            <AgentSender origin={origin} />
-          </span>
-          <span>{origin.kind === 'instruction' ? 'instruction' : 'report'}</span>
-          <button
-            disabled={!sender}
-            title={
-              sender
-                ? `Open source conversation #${origin.sender}`
-                : 'Source conversation unavailable'
-            }
-            className="ml-auto flex cursor-pointer items-center gap-1 hover:text-foreground disabled:cursor-default disabled:opacity-50"
-            onClick={() =>
-              id &&
-              openAgentSource(
-                switchConversation,
-                { conversation: origin.sender, entry: origin.entry },
-                { conversation: id, entry: entry.id },
-              )
-            }
-          >
-            <SquareArrowOutUpRightIcon className="size-3" />
-            {sender ? 'source' : 'source unavailable'}
-          </button>
-        </header>
-        <div className="min-w-0 px-3 py-3 font-sans text-[13px] leading-relaxed">
-          <MessageResponse>{body}</MessageResponse>
-        </div>
-      </Card>
-    </Fold>
+    <Card data-agent-origin={origin.kind}>
+      <header className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+        <BotIcon className="size-3.5 text-brand" />
+        <span className="min-w-0 text-foreground">
+          <AgentSender origin={origin} />
+        </span>
+        <span>{origin.kind === 'instruction' ? 'instruction' : 'report'}</span>
+        <button
+          disabled={!sender}
+          title={
+            sender
+              ? `Open source conversation #${origin.sender}`
+              : 'Source conversation unavailable'
+          }
+          className="ml-auto flex cursor-pointer items-center gap-1 hover:text-foreground disabled:cursor-default disabled:opacity-50"
+          onClick={() =>
+            id &&
+            openAgentSource(
+              switchConversation,
+              { conversation: origin.sender, entry: origin.entry },
+              { conversation: id, entry: entry.id },
+            )
+          }
+        >
+          <SquareArrowOutUpRightIcon className="size-3" />
+          {sender ? 'source' : 'source unavailable'}
+        </button>
+      </header>
+      <div className="min-w-0 px-3 py-3 font-sans text-[13px] leading-relaxed">
+        <MessageResponse>{body}</MessageResponse>
+      </div>
+    </Card>
   )
 }
 

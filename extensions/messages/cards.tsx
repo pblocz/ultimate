@@ -4,7 +4,6 @@ import {
   CornerDownRightIcon,
   CornerLeftUpIcon,
   GlobeIcon,
-  ChevronRightIcon,
   GitBranchIcon,
   InboxIcon,
   MailIcon,
@@ -16,18 +15,14 @@ import type { ReactNode } from 'react'
 import { MessageResponse } from '@/components/ai/message'
 import { Shimmer } from '@/components/ai/shimmer'
 import { ToolImage } from '@/components/ai/tool'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import {
   api,
   Card,
   cn,
   events,
-  Fold,
   formatAgo,
-  formatTokens,
   MessageActions,
   Provided,
-  useCompact,
   useConversation,
   useConversationSummary,
   useDocOf,
@@ -37,7 +32,7 @@ import {
   UserText,
   UserView,
 } from '@/sdk'
-import type { CompactSummaryProps, ToolCallView } from '@/sdk'
+import type { ToolCallView } from '@/sdk'
 import {
   AgentMark,
   AgentTitle,
@@ -52,21 +47,13 @@ import {
 import { accentOf } from './accent.tsx'
 import {
   answerTo,
-  answeredMessages,
-  backgroundRow,
   branchAsked,
   branchStarted,
-  counterparts,
-  emptyMessages,
-  landed,
-  landedSha,
   messageStatus,
   outgoingState,
   remoteLabel,
-  sentBy,
   sentStatus,
 } from './data.tsx'
-import { cacheBusts } from '@ultimate/lib/context-usage.ts'
 import { imagesOf } from '@ultimate/lib/entries.ts'
 import { openQuestion } from '@ultimate/lib/message-state.ts'
 import { filesOfDetails, MessageFiles } from './files.tsx'
@@ -196,7 +183,7 @@ function Status({ message, perspective }: { message: Message; perspective: numbe
 }
 
 /**
- * A message to you in compact mode: a bubble on the left in the sender's accent, its text, and whether it waits on you.
+ * A message to you: a bubble on the left in the sender's accent, its text, and whether it waits on you.
  * `children` mount beneath the text; that is where the answer card of a question goes. `lead` mounts above it: what the
  * message answers. Without `text`, `children` alone are its body (a reply still being worked on). `running` is whether
  * the call that sends it is still running. With `entry`, the stored answer or the response that sent the message, its footer
@@ -234,7 +221,7 @@ export function Bubble({
   const answer = message && log ? answerTo(log.messages, message) : undefined
   // While the model still writes it, the body says so; a `sending` footer would repeat it.
   const writing = running && !message && !text
-  // In compact mode, how a message was sent is no news: only what asks something of you, or went wrong, says so.
+  // How a message was sent is no news: only what asks something of you, or went wrong, says so.
   const shown =
     status === 'yours' ||
     (status === 'sending' && !writing) ||
@@ -394,66 +381,6 @@ function AttachedAnswer({ answer, question }: { answer: Message; question: Messa
   )
 }
 
-/**
- * A whole stretch between @ultimate's messages in one line: how many updates, who with, what landed and whether the
- * app reloaded, so the reader knows whether to open it.
- */
-export function StretchSummary({ rows, steps, working, entries }: CompactSummaryProps) {
-  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
-  // Against the whole transcript: a stretch's first response compares with the one before the stretch.
-  const busts = cacheBusts(useTranscript())
-  // A response split over rows (a run of work and its visible message call) counts once.
-  const written = [...new Set(entries.map((entry) => entry.id))].reduce(
-    (sum, id) => sum + (busts.get(id)?.written ?? 0),
-    0,
-  )
-  const counted = rows.filter(
-    (row) => backgroundRow(row) !== 'hidden' && row.entry.kind !== 'pi.system',
-  )
-  const shas = [
-    ...new Set(counted.flatMap((row) => (landed(row.entry) ? [landedSha(row.entry)] : []))),
-  ]
-  const reloaded = counted.some((row) => row.entry.kind === 'prompt.build')
-  const who = [
-    ...new Set(
-      counted.flatMap((row) => (backgroundRow(row) === true ? counterparts(row, log) : [])),
-    ),
-  ].filter((id) => id !== 'lander')
-  const count = counted.length
-  const stepped = steps > 0 && `${steps} step${steps === 1 ? '' : 's'}`
-  return (
-    <span className="flex min-w-0 items-center gap-1.5" data-compact-stretch>
-      <span className="shrink-0">
-        {count > 0 ? `${count} update${count === 1 ? '' : 's'}` : stepped}
-      </span>
-      {who.slice(0, 2).map((id) => (
-        <span className="flex min-w-0" key={id}>
-          <Address id={id} />
-        </span>
-      ))}
-      {who.length > 2 && <span className="shrink-0">+{who.length - 2}</span>}
-      {count > 0 && stepped && <span className="shrink-0 max-sm:hidden">· {stepped}</span>}
-      {shas.map((sha) => (
-        <span className="flex shrink-0 items-center gap-1" key={sha}>
-          · <CheckIcon className="size-3 text-success" />
-          landed {sha}
-        </span>
-      ))}
-      {reloaded && <span className="shrink-0 max-sm:hidden">· reloaded</span>}
-      {written > 0 && (
-        <span className="shrink-0 text-warning/80" data-cache-rebuilt={written}>
-          · cache rebuilt · {formatTokens(written)} written
-        </span>
-      )}
-      {working && <span className="shrink-0 text-brand">· working</span>}
-    </span>
-  )
-}
-
-/**
- * A message tool as the message it sent; a failed call keeps the generic card with its error. In compact mode, a message
- * to you is a bubble.
- */
 /** The message id in `Message N sent.` or `Message N sent with K files.`, or undefined. */
 export function sentMessageId(output: string): number | undefined {
   const sent = /^Message (\d+) sent(?: with \d+ files?)?\.$/.exec(output)
@@ -469,6 +396,10 @@ export function messageOfCall(
   return messages?.find((m) => m.id === sentId || m.call === call.id)
 }
 
+/**
+ * A message tool as the message it sent; a failed call keeps the generic card with its error. A message to you is a
+ * bubble.
+ */
 export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNode }) {
   const log = useDocOf(1, MessagesDoc)
   const { switchConversation, showSurface } = useUltimate()
@@ -508,76 +439,53 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
   // Until the model has written any text, the body says it is writing; the card's state would repeat it.
   const writing = call.status !== 'done' && !message && !text
   const state = writing ? undefined : outgoingState(message, toUser, call.status !== 'done')
-  const Icon = toUser ? InboxIcon : SendIcon
   return (
-    <Fold
-      card={call.id}
-      summary={
-        <>
-          <Icon className="size-3 shrink-0 text-brand" />
-          <span className="shrink-0">Message to</span>
-          <span className="flex min-w-0 text-foreground/80">
-            {recipient === undefined ? (
-              (to ?? '…')
-            ) : (
-              <Address id={recipient} remote={message?.remote} />
-            )}
-          </span>
-          {(writing || state) && (
-            <span className={cn('shrink-0', state === 'failed' && 'text-destructive')}>
-              · {writing ? 'writing' : state}
-            </span>
-          )}
-        </>
-      }
-    >
-      <Card data-message-outgoing={message?.id}>
-        <header className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
-          {toUser ? (
-            <InboxIcon className="size-3.5 text-brand" />
-          ) : (
-            <SendIcon className="size-3.5 text-brand" />
-          )}
-          <span>Message to</span>
-          <span className="flex min-w-0 text-foreground">
-            {recipient === undefined ? (
-              (to ?? '…')
-            ) : (
-              <Address id={recipient} remote={message?.remote} />
-            )}
-          </span>
-          <span>
-            {(message?.reply ?? reply ?? true) ? 'expects reply' : 'one-way'}
-            {steer && ' · steer'}
-            {message?.images && ` · ${imageCount(message.images.count)}`}
-          </span>
-          {state && <span className={state === 'failed' ? 'text-destructive' : ''}>· {state}</span>}
-          {message && typeof message.to === 'number' && message.entry !== undefined && (
-            <button
-              className="ml-auto flex cursor-pointer items-center gap-1 hover:text-foreground"
-              onClick={() => {
-                events.emit('messages:open', {
-                  conversation: message.to,
-                  entry: message.entry,
-                })
-                showSurface('agent')
-                switchConversation(message.to as number)
-              }}
-            >
-              <SquareArrowOutUpRightIcon className="size-3" />
-              Open
-            </button>
-          )}
-        </header>
-        {message?.error && (
-          <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-destructive">
-            {message.error}
-          </p>
+    <Card data-message-outgoing={message?.id}>
+      <header className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+        {toUser ? (
+          <InboxIcon className="size-3.5 text-brand" />
+        ) : (
+          <SendIcon className="size-3.5 text-brand" />
         )}
-        <Body pending={writing ? 'Writing a message…' : undefined} text={text ?? ''} />
-        {message && <Answers message={message} />}
-      </Card>
-    </Fold>
+        <span>Message to</span>
+        <span className="flex min-w-0 text-foreground">
+          {recipient === undefined ? (
+            (to ?? '…')
+          ) : (
+            <Address id={recipient} remote={message?.remote} />
+          )}
+        </span>
+        <span>
+          {(message?.reply ?? reply ?? true) ? 'expects reply' : 'one-way'}
+          {steer && ' · steer'}
+          {message?.images && ` · ${imageCount(message.images.count)}`}
+        </span>
+        {state && <span className={state === 'failed' ? 'text-destructive' : ''}>· {state}</span>}
+        {message && typeof message.to === 'number' && message.entry !== undefined && (
+          <button
+            className="ml-auto flex cursor-pointer items-center gap-1 hover:text-foreground"
+            onClick={() => {
+              events.emit('messages:open', {
+                conversation: message.to,
+                entry: message.entry,
+              })
+              showSurface('agent')
+              switchConversation(message.to as number)
+            }}
+          >
+            <SquareArrowOutUpRightIcon className="size-3" />
+            Open
+          </button>
+        )}
+      </header>
+      {message?.error && (
+        <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-destructive">
+          {message.error}
+        </p>
+      )}
+      <Body pending={writing ? 'Writing a message…' : undefined} text={text ?? ''} />
+      {message && <Answers message={message} />}
+    </Card>
   )
 }
 
@@ -614,70 +522,52 @@ export function BranchCall({ call, core }: { call: ToolCallView; core: ReactNode
               ? 'reported back'
               : 'working'
   return (
-    <Fold
-      card={call.id}
-      summary={
-        <>
-          <GitBranchIcon className="size-3 shrink-0 text-brand" />
-          <span className="shrink-0">Branch</span>
-          {id !== undefined && (
-            <span className="flex min-w-0 text-foreground/80">
-              <ConversationRef id={id} title={title} />
-            </span>
-          )}
-          <span className={cn('shrink-0', state === 'failed' && 'text-destructive')}>
-            · {state}
+    <Card data-message-branch={id}>
+      <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] whitespace-nowrap text-muted-foreground">
+        <GitBranchIcon className="size-3.5 shrink-0 text-brand" />
+        <span className="shrink-0">
+          <span className="max-sm:hidden">Started branch · coordinator</span>
+          <span className="sm:hidden">Branch</span>
+        </span>
+        {id !== undefined && (
+          <span className="flex min-w-0 overflow-hidden text-foreground">
+            <ConversationRef className="w-full" id={id} title={title} />
           </span>
-        </>
-      }
-    >
-      <Card data-message-branch={id}>
-        <header className="flex items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] whitespace-nowrap text-muted-foreground">
-          <GitBranchIcon className="size-3.5 shrink-0 text-brand" />
-          <span className="shrink-0">
-            <span className="max-sm:hidden">Started branch · coordinator</span>
-            <span className="sm:hidden">Branch</span>
-          </span>
-          {id !== undefined && (
-            <span className="flex min-w-0 overflow-hidden text-foreground">
-              <ConversationRef className="w-full" id={id} title={title} />
-            </span>
-          )}
-          <span className="shrink-0 max-sm:hidden">{details.join(' · ')}</span>
-          <span className={`shrink-0 ${state === 'failed' ? 'text-destructive' : ''}`}>
-            · {state}
-          </span>
-          {id !== undefined && (
-            <button
-              className="ml-auto flex shrink-0 cursor-pointer items-center gap-1 hover:text-foreground"
-              onClick={() => {
-                if (message?.entry !== undefined)
-                  events.emit('messages:open', {
-                    conversation: id,
-                    entry: message.entry,
-                  })
-                showSurface('agent')
-                switchConversation(id)
-              }}
-            >
-              <SquareArrowOutUpRightIcon className="size-3" />
-              Open
-            </button>
-          )}
-        </header>
-        {started?.settings && (
-          <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-muted-foreground">
-            {started.settings}
-          </p>
         )}
-        {message?.error && (
-          <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-destructive">
-            {message.error}
-          </p>
+        <span className="shrink-0 max-sm:hidden">{details.join(' · ')}</span>
+        <span className={`shrink-0 ${state === 'failed' ? 'text-destructive' : ''}`}>
+          · {state}
+        </span>
+        {id !== undefined && (
+          <button
+            className="ml-auto flex shrink-0 cursor-pointer items-center gap-1 hover:text-foreground"
+            onClick={() => {
+              if (message?.entry !== undefined)
+                events.emit('messages:open', {
+                  conversation: id,
+                  entry: message.entry,
+                })
+              showSurface('agent')
+              switchConversation(id)
+            }}
+          >
+            <SquareArrowOutUpRightIcon className="size-3" />
+            Open
+          </button>
         )}
-        <Body text={prompt ?? ''} />
-      </Card>
-    </Fold>
+      </header>
+      {started?.settings && (
+        <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-muted-foreground">
+          {started.settings}
+        </p>
+      )}
+      {message?.error && (
+        <p className="border-b border-border/60 px-3 py-1.5 font-mono text-[11px] break-words text-destructive">
+          {message.error}
+        </p>
+      )}
+      <Body text={prompt ?? ''} />
+    </Card>
   )
 }
 
@@ -698,79 +588,56 @@ export function MessageInput({ entry }: { entry: EntryRecord }) {
   const accent = useAccentOf(origin.from)
   if (origin.from === 'user') return <UserTurn entry={entry} id={origin.id} text={origin.text} />
   return (
-    <Fold
-      card={entry.id}
-      summary={
-        <>
-          <MailIcon className={cn('size-3 shrink-0', accent.name)} />
-          <span className={cn('flex min-w-0', accent.name)}>
-            <Address id={origin.from} remote={origin.remote} />
-          </span>
-          <span className="shrink-0">
-            {reply ? 'reply' : origin.reply ? 'message · expects reply' : 'message · one-way'}
-          </span>
-          {origin.stopped ? (
-            <span className="shrink-0">· stopped by the user</span>
-          ) : (
-            origin.failed && <span className="shrink-0 text-destructive">· failed</span>
-          )}
-          {origin.delivery === 'note' && (
-            <span className="shrink-0 text-muted-foreground/60">· note</span>
-          )}
-        </>
-      }
+    <section
+      data-message-input={origin.id}
+      data-sender={accent === accentOf('ultimate') ? 'ultimate' : undefined}
+      data-ui="message-card"
+      className={cn('group/bubble min-w-0 rounded-lg border', accent.edge, accent.fill)}
     >
-      <section
-        data-message-input={origin.id}
-        data-sender={accent === accentOf('ultimate') ? 'ultimate' : undefined}
-        data-ui="message-card"
-        className={cn('group/bubble min-w-0 rounded-lg border', accent.edge, accent.fill)}
-      >
-        <header className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
-          <MailIcon className={cn('size-3.5 shrink-0', accent.name)} />
-          <span className={cn('flex min-w-0 font-semibold', accent.name)}>
-            <Address id={origin.from} mark remote={origin.remote} />
+      <header className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2 font-mono text-[11px] text-muted-foreground">
+        <MailIcon className={cn('size-3.5 shrink-0', accent.name)} />
+        <span className={cn('flex min-w-0 font-semibold', accent.name)}>
+          <Address id={origin.from} mark remote={origin.remote} />
+        </span>
+        <span>{reply ? 'Reply' : 'Message'}</span>
+        {!reply && (
+          <span>
+            {origin.reply ? 'expects reply' : 'one-way'}
+            {origin.delivery &&
+              ` · ${{ steer: 'steered', followUp: 'follow-up', note: 'note' }[origin.delivery]}`}
           </span>
-          <span>{reply ? 'Reply' : 'Message'}</span>
-          {!reply && (
-            <span>
-              {origin.reply ? 'expects reply' : 'one-way'}
-              {origin.delivery &&
-                ` · ${{ steer: 'steered', followUp: 'follow-up', note: 'note' }[origin.delivery]}`}
-            </span>
-          )}
-          {origin.stopped ? (
-            <span>stopped by the user</span>
-          ) : (
-            origin.failed && <span className="text-destructive">failed</span>
-          )}
-          {typeof origin.from === 'number' && (
-            <button
-              className="ml-auto flex cursor-pointer items-center gap-1 hover:text-foreground"
-              onClick={() =>
-                receiver &&
-                typeof origin.from === 'number' &&
-                openAgentSource(
-                  switchConversation,
-                  { conversation: origin.from },
-                  { conversation: receiver },
-                )
-              }
-            >
-              <SquareArrowOutUpRightIcon className="size-3" />
-              Source
-            </button>
-          )}
-        </header>
-        <Body text={origin.text} />
-        <InputImages entry={entry} />
-      </section>
-    </Fold>
+        )}
+        {origin.stopped ? (
+          <span>stopped by the user</span>
+        ) : (
+          origin.failed && <span className="text-destructive">failed</span>
+        )}
+        {typeof origin.from === 'number' && (
+          <button
+            className="ml-auto flex cursor-pointer items-center gap-1 hover:text-foreground"
+            onClick={() =>
+              receiver &&
+              typeof origin.from === 'number' &&
+              openAgentSource(
+                switchConversation,
+                { conversation: origin.from },
+                { conversation: receiver },
+              )
+            }
+          >
+            <SquareArrowOutUpRightIcon className="size-3" />
+            Source
+          </button>
+        )}
+      </header>
+      <Body text={origin.text} />
+      <InputImages entry={entry} />
+    </section>
   )
 }
 
 /**
- * What you said through messaging, in compact mode: a turn of yours like a typed one. An answer to a question that shows it
+ * What you said through messaging: a turn of yours like a typed one. An answer to a question that shows it
  * already is a one-line reference to that question instead.
  */
 function UserTurn({ entry, id, text }: { entry: EntryRecord; id: number; text: string }) {
@@ -851,129 +718,5 @@ function Thumbnails({ images }: { images: readonly { data: string; mimeType: str
         <ToolImage alt={`Forwarded image ${index + 1}`} image={image} key={index} />
       ))}
     </div>
-  )
-}
-
-/**
- * In compact mode, an answer that went back to the conversations that asked, not to you, folds to one line, and a `codemode`
- * script that messaged you shows each message as a bubble.
- */
-export function CompactAnswer({
-  entry,
-  core,
-  blocks,
-}: {
-  entry: EntryRecord
-  core: ReactNode
-  blocks?: readonly number[]
-}) {
-  const compact = useCompact()
-  const message = entry.model?.[0]
-  if (!compact || message?.role !== 'assistant') return core
-  if (message.stopReason === 'stop') {
-    const text = message.content
-      .flatMap((block) => (block.type === 'text' && block.text.trim() ? [block.text] : []))
-      .join('\n\n')
-    return <ReplyFold entry={entry} core={core} text={text} at={message.timestamp} />
-  }
-  const shown = (blocks ?? message.content.map((_, index) => index)).flatMap((index) => {
-    const block = message.content[index]
-    return block?.type === 'toolCall' ? [block] : []
-  })
-  if (!shown.some((block) => block.name === 'codemode')) return core
-  return <ScriptMessages core={core} entry={entry} shown={shown} />
-}
-
-/**
- * The messages to you that the shown `codemode` calls sent, as bubbles beneath a quiet line that opens the calls; the
- * calls stay open above them when the row also shows other tools.
- */
-function ScriptMessages({
-  entry,
-  core,
-  shown,
-}: {
-  entry: EntryRecord
-  core: ReactNode
-  shown: readonly { id: string; name: string }[]
-}) {
-  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
-  const sent = shown.flatMap((block) =>
-    block.name === 'codemode' ? sentBy(log.messages, block.id) : [],
-  )
-  if (!sent.length) return core
-  const bubbles = sent.map((message) => (
-    <Bubble
-      entry={entry}
-      from={entry.conversationId}
-      key={message.id}
-      message={message}
-      running={false}
-      text={message.text}
-    >
-      <Answers message={message} />
-    </Bubble>
-  ))
-  if (shown.some((block) => block.name !== 'codemode'))
-    return (
-      <div className="flex min-w-0 flex-col gap-3">
-        {core}
-        {bubbles}
-      </div>
-    )
-  return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <Collapsible className="group/script">
-        <CollapsibleTrigger className="flex cursor-pointer items-center gap-1.5 font-mono text-[11px] text-muted-foreground/70 hover:text-muted-foreground">
-          sent with codemode
-          <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]/script:rotate-90" />
-        </CollapsibleTrigger>
-        <CollapsibleContent className="mt-3">{core}</CollapsibleContent>
-      </Collapsible>
-      {bubbles}
-    </div>
-  )
-}
-
-function ReplyFold({
-  entry,
-  core,
-  text,
-  at,
-}: {
-  entry: EntryRecord
-  core: ReactNode
-  text: string
-  at: number
-}) {
-  const log = useDocOf(1, MessagesDoc) ?? emptyMessages
-  const answered = answeredMessages(log.messages, entry.conversationId, entry.id)
-  if (!answered.length || answered.some((m) => !m.reply || m.from === 'user'))
-    // An answer to you is a bubble like its messages, not a final-answer card.
-    return text ? (
-      <Bubble
-        at={at}
-        entry={entry}
-        from={entry.conversationId}
-        message={undefined}
-        running={false}
-        text={text}
-      />
-    ) : (
-      core
-    )
-  return (
-    <Collapsible className="group/reply">
-      <CollapsibleTrigger className="flex cursor-pointer flex-wrap items-center gap-1.5 font-mono text-[11px] text-muted-foreground/70 hover:text-muted-foreground">
-        replied to
-        {answered.map((m) => (
-          <span className="flex min-w-0" key={m.id}>
-            <Address id={m.from} remote={m.remote} />
-          </span>
-        ))}
-        <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]/reply:rotate-90" />
-      </CollapsibleTrigger>
-      <CollapsibleContent className="mt-3">{core}</CollapsibleContent>
-    </Collapsible>
   )
 }

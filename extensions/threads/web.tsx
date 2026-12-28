@@ -30,7 +30,6 @@ import {
   isMessageEntry,
   lineText,
   rowWindow,
-  showsEnd,
   threadsByMessage,
   threadsBySource,
   unlistedIds,
@@ -130,17 +129,9 @@ function useThreadsOfMessage(entry: EntryRecord): readonly Thread[] {
 }
 
 /** The line under a message a thread was forked at: the only trace of a thread in its source. */
-function ThreadLine({
-  entry,
-  core,
-  blocks,
-}: {
-  entry: EntryRecord
-  core: ReactNode
-  blocks?: readonly number[]
-}) {
+function ThreadLine({ entry, core }: { entry: EntryRecord; core: ReactNode }) {
   const threads = useThreadsOfMessage(entry)
-  const show = threads.length > 0 && showsEnd(blocks, entry)
+  const show = threads.length > 0
   return (
     <>
       {core}

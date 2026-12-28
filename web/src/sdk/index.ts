@@ -23,11 +23,6 @@ export {
 export { events, useEvent } from './events.ts'
 export { resumed } from './resume.ts'
 export type {
-  CompactCallTest,
-  CompactContribution,
-  CompactRow,
-  CompactSummaryProps,
-  CompactDocs,
   CommandContribution,
   CodeBlockRenderer,
   ComposerMode,
@@ -47,7 +42,6 @@ export type {
   SlotName,
   SurfaceContribution,
   ToolCallView,
-  ToolLineRenderer,
   ToolRenderer,
   TurnAnchor,
   UltimateActions,
@@ -74,8 +68,6 @@ export { ExtensionBoundary } from '../app/boundary.tsx'
 export { column } from '../app/layout.ts'
 /** The transcript's card: a bordered section with the brand accent on its left edge. */
 export { Card } from '../app/card.tsx'
-/** A card that folds to one quiet line in compact mode, and whether one is open; the reader's choice survives reloads. */
-export { Fold, useFold } from '../app/fold.tsx'
 /** A message's footer as the transcript shows it: details such as usage, time, copy and a reference link. */
 export { MessageActions } from '../app/message-actions.tsx'
 /** A turn of the user's as the transcript shows a typed one; `text` gives the words a delivered message carries. */
@@ -107,7 +99,6 @@ export {
   getState,
   refreshModels,
   useAction,
-  useCompact,
   useCommands,
   useConnection,
   useConversation,

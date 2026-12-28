@@ -9,7 +9,6 @@ import {
   messageCalls,
   resultCalls,
   rowWindow,
-  showsEnd,
   threadsByMessage,
   threadsBySource,
   unlistedIds,
@@ -199,17 +198,6 @@ it('keeps a message incomplete until every tool call it makes has a result after
   expect(isCompleteMessage(userEntry(), new Set())).toBe(true)
   expect(isCompleteMessage(bare('board.message'), new Set())).toBe(true)
   expect(isCompleteMessage(result(5, 'a'), new Set(['a']))).toBe(false)
-})
-
-it('keeps the line under a message to its last row in a compact transcript', () => {
-  const three = entry(2, 'pi.assistant', [{}, {}, {}])
-  expect(showsEnd(undefined, three)).toBe(true)
-  expect(showsEnd([0, 2], three)).toBe(true)
-  expect(showsEnd([0, 1], three)).toBe(false)
-  // Content that is not a list of blocks is one row, and an entry without a message too.
-  expect(showsEnd([0], entry(1, 'pi.user', 'hi'))).toBe(true)
-  expect(showsEnd([0], {})).toBe(true)
-  expect(showsEnd([0], { model: [] })).toBe(true)
 })
 
 it('says the thread, its title, and how it stands', () => {

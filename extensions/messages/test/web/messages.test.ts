@@ -5,19 +5,13 @@ import { callerOf } from '../../caller.ts'
 import {
   answerTo,
   answeredMessages,
-  backgroundRow,
   branchAsked,
   branchStarted,
-  counterparts,
   messageStatus,
   offscreen,
   openMessages,
   outgoingState,
-  scriptMessaged,
-  sentBy,
   sentStatus,
-  threadRow,
-  ultimateCompact,
   waitingOnUser,
 } from '../../data.tsx'
 import { conversationState, stateWord } from '@ultimate/lib/message-state.ts'
@@ -165,48 +159,7 @@ describe('sender accents', () => {
   })
 })
 
-describe('@ultimate compact mode', () => {
-  const standing = { ultimate: 7, lander: 8 }
-  it("is @ultimate's conversation by the standing agents' index, whatever its title or label", () => {
-    expect(ultimateCompact({ id: 7 }, standing, 'ultimate')).toBe(true)
-    // A rename or relabel changes nothing: the summary's title and label are not read.
-    expect(
-      ultimateCompact(
-        { id: 7, title: 'Renamed', label: 'x' } as { id: number },
-        standing,
-        'ultimate',
-      ),
-    ).toBe(true)
-  })
-  it('excludes other standing agents and conversations titled @ultimate, and waits for the index', () => {
-    expect(ultimateCompact({ id: 8 }, standing, 'ultimate')).toBe(false)
-    expect(
-      ultimateCompact(
-        { id: 9, title: '@ultimate', label: 'agent' } as { id: number },
-        standing,
-        'ultimate',
-      ),
-    ).toBe(false)
-    expect(ultimateCompact({ id: 7 }, undefined, 'ultimate')).toBe(false)
-    expect(ultimateCompact({ id: 7 }, standing, undefined)).toBe(false)
-    expect(ultimateCompact({ id: 8 }, standing, 'lander')).toBe(true)
-  })
-})
-
-/** A compact row of @ultimate (#7): an entry of `kind` with its data, model message and shown calls. */
-const row = (kind: string, data?: object, model?: object, calls: object[] = []) => ({
-  entry: {
-    id: 30,
-    conversationId: 7,
-    kind,
-    ...(data ? { data } : {}),
-    ...(model ? { model: [model] } : {}),
-  } as unknown as EntryRecord,
-  calls: calls as { id: string; name: string; arguments: unknown }[],
-})
-const said = (stopReason: string) => ({ role: 'assistant', stopReason, content: [] })
-
-describe("background in @ultimate's compact transcript", () => {
+describe('answerTo', () => {
   const base = { text: 'Ship it?', at: 100, state: 'answered' as const }
   const log: Message[] = [
     { ...base, id: 1, from: 4, to: 7, reply: true, answer: 30 },
@@ -214,117 +167,9 @@ describe("background in @ultimate's compact transcript", () => {
     { ...base, id: 3, from: 'user', to: 7, reply: false, re: 2 },
     { ...base, id: 4, from: 7, to: 5, reply: true, call: 'tell' },
   ]
-  const messagesLog = { messages: log, next: 5 }
-
-  it('is what agents say to each other, never what you and @ultimate say', () => {
-    expect(backgroundRow(row('board.message', { from: 4 }))).toBe(true)
-    expect(backgroundRow(row('board.reply', { from: 'remote' }))).toBe(true)
-    expect(backgroundRow(row('board.message', { from: 'user' }))).toBe(false)
-    expect(backgroundRow(row('lineage.note', { from: 4 }))).toBe(true)
-    expect(backgroundRow(row('pi.user'))).toBe(false)
-    expect(backgroundRow(row('some.new-kind'))).toBe(false)
-    expect(backgroundRow(row('board.wake'))).toBe('hidden')
-  })
-
-  it('keeps landings in the compact transcript, and a report of a failed landing in the background', () => {
-    expect(backgroundRow(row('lineage.note', { from: 4, source: 'lander' }))).toBe(false)
-    expect(backgroundRow(row('workspaces.lander-report', { outcome: { outcome: 'landed' } }))).toBe(
-      false,
-    )
-    expect(backgroundRow(row('workspaces.lander-report', { outcome: { outcome: 'failed' } }))).toBe(
-      true,
-    )
-    expect(backgroundRow(row('lineage.note', { from: 4, source: 'main' }))).toBe(true)
-  })
-
-  it('takes in branches and messages to agents, but not a message to you or an answer to you', () => {
-    const branch = { id: 'b', name: 'branch', arguments: {} }
-    const toAgent = { id: 'tell', name: 'agent_message', arguments: { to: '#5' } }
-    const toUser = { id: 'ask', name: 'ask_user', arguments: {} }
-    expect(backgroundRow(row('pi.assistant', undefined, said('toolUse'), [branch, toAgent]))).toBe(
-      true,
-    )
-    expect(backgroundRow(row('pi.assistant', undefined, said('toolUse'), [toAgent, toUser]))).toBe(
-      false,
-    )
-    expect(backgroundRow(row('pi.assistant', undefined, said('stop')))).toBe(false)
-  })
-
-  it('shows the starter’s final answer after a branch message and a user message start the same run (entry 13948)', () => {
-    const branch = row('board.message', { from: 4, reply: true })
-    const user = row('pi.user')
-    const final = row('pi.assistant', undefined, said('stop'))
-    // Old logs could link a branch's request to the final answer even when the user also spoke.
-    expect(backgroundRow(final)).toBe(false)
-    expect([branch, user, final].filter((entry) => threadRow(entry, messagesLog))).toEqual([
-      user,
-      final,
-    ])
-  })
-
-  it('keeps final answers in the thread and agent tool calls out of it', () => {
-    const toUser = { id: 'ask', name: 'ask_user', arguments: {} }
-    const toAgent = { id: 'tell', name: 'agent_message', arguments: { to: '#5' } }
-    const empty = { messages: [], next: 1 }
-    expect(threadRow(row('pi.user'), messagesLog)).toBe(true)
-    expect(threadRow(row('board.message', { from: 'user' }), messagesLog)).toBe(true)
-    expect(threadRow(row('pi.assistant', undefined, said('toolUse'), [toUser]), messagesLog)).toBe(
-      true,
-    )
-    // The question card parks until its answer, so it reads as one the user answers here.
-    expect(threadRow(row('pi.assistant', undefined, said('stop')), empty)).toBe(true)
-    expect(threadRow(row('pi.assistant', undefined, said('toolUse'), [toAgent]), messagesLog)).toBe(
-      false,
-    )
-    expect(threadRow(row('lineage.note', { source: 'lander' }), messagesLog)).toBe(false)
-    expect(threadRow(row('prompt.build'), messagesLog)).toBe(false)
-  })
-
-  it('names who each row was with', () => {
-    const toAgent = { id: 'tell', name: 'agent_message', arguments: { to: '#5' } }
-    expect(counterparts(row('board.reply', { from: 4 }), messagesLog)).toEqual([4])
-    expect(counterparts(row('lineage.note', { source: 'lander' }), messagesLog)).toEqual(['lander'])
-    expect(counterparts(row('workspaces.lander-report'), messagesLog)).toEqual(['lander'])
-    expect(
-      counterparts(row('pi.assistant', undefined, said('toolUse'), [toAgent]), messagesLog),
-    ).toEqual([5])
-    expect(counterparts(row('pi.assistant', undefined, said('stop')), messagesLog)).toEqual([4])
-  })
-
   it('pairs a question with your answer', () => {
     expect(answerTo(log, log[1])?.id).toBe(3)
     expect(answerTo(log, log[3])).toBeUndefined()
-  })
-})
-
-const script = (id: string) => ({ id, name: 'codemode' })
-describe('messages a codemode script sent', () => {
-  const base = { from: 2, to: 'user' as const, text: 'Ship it?', at: 100, reply: true }
-  // Identical texts from two scripts and a direct call, in different states, plus a message to a branch and one from
-  // before the log recorded calls.
-  const log: Message[] = [
-    { ...base, id: 1, state: 'answered', call: 'a/1' },
-    { ...base, id: 2, state: 'delivered', call: 'b/1' },
-    { ...base, id: 3, state: 'delivered', call: 'a/3', reply: false },
-    { ...base, id: 4, state: 'delivered', call: 'a' },
-    { ...base, id: 5, state: 'sent', to: 4, call: 'a/4' },
-    { ...base, id: 6, state: 'delivered', call: 'ab/1' },
-    { ...base, id: 7, state: 'delivered' },
-  ]
-  it('binds each identical text to the call that sent it, in the order sent', () => {
-    expect(sentBy(log, 'a').map((m) => [m.id, messageStatus(m)])).toEqual([
-      [1, 'answered'],
-      [3, 'one-way'],
-      [4, 'yours'],
-    ])
-    expect(sentBy(log, 'b').map((m) => [m.id, messageStatus(m)])).toEqual([[2, 'yours']])
-    expect(sentBy(log, 'c')).toEqual([])
-  })
-  it('keeps a script visible from the log alone, with or without a result', () => {
-    expect(scriptMessaged(script('b'), { messages: log, next: 8 })).toBe(true)
-    expect(scriptMessaged(script('c'), { messages: log, next: 8 })).toBe(false)
-    expect(scriptMessaged({ id: 'b', name: 'bash' }, { messages: log, next: 8 })).toBe(false)
-    expect(scriptMessaged(script('b'), undefined)).toBe(false)
   })
 })
 

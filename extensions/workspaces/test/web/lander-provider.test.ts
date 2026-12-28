@@ -48,7 +48,6 @@ vi.mock('@/sdk', async () => {
     cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
     definePoint: (point: string) => ({ point }),
     events: { emit: () => {} },
-    Fold: ({ children }: { children?: ReactNode }) => children ?? null,
     formatTime: () => '18:07',
     Provided: ({ children }: { children: (value: unknown) => ReactNode }) => children(undefined),
     useConversationSummary: () => undefined,

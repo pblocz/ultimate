@@ -19,32 +19,18 @@ import {
 } from '@/sdk'
 import type { InputLine, TurnAnchor } from '@/sdk'
 import { plainText } from '@ultimate/lib/plain.ts'
-import {
-  Address,
-  MessageInput,
-  BranchCall,
-  CompactAnswer,
-  MessageCall,
-  StretchSummary,
-  useAccentOf,
-} from './cards.tsx'
-import {
-  answeredMessages,
-  emptyMessages,
-  openQuestion,
-  scriptMessaged,
-  threadRow,
-} from './data.tsx'
+import { Address, MessageInput, BranchCall, MessageCall, useAccentOf } from './cards.tsx'
+import { answeredMessages, emptyMessages, openQuestion } from './data.tsx'
 import { callerOf } from './caller.ts'
 import { AgentMessageCall, Finished, Note } from './notes.tsx'
 import { OpenMessages } from './open.tsx'
 import { QuestionPointer } from './pointer.tsx'
 import { OffscreenQuestions } from './waiting.tsx'
-import { CoordinatorDoc, StandingDoc, useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
+import { useDefaultConversation } from '@ultimate/ext/subagents/ui.tsx'
 import { accentOf } from './accent.tsx'
 import { questionLine } from './plain.ts'
 import { MessagesDoc, CallerAction } from './refs.ts'
-import type { Message, MessagesData } from './refs.ts'
+import type { Message } from './refs.ts'
 
 function MessageAnswerLabel({ entry }: { entry: EntryRecord }) {
   const log = useDocOf(1, MessagesDoc) ?? emptyMessages
@@ -249,29 +235,12 @@ export default defineWebExtension({
     'board.wake': () => null,
     // The agent's reminder of the questions still open; the user sees them in the Inbox.
     'board.open': () => null,
-    'pi.assistant': CompactAnswer,
   },
   tools: {
     agent_message: AgentMessageCall,
     ask_user: MessageCall,
     report_user: MessageCall,
     branch: BranchCall,
-  },
-  compact: {
-    when: () => false,
-    tools: [
-      'agent_message',
-      'ask_user',
-      'report_user',
-      'branch',
-      'workspace',
-      // A script that messaged you stays visible, so its messages show as bubbles, even when it was interrupted.
-      (call, docs) => scriptMessaged(call, docs.board as MessagesData | null | undefined),
-    ],
-    docs: ['board', StandingDoc.kind, CoordinatorDoc.kind],
-    // Your inputs and @ultimate's messages to you are what you read; everything between recedes into one line.
-    thread: (row, docs) => threadRow(row, docs.board as MessagesData | null | undefined),
-    summary: StretchSummary,
   },
   answerLabels: [MessageAnswerLabel],
   // The `branch` tool labels the coordinator branches it starts; the title bar names their kind before the agent.

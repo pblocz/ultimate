@@ -1,5 +1,5 @@
 import { PencilIcon } from 'lucide-react'
-import { formatTime, useCompact } from '@/sdk'
+import { formatTime } from '@/sdk'
 import type { EntryRecord } from '@/sdk'
 import type {
   FeatureChange,
@@ -35,9 +35,6 @@ function summaryText(entry: EntryRecord) {
 }
 
 export function SummaryAction({ entry }: { entry: EntryRecord }) {
-  const compact = useCompact()
-  // An agent in compact mode gets no summaries; older lines would only interrupt it.
-  if (compact) return null
   return <SummaryLine entry={entry} />
 }
 

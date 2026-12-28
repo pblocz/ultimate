@@ -394,7 +394,6 @@ function Details({ extension }: { extension: ExtensionInfo }) {
     ...(web?.surfaces ?? []).map((surface) => `surface ${surface.title}`),
     ...(web?.commands?.length ? [`${web.commands.length} commands`] : []),
     ...Object.keys(web?.tools ?? {}).map((tool) => `renders ${tool}`),
-    ...Object.keys(web?.toolLines ?? {}).map((tool) => `step line ${tool}`),
     ...Object.keys(web?.entries ?? {}).map((kind) => `entry ${kind}`),
     ...(web?.documents ?? []).map((document) => `document ${document.kind}`),
     ...(web?.provides ?? []).map((provision) => `point ${provision.point}`),
@@ -403,7 +402,6 @@ function Details({ extension }: { extension: ExtensionInfo }) {
         ['inbox', web?.inbox],
         ['composer', web?.composer],
         ['links', web?.link],
-        ['compact', web?.compact],
       ] as const
     )
       .filter(([, value]) => value)

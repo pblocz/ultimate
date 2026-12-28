@@ -219,7 +219,6 @@ vi.mock('@/sdk', async () => {
     APIError: class extends Error {},
     ActionError: class extends Error {},
     Card: ({ children }: { children?: ReactNode }) => children ?? null,
-    Fold: ({ children }: { children?: ReactNode }) => children ?? null,
     ParkedRuns: { point: 'ultimate.parked' },
     StatusTarget: () => h('span', { 'data-status-target': '' }, 'status-target'),
     actionRef: (extension: string, name: string) => ({ extension, name }),

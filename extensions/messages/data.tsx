@@ -1,4 +1,3 @@
-import type { EntryRecord } from '@earendil-works/pi-durable'
 import { isOpen, isOwed, openQuestion } from '@ultimate/lib/message-state.ts'
 import type { MessagesData, Message, Remote } from './refs.ts'
 
@@ -16,118 +15,6 @@ export function answeredMessages(messages: Message[], conversation: number, entr
 export const emptyMessages: MessagesData = { messages: [], next: 1 }
 /** What waits on the user: each question to the user they have neither answered nor dismissed. */
 export const waitingOnUser = (log: MessagesData) => log.messages.filter(openQuestion).length
-
-/**
- * The active coordinator's conversation, which uses compact mode with the user. It is read from the standing index and
- * the coordinator role, whatever its title or label.
- */
-export const ultimateCompact = (
-  conversation: { id: number },
-  standing: Readonly<Record<string, unknown>> | null | undefined,
-  coordinator: unknown,
-) => typeof coordinator === 'string' && standing?.[coordinator] === conversation.id
-
-/**
- * The messages to you that tool call `call` sent, itself or through a script's nested calls, in the order sent (the log
- * keeps id order). Messages from before the log recorded calls match nothing.
- */
-export const sentBy = (messages: readonly Message[], call: string) =>
-  messages.filter(
-    (message) =>
-      message.to === 'user' &&
-      message.call !== undefined &&
-      (message.call === call || message.call.startsWith(`${call}/`)),
-  )
-
-/** Whether a `codemode` call messaged you, from the log alone: a script interrupted before its result counts too. */
-export const scriptMessaged = (
-  call: { id: string; name: string },
-  log: Readonly<MessagesData> | null | undefined,
-) => call.name === 'codemode' && sentBy(log?.messages ?? [], call.id).length > 0
-
-/** Entries that render nothing in compact mode: they join a background group without counting in it. */
-const hiddenKinds = new Set([
-  'board.wake',
-  'board.open',
-  'board.answered',
-  'setup.note',
-  'questions.asked',
-  'questions.answers',
-])
-/** Entries between agents that are background to the user's conversation with @ultimate. */
-const backgroundKinds = new Set([
-  'lineage.note',
-  'lineage.finished',
-  'lineage.abstract',
-  'lineage.woken',
-  'subagents.report',
-  'subagents.instruction',
-  'workspaces.lander-report',
-])
-
-/**
- * Whether a row of @ultimate's compact transcript is background, the traffic between agents that folds into groups: messages and
- * replies from other conversations, notes, reports and landings, branches it starts, and messages it sends them.
- * User inputs and final answers stay in the thread.
- */
-export function backgroundRow({
-  entry,
-  calls,
-}: {
-  entry: EntryRecord
-  calls: readonly { id: string; name: string; arguments: unknown }[]
-}): boolean | 'hidden' {
-  if (hiddenKinds.has(entry.kind)) return 'hidden'
-  if (landed(entry)) return false
-  if (backgroundKinds.has(entry.kind)) return true
-  if (entry.kind === 'board.message' || entry.kind === 'board.reply')
-    return (entry.data as { from?: unknown } | undefined)?.from !== 'user'
-  const message = entry.model?.[0]
-  if (entry.kind !== 'pi.assistant' || message?.role !== 'assistant') return false
-  return (
-    calls.length > 0 &&
-    calls.every((call) => call.name === 'branch' || call.name === 'agent_message')
-  )
-}
-
-/**
- * Whether a row of @ultimate's compact transcript is the conversation itself, what the user reads: their inputs, @ultimate's
- * messages and answers to them. Everything between two such rows recedes; cards that ask the user to act (`attention`
- * renderers) stay out of it too. `hidden` for a row that renders nothing in compact mode, or that a stretch's line does
- * not count: a system prompt change.
- */
-export function threadRow(
-  row: { entry: EntryRecord; calls: readonly { id: string; name: string; arguments: unknown }[] },
-  log: Readonly<MessagesData> | null | undefined,
-): boolean | 'hidden' {
-  const { entry, calls } = row
-  if (hiddenKinds.has(entry.kind) || entry.kind === 'pi.system') return 'hidden'
-  if (entry.kind === 'pi.user') return true
-  if (entry.kind === 'board.message' || entry.kind === 'board.reply')
-    return (entry.data as { from?: unknown } | undefined)?.from === 'user'
-  if (entry.kind !== 'pi.assistant' || backgroundRow(row) !== false) return false
-  if (calls.length)
-    return calls.some(
-      (call) =>
-        scriptMessaged(call, log) || call.name === 'ask_user' || call.name === 'report_user',
-    )
-  // An answer, or a run that failed: both are for the user to read.
-  const message = entry.model?.[0]
-  return (
-    message?.role === 'assistant' &&
-    (message.stopReason === 'stop' || message.stopReason === 'error')
-  )
-}
-
-/** The short commit a landing row says landed, for a summary line. */
-export function landedSha(entry: EntryRecord): string | undefined {
-  const data = entry.data as { sha?: unknown; outcome?: { sha?: unknown } } | undefined
-  const sha = entry.kind === 'lineage.note' ? data?.sha : data?.outcome?.sha
-  return typeof sha === 'string' ? sha.slice(0, 7) : undefined
-}
-
-const idOf = (value: unknown): (number | 'remote')[] =>
-  typeof value === 'number' || value === 'remote' ? [value] : []
 
 /**
  * The branch a `branch` tool result names: its conversation, its first message, and where it runs — `isolated`, or
@@ -161,55 +48,6 @@ export function branchStarted(output: string) {
  */
 export const branchAsked = (isolated: boolean | undefined) =>
   isolated === undefined ? undefined : isolated ? 'isolated' : 'shared'
-
-/**
- * Whether an entry says work landed: the lander's landing note, or its report of a landing. Landings are news you wait
- * for, so they stay in the compact transcript and split background around them; a failed report stays background.
- */
-export function landed(entry: EntryRecord) {
-  const data = entry.data as { source?: unknown; outcome?: { outcome?: unknown } } | undefined
-  if (entry.kind === 'lineage.note') return data?.source === 'lander'
-  return entry.kind === 'workspaces.lander-report' && data?.outcome?.outcome === 'landed'
-}
-
-/** Who a background row is with: the conversations it came from or went to, `lander` for the lander. */
-export function counterparts(
-  {
-    entry,
-    calls,
-  }: { entry: EntryRecord; calls: readonly { id: string; name: string; arguments: unknown }[] },
-  log: Readonly<MessagesData>,
-): (number | 'remote' | 'lander')[] {
-  const data = (entry.data ?? {}) as {
-    from?: unknown
-    sender?: unknown
-    conversation?: unknown
-    source?: unknown
-  }
-  switch (entry.kind) {
-    case 'board.message':
-    case 'board.reply':
-    case 'lineage.finished':
-      return idOf(data.from)
-    case 'lineage.note':
-      return data.source === 'lander' ? ['lander'] : idOf(data.from)
-    case 'lineage.abstract':
-      return idOf(data.conversation)
-    case 'subagents.report':
-    case 'subagents.instruction':
-      return idOf(data.sender)
-    case 'workspaces.lander-report':
-      return ['lander']
-  }
-  if (calls.length)
-    return calls.flatMap((call) => {
-      const sent = log.messages.find((m) => m.call === call.id)
-      if (sent) return idOf(sent.to)
-      const to = /^#(\d+)$/.exec(String((call.arguments as { to?: unknown } | undefined)?.to))
-      return to ? [Number(to[1])] : []
-    })
-  return answeredMessages(log.messages, entry.conversationId, entry.id).flatMap((m) => idOf(m.from))
-}
 
 /** The user's answer to a question they were asked, once it has one. */
 export const answerTo = (messages: readonly Message[], question: Message) =>

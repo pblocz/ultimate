@@ -139,7 +139,7 @@ One file each in `docs/extensions/`:
 - [slots](../docs/extensions/slots.md): the `defineWebExtension` keys, the slot table, panels, the surface
   contribution.
 - [renderers](../docs/extensions/renderers.md): tool, link, code-block, entry, inbox and composer renderers; message
-  actions, details and labels; compact mode.
+  actions, details and labels.
 - [commands](../docs/extensions/commands.md): palette commands, shortcuts, `when`, dialogs.
 - [surfaces](../docs/extensions/surfaces.md): full-screen apps, switching, layout, primitives.
 - [example-app](../docs/extensions/example-app.md): a complete Commits app; building an app step by step.
