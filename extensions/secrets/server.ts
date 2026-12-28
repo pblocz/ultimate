@@ -2,7 +2,12 @@ import { defineExtension, hook, section, ToolTask } from '@earendil-works/pi-dur
 import type { ToolExecutionResult } from '@earendil-works/pi-durable'
 import type { ExtensionAction } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { secretMatcher, secretMetadata, validateName, validateValue } from '@ultimate/lib/secrets.ts'
+import {
+  secretMatcher,
+  secretMetadata,
+  validateName,
+  validateValue,
+} from '@ultimate/lib/secrets.ts'
 import { writeSecret } from './store.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { SecretsApi } from './api.ts'

@@ -1,6 +1,10 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { fauxAssistantMessage, fauxProvider, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
+import {
+  fauxAssistantMessage,
+  fauxProvider,
+  fauxToolCall,
+} from '@earendil-works/pi-ai/providers/faux'
 import { afterAll, expect, it } from 'vitest'
 import { context } from '@ultimate/server/harness.ts'
 import { extensionHarness } from '@ultimate/test/extension-harness.ts'
@@ -42,7 +46,11 @@ it('stores redacted results for a real tool call and the final output of codemod
   server.host.faux!.setResponses([
     fauxAssistantMessage([fauxToolCall('read', { path: file })], { stopReason: 'toolUse' }),
     fauxAssistantMessage(
-      [fauxToolCall('codemode', { code: `return await tools.read({ path: ${JSON.stringify(file)} })` })],
+      [
+        fauxToolCall('codemode', {
+          code: `return await tools.read({ path: ${JSON.stringify(file)} })`,
+        }),
+      ],
       { stopReason: 'toolUse' },
     ),
     fauxAssistantMessage('done'),

@@ -1071,21 +1071,20 @@ it('redacts failed tool errors through the harness trace and reports an unreadab
     callId: 'call',
     getTask: async () => ({ input: model('call') }),
   } as never
-  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(
-    `broken with ${value}`,
-  )
+  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(`broken with ${value}`)
   expect(trace.reader.query().find((row) => row.name === 'broken')).toMatchObject({
     ok: false,
     error: 'broken with [secret HARNESS_SECRET]',
   })
   await chmod(join(harness.userHome, '.ultimate/secrets.json'), 0o644)
-  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(
-    `broken with ${value}`,
-  )
-  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(
-    `broken with ${value}`,
-  )
-  expect(trace.reader.query().filter((row) => row.name === 'broken').at(-1)).toMatchObject({
+  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(`broken with ${value}`)
+  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(`broken with ${value}`)
+  expect(
+    trace.reader
+      .query()
+      .filter((row) => row.name === 'broken')
+      .at(-1),
+  ).toMatchObject({
     ok: false,
     error: 'broken with harness-trace-secret',
   })
