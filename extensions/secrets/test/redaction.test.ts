@@ -12,6 +12,9 @@ function hostFor(userHome: string) {
   const notices: string[] = []
   const host = {
     implement: () => undefined,
+    need: () => ({ register: () => () => {} }),
+    onOpen: () => {},
+    onClose: () => {},
     userHome,
     notice: (message: string) => void notices.push(message),
     resource: <T>(key: string, create: () => T) => {

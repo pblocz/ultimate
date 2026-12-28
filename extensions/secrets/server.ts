@@ -8,9 +8,11 @@ import {
   validateName,
   validateValue,
 } from '@ultimate/lib/secrets.ts'
+import { ToolGuards } from '@ultimate/ext/coding-tools/api.ts'
 import { redactSecret, writeSecret } from './store.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { SecretsApi } from './api.ts'
+import { storeCheck } from './guard.ts'
 import { DeleteAction, ListAction, RedactAction, SetAction } from './refs.ts'
 
 async function redactResult(
@@ -51,6 +53,15 @@ async function redactResult(
 
 export default function secrets(host: ExtensionHost) {
   host.implement(SecretsApi, { set: (name, value) => writeSecret(host.userHome, name, value) })
+  const guards = host.need(ToolGuards)
+  let remove: (() => void) | undefined
+  host.onOpen(async () => {
+    remove = guards.register('secrets.store', storeCheck(host.userHome))
+  })
+  host.onClose(async () => {
+    remove?.()
+    remove = undefined
+  })
   return defineExtension({
     name: 'secrets',
     sections: [

@@ -171,7 +171,8 @@ An extension registers `beforeTool` or `afterTool` on `ToolTask` to apply one po
 - **Use it** when the policy belongs to data that the extension owns and must apply to tools that it does not own. Examples: `secrets` redacts secret values in tool results; `workspaces` blocks tool calls when the checkout is gone.
 - **Do not use it** for a change to one tool. That change goes in the tool's owner.
 - **Rule:** a refusal names the correct way. Codemode nested calls skip the tool hooks (`extensions/codemode/README.md`), so a check that must also apply inside a script runs there too.
-- **Mechanism:** Pi Durable `ToolHooks`.
+- **Guard registry:** a check on `bash`, `process run` or `read` calls, which must also cover codemode, registers in the guard registry (`ToolGuards` in `coding-tools/api.ts`), not a `beforeTool` hook.
+- **Mechanism:** Pi Durable `ToolHooks`; the guard registry in `coding-tools`.
 
 ### Layered setting
 

@@ -9,6 +9,19 @@ import { afterEach, expect, it, vi } from 'vitest'
 import codingTools from '../server.ts'
 import { context } from '@ultimate/server/harness.ts'
 
+function codingHost() {
+  const resources = new Map<string, unknown>()
+  return {
+    want: () => undefined,
+    implement: () => {},
+    resource: <T>(key: string, create: () => T): T => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+    onRelease: () => {},
+  }
+}
+
 afterEach(() => vi.unstubAllEnvs())
 
 it('uses a 600-second default tripwire and leaves explicit timeouts unchanged', async () => {
@@ -16,9 +29,9 @@ it('uses a 600-second default tripwire and leaves explicit timeouts unchanged', 
   const execute = vi
     .fn<ReturnType<typeof createBashTool>['execute']>()
     .mockRejectedValue(new Error('Command timed out after 600 seconds'))
-  const wrapper = codingTools({
-    want: () => undefined,
-  }).wraps!.find((wrap) => 'tool' in wrap && wrap.tool === 'bash')!
+  const wrapper = codingTools(codingHost()).wraps!.find(
+    (wrap) => 'tool' in wrap && wrap.tool === 'bash',
+  )!
   if (!('tool' in wrapper)) throw new Error('Missing bash wrapper')
   const bash = wrapper.wrap({ ...createBashTool(), execute })
   const api = {} as ToolExecutionApi
@@ -65,9 +78,7 @@ it('reads an image past the 2000 px limit shrunk to fit, keeping its aspect rati
   const dir = await mkdtemp(join(tmpdir(), 'ultimate-read-'))
   try {
     await writeFile(join(dir, 'wide.png'), png(3000, 30))
-    const read = codingTools({
-      want: () => undefined,
-    }).tools!.find((tool) => tool.name === 'read')!
+    const read = codingTools(codingHost()).tools!.find((tool) => tool.name === 'read')!
     const api = {
       env: new NodeExecutionEnv({ cwd: dir }),
       agent: async () => ({}),
@@ -91,7 +102,7 @@ function bashOverFakeShell(agentTools: string[]) {
     ok: true,
     value: { exitCode: 0 },
   }))
-  const bash = codingTools({ want: () => undefined }).tools!.find((tool) => tool.name === 'bash')!
+  const bash = codingTools(codingHost()).tools!.find((tool) => tool.name === 'bash')!
   const api = {
     env: { cwd: '/tmp', exec },
     conversationId: 1,

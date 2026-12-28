@@ -15,7 +15,7 @@ One tool, `process`, with an `operation`:
 | `list`    | nothing                   | The processes this conversation started, newest first                                                                                           |
 | `kill`    | `id`                      | The record, stopped: its group is signalled and its reason is `killed`                                                                          |
 
-`run` waits until the command ends or one second passes, so a command that fails at once reports its exit code instead of looking started. The command starts in the conversation's working folder, or in `cwd` from it, with the same environment as `bash`: the host's, without the Vite server's `NODE_ENV=development`. An unknown id fails with `Unknown process: <id>`.
+`run` waits until the command ends or one second passes, so a command that fails at once reports its exit code instead of looking started. The command starts in the conversation's working folder, or in `cwd` from it, with the same environment as `bash`: the host's, without the Vite server's `NODE_ENV=development`. An unknown id fails with `Unknown process: <id>`. Before `run` starts the process, it runs the guard checks of the `coding-tools` guard registry (`ToolGuards` in `coding-tools/api.ts`), so a check that refuses the command fails the call and starts no process.
 
 ## Waiting on a process
 

@@ -86,6 +86,20 @@ function tokens(command: string): Token[] {
   return out
 }
 
+/** The word lists of each simple command in `command`, in order; an operator ends a simple command. */
+export function simpleCommands(command: string): string[][] {
+  const commands: string[][] = []
+  let words: string[] = []
+  for (const token of tokens(command)) {
+    if (token === null) {
+      if (words.length) commands.push(words)
+      words = []
+    } else words.push(token.word)
+  }
+  if (words.length) commands.push(words)
+  return commands
+}
+
 /** The seconds one `sleep` argument names; `undefined` when it is not a plain duration, such as `$wait`. */
 function seconds(argument: string) {
   if (argument === 'infinity' || argument === 'inf') return Infinity

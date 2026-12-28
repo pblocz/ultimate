@@ -23,7 +23,8 @@ import { createNodePhotonImages } from '@earendil-works/pi-durable/images/node'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { watchSteer } from '@ultimate/lib/steer.ts'
-import { BashInstrumentation } from './api.ts'
+import { BashInstrumentation, ToolGuards } from './api.ts'
+import { guardService } from './guards.ts'
 import { LONG_SLEEP_SECONDS, longSleep } from './long-sleep.ts'
 import { CancelAction, CancelledDoc } from './refs.ts'
 
@@ -170,7 +171,11 @@ export const actions = {
   }),
 }
 
-export default function codingTools(host: Pick<ExtensionHost, 'want'>) {
+export default function codingTools(
+  host: Pick<ExtensionHost, 'want' | 'implement' | 'resource' | 'onRelease'>,
+) {
+  const guards = guardService(host)
+  host.implement(ToolGuards, guards)
   const shell = createBashTool()
   const parameters = obj({
     command: str({ description: 'Bash command to execute' }),
@@ -192,6 +197,8 @@ export default function codingTools(host: Pick<ExtensionHost, 'want'>) {
     ...shell,
     parameters,
     async execute({ interruptible, ...args }, api, context) {
+      const refused = guards.refuseBash(args.command)
+      if (refused) throw new Error(refused)
       const sleep = longSleep(args.command)
       if (sleep) {
         const tools = (await api.agent(context)).tools
@@ -251,6 +258,15 @@ export default function codingTools(host: Pick<ExtensionHost, 'want'>) {
               throw new Error(bashTripwireMessage(timeout), { cause: error })
             throw error
           }
+        },
+      })),
+      wrapTool(createReadTool(), (read) => ({
+        ...read,
+        async execute(args, api, context) {
+          const cwd = api.env?.cwd ?? (await api.agent(context)).cwd ?? process.cwd()
+          const refused = guards.refuseRead(args.path, cwd)
+          if (refused) throw new Error(refused)
+          return read.execute(args, api, context)
         },
       })),
     ],
