@@ -4,7 +4,7 @@ title: Decide whether to remove compact mode or refactor it
 status: In progress
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-28T10:47:58Z'
+updated_date: '2026-12-28T10:50:48Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -314,6 +314,8 @@ Review, #385781, range d4e74005d828c5af88890cb50d2b364814d6accc..1c640e60f7679b0
 Review follow-up, #385781, range 1c640e60f7679b092e9f334b730d9b538683c327..bf16355b6131c551b6ab2bb68943189f9c88c4a4: APPROVED
 The reviewer examined the follow-up range only against the earlier findings and found every earlier P2 and P3 fixed or accepted; no new findings. Covered range: d4e74005d828c5af88890cb50d2b364814d6accc..bf16355b6131c551b6ab2bb68943189f9c88c4a4.
 Decisions: 1a record the criterion 3 limitation; 2a remove the leftover transcript-steps CSS and doc hook now.
+
+Scope decision (answer 3781): user approved adding extensions/workspaces/log.tsx and extensions/workspaces/web.tsx to ULT-204. Both files only drop the removed card prop from the LandingCard call sites after Fold was unwrapped.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
