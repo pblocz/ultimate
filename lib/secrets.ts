@@ -4,7 +4,9 @@ import { open } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { join } from 'node:path'
 
-export type Store = { secrets: Record<string, { value: string; updatedAt: string }> }
+export type Store = {
+  secrets: Record<string, { value: string; updatedAt: string; redacted?: boolean }>
+}
 /** Host parts a secret matcher helper uses: the user home, host resource state and notices. */
 export type SecretHost = {
   userHome: string
@@ -104,6 +106,8 @@ function redactJson<T>(value: T, replace: (text: string) => string): T {
 function buildMatcher(secrets: Store['secrets']): SecretMatcher {
   const replacementByNeedle = new Map<string, string>()
   for (const [name, item] of Object.entries(secrets).toSorted(([a], [b]) => a.localeCompare(b))) {
+    // Only an explicit `false` turns the redaction off; a missing field or any other value fails safe as redacted.
+    if (item.redacted === false) continue
     const value = item.value
     let urlEncoded = value
     try {
@@ -155,7 +159,11 @@ export async function secretMatcher(host: SecretHost): Promise<SecretMatcher | u
     return undefined
   }
   const source = JSON.stringify(
-    Object.entries(store.secrets).map(([name, item]) => [name, item.value]),
+    Object.entries(store.secrets).map(([name, item]) => [
+      name,
+      item.value,
+      item.redacted === false,
+    ]),
   )
   if (cache.source === source && cache.matcher) return cache.matcher
   const matcher = buildMatcher(store.secrets)
@@ -169,5 +177,6 @@ export async function secretMetadata(userHome: string) {
     name,
     set: true,
     updatedAt: item.updatedAt,
+    redacted: item.redacted !== false,
   }))
 }
