@@ -8,10 +8,10 @@ import {
   validateName,
   validateValue,
 } from '@ultimate/lib/secrets.ts'
-import { writeSecret } from './store.ts'
+import { redactSecret, writeSecret } from './store.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { SecretsApi } from './api.ts'
-import { DeleteAction, ListAction, SetAction } from './refs.ts'
+import { DeleteAction, ListAction, RedactAction, SetAction } from './refs.ts'
 
 async function redactResult(
   host: ExtensionHost,
@@ -67,7 +67,7 @@ export default function secrets(host: ExtensionHost) {
     ],
   })
 }
-export const userActions = ['set', 'delete']
+export const userActions = ['set', 'delete', 'redact']
 
 export const actions: Record<string, ExtensionAction> = {
   list: implementAction(ListAction, async (_args, { host }) => {
@@ -82,6 +82,7 @@ export const actions: Record<string, ExtensionAction> = {
         via?: string
         set: boolean
         updatedAt?: string
+        redacted?: boolean
       }
     >()
     for (const extension of host.extensions()) {
@@ -116,5 +117,11 @@ export const actions: Record<string, ExtensionAction> = {
     const input = args as { name?: unknown } | null
     validateName(input?.name)
     return writeSecret(host.userHome, input.name)
+  }),
+  redact: implementAction(RedactAction, async (args, { host }) => {
+    const input = (args ?? {}) as { name?: unknown; redacted?: unknown }
+    validateName(input.name)
+    if (typeof input.redacted !== 'boolean') throw new Error('Redacted must be true or false')
+    return redactSecret(host.userHome, input.name, input.redacted)
   }),
 }

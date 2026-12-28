@@ -105,6 +105,34 @@ it('returns values unchanged with an empty store and reuses the cached matcher u
   expect(notices).toEqual([])
 })
 
+it('skips a secret with redacted false and replaces one with a missing, true or invalid field', async () => {
+  const userHome = await temp()
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  await writeFile(
+    join(userHome, '.ultimate/secrets.json'),
+    JSON.stringify({
+      secrets: {
+        OFF: { value: 'value-off-111', updatedAt: '2026-01-01T00:00:00.000Z', redacted: false },
+        MISSING: { value: 'value-missing-222', updatedAt: '2026-01-01T00:00:00.000Z' },
+        ON: { value: 'value-true-333', updatedAt: '2026-01-01T00:00:00.000Z', redacted: true },
+        INVALID: {
+          value: 'value-invalid-444',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+          redacted: 'no',
+        },
+      },
+    }),
+    { mode: 0o600 },
+  )
+  const { host, notices } = hostFor(userHome)
+  const matcher = await secretMatcher(host)
+  expect(matcher).toBeDefined()
+  expect(matcher!.text('value-off-111 value-missing-222 value-true-333 value-invalid-444')).toBe(
+    'value-off-111 [secret MISSING] [secret ON] [secret INVALID]',
+  )
+  expect(notices).toEqual([])
+})
+
 it('returns no matcher and reports one notice while the store cannot be read', async () => {
   const userHome = await temp()
   await writeStore(userHome, [['TOKEN', 'secret-value']])

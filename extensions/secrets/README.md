@@ -2,7 +2,7 @@ Manage user-global secrets through metadata-only server actions, shared by every
 
 Values live in `~/.ultimate/secrets.json`, plaintext at 0600 in a 0700 directory, like Pi's `auth.json`. This is not a vault: the agent's shell runs as the same user and can access the file. Prompt guidance prevents accidental reading, not malicious access. Never include values in conversations, notices, documents, or logs.
 
-The Secrets section of the Settings page (`⌘K` → **Secrets…**) uses `list`, `set { name, value }`, and `delete { name }`. Rotation means setting the same name again; deletion removes it. Results contain metadata only. Writes use atomic rename under a pid-owned lock shared across processes. Unsafe file permissions are refused; fix them with `chmod 600 ~/.ultimate/secrets.json`.
+The Secrets section of the Settings page (`⌘K` → **Secrets…**) uses `list`, `set { name, value }`, `delete { name }`, and the user-only `redact { name, redacted }`. Rotation means setting the same name again and keeps the `redacted` setting; deletion removes the entry and its field. Results contain metadata only. Writes use atomic rename under a pid-owned lock shared across processes. Unsafe file permissions are refused; fix them with `chmod 600 ~/.ultimate/secrets.json`.
 
 Other server facets import `readSecret(userHome, name)` from `lib/secrets.ts`. A user-only action of another extension that takes a secret from its own card writes it through `SecretsApi.set` (`api.ts`); never from an agent tool. Declare required names through the server facet's `secrets` export. The store is independent of project state and `ULTIMATE_HOME`.
 
@@ -10,7 +10,9 @@ Other server facets import `readSecret(userHome, name)` from `lib/secrets.ts`. A
 
 Every tool result passes through the `secrets` `afterTool` hook before Pi Durable commits it. The hook replaces each stored value in `output` text, `structuredOutput`, `details` and diagnostic messages with `[secret NAME]`; image parts stay unchanged. The call trace also replaces stored values in the error text it stores for a failed tool call, for an error result and for a thrown error.
 
-The matcher replaces four forms of a stored value: the raw value, standard base64, base64url and the URL-encoded value. Every stored value is replaced, whatever its length. A new or replaced secret applies to the next tool call with no restart and no wait.
+The matcher replaces four forms of a stored value: the raw value, standard base64, base64url and the URL-encoded value. Every stored value whose `redacted` field is not `false` is replaced, whatever its length. A new or replaced secret applies to the next tool call with no restart and no wait.
+
+Each entry in `~/.ultimate/secrets.json` may hold an optional `redacted` field. Its default is `true`; only `redacted: false` turns the redaction off for that secret. A missing field, `true`, or any other value means redacted, so an invalid value fails safe and is not refused. The setting affects only the redaction of tool results and the call trace: `readSecret` returns the value whatever the field says. `redact { name, redacted }` writes `redacted: false` when off and removes the field when on, keeps the value and `updatedAt`, and fails for a name that is not stored. Delete removes the entry with its field, so a secret added again is redacted again. `list` returns `redacted` for each stored secret: `false` when off, `true` when the field is missing. The action is in `userActions` (`server.ts`), so only the user can change the field.
 
 When `~/.ultimate/secrets.json` cannot be read, the result stays unchanged and the host reports a notice that names the problem. Work continues with no redaction.
 
@@ -18,9 +20,9 @@ Non-goals: the redaction does not change the live output that the UI streams whi
 
 ## UI
 
-The **Secrets** section of the Settings page (palette: `Secrets…`) lists every secret an enabled extension declares and every stored one, and adds your own. Its row reads `N set · M missing` (`none needed` with none listed; a declared secret supplied through a provider login counts as set). It reads `list` when it opens, after each save or delete, and when the enabled extensions change in system info.
+The **Secrets** section of the Settings page (palette: `Secrets…`) lists every secret an enabled extension declares and every stored one, and adds your own. Its row reads `N set · M missing` (`none needed` with none listed; a declared secret supplied through a provider login counts as set). It reads `list` when it opens, after each save, redaction change or delete, and when the enabled extensions change in system info.
 
-- **Rows:** the name, the description, `needed by <extensions>` (or that no enabled extension needs it), a "Get a key" link for a declared `url`, and the status: `set · 5m ago` from `updatedAt`, `via <provider>`, or `missing`.
+- **Rows:** the name, the description, `needed by <extensions>` (or that no enabled extension needs it), a "Get a key" link for a declared `url`, and the status: `set · 5m ago` from `updatedAt`, `via <provider>`, or `missing`. A stored secret also shows the switch "Redact in tool results" on the right of the action line, on by default. When it is off, a `not redacted` marker in the warning color stands before `set · <time>`. A `missing` row, a `via <provider>` row and the "Add a secret" form show no switch. A click on the switch calls `redact` at once, and a failure shows inline in the row.
 - **Add or Replace:** a password field with a show toggle, Save and Cancel (Enter and Escape). The value lives only in that component's state, goes to `set`, and is cleared after the save; nothing reads it back. There is no `<form>` and the field is a one-time code, so browsers do not offer to save it as a password.
 - **Add a secret:** the button beside the storage note, for a name no extension declares (a token your own scripts read). The same form with a name field first, upper-cased as you type and checked inline against `set`'s rule (`^[A-Z][A-Z0-9_]*$`); a name already listed points to its Replace. Saved, it lists like any stored secret.
 - **Delete:** asks first, with focus on Cancel.
@@ -28,4 +30,4 @@ The **Secrets** section of the Settings page (palette: `Secrets…`) lists every
 
 While an enabled extension lacks a secret it declares, the `setup` status-line item warns, with an Add button that opens the section at it.
 
-Other facets open the section at a row with `events.emit('secrets:open', { name })` from `@/sdk`, as setup's Add key does. Each save and delete emits `secrets:changed`.
+Other facets open the section at a row with `events.emit('secrets:open', { name })` from `@/sdk`, as setup's Add key does. Each save, redaction change and delete emits `secrets:changed`.

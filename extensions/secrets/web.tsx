@@ -2,6 +2,7 @@ import { ExternalLinkIcon, EyeIcon, EyeOffIcon, LoaderCircleIcon, PlusIcon } fro
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { Switch } from '@/components/ui/switch'
 import {
   api,
   cn,
@@ -18,7 +19,7 @@ import {
 } from '@/sdk'
 import { openSettings, SettingsSection } from '@ultimate/ext/settings/ui.tsx'
 import type { Section } from '@ultimate/ext/settings/ui.tsx'
-import { DeleteAction, ListAction, SetAction } from './refs.ts'
+import { DeleteAction, ListAction, RedactAction, SetAction } from './refs.ts'
 import type { Secret } from './refs.ts'
 
 /** One row of the `list` action: a declared or stored secret, never its value. */
@@ -248,6 +249,48 @@ function ConfirmDelete({ name, onDone }: { name: string; onDone: () => void }) {
   )
 }
 
+/** The per-secret redaction switch: saves at once through `redact` and shows a failure inline in the row. */
+function RedactToggle({
+  name,
+  redacted,
+  onChanged,
+}: {
+  name: string
+  redacted: boolean
+  onChanged: () => Promise<unknown>
+}) {
+  const [pending, setPending] = useState<boolean>()
+  const [error, setError] = useState<string>()
+  const toggle = async (on: boolean) => {
+    setPending(on)
+    setError(undefined)
+    try {
+      await api.action(RedactAction, { name, redacted: on })
+      events.emit('secrets:changed', { name })
+      // Refresh the list before the pending value clears, so the switch does not fall back to the old one.
+      await onChanged()
+    } catch (failure) {
+      setPending(undefined)
+      setError(errorMessage(failure))
+      return
+    }
+    setPending(undefined)
+  }
+  return (
+    <div className="ml-auto flex min-w-0 flex-col items-end gap-1">
+      <label className="flex shrink-0 cursor-pointer items-center gap-2 font-mono text-[11px] text-muted-foreground">
+        Redact in tool results
+        <Switch
+          busy={pending !== undefined}
+          checked={pending ?? redacted}
+          onCheckedChange={(on) => void toggle(on)}
+        />
+      </label>
+      {error && <p className="text-right font-mono text-[11px] leading-snug text-error">{error}</p>}
+    </div>
+  )
+}
+
 type Mode = { name: string; mode: 'edit' | 'delete' }
 
 function Row({
@@ -255,11 +298,13 @@ function Row({
   now,
   mode,
   onMode,
+  onChanged,
 }: {
   secret: Secret
   now: number
   mode?: Mode['mode']
   onMode: (mode: Mode['mode'] | undefined) => void
+  onChanged: () => Promise<unknown>
 }) {
   const needed = secret.declaredBy.length > 0
   // When the form or the confirmation closes, focus returns to the row instead of the page.
@@ -276,6 +321,12 @@ function Row({
         <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground">
           {secret.name}
         </span>
+        {secret.set && secret.redacted === false && (
+          <>
+            <span className="shrink-0 font-mono text-[11px] text-warning">not redacted</span>
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground/60">·</span>
+          </>
+        )}
         {secret.set ? (
           <span
             className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground"
@@ -346,6 +397,13 @@ function Row({
               Delete
             </Button>
           )}
+          {secret.set && (
+            <RedactToggle
+              name={secret.name}
+              onChanged={onChanged}
+              redacted={secret.redacted !== false}
+            />
+          )}
         </div>
       )}
     </li>
@@ -354,7 +412,7 @@ function Row({
 
 /** The body: the storage note and Add a secret, the rows, the add form and a delete confirmation. */
 export function SecretsBody() {
-  const { data, error, loading } = useSecrets()
+  const { data, error, loading, refetch } = useSecrets()
   const now = useNow(30000)
   // One form at a time: a row's, or the new-secret form's.
   const [open, setOpen] = useState<Mode | 'add'>()
@@ -414,6 +472,7 @@ export function SecretsBody() {
               key={secret.name}
               mode={typeof row === 'object' && row.name === secret.name ? row.mode : undefined}
               now={now}
+              onChanged={refetch}
               onMode={(mode) => setOpen(mode ? { name: secret.name, mode } : undefined)}
               secret={secret}
             />
