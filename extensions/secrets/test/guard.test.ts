@@ -42,7 +42,9 @@ it('refuses a read of the store by absolute, tilde or relative path, and allows 
   const check = storeCheck(home)
   for (const path of [
     join(home, '.ultimate/secrets.json'),
+    `@${join(home, '.ultimate/secrets.json')}`,
     '~/.ultimate/secrets.json',
+    '@~/.ultimate/secrets.json',
     '.ultimate/secrets.json',
   ])
     expect(check({ tool: 'read', path, cwd: home })).toContain(refused)
@@ -50,6 +52,10 @@ it('refuses a read of the store by absolute, tilde or relative path, and allows 
   expect(
     check({ tool: 'read', path: '.ultimate/secrets.json', cwd: '/some/project' }),
   ).toBeUndefined()
+  const spaced = storeCheck('/home/test user')
+  expect(
+    spaced({ tool: 'read', path: '/home/test\u00A0user/.ultimate/secrets.json', cwd: '/' }),
+  ).toContain(refused)
 })
 
 it('names the Secrets section and the ${NAME} reference in its refusal', async () => {
