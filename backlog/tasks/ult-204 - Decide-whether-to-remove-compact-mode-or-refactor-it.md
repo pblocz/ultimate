@@ -4,7 +4,7 @@ title: Decide whether to remove compact mode or refactor it
 status: In progress
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-28T10:45:52Z'
+updated_date: '2026-12-28T10:47:58Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -315,3 +315,23 @@ Review follow-up, #385781, range 1c640e60f7679b092e9f334b730d9b538683c327..bf163
 The reviewer examined the follow-up range only against the earlier findings and found every earlier P2 and P3 fixed or accepted; no new findings. Covered range: d4e74005d828c5af88890cb50d2b364814d6accc..bf16355b6131c551b6ab2bb68943189f9c88c4a4.
 Decisions: 1a record the criterion 3 limitation; 2a remove the leftover transcript-steps CSS and doc hook now.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-28T10:47:58Z
+
+---
+
+Landing audit #386146 checked bf16355: blocked.
+- Criterion 1: met. The search command on bf16355b6 exits 1 with no output. The task notes record the command and its output.
+- Criterion 2: met. Both Fold search commands exit 1 with no output on bf16355b6. web/src/app/compact.ts and web/src/app/fold.tsx do not exist.
+- Criterion 3: met. The screenshot ult-204-ultimate.png shows the @ultimate transcript with tool cards, collapsed Thought blocks, the full message card from branch #90 and Final answer cards, with no worked row and no stretch line. The task notes record user decision 1a from answer 3773 (record the summary-line limitation).
+- Criterion 4: met. The screenshot ult-204-branch-cards.png shows branch conversation #85 with the message card from @ultimate, the branch-start card and the landing card in full, with no fold line.
+- Criterion 5: met. Review #385781 covers d4e74005..1c640e60 and gives each P2 finding a result (fixed in bf16355b6, or user decision 1a). The Review follow-up covers 1c640e60..bf16355b6 and ends at the tip.
+- extensions/workspaces/log.tsx: extra file. Drops the card prop from LandingCard. The Files list names only extensions/workspaces/landing.tsx, and the task notes record no approved scope change for this file.
+- extensions/workspaces/web.tsx: extra file. Drops the card prop from LandingCard. The Files list names only extensions/workspaces/landing.tsx, and the task notes record no approved scope change for this file.
+
+---
+<!-- COMMENTS:END -->
