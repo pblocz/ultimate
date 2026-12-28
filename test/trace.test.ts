@@ -905,10 +905,14 @@ it('stores the error text of a failed tool call with stored secret values replac
   const userHome = await temp()
   await mkdir(join(userHome, '.ultimate'), { recursive: true })
   const value = 'trace-stored-secret-value'
+  const crossing = 'crossing-secret-value'
   await writeFile(
     join(userHome, '.ultimate/secrets.json'),
     JSON.stringify({
-      secrets: { TRACE_SECRET: { value, updatedAt: '2026-01-01T00:00:00.000Z' } },
+      secrets: {
+        TRACE_SECRET: { value, updatedAt: '2026-01-01T00:00:00.000Z' },
+        S: { value: crossing, updatedAt: '2026-01-01T00:00:00.000Z' },
+      },
     }),
     { mode: 0o600 },
   )
@@ -923,7 +927,7 @@ it('stores the error text of a failed tool call with stored secret values replac
   }
   const trace = callTrace(join(await temp(), 'trace.sqlite'), undefined, secretsHost)
   trace.open()
-  const [errorResult, thrown] = trace.tools({
+  const [errorResult, thrown, crossingResult] = trace.tools({
     name: 'ext',
     tools: [
       {
@@ -939,6 +943,13 @@ it('stores the error text of a failed tool call with stored secret values replac
           throw new Error(`threw with ${value}`)
         },
       },
+      {
+        name: 'crossing',
+        execute: async () => ({
+          isError: true,
+          output: [{ type: 'text', text: `${'x'.repeat(290)}${crossing}` }],
+        }),
+      },
     ] as never,
   }).tools!
   const api = {
@@ -949,6 +960,7 @@ it('stores the error text of a failed tool call with stored secret values replac
   } as never
   await errorResult.execute({}, api, {} as never)
   await expect(thrown.execute({}, api, {} as never)).rejects.toThrow(`threw with ${value}`)
+  await crossingResult.execute({}, api, {} as never)
   const rows = trace.reader.query()
   expect(rows.find((row) => row.name === 'error-result')).toMatchObject({
     ok: false,
@@ -958,7 +970,12 @@ it('stores the error text of a failed tool call with stored secret values replac
     ok: false,
     error: 'threw with [secret TRACE_SECRET]',
   })
+  expect(rows.find((row) => row.name === 'crossing')).toMatchObject({
+    ok: false,
+    error: `${'x'.repeat(290)}[secret S]`,
+  })
   expect(JSON.stringify(rows)).not.toContain(value)
+  expect(JSON.stringify(rows)).not.toContain('crossing-s')
   trace.close()
 })
 

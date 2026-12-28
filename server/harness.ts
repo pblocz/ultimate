@@ -172,7 +172,8 @@ export async function prepareHarness(options: HostOptions) {
     return found
   }
   // Read once here, as the harness prepares: `traceRetention` changes and a newly trusted project apply at the next
-  // start. The resource map holds the read's reported notices while this harness runs.
+  // start. The resource map holds the settings notices and the trace's secret matcher cache and notices while this
+  // harness runs.
   const settingsResources = new Map<string, unknown>()
   const resource = <T>(key: string, create: () => T): T => {
     if (!settingsResources.has(key)) settingsResources.set(key, create())

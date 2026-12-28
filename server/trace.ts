@@ -94,17 +94,21 @@ function failure(error: unknown, credentials: boolean) {
 }
 
 /**
- * What a tool's error result says, cut at about 300 characters: its error diagnostics, then its text. A shell command
- * that exits nonzero has no text parts, its retained output tail sits in `structuredOutput.output`, and its one error
- * diagnostic says `Command exited with code 2`; that is the row's error.
+ * What a tool's error result says, uncut: its error diagnostics, then its text. A shell command that exits nonzero
+ * has no text parts, its retained output tail sits in `structuredOutput.output`, and its one error diagnostic says
+ * `Command exited with code 2`; that is the row's error.
  */
-function toolError(result: ToolExecutionResult) {
-  const text = [
+function toolErrorText(result: ToolExecutionResult) {
+  return [
     ...(result.diagnostics ?? []).flatMap((item) =>
       item.severity === 'error' ? [item.message] : [],
     ),
     ...(result.output ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])),
   ].join('\n')
+}
+
+/** `text` cut at about 300 characters, after secret redaction so no stored value is cut before it is replaced. */
+function clip(text: string) {
   return text.length <= LIMIT ? text : text.slice(0, LIMIT) + '…'
 }
 
@@ -478,8 +482,8 @@ CREATE INDEX IF NOT EXISTS calls_at ON calls (at);`)
             const result = await storage.run(self, () => tool.execute(args, api, context))
             // A tool that returns an error result failed, though it did not throw; its row keeps the error's text.
             if (result?.isError) {
-              const text = toolError(result)
-              finish(false, credentials ? text : await redact(text))
+              const text = toolErrorText(result)
+              finish(false, clip(credentials ? text : await redact(text)))
             } else finish(true, result)
             return result
           } catch (error) {
