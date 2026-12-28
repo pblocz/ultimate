@@ -4,7 +4,7 @@ title: Decide whether to remove compact mode or refactor it
 status: In progress
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-27T22:35:01Z'
+updated_date: '2026-12-28T10:45:52Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -283,4 +283,35 @@ Criterion 5 (review): pending.
 
 Checks: pnpm check (vp check, deps, pi-upstream) passed. pnpm test test/web extensions/messages extensions/threads extensions/context extensions/workspaces extensions/codemode extensions/extensions extensions/subagents extensions/automations extensions/conversations extensions/wire extensions/backlog extensions/status-line -> 229 files, 1694 tests passed.
 Mutation: pnpm test:mutation --mutate <ranges from pnpm test:mutation:ranges d4e74005d HEAD> --testFiles <33 covering fast tests>: 205 mutants, 23 killed, 0 timeout, 0 errors, 41 survived, 141 no coverage. All survived and uncovered mutants are on unchanged rendering lines that only moved out of the removed Fold wrapper, or on rendering lines with no fast test; task decision 4 forbids new tests for this removal.
+
+Follow-up and review, #384352.
+
+Commits:
+- 1c640e60f7679b092e9f334b730d9b538683c327 Remove compact mode from the transcript and the web SDK
+- bf16355b6131c551b6ab2bb68943189f9c88c4a4 Clean up compact-mode leftovers from review
+
+User decisions (answer 3773):
+- Criterion 3: record the summary-line limitation in @ultimate as described below (1a).
+- P2 leftover transcript-steps hooks: remove them now in this task (2a).
+
+Criterion 1: rerun the full rg command on bf16355b6 -> exit 1, no output.
+Criterion 2: rerun both rg commands on bf16355b6 -> exit 1, no output; ls web/src/app/compact.ts web/src/app/fold.tsx -> both no such file.
+Criterion 3: limitation recorded per user decision. Screenshot ../assets/ULT-204/ult-204-ultimate.png shows the ordinary transcript in @ultimate #47: its bash tool card, skill card, Started branch card, Branched card, codemode cards, collapsed Thought blocks, the full message card from branch #90, Final answer cards, no worked · N steps row, no stretch line. Summary lines cannot appear in @ultimate because standing agents have automatic summaries off (extensions/subagents/server.ts:799 sets setAutomaticSummaries false); summary lines do show in the branch conversation of the preview (see the branch screenshot: Intent, Title changed).
+Criterion 4: new preview, branch conversation #85 ("Append Sub edit to README and submit the branch"). Screenshot ../assets/ULT-204/ult-204-branch-cards.png (replaced with the clearer capture) shows the message card from @ultimate in full, the branch-start card, the Branched → line, the landing card (Landed 5f1b6ea on main), and summary lines, with no fold line.
+Criterion 5: review passed, see Review sections below.
+
+Follow-up checks: pnpm check passed. pnpm test --run test/web/standing-names.test.ts extensions/codemode/test/codemode-summary.test.ts -> 2 files, 11 tests passed. Mutation on 1c640e60f..bf16355b6: pnpm test:mutation:ranges lists only extensions/codemode/summary.ts:2-2 (a comment line); Stryker found no mutant on it.
+
+Review, #385781, range d4e74005d828c5af88890cb50d2b364814d6accc..1c640e60f7679b092e9f334b730d9b538683c327: NEEDS CHANGES
+- [P2] leftover transcript-steps hooks in web/src/index.css and docs/extensions/styling.md, outside the Files list: fixed in bf16355b6 (user decision 2a).
+- [P2] criterion 3 summary lines cannot be observed in @ultimate: user decision 1a, recorded above.
+- [P3] dead attention marker in web/src/sdk/types.ts: no change; kept for the follow-up fold task ULT-205 and accepted as a P3 (decision from follow-up review).
+- [P3] stale codemode comment extensions/codemode/summary.ts:2: fixed in bf16355b6.
+- [P3] stale setup text extensions/setup/server.ts:71 "codemode step lines": no change; outside the task Files list, recorded as a P3.
+- [P3] rewritten landing test in test/web/standing-names.test.ts: fixed in bf16355b6 (removed the rewritten test and its LandingCard/AllProvided mocks).
+- [P3] weak branch screenshot for criterion 4: fixed; ult-204-branch-cards.png replaced with the clearer capture.
+
+Review follow-up, #385781, range 1c640e60f7679b092e9f334b730d9b538683c327..bf16355b6131c551b6ab2bb68943189f9c88c4a4: APPROVED
+The reviewer examined the follow-up range only against the earlier findings and found every earlier P2 and P3 fixed or accepted; no new findings. Covered range: d4e74005d828c5af88890cb50d2b364814d6accc..bf16355b6131c551b6ab2bb68943189f9c88c4a4.
+Decisions: 1a record the criterion 3 limitation; 2a remove the leftover transcript-steps CSS and doc hook now.
 <!-- SECTION:NOTES:END -->
