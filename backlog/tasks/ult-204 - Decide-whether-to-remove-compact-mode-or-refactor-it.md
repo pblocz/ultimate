@@ -1,10 +1,10 @@
 ---
 id: ULT-204
 title: Decide whether to remove compact mode or refactor it
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-27T21:18:31Z'
-updated_date: '2026-12-28T10:50:48Z'
+updated_date: '2026-12-28T10:56:44Z'
 labels: []
 milestone: m-6
 dependencies: []
@@ -19,11 +19,11 @@ Compact mode in @ultimate feels more like a hassle than normal conversations, an
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No source, test or document refers to the removed compact-mode code. Check: this command gives no hit: `rg -n -i "\b(useCompact|useCompactThread|CompactContribution|CompactRow|CompactSummaryProps|CompactDocs|CompactCallTest|compactTools|compactDocs|compactRows|useFold|foldKey|readFold|writeFold|toolLines|ToolLineRenderer|toolLine|threadRow|backgroundRow|ultimateCompact|StretchSummary|CompactAnswer|ScriptMessages|ReplyFold|WorkRow|showsEnd)\b|worked · |compact mode|compact view|compact transcript|compact row|update groups|web\?\.compact|app/(fold|compact)\.tsx?|blocks\?: readonly number\[\]" web/src extensions lib shared server docs test`. Record the command and its output in the task notes.
-- [ ] #2 No code imports or mocks `Fold` from the web SDK, and the SDK does not define it. Check: `rg -n -U "import \{[^}]*\bFold\b[^}]*\} from '@/sdk'|\bFold\b: " web/src extensions test` and `rg -n "\bFold\b" web/src` give no hit, and `web/src/app/compact.ts` and `web/src/app/fold.tsx` do not exist. Record the commands and their output in the task notes.
-- [ ] #3 The @ultimate conversation renders like an ordinary conversation. Check: in a preview, open the @ultimate conversation. A tool call shows as its own tool card, thinking shows as a collapsed `Thought` block, a message from a branch shows as a full message card, conversation summary lines show, and a final answer shows as a `Final answer` card. No `worked · N steps` row and no stretch line shows. Record a screenshot.
-- [ ] #4 A branch conversation renders its cards in full, as before. Check: in the same preview, open a branch conversation that holds a message card, a branch-start card and a landing card. Each card shows in full, with no fold line. Record a screenshot.
-- [ ] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 No source, test or document refers to the removed compact-mode code. Check: this command gives no hit: `rg -n -i "\b(useCompact|useCompactThread|CompactContribution|CompactRow|CompactSummaryProps|CompactDocs|CompactCallTest|compactTools|compactDocs|compactRows|useFold|foldKey|readFold|writeFold|toolLines|ToolLineRenderer|toolLine|threadRow|backgroundRow|ultimateCompact|StretchSummary|CompactAnswer|ScriptMessages|ReplyFold|WorkRow|showsEnd)\b|worked · |compact mode|compact view|compact transcript|compact row|update groups|web\?\.compact|app/(fold|compact)\.tsx?|blocks\?: readonly number\[\]" web/src extensions lib shared server docs test`. Record the command and its output in the task notes.
+- [x] #2 No code imports or mocks `Fold` from the web SDK, and the SDK does not define it. Check: `rg -n -U "import \{[^}]*\bFold\b[^}]*\} from '@/sdk'|\bFold\b: " web/src extensions test` and `rg -n "\bFold\b" web/src` give no hit, and `web/src/app/compact.ts` and `web/src/app/fold.tsx` do not exist. Record the commands and their output in the task notes.
+- [x] #3 The @ultimate conversation renders like an ordinary conversation. Check: in a preview, open the @ultimate conversation. A tool call shows as its own tool card, thinking shows as a collapsed `Thought` block, a message from a branch shows as a full message card, conversation summary lines show, and a final answer shows as a `Final answer` card. No `worked · N steps` row and no stretch line shows. Record a screenshot.
+- [x] #4 A branch conversation renders its cards in full, as before. Check: in the same preview, open a branch conversation that holds a message card, a branch-start card and a landing card. Each card shows in full, with no fold line. Record a screenshot.
+- [x] #5 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -337,3 +337,11 @@ Landing audit #386146 checked bf16355: blocked.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 54156317a4a93e4cdc60847d2b6e57b4f9333e42 on ulti-agent-main (#24069), 3 commits.
+
+The branch removes compact mode from the transcript, the web SDK and the extensions that used it. The search checks for compact-mode names and Fold importers return no hit, and the screenshots show the @ultimate conversation and a branch conversation with full cards. The summary-line item of criterion 3 stays a recorded limitation in @ultimate per the user decision from answer 3773. The two extensions/workspaces caller updates are now inside the approved scope per answer 3781, and the review covers the submitted tip with every P2 finding resolved.
+<!-- SECTION:FINAL_SUMMARY:END -->
