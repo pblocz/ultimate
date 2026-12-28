@@ -20,6 +20,7 @@ import type {
 } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
+import { ToolGuards } from '@ultimate/ext/coding-tools/api.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import { watchSteer } from '@ultimate/lib/steer.ts'
 import { ProcessLaunchers } from './api.ts'
@@ -372,6 +373,7 @@ export const actions = {
 export const pollActions = ['status', 'output']
 
 export default function processes(host: ExtensionHost) {
+  const guards = host.need(ToolGuards)
   const Run = runTask(host)
   const tool = defineTool<Args, Details>({
     name: 'process',
@@ -386,6 +388,8 @@ export default function processes(host: ExtensionHost) {
         case 'run': {
           const command = args.command?.trim()
           if (!command) throw new Error('A command is required')
+          const refused = guards.refuseBash(command)
+          if (refused) throw new Error(refused)
           const agent = await api.agent(context)
           const base = agent.cwd ?? process.cwd()
           const cwd = args.cwd === undefined ? base : resolve(base, args.cwd)

@@ -61,6 +61,9 @@ async function bash(
       track && token.name === BashInstrumentation.name
         ? provider
         : undefined) as ExtensionHost['want'],
+    implement: () => {},
+    resource: <T>(_key: string, create: () => T) => create(),
+    onRelease: () => {},
   })
   const tool = extension.tools!.find((candidate) => candidate.name === 'bash') as ReturnType<
     typeof createBashTool

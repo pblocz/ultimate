@@ -11,6 +11,9 @@ import { prepareHarness, context } from '@ultimate/server/harness.ts'
 import { Metadata } from '@ultimate/server/metadata.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import conversations from '@ultimate/ext/conversations/server.ts'
+import { ToolGuards } from '@ultimate/ext/coding-tools/api.ts'
+import type { GuardsService } from '@ultimate/ext/coding-tools/api.ts'
+import { guardService } from '@ultimate/ext/coding-tools/guards.ts'
 import { ProcessLaunchers } from '../api.ts'
 import type { Launch, Launcher, Running } from '../api.ts'
 import { CancelledDoc } from '../refs.ts'
@@ -90,16 +93,23 @@ async function setup(config: { onStart?: (group: Group) => void } = {}) {
   const groups = fake(config)
   const resources = new Map<string, unknown>()
   const closes: (() => Promise<void>)[] = []
+  let guards: GuardsService
   const host = {
     userHome: home,
     home: join(home, 'state'),
     want: () => groups.launcher,
+    need: (api: { name: string }) => {
+      if (api.name === ToolGuards.name) return guards
+      throw new Error(`Missing provider: ${api.name}`)
+    },
     resource<T>(key: string, create: () => T): T {
       if (!resources.has(key)) resources.set(key, create())
       return resources.get(key) as T
     },
+    onRelease: () => {},
     onClose: (callback: () => Promise<void>) => void closes.push(callback),
   }
+  guards = guardService(host)
   const live = depsOf(host as unknown as ExtensionHost)
   // A fast test waits for nothing: `run` reports a process it started at once, whether it ended or not.
   const deps = { ...live, settleWait: 0 }
@@ -109,6 +119,7 @@ async function setup(config: { onStart?: (group: Group) => void } = {}) {
     home,
     host,
     groups,
+    guards,
     deps,
     action,
     /** What the host does when it closes. */
@@ -585,6 +596,38 @@ it('names the wait in what the model reads about the tool', async () => {
   expect(tool.description).toContain('instead of sleeping and asking status again')
 })
 
+it('refuses a run command when a guard check returns a message, before the process starts', async () => {
+  const { host, groups, guards, deps } = await setup()
+  guards.register('test', (call) =>
+    call.tool === 'bash' && call.command === 'cat ~/.ultimate/secrets.json'
+      ? 'Refused: use the right way'
+      : undefined,
+  )
+  const tool = processes(host as unknown as ExtensionHost).tools!.find(
+    (item) => item.name === 'process',
+  )!
+  const created: unknown[] = []
+  const api = {
+    conversationId: 5,
+    callId: 'call-run',
+    agent: async () => ({ cwd: host.userHome }),
+    createTask: async (...args: unknown[]) => {
+      created.push(args)
+      return 1
+    },
+  }
+  await expect(
+    tool.execute(
+      { operation: 'run', command: 'cat ~/.ultimate/secrets.json' },
+      api as never,
+      context,
+    ),
+  ).rejects.toThrow('Refused: use the right way')
+  expect(groups.started).toEqual([])
+  expect(created).toEqual([])
+  expect(await list(deps, 5)).toEqual([])
+})
+
 /**
  * A durable runtime with this extension and the conversations of it, on a home of its own: the tasks are real, and
  * only the process groups are a test's.
@@ -624,6 +667,8 @@ async function durable(config: { onStart?: (group: Group) => void } = {}) {
     ...events,
     ...apis(provided),
   }
+  const guards = guardService(host)
+  provided.set(ToolGuards.name, guards)
   const facets = host as unknown as ExtensionHost
   prepared.registry.install(processes(facets))
   prepared.registry.install(conversations(facets))
@@ -634,6 +679,7 @@ async function durable(config: { onStart?: (group: Group) => void } = {}) {
     root,
     host: facets,
     groups,
+    guards,
     faux,
     deps: { ...depsOf(facets), settleWait: 0 },
     close: () => opened.close(),

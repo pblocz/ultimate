@@ -33,7 +33,7 @@ extension depending on an optional one. The core layers, lowest first, each depe
 
 1. prompt, coding-tools, documents, files, notices, settings, theme: stand alone. `files` is the durable
    registry of file handles and the access rules that every registration and every open follows.
-2. models and secrets. `secrets` imports `settings` for the `settings.section` point and `openSettings`.
+2. models and secrets. `secrets` imports `settings` for the `settings.section` point and `openSettings`, and needs `coding-tools` for the guard registry.
 3. conversations: titles, summaries, overview, concluding; `ConversationRef`, `FeatureTag`, `AgentMark`.
 4. subagents and status-line: child conversations and standing agents; the status-line body, its sections and the
    `status-line.layout` and `status-line.cwd` points.

@@ -8,6 +8,9 @@ import secrets from '../server.ts'
 it('names the Secrets section of the Settings page in the secrets prompt section', async () => {
   const host = {
     implement: () => undefined,
+    need: () => ({ register: () => () => {} }),
+    onOpen: () => {},
+    onClose: () => {},
     userHome: '/home/test-user',
   } as unknown as ExtensionHost
   const section = secrets(host).sections!.find((item) => item.key === 'secrets')!

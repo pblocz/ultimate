@@ -16,7 +16,15 @@ Each entry in `~/.ultimate/secrets.json` may hold an optional `redacted` field. 
 
 When `~/.ultimate/secrets.json` cannot be read, the result stays unchanged and the host reports a notice that names the problem. Work continues with no redaction.
 
-Non-goals: the redaction does not change the live output that the UI streams while a tool runs, model provider logins in `~/.ultimate/pi/agent/auth.json`, plain values in env files that do not come from the Secrets section, user messages, assistant text, inbound agent messages or notes. It does not find a value inside a larger encoded block, such as the base64 of `user:password`, or in a JSON-escaped form of a value that holds `"` or `\`. It does not refuse any tool call.
+Non-goals: the redaction does not change the live output that the UI streams while a tool runs, model provider logins in `~/.ultimate/pi/agent/auth.json`, plain values in env files that do not come from the Secrets section, user messages, assistant text, inbound agent messages or notes. It does not find a value inside a larger encoded block, such as the base64 of `user:password`, or in a JSON-escaped form of a value that holds `"` or `\`.
+
+## Refusing calls against the store
+
+`secrets` registers the check `secrets.store` in the `coding-tools` guard registry when it opens and removes it when it closes. It refuses a `bash` command, a `process run` command or a `read` call against `~/.ultimate/secrets.json`, also inside codemode. The refusal message names the Secrets section of the Settings page and the `${NAME}` reference in an env file, and tells the user which commands still work.
+
+A Bash command is refused when one of its simple commands has a word that contains `.ultimate/secrets.json`, with `~`, `$HOME` or an absolute path, also inside quotes. The check allows the command when its first word, after any `NAME=value` words, is `chmod`, `ls` or `stat`, because the store's own error asks the user to run `chmod 600 ~/.ultimate/secrets.json`. A `read` is refused when the path, with `~` expanded and resolved against the call's working folder, is `<user home>/.ultimate/secrets.json`. Refusals are hard: every matching call is refused.
+
+Non-goals: the check does not refuse whole-environment dumps (`env`, `printenv`, `export -p`, `declare -x`, `set`) or `/proc/<pid>/environ`, because the redaction already hides stored values. It does not guard `write` or `edit`, Pi's `auth.json`, `curl -v` or `set -x`. It reads words, not the meaning of a program, so it does not find the store behind a variable, a relative `secrets.json` after `cd ~/.ultimate`, or a read inside a script file.
 
 ## UI
 
