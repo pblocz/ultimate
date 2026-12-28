@@ -18,6 +18,8 @@ import type {
 import type { EventContext } from '../shared/events.ts'
 import { readLayeredSetting } from '../lib/settings.ts'
 import type { SettingParse } from '../lib/settings.ts'
+import { secretMatcher } from '../lib/secrets.ts'
+import type { SecretHost } from '../lib/secrets.ts'
 import type { ExtensionHost } from './extensions.ts'
 
 export type TraceContext = EventContext & { traceId: string; parentCall: string }
@@ -179,7 +181,11 @@ export async function readTraceRetention(host: TraceRetentionHost): Promise<Trac
 }
 
 /** The call trace of one home: open while the harness is, a no-op recorder otherwise. */
-export function callTrace(file: string, retention: TraceRetention = traceRetentionDefaults) {
+export function callTrace(
+  file: string,
+  retention: TraceRetention = traceRetentionDefaults,
+  secrets?: SecretHost,
+) {
   let database: DatabaseSync | undefined
   let insert: ReturnType<DatabaseSync['prepare']> | undefined
   let buffer: unknown[][] = []
@@ -418,6 +424,17 @@ CREATE INDEX IF NOT EXISTS calls_at ON calls (at);`)
     /** Every tool of `extension` runs traced, linked to its conversation, task and tool-call entry. */
     tools(extension: Extension): Extension {
       if (!extension.tools?.length) return extension
+      const credentials = SEALED.has(extension.name)
+      const redact = async (text: string) => {
+        if (!secrets) return text
+        try {
+          const matcher = await secretMatcher(secrets)
+          return matcher ? matcher.text(text) : text
+        } catch {
+          // Tracing never fails the call it records; the store read reports its own notice.
+          return text
+        }
+      }
       const traced = (tool: ToolRegistration): ToolRegistration => ({
         ...tool,
         execute: async (args, api, context) => {
@@ -460,11 +477,17 @@ CREATE INDEX IF NOT EXISTS calls_at ON calls (at);`)
           try {
             const result = await storage.run(self, () => tool.execute(args, api, context))
             // A tool that returns an error result failed, though it did not throw; its row keeps the error's text.
-            if (result?.isError) finish(false, toolError(result))
-            else finish(true, result)
+            if (result?.isError) {
+              const text = toolError(result)
+              finish(false, credentials ? text : await redact(text))
+            } else finish(true, result)
             return result
           } catch (error) {
-            finish(false, error)
+            if (credentials) finish(false, error)
+            else {
+              const message = error instanceof Error ? error.message : String(error)
+              finish(false, await redact(message))
+            }
             throw error
           } finally {
             tools.delete(key)

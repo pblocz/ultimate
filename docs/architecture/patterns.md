@@ -164,6 +164,15 @@ enabled. The owner does not import it.
   question for the user.
 - **Mechanism:** [Core tier](../extensions/core-tier.md).
 
+### Tool hook
+
+An extension registers `beforeTool` or `afterTool` on `ToolTask` to apply one policy to the calls of every tool, such as a refusal with guidance or a change to the result.
+
+- **Use it** when the policy belongs to data that the extension owns and must apply to tools that it does not own. Examples: `secrets` redacts secret values in tool results; `workspaces` blocks tool calls when the checkout is gone.
+- **Do not use it** for a change to one tool. That change goes in the tool's owner.
+- **Rule:** a refusal names the correct way. Codemode nested calls skip the tool hooks (`extensions/codemode/README.md`), so a check that must also apply inside a script runs there too.
+- **Mechanism:** Pi Durable `ToolHooks`.
+
 ### Layered setting
 
 One key can be set in the user's settings file and overridden by the trusted project's settings file. `readLayeredSetting` in `lib/settings.ts` reads the project layer, then the user layer, with the key's own parse function. A value that the parse function rejects is ignored in its layer, one notice names the layer and the value, and the other layer applies.
