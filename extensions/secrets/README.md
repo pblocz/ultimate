@@ -6,6 +6,16 @@ The Secrets section of the Settings page (`⌘K` → **Secrets…**) uses `list`
 
 Other server facets import `readSecret(userHome, name)` from `lib/secrets.ts`. A user-only action of another extension that takes a secret from its own card writes it through `SecretsApi.set` (`api.ts`); never from an agent tool. Declare required names through the server facet's `secrets` export. The store is independent of project state and `ULTIMATE_HOME`.
 
+## Redaction
+
+Every tool result passes through the `secrets` `afterTool` hook before Pi Durable commits it. The hook replaces each stored value in `output` text, `structuredOutput`, `details` and diagnostic messages with `[secret NAME]`; image parts stay unchanged. The call trace also replaces stored values in the error text it stores for a failed tool call, for an error result and for a thrown error.
+
+The matcher replaces four forms of a stored value: the raw value, standard base64, base64url and the URL-encoded value. Every stored value is replaced, whatever its length. A new or replaced secret applies to the next tool call with no restart and no wait.
+
+When `~/.ultimate/secrets.json` cannot be read, the result stays unchanged and the host reports a notice that names the problem. Work continues with no redaction.
+
+Non-goals: the redaction does not change the live output that the UI streams while a tool runs, model provider logins in `~/.ultimate/pi/agent/auth.json`, plain values in env files that do not come from the Secrets section, user messages, assistant text, inbound agent messages or notes. It does not find a value inside a larger encoded block, such as the base64 of `user:password`, or in a JSON-escaped form of a value that holds `"` or `\`. It does not refuse any tool call.
+
 ## UI
 
 The **Secrets** section of the Settings page (palette: `Secrets…`) lists every secret an enabled extension declares and every stored one, and adds your own. Its row reads `N set · M missing` (`none needed` with none listed; a declared secret supplied through a provider login counts as set). It reads `list` when it opens, after each save or delete, and when the enabled extensions change in system info.

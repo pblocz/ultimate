@@ -1,11 +1,53 @@
-import { defineExtension, section } from '@earendil-works/pi-durable'
+import { defineExtension, hook, section, ToolTask } from '@earendil-works/pi-durable'
+import type { ToolExecutionResult } from '@earendil-works/pi-durable'
 import type { ExtensionAction } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import { secretMetadata, validateName, validateValue } from '@ultimate/lib/secrets.ts'
+import {
+  secretMatcher,
+  secretMetadata,
+  validateName,
+  validateValue,
+} from '@ultimate/lib/secrets.ts'
 import { writeSecret } from './store.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { SecretsApi } from './api.ts'
 import { DeleteAction, ListAction, SetAction } from './refs.ts'
+
+async function redactResult(
+  host: ExtensionHost,
+  result: ToolExecutionResult,
+): Promise<ToolExecutionResult> {
+  const matcher = await secretMatcher(host)
+  if (!matcher) return result
+  const output = result.output?.map((part) => {
+    if (part.type !== 'text') return part
+    const text = matcher.text(part.text)
+    return text === part.text ? part : { ...part, text }
+  })
+  const structuredOutput = matcher.json(result.structuredOutput)
+  const details = matcher.json(result.details)
+  const diagnostics = result.diagnostics?.map((item) => {
+    const message = matcher.text(item.message)
+    return message === item.message ? item : { ...item, message }
+  })
+  const outputChanged = output?.some((part, index) => part !== result.output![index]) ?? false
+  const diagnosticsChanged =
+    diagnostics?.some((item, index) => item !== result.diagnostics![index]) ?? false
+  if (
+    !outputChanged &&
+    structuredOutput === result.structuredOutput &&
+    details === result.details &&
+    !diagnosticsChanged
+  )
+    return result
+  return {
+    ...result,
+    ...(outputChanged ? { output } : {}),
+    ...(structuredOutput !== result.structuredOutput ? { structuredOutput } : {}),
+    ...(details !== result.details ? { details } : {}),
+    ...(diagnosticsChanged ? { diagnostics } : {}),
+  }
+}
 
 export default function secrets(host: ExtensionHost) {
   host.implement(SecretsApi, { set: (name, value) => writeSecret(host.userHome, name, value) })
@@ -15,8 +57,13 @@ export default function secrets(host: ExtensionHost) {
       section(
         'secrets',
         () =>
-          'Secrets are managed by the user in the Secrets section of the Settings page (⌘K → Secrets…). Never read, print, or copy ~/.ultimate/secrets.json. When a tool reports a missing secret, tell the user its name and where to add it.',
+          'Secrets are managed by the user in the Secrets section of the Settings page (⌘K → Secrets…). Never read, print, or copy ~/.ultimate/secrets.json. Tool results show a stored secret value as `[secret NAME]`. When a tool reports a missing secret, tell the user its name and where to add it.',
       ),
+    ],
+    hooks: [
+      hook(ToolTask, {
+        afterTool: async (_call, result) => redactResult(host, result),
+      }),
     ],
   })
 }

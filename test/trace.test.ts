@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, realpath, symlink, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { fauxAssistantMessage, fauxToolCall } from '@earendil-works/pi-ai/providers/faux'
 import { ProjectTrustStore } from '@earendil-works/pi-coding-agent'
@@ -898,6 +898,199 @@ it('records a tool that returns an error result as failed, with its text', async
   })
   expect(rows.find((row) => row.name === 'fine')).toMatchObject({ ok: true })
   expect(rows.find((row) => row.name === 'fine')).not.toHaveProperty('error')
+  trace.close()
+})
+
+it('stores the error text of a failed tool call with stored secret values replaced', async () => {
+  const userHome = await temp()
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  const value = 'trace-stored-secret-value'
+  const crossing = 'crossing-secret-value'
+  await writeFile(
+    join(userHome, '.ultimate/secrets.json'),
+    JSON.stringify({
+      secrets: {
+        TRACE_SECRET: { value, updatedAt: '2026-01-01T00:00:00.000Z' },
+        S: { value: crossing, updatedAt: '2026-01-01T00:00:00.000Z' },
+      },
+    }),
+    { mode: 0o600 },
+  )
+  const resources = new Map<string, unknown>()
+  const secretsHost = {
+    userHome,
+    notice: () => undefined,
+    resource: <T>(key: string, create: () => T) => {
+      if (!resources.has(key)) resources.set(key, create())
+      return resources.get(key) as T
+    },
+  }
+  const trace = callTrace(join(await temp(), 'trace.sqlite'), undefined, secretsHost)
+  trace.open()
+  const [errorResult, thrown, crossingResult] = trace.tools({
+    name: 'ext',
+    tools: [
+      {
+        name: 'error-result',
+        execute: async () => ({
+          isError: true,
+          output: [{ type: 'text', text: `failed with ${value}` }],
+        }),
+      },
+      {
+        name: 'throws',
+        execute: async () => {
+          throw new Error(`threw with ${value}`)
+        },
+      },
+      {
+        name: 'crossing',
+        execute: async () => ({
+          isError: true,
+          output: [{ type: 'text', text: `${'x'.repeat(290)}${crossing}` }],
+        }),
+      },
+    ] as never,
+  }).tools!
+  const api = {
+    conversationId: 1,
+    taskId: 1,
+    callId: 'call',
+    getTask: async () => ({ input: model('call') }),
+  } as never
+  await errorResult.execute({}, api, {} as never)
+  await expect(thrown.execute({}, api, {} as never)).rejects.toThrow(`threw with ${value}`)
+  await crossingResult.execute({}, api, {} as never)
+  const rows = trace.reader.query()
+  expect(rows.find((row) => row.name === 'error-result')).toMatchObject({
+    ok: false,
+    error: 'failed with [secret TRACE_SECRET]',
+  })
+  expect(rows.find((row) => row.name === 'throws')).toMatchObject({
+    ok: false,
+    error: 'threw with [secret TRACE_SECRET]',
+  })
+  expect(rows.find((row) => row.name === 'crossing')).toMatchObject({
+    ok: false,
+    error: `${'x'.repeat(290)}[secret S]`,
+  })
+  expect(JSON.stringify(rows)).not.toContain(value)
+  expect(JSON.stringify(rows)).not.toContain('crossing-s')
+  trace.close()
+})
+
+it('records a failed tool of a credential-bearing extension by its class, not its message', async () => {
+  const trace = callTrace(join(await temp(), 'trace.sqlite'))
+  trace.open()
+  const [secretTool] = trace.tools({
+    name: 'secrets',
+    tools: [
+      {
+        name: 'broken',
+        execute: async () => {
+          throw new Error('hunter2')
+        },
+      },
+    ] as never,
+  }).tools!
+  const api = {
+    conversationId: 1,
+    taskId: 1,
+    callId: 'call',
+    getTask: async () => ({ input: model('call') }),
+  } as never
+  await expect(secretTool.execute({}, api, {} as never)).rejects.toThrow('hunter2')
+  const failedRow = trace.reader.query().find((item) => item.name === 'broken')
+  expect(failedRow).toMatchObject({ ok: false, error: 'Error' })
+  expect(JSON.stringify(failedRow)).not.toContain('hunter2')
+  trace.close()
+})
+
+it('keeps the original error text when the secret store cannot be consulted', async () => {
+  const trace = callTrace(join(await temp(), 'trace.sqlite'), undefined, {
+    userHome: await temp(),
+    resource: <T>(_key: string, _create: () => T): T => {
+      throw new Error('resources unavailable')
+    },
+    notice: () => undefined,
+  })
+  trace.open()
+  const [broken] = trace.tools({
+    name: 'ext',
+    tools: [
+      {
+        name: 'broken',
+        execute: async () => {
+          throw new Error('original failure')
+        },
+      },
+    ] as never,
+  }).tools!
+  const api = {
+    conversationId: 1,
+    taskId: 1,
+    callId: 'call',
+    getTask: async () => ({ input: model('call') }),
+  } as never
+  await expect(broken.execute({}, api, {} as never)).rejects.toThrow('original failure')
+  expect(trace.reader.query().find((row) => row.name === 'broken')).toMatchObject({
+    ok: false,
+    error: 'original failure',
+  })
+  trace.close()
+})
+
+it('redacts failed tool errors through the harness trace and reports an unreadable store once', async () => {
+  const notices: Notice[] = []
+  const harness = await traceSettingsHarness({ report: (notice) => notices.push(notice) })
+  await mkdir(join(harness.userHome, '.ultimate'), { recursive: true })
+  const value = 'harness-trace-secret'
+  await writeFile(
+    join(harness.userHome, '.ultimate/secrets.json'),
+    JSON.stringify({
+      secrets: { HARNESS_SECRET: { value, updatedAt: '2026-01-01T00:00:00.000Z' } },
+    }),
+    { mode: 0o600 },
+  )
+  const trace = harness.prepared.callTrace
+  trace.open()
+  const [broken] = trace.tools({
+    name: 'ext',
+    tools: [
+      {
+        name: 'broken',
+        execute: async () => {
+          throw new Error(`broken with ${value}`)
+        },
+      },
+    ] as never,
+  }).tools!
+  const api = {
+    conversationId: 1,
+    taskId: 1,
+    callId: 'call',
+    getTask: async () => ({ input: model('call') }),
+  } as never
+  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(`broken with ${value}`)
+  expect(trace.reader.query().find((row) => row.name === 'broken')).toMatchObject({
+    ok: false,
+    error: 'broken with [secret HARNESS_SECRET]',
+  })
+  await chmod(join(harness.userHome, '.ultimate/secrets.json'), 0o644)
+  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(`broken with ${value}`)
+  await expect(broken.execute({}, api, {} as never)).rejects.toThrow(`broken with ${value}`)
+  expect(
+    trace.reader
+      .query()
+      .filter((row) => row.name === 'broken')
+      .at(-1),
+  ).toMatchObject({
+    ok: false,
+    error: 'broken with harness-trace-secret',
+  })
+  expect(
+    notices.filter((notice) => notice.message.includes('Secret redaction is off')),
+  ).toHaveLength(1)
   trace.close()
 })
 

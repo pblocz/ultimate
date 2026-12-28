@@ -18,6 +18,8 @@ import type {
 import type { EventContext } from '../shared/events.ts'
 import { readLayeredSetting } from '../lib/settings.ts'
 import type { SettingParse } from '../lib/settings.ts'
+import { secretMatcher } from '../lib/secrets.ts'
+import type { SecretHost } from '../lib/secrets.ts'
 import type { ExtensionHost } from './extensions.ts'
 
 export type TraceContext = EventContext & { traceId: string; parentCall: string }
@@ -92,17 +94,21 @@ function failure(error: unknown, credentials: boolean) {
 }
 
 /**
- * What a tool's error result says, cut at about 300 characters: its error diagnostics, then its text. A shell command
- * that exits nonzero has no text parts, its retained output tail sits in `structuredOutput.output`, and its one error
- * diagnostic says `Command exited with code 2`; that is the row's error.
+ * What a tool's error result says, uncut: its error diagnostics, then its text. A shell command that exits nonzero
+ * has no text parts, its retained output tail sits in `structuredOutput.output`, and its one error diagnostic says
+ * `Command exited with code 2`; that is the row's error.
  */
-function toolError(result: ToolExecutionResult) {
-  const text = [
+function toolErrorText(result: ToolExecutionResult) {
+  return [
     ...(result.diagnostics ?? []).flatMap((item) =>
       item.severity === 'error' ? [item.message] : [],
     ),
     ...(result.output ?? []).flatMap((part) => (part.type === 'text' ? [part.text] : [])),
   ].join('\n')
+}
+
+/** `text` cut at about 300 characters, after secret redaction so no stored value is cut before it is replaced. */
+function clip(text: string) {
   return text.length <= LIMIT ? text : text.slice(0, LIMIT) + '…'
 }
 
@@ -179,7 +185,11 @@ export async function readTraceRetention(host: TraceRetentionHost): Promise<Trac
 }
 
 /** The call trace of one home: open while the harness is, a no-op recorder otherwise. */
-export function callTrace(file: string, retention: TraceRetention = traceRetentionDefaults) {
+export function callTrace(
+  file: string,
+  retention: TraceRetention = traceRetentionDefaults,
+  secrets?: SecretHost,
+) {
   let database: DatabaseSync | undefined
   let insert: ReturnType<DatabaseSync['prepare']> | undefined
   let buffer: unknown[][] = []
@@ -418,6 +428,17 @@ CREATE INDEX IF NOT EXISTS calls_at ON calls (at);`)
     /** Every tool of `extension` runs traced, linked to its conversation, task and tool-call entry. */
     tools(extension: Extension): Extension {
       if (!extension.tools?.length) return extension
+      const credentials = SEALED.has(extension.name)
+      const redact = async (text: string) => {
+        if (!secrets) return text
+        try {
+          const matcher = await secretMatcher(secrets)
+          return matcher ? matcher.text(text) : text
+        } catch {
+          // Tracing never fails the call it records; the store read reports its own notice.
+          return text
+        }
+      }
       const traced = (tool: ToolRegistration): ToolRegistration => ({
         ...tool,
         execute: async (args, api, context) => {
@@ -460,11 +481,17 @@ CREATE INDEX IF NOT EXISTS calls_at ON calls (at);`)
           try {
             const result = await storage.run(self, () => tool.execute(args, api, context))
             // A tool that returns an error result failed, though it did not throw; its row keeps the error's text.
-            if (result?.isError) finish(false, toolError(result))
-            else finish(true, result)
+            if (result?.isError) {
+              const text = toolErrorText(result)
+              finish(false, clip(credentials ? text : await redact(text)))
+            } else finish(true, result)
             return result
           } catch (error) {
-            finish(false, error)
+            if (credentials) finish(false, error)
+            else {
+              const message = error instanceof Error ? error.message : String(error)
+              finish(false, await redact(message))
+            }
             throw error
           } finally {
             tools.delete(key)

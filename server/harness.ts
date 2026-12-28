@@ -172,8 +172,13 @@ export async function prepareHarness(options: HostOptions) {
     return found
   }
   // Read once here, as the harness prepares: `traceRetention` changes and a newly trusted project apply at the next
-  // start. The resource map holds the read's reported notices while this harness runs.
+  // start. The resource map holds the settings notices and the trace's secret matcher cache and notices while this
+  // harness runs.
   const settingsResources = new Map<string, unknown>()
+  const resource = <T>(key: string, create: () => T): T => {
+    if (!settingsResources.has(key)) settingsResources.set(key, create())
+    return settingsResources.get(key) as T
+  }
   const reportSettings = (message: string) => options.report?.({ level: 'warning', message })
   const retention = await readTraceRetention({
     userHome,
@@ -184,14 +189,15 @@ export async function prepareHarness(options: HostOptions) {
       return projectSettings(projectRoot, userHome, undefined, projectAccess)
     },
     notice: reportSettings,
-    resource: <T>(key: string, create: () => T): T => {
-      if (!settingsResources.has(key)) settingsResources.set(key, create())
-      return settingsResources.get(key) as T
-    },
+    resource,
   })
   // Here, not with the extensions: model calls are traced through the models the harness opens with, and through the
   // runtime extensions call directly (health's pings), so `modelRuntime` below is the guarded one too.
-  const trace = callTrace(join(home, 'trace.sqlite'), retention)
+  const trace = callTrace(join(home, 'trace.sqlite'), retention, {
+    userHome,
+    resource,
+    notice: reportSettings,
+  })
   const modelCalls = modelTrace(trace)
   registry.install(modelCalls.extension)
   registry.install(imageBudget())
