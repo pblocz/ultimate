@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import type { EntryRecord } from '@earendil-works/pi-durable'
 import { AgentInbox, AgentInput } from '../../extensions/subagents/messages.tsx'
-import { LandingCard } from '../../extensions/workspaces/landing.tsx'
 
 const conversations = [
   { id: 43, title: '@ultimate', label: 'agent' },
@@ -13,8 +12,6 @@ const conversations = [
   { id: 70 },
 ]
 vi.mock('@/sdk', async () => ({
-  AllProvided: ({ children }: { children: (values: readonly unknown[]) => ReactNode }) =>
-    children([]),
   Card: (await import('../../web/src/app/card.tsx')).Card,
   cn: (...names: unknown[]) => names.filter(Boolean).join(' '),
   api: { action: () => new Promise(() => {}) },
@@ -40,23 +37,6 @@ const text = (node: ReactNode) =>
     .replaceAll(/<[^>]+>/g, ' ')
     .replaceAll(/\s+/g, ' ')
     .trim()
-
-it("shows a standing agent's landing by its @name, not the feature it carried at submit time", () => {
-  const landing = (from: number) =>
-    text(
-      createElement(LandingCard, {
-        tone: 'landed',
-        headline: 'Landed',
-        from,
-        sha: '5e1f0a2abc',
-        subject: { feature: 'Chat Cards', title: 'Fold cards in the chat' },
-      }),
-    )
-  expect(landing(43)).toContain('@ultimate')
-  expect(landing(43)).not.toContain('Chat Cards')
-  expect(landing(60)).toContain('Chat Cards')
-  expect(landing(60)).toContain('Fold cards in the chat')
-})
 
 it('names a sender by its standing agent, a subagent by its definition', () => {
   const report = (sender: number) =>

@@ -1,5 +1,5 @@
 /**
- * One line that says what a codemode script did, for its card and the chat's folded work rows. A script that made one
+ * One line that says what a codemode script did, for its card. A script that made one
  * read-only call, or none, gets a fixed label; any other asks the summary model once.
  */
 import type { CallSummary } from './refs.ts'
