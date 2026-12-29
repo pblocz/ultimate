@@ -1,9 +1,10 @@
 ---
 id: ULT-206
 title: Guard secrets against a careless agent
-status: To refine
+status: Done
 assignee: []
 created_date: '2026-12-27T22:22:25Z'
+updated_date: '2026-12-29T10:17:11Z'
 labels:
   - secrets
   - security
@@ -40,3 +41,20 @@ Research sources and the option list are in conversation #383096.
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Closed by the user's decision on 2026-12-28 in #383096. All children are Done.
+
+Landed:
+- ULT-206.1 Redact stored secret values in tool results: an `afterTool` hook in `secrets` replaces stored values (raw, base64, base64url, URL-encoded) with `[secret NAME]` in tool results; `server/trace.ts` redacts error text. Landed as f10818b. The trace part needs a host restart.
+- ULT-206.5 Turn off the redaction of one secret: per-secret `redacted` field, user-only `redact` action, a switch in the Secrets section. Landed as 2ee02df.
+- ULT-206.2 Refuse commands and reads that expose secrets, with guidance: a guard registry in `coding-tools`, filled by `secrets`, refuses `bash`, `process run` and `read` calls against `~/.ultimate/secrets.json`, also in codemode. Landed as 0dc5bc3.
+- ULT-206.6 Redact secret values in process output: `processes` redacts the `status` and `output` actions, the `wait` running details and the stored `processes.ended` lines; the switch is renamed "Redact value". Landed as dfbf3d3.
+
+Closed as not needed, not implemented:
+- ULT-206.3 Refuse secret values in written files, and ULT-206.4 Refuse secret values in outgoing text: after the redaction and the store guard, an agent has a raw stored value only when the user pastes it into the chat.
+
+Not covered, by the user's decision: the live card of a running `bash` or codemode call (UI only, temporary, not stored raw).
+<!-- SECTION:FINAL_SUMMARY:END -->
