@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T18:22:31Z'
+updated_date: '2026-12-29T18:23:58Z'
 labels:
   - security
   - tools
@@ -90,4 +90,6 @@ Refinement in progress, #391900. User decisions (card 3877 and the follow-up mes
 - A permanent answer can add an allow rule or a soft rule: "we can have a hard rule so we have also a soft rule so we probably need to have both so basically is this an allow always or an allow soft rule".
 - The note on the card is important, on every answer, and goes back to the agent: "let's say that the pattern is too broad and I want to request a more specific pattern or a change to the pattern, I want to be able to do that in the notes." Also to redirect the agent: "it's pretty common that Cloud Code blocks recursive remove and it tends to use it when generating test folders as part of the command, so I can just leave it out and say do not use recursive remove for this test."
 Resulting card answers: allow once (exact command), allow the pattern for 1 hour, always allow the pattern (allow rule), add the pattern as a soft rule, no; each with an optional note to the agent. Reuse: the `ask_user` card already has a note field.
+
+Refinement in progress, #391900. User decision (card 3879): a 1-hour allowance applies only in the conversation that asked. Consequence: the guard check must know the conversation of the call; today `GuardCall` has no conversation.
 <!-- SECTION:NOTES:END -->
