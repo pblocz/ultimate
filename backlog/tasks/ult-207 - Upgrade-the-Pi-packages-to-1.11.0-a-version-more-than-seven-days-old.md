@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.11.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-29T09:00:03Z'
-updated_date: '2026-12-29T10:48:45Z'
+updated_date: '2026-12-29T10:49:34Z'
 labels:
   - dependencies
   - pi
@@ -336,3 +336,32 @@ Criterion 16 is met: the Review section above covers the submitted tip 2ca08dc71
 
 Post-landing check (Approach step 6): after the landing, restart the host so the running process loads the 1.11.0 packages. A landing concludes this branch, so this remains for the starter or user.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-29T10:49:34Z
+
+---
+
+Landing audit #391670 checked 2ca08dc: passed.
+- Criterion 1: met. git grep at the tip shows package.json lines 27-33 name 1.11.0 for all seven @earendil-works packages and no 1.10.0 remains.
+- Criterion 2: met. pnpm-lock.yaml resolves the seven packages at 1.11.0 with both patch hashes, and the notes and commit message record CI=true pnpm install --frozen-lockfile exit 0 and pnpm list --depth 0 listing them at 1.11.0.
+- Criterion 3: met. patches/ holds only @earendil-works__chord@1.11.0.patch and @earendil-works__pi-durable@1.11.0.patch.
+- Criterion 4: met. git grep for 1.10.0 at the tip prints only docs/pi-upstream.md lines 53-59, inside the Pi Durable 1.10.0 storage check section.
+- Criterion 5: met. The notes record pnpm test test/ansi-output.test.ts passing on the patched 1.11.0 install and the unpatched scratch run failing 7 tests with the recorded assertion.
+- Criterion 6: met. test/pi-durable-input.test.ts adds assertions that the hook entry comes before its inputs and that each pi.user entry has input: true; the notes record 4 passing tests on the patched install and 2 failures with assertions on the unpatched copy.
+- Criterion 7: met. The notes record pnpm test test/compaction-summary.test.ts passing on the patched install and failing on the unpatched copy with expected 13107 to be 16384.
+- Criterion 8: met. The notes record extensions/pause/test/pause.test.ts passing 23 tests on the patched install and 16 failures on the unpatched copy with TypeError: harness.hold is not a function.
+- Criterion 9: met. The notes record test/node-execution-env-spawn.test.ts passing on the patched install and failing on the unpatched copy with expected [] to have a length of 1.
+- Criterion 10: met. Every Pi upstream marker at the tip names 1.11.0, and the notes record node scripts/pi-upstream.ts printing its checkmark and exiting 0.
+- Criterion 11: met. The Upstream comparison section covers both patch files and all 19 Borrowed from Pi entries with the upstream change and result for each, and records no upstream patch files, both patches kept, and no pi-ai or pi-coding-agent patch added.
+- Criterion 12: met. The Storage comparison section records the empty diff -r --exclude='*.map' of dist/storage, pi.generation 3, pi.live 4, pi.tool 5, CODEMODE_MODULE_VERSION 3 and SQLite schema 3.
+- Criterion 13: met. The diff of docs/pi-upstream.md changes only line 4 to the @1.11.0 names; the storage-comparison sentence stays, Pi Durable 1.10.0 storage check remains the latest section, and no 1.11.0 section exists.
+- Criterion 14: met. The notes and commit message record pnpm check exit 0 with the vp check, deps and pi-upstream results.
+- Criterion 15: met. The notes and commit message record pnpm test --maxWorkers 2 --hookTimeout 15000 exit 0 with 417 test files and 2989 tests passed in 362.92s.
+- Criterion 16: met. The Review section by #391595 covers the range ending at tip 2ca08dc71 and holds one P3 finding, with no P0 to P2 findings.
+
+---
+<!-- COMMENTS:END -->
