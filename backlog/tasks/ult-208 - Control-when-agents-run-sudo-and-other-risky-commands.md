@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T18:15:29Z'
+updated_date: '2026-12-29T18:22:31Z'
 labels:
   - security
   - tools
@@ -84,4 +84,10 @@ Refinement in progress, #391900. Correction: on card 3875 the option "simple pre
 
 User decision (card 3875), replacing the hard card that posts from inside `bash` and the small model for a permanent rule. The user's words: "we have a special tool or action to basically request a uh a permission ... similar to the marker that we said that we are going to use with the soft stop, we can have maybe on the hardest stop a similar pattern, but we ask the agent to use a special action or tool to request it so they can propose the the pattern to use and then I can decide based on that pattern. That way we don't need a separate small model for it."
 So: a hard command is refused with guidance; the agent calls a permission-request tool with the command and its proposed pattern; the user decides on a card; no small model.
+
+Refinement in progress, #391900. User decisions (card 3877 and the follow-up message), replacing the card answers of card 3877:
+- One duration only: "Rather than having those two options, allow 15 minutes, allow one hour, I would just do allow one hours. Like there is no need to overload it."
+- A permanent answer can add an allow rule or a soft rule: "we can have a hard rule so we have also a soft rule so we probably need to have both so basically is this an allow always or an allow soft rule".
+- The note on the card is important, on every answer, and goes back to the agent: "let's say that the pattern is too broad and I want to request a more specific pattern or a change to the pattern, I want to be able to do that in the notes." Also to redirect the agent: "it's pretty common that Cloud Code blocks recursive remove and it tends to use it when generating test folders as part of the command, so I can just leave it out and say do not use recursive remove for this test."
+Resulting card answers: allow once (exact command), allow the pattern for 1 hour, always allow the pattern (allow rule), add the pattern as a soft rule, no; each with an optional note to the agent. Reuse: the `ask_user` card already has a note field.
 <!-- SECTION:NOTES:END -->
