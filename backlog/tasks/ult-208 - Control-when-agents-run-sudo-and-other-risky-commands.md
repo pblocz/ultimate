@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T18:34:45Z'
+updated_date: '2026-12-29T18:42:37Z'
 labels:
   - security
   - tools
@@ -102,4 +102,130 @@ Refinement in progress, #391900. Scope playback on card 3883. User decisions:
 My reading of card 3881 (trusted project saves to project settings, otherwise user settings) got no correction on card 3883.
 
 Refinement in progress, #391900. User decision (card 3885): the active 1-hour allowances show only in the Settings section, next to the rules. One row for each allowance: conversation number and title with a link, pattern, minutes left, End button. Rejected: a status-line item in the conversation, and the status line only. The scope is settled with this answer; next is the split.
+
+Draft 1 (unapproved), #391900
+
+### Problem
+
+Every agent in the container can run any command as root: `Dockerfile` gives `node` `NOPASSWD: ALL`. Agents that are careless or too eager use it without being asked, for example to install a tool with sudo when the user only asked about the tool. It affects the user of this installation and every project that runs in the container.
+
+**Why:** the user's words: "I want the capability of an agent to run sudo if I want them to install it. The thing is that I do not want them to install it if it's not something I wanted them to do." Success: a common command such as `sudo apt-get install` runs when the user asked for it, a risky one needs the user's explicit yes, an approval can be remembered, and the rules grow from settings and extensions.
+
+### Outcome
+
+`bash` and `process run` apply command rules with the levels allow, soft and hard. A soft command needs the `USER_APPROVED=1` marker. A hard command needs the user's yes on a permission card, which can allow once, for 1 hour in that conversation, or always as an allow or soft rule. The Settings page lists the rules and the active allowances.
+
+### Components today and after
+
+```mermaid
+flowchart LR
+  subgraph Today
+    A1[Agent] --> B1[bash: coding-tools]
+    A1 --> P1[process run: processes]
+    C1[codemode script] --> B1
+    B1 --> G1[ToolGuards registry: sync, refuse or allow]
+    P1 --> G1
+    S1[secrets.store guard] --> G1
+    A1 --> Q1[ask_user: messages] --> U1[Card to the user]
+  end
+```
+
+```mermaid
+flowchart LR
+  subgraph After
+    A2[Agent] --> B2[bash: coding-tools]
+    A2 --> P2[process run: processes]
+    C2[codemode script] --> B2
+    B2 --> G2[ToolGuards registry: check gets the conversation]
+    P2 --> G2
+    S2[secrets.store guard] --> G2
+    R2[Command rules: core owner, new] -->|registers a guard| G2
+    US[User settings] --> R2
+    PS[Project settings] --> R2
+    BI[Built-in rules] --> R2
+    BR[browser extension] -->|contributes rules| R2
+    AL[Allowances: once and 1 hour, per conversation] --> R2
+    A2 --> T2[request_permission tool]
+    T2 -->|MessagesApi.dispatch and questionAnswered| U2[Permission card]
+    T2 -->|writes| AL
+    T2 -->|writes a permanent rule| PS
+    T2 -->|writes a permanent rule| US
+    SE[Settings section] -->|reads rules and allowances, ends one| R2
+  end
+```
+
+### Normal flow
+
+```mermaid
+sequenceDiagram
+  participant Ag as Agent
+  participant Ba as bash
+  participant Ru as Command rules guard
+  participant Rq as request_permission
+  participant Us as User
+  Ag->>Ba: sudo apt-get install -y jq
+  Ba->>Ru: check the command and the conversation
+  Ru-->>Ba: hard (rule sudo *), no allowance
+  Ba-->>Ag: refused: call request_permission with a pattern
+  Ag->>Rq: command, pattern sudo apt-get install *, reason
+  Rq->>Rq: pattern covers the command, not banned
+  Rq->>Us: permission card
+  Us-->>Rq: allow the pattern for 1 hour, note
+  Rq->>Ru: store the allowance for this conversation
+  Rq-->>Ag: allowed for 1 hour, and the note
+  Ag->>Ba: sudo apt-get install -y jq
+  Ba->>Ru: check
+  Ru-->>Ba: allowed by the allowance
+  Ba-->>Ag: command output
+  Note over Ag,Ru: Soft: refused once, then USER_APPROVED=1 sudo apt-get ... runs
+```
+
+Mocks (MOCK, not the built feature): the permission card, `card-mock-desktop.png` and `card-mock-phone.png`; the Settings section, `settings-mock-desktop.png` and `settings-mock-phone.png`. Kept in `/home/node/refine/ULT-208/` until the approval; attached to the task after it.
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. Command rules and the soft check: rules from user settings, project settings, extensions and built-in defaults, with the levels allow, soft and hard and word-prefix patterns; the strictest level of a call applies; a soft command runs with `USER_APPROVED=1`; a hard command is refused with guidance to ask the user. No default rules yet, so nothing changes until the user adds a rule.
+2. Permission requests for hard commands: the `request_permission` tool checks that the proposed pattern covers the command and is not banned, posts the permission card with five answers and a note, stores "once" and 1-hour allowances for the asking conversation, and saves a permanent allow or soft rule to the project settings when the project is trusted, otherwise to the user settings. Waits on child 1.
+3. The default sudo rules: an unknown `sudo` command is hard, `sudo apt-get` is soft, and the browser extension contributes `sudo playwright install-deps` as soft. Waits on child 2.
+4. The Settings section: the rules by source, the banned patterns, and the active allowances with the conversation, the pattern, the minutes left and an End button. Waits on child 2.
+
+**Why this cut:** the work spans `coding-tools`, `processes`, a new core owner of the rules, the Settings page, the settings documentation and the browser extension, and holds four separate concerns: the rules, the permission request, the default rules, and the view. Child 1 works alone with user rules. Child 2 adds the way through for hard rules. Child 3 waits on child 2, so sudo is never blocked with no way to ask. Child 4 needs the allowances of child 2.
+
+### Non-goals
+
+- Do not make a security boundary against a hostile agent. The container is that boundary.
+- Do not change the sudoers file, the `Dockerfile` or the entrypoint.
+- Do not detect a command inside a script file, `bash -c "..."` or `eval`.
+- Do not add a deny level. The hard level with its card covers that need.
+- Do not use a small model to make or judge a pattern.
+- Do not edit rules in the Settings section. The user edits the settings files.
+- Do not show allowances in the conversation's status line.
+
+### Decisions
+
+1. What the work protects against: careless or over-eager agents, not a hostile agent. [user]
+2. Rules cover any command pattern, customizable from settings, sudo first. [user]
+3. Rules come from settings and extensions. [user]
+4. An unknown sudo command is hard; some patterns, such as `sudo apt-get`, are soft. [user]
+5. The soft check uses a marker, named `USER_APPROVED=1` to show that the user approved. [user]
+6. The hard check: the agent requests permission with a tool and proposes the pattern; no small model. Rejected: a card from inside `bash`, because the agent knows the intent and a tool needs no park inside `bash`; a small model for each card, because of the cost and the time. [user]
+7. Card answers: allow once, allow the pattern for 1 hour, always allow, add as a soft rule, no; a note on each answer goes to the agent. Rejected: "allow in this conversation", because conversations last long; 15 minutes as a second duration, because it overloads the card. [user]
+8. A 1-hour allowance applies only in the conversation that asked. Rejected: every conversation. [user]
+9. A permanent rule goes to the project settings when the project is trusted, otherwise to the user settings. [user]
+10. Active allowances show only in the Settings section. Rejected: a status-line item. [user]
+11. The rule owner is core tier, because `docs/architecture/patterns.md` says a core service does not let an optional extension refuse its actions; child 1 decides between `coding-tools` and a new core extension. [mine]
+12. User and project rules combine; the most specific pattern wins, then project over user over extension over built-in. [mine]
+13. The permission card reuses the `ask_user` card through `MessagesApi.dispatch` and `questionAnswered`; `ask_user` does not change. [mine]
+
+### Related tasks
+
+- ULT-32 "Warn when bash writes the ledger with the Backlog CLI" asks for the same soft behavior. It can become a soft rule after child 1. No dependency, because either can go first.
+
+### Documentation check
+
+- `docs/architecture/patterns.md`: the command rules and the permission request change the guard registry rule. Only the implementation makes this true, so child 1 and child 2 list it in their Files list with a criterion.
+- `docs/settings.md`: the new rules keys. Child 1 lists it with a criterion; child 2 for the save of a permanent rule.
+- No document can be landed before the implementation.
 <!-- SECTION:NOTES:END -->
