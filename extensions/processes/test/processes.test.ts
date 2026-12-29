@@ -1,4 +1,4 @@
-import { mkdir, readdir } from 'node:fs/promises'
+import { chmod, mkdir, readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fauxAssistantMessage, fauxProvider } from '@earendil-works/pi-ai/providers/faux'
 import type { EntryRecord, ToolExecutionApi, ToolExecutionResult } from '@earendil-works/pi-durable'
@@ -87,17 +87,40 @@ function fake(config: { onStart?: (group: Group) => void } = {}) {
   return { launcher, started, stopped, alive }
 }
 
+/** A secret store of `userHome`, with an optional `redacted` field per entry, at 0600. */
+async function writeStore(
+  userHome: string,
+  entries: { name: string; value: string; redacted?: boolean }[],
+) {
+  await mkdir(join(userHome, '.ultimate'), { recursive: true })
+  const secrets = Object.fromEntries(
+    entries.map(({ name, value, redacted }) => [
+      name,
+      {
+        value,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        ...(redacted === undefined ? {} : { redacted }),
+      },
+    ]),
+  )
+  await writeFile(join(userHome, '.ultimate/secrets.json'), JSON.stringify({ secrets }), {
+    mode: 0o600,
+  })
+}
+
 /** A host of its own: a record store, a launcher that starts nothing, and its own close. */
 async function setup(config: { onStart?: (group: Group) => void } = {}) {
   const home = await temp()
   const groups = fake(config)
   const resources = new Map<string, unknown>()
   const closes: (() => Promise<void>)[] = []
+  const notices: string[] = []
   let guards: GuardsService
   const host = {
     userHome: home,
     home: join(home, 'state'),
     want: () => groups.launcher,
+    notice: (message: string) => void notices.push(message),
     need: (api: { name: string }) => {
       if (api.name === ToolGuards.name) return guards
       throw new Error(`Missing provider: ${api.name}`)
@@ -117,9 +140,10 @@ async function setup(config: { onStart?: (group: Group) => void } = {}) {
     actions[name](args as never, { host, conversationId: 5 } as unknown as ActionContext)
   return {
     home,
-    host,
+    host: host as unknown as ExtensionHost,
     groups,
     guards,
+    notices,
     deps,
     action,
     /** What the host does when it closes. */
@@ -179,6 +203,60 @@ it('gives the state, the exit code and the tail of a process that ended', async 
     exitCode: 0,
     output: 'ok',
   })
+})
+
+it('replaces a stored secret value in the output that status returns, raw and base64', async () => {
+  const { home, groups, deps, action } = await setup()
+  await writeStore(home, [{ name: 'TOKEN', value: 'top-secret-value' }])
+  await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
+  groups.started[0].print(
+    `raw top-secret-value and ${Buffer.from('top-secret-value').toString('base64')}\n`,
+  )
+  groups.started[0].finish(0)
+  expect(await action('status', { id: 'p1' })).toMatchObject({
+    output: 'raw [secret TOKEN] and [secret TOKEN]',
+  })
+})
+
+it('replaces a stored secret value in the output that output returns', async () => {
+  const { home, groups, deps, action } = await setup()
+  await writeStore(home, [{ name: 'TOKEN', value: 'top-secret-value' }])
+  await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
+  groups.started[0].print('top-secret-value\n')
+  groups.started[0].finish(0)
+  expect(await action('output', { id: 'p1', lines: 5 })).toBe('[secret TOKEN]')
+})
+
+it('replaces only the printed secret whose redaction is on in the output that status returns', async () => {
+  const { home, groups, deps, action } = await setup()
+  await writeStore(home, [
+    { name: 'ON', value: 'value-redacted' },
+    { name: 'OFF', value: 'value-off', redacted: false },
+  ])
+  await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
+  groups.started[0].print('value-redacted and value-off\n')
+  groups.started[0].finish(0)
+  expect(await action('status', { id: 'p1' })).toMatchObject({
+    output: '[secret ON] and value-off',
+  })
+})
+
+it('returns status output unchanged with one notice while the secret store cannot be read', async () => {
+  const { home, groups, deps, action, notices } = await setup()
+  await writeStore(home, [{ name: 'TOKEN', value: 'top-secret-value' }])
+  await chmod(join(home, '.ultimate/secrets.json'), 0o644)
+  await start(deps, { command: 'true', cwd: home, conversationId: 5 })
+  groups.started[0].finish(0)
+  // A process that printed nothing reads no store, so it reports no problem.
+  expect(await action('status', { id: 'p1' })).toMatchObject({ output: '' })
+  expect(notices).toEqual([])
+  await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
+  groups.started[1].print('printed top-secret-value\n')
+  groups.started[1].finish(0)
+  expect(await action('status', { id: 'p2' })).toMatchObject({ output: 'printed top-secret-value' })
+  expect(await action('status', { id: 'p2' })).toMatchObject({ output: 'printed top-secret-value' })
+  expect(notices).toHaveLength(1)
+  expect(notices[0]).toContain('Secret redaction is off')
 })
 
 it('gives the reason a stopped process stopped', async () => {
@@ -331,10 +409,10 @@ const outputOf = (result: ToolExecutionResult) =>
   (result.output ?? []).map((part) => (part.type === 'text' ? part.text : '')).join('')
 
 it('waits for the end of a process and gives its state, its code and its output', async () => {
-  const { home, groups, deps } = await setup()
+  const { home, groups, host, deps } = await setup()
   await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
   const { api, cancelled, inbox } = waiting()
-  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  const call = waitFor(host, { operation: 'wait', id: 'p1' }, api, context)
   let settled = false
   const result = call.then((value) => {
     settled = true
@@ -350,10 +428,10 @@ it('waits for the end of a process and gives its state, its code and its output'
 })
 
 it('returns the end of a process that ends as a steering message arrives', async () => {
-  const { home, groups, deps } = await setup()
+  const { home, groups, host, deps } = await setup()
   await start(deps, { command: 'pnpm build', cwd: home, conversationId: 5 })
   const { api, inbox } = waiting()
-  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  const call = waitFor(host, { operation: 'wait', id: 'p1' }, api, context)
   await until(() => inbox.listening())
   groups.started[0].print('ok\n')
   groups.started[0].finish(0)
@@ -365,16 +443,11 @@ it('returns the end of a process that ends as a steering message arrives', async
 })
 
 it('returns the record and the tail at its cap and leaves the process running', async () => {
-  const { home, groups, deps } = await setup()
+  const { home, groups, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   groups.started[0].print('still building\n')
   const { api } = waiting()
-  const result = await waitFor(
-    { ...deps, waitCap: 0 },
-    { operation: 'wait', id: 'p1' },
-    api,
-    context,
-  )
+  const result = await waitFor(host, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
   expect(result.details).toMatchObject({ state: 'running', waited: 'cap' })
   expect(outputOf(result)).toContain('still building')
   expect(outputOf(result)).toContain('p1 is still running after')
@@ -383,10 +456,10 @@ it('returns the record and the tail at its cap and leaves the process running', 
 })
 
 it('takes the timeout in seconds instead of the cap', async () => {
-  const { home, deps } = await setup()
+  const { home, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api } = waiting()
-  const result = await waitFor(deps, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
+  const result = await waitFor(host, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
   expect(result.details).toMatchObject({ state: 'running', waited: 'cap' })
 })
 
@@ -414,47 +487,42 @@ it('writes how long a wait lasted in seconds, minutes or hours', () => {
 })
 
 it('creates the cancel document of a conversation that has none', async () => {
-  const { home, deps } = await setup()
+  const { home, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api, commits } = waiting({ created: false })
-  const result = await waitFor(
-    { ...deps, waitCap: 0 },
-    { operation: 'wait', id: 'p1' },
-    api,
-    context,
-  )
+  const result = await waitFor(host, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
   expect(commits).toEqual(['processes.cancelled'])
   expect(result.details).toMatchObject({ waited: 'cap' })
 })
 
 it('creates no document while the conversation holds one', async () => {
-  const { home, deps } = await setup()
+  const { home, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api, commits } = waiting()
-  await waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  await waitFor(host, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
   expect(commits).toEqual([])
 })
 
 it('ends at once on a cancel that was made before the wait started', async () => {
-  const { home, groups, deps } = await setup()
+  const { home, groups, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api } = waiting({ cancelled: { 'call-1': 7 } })
-  const result = await waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  const result = await waitFor(host, { operation: 'wait', id: 'p1' }, api, context)
   expect(result.details).toMatchObject({ state: 'running', waited: 'cancel' })
   expect(groups.started[0].stops).toBe(0)
 })
 
 it('blocks 600 s without a timeout', async () => {
   const { host } = await setup()
-  expect(depsOf(host as unknown as ExtensionHost).waitCap).toBe(600_000)
+  expect(depsOf(host).waitCap).toBe(600_000)
 })
 
 it('ends a wait when the user cancels it, and leaves the process running', async () => {
-  const { home, groups, deps } = await setup()
+  const { home, groups, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   groups.started[0].print('still building\n')
   const { api, cancelled } = waiting()
-  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  const call = waitFor(host, { operation: 'wait', id: 'p1' }, api, context)
   await until(() => cancelled.listening())
   await cancelled.deliver({ calls: { 'call-1': 7 } })
   const result = await call
@@ -467,10 +535,10 @@ it('ends a wait when the user cancels it, and leaves the process running', async
 })
 
 it('keeps the first notice a wait gets', async () => {
-  const { home, deps } = await setup()
+  const { home, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api, cancelled, inbox } = waiting()
-  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  const call = waitFor(host, { operation: 'wait', id: 'p1' }, api, context)
   await until(() => cancelled.listening() && inbox.listening())
   await cancelled.deliver({ calls: { 'call-1': 7 } })
   await inbox.deliver({ items: [{ mode: 'steer' }] })
@@ -481,20 +549,30 @@ it('keeps the first notice a wait gets', async () => {
 })
 
 it('publishes the record it waits for, so the card shows the command while it blocks', async () => {
-  const { home, deps } = await setup()
+  const { home, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api, published } = waiting()
-  const call = waitFor({ ...deps, waitCap: 0 }, { operation: 'wait', id: 'p1' }, api, context)
+  const call = waitFor(host, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
   await call
   expect(published[0]).toMatchObject({ id: 'p1', state: 'running', command: 'pnpm test' })
 })
 
+it('publishes the running details with stored secret values replaced', async () => {
+  const { home, groups, host, deps } = await setup()
+  await writeStore(home, [{ name: 'TOKEN', value: 'top-secret-value' }])
+  await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
+  groups.started[0].print('printed top-secret-value\n')
+  const { api, published } = waiting()
+  await waitFor(host, { operation: 'wait', id: 'p1', timeout: 0 }, api, context)
+  expect(published[0]).toMatchObject({ output: 'printed [secret TOKEN]' })
+})
+
 it('ends a wait that the run stops, without stopping the process', async () => {
-  const { home, groups, deps } = await setup()
+  const { home, groups, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api } = waiting()
   const controller = new AbortController()
-  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, {
+  const call = waitFor(host, { operation: 'wait', id: 'p1' }, api, {
     ...context,
     abortSignal: controller.signal,
   })
@@ -505,10 +583,10 @@ it('ends a wait that the run stops, without stopping the process', async () => {
 })
 
 it('ends a wait when a steering message arrives, and leaves the process running', async () => {
-  const { home, groups, deps } = await setup()
+  const { home, groups, host, deps } = await setup()
   await start(deps, { command: 'pnpm test', cwd: home, conversationId: 5 })
   const { api, inbox } = waiting()
-  const call = waitFor(deps, { operation: 'wait', id: 'p1' }, api, context)
+  const call = waitFor(host, { operation: 'wait', id: 'p1' }, api, context)
   await until(() => inbox.listening())
   await inbox.deliver({ items: [{ mode: 'steer' }] })
   const result = await call
@@ -589,9 +667,7 @@ it('cancels the wait the live document says runs, and only while it runs', async
 
 it('names the wait in what the model reads about the tool', async () => {
   const { host } = await setup()
-  const tool = processes(host as unknown as ExtensionHost).tools!.find(
-    (item) => item.name === 'process',
-  )!
+  const tool = processes(host).tools!.find((item) => item.name === 'process')!
   expect(tool.description).toContain('wait blocks until the process ends')
   expect(tool.description).toContain('instead of sleeping and asking status again')
 })
@@ -603,9 +679,7 @@ it('refuses a run command when a guard check returns a message, before the proce
       ? 'Refused: use the right way'
       : undefined,
   )
-  const tool = processes(host as unknown as ExtensionHost).tools!.find(
-    (item) => item.name === 'process',
-  )!
+  const tool = processes(host).tools!.find((item) => item.name === 'process')!
   const created: unknown[] = []
   const api = {
     conversationId: 5,
@@ -677,6 +751,7 @@ async function durable(config: { onStart?: (group: Group) => void } = {}) {
   return {
     opened,
     root,
+    userHome,
     host: facets,
     groups,
     guards,
@@ -809,7 +884,7 @@ it('gives the Tasks panel the command its row is named after', async () => {
 })
 
 it('tells the conversation when a process it watched ends, and starts its run', async () => {
-  const { opened, root, host, groups, deps, faux, close } = await durable()
+  const { opened, root, userHome, host, groups, deps, faux, close } = await durable()
   try {
     faux.setResponses([fauxAssistantMessage('noted')])
     const model = faux.getModel()
@@ -828,9 +903,10 @@ it('tells the conversation when a process it watched ends, and starts its run', 
       conversationId: conversation,
     })
     await watch(opened, host, conversation, record)
+    await writeStore(userHome, [{ name: 'TOKEN', value: 'top-secret-value' }])
     opened.harness.resume()
     await watching(opened)
-    groups.started[0].print('1 failed\n')
+    groups.started[0].print('1 failed: top-secret-value\n')
     groups.started[0].finish(1)
     const ended = await entryWhen(opened, conversation, 'processes.ended')
     // One input, not one per poll of the record.
@@ -841,7 +917,7 @@ it('tells the conversation when a process it watched ends, and starts its run', 
       id: 'p1',
       state: 'done',
       exitCode: 1,
-      output: '1 failed',
+      output: '1 failed: [secret TOKEN]',
     })
     // What the model reads: how it ended, how long it ran, and where the whole tail is.
     const said = JSON.stringify(ended.model)

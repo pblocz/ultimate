@@ -76,6 +76,12 @@ A `wait` card and an end card carry a ↗ that goes back to the `run` call that 
 
 The cards and the Tasks panel read and act through the actions in `refs.ts`: `status { id }`, `output { id, lines? }`, `list`, `kill { id }`, and the user-only `cancel { callId }`. The agent's tool is the same code, except for `cancel`. `status` and `output` are `pollActions`, so a card that asks each second does not fill the trace.
 
+## Redaction
+
+Process output is redacted before the extension returns or stores it. The `status` and `output` action results, the `run` and `wait` results, the running details that a `wait` call publishes and the `processes.ended` entry hold `[secret NAME]` in place of each stored secret value, in the raw and encoded forms that `lib/secrets.ts` matches. A secret whose redaction is off in the Secrets section stays as printed.
+
+`output.log` on disk keeps the text the process printed, and a `processes.ended` entry stored before this change keeps its raw lines.
+
 ## The launcher, and how the tests run without a process
 
 The extension takes its process groups from `ProcessLaunchers` (`api.ts`): `start` starts one, `stop` signals a group this server did not start, and `alive` says whether a group is still there. Without a provider it uses `groups` (`groups.ts`), which is `lib/process-group.ts`: one group per command, TERM then KILL, and a pid file that records the leader's start time.

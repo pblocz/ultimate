@@ -279,7 +279,7 @@ function RedactToggle({
   return (
     <div className="ml-auto flex min-w-0 flex-col items-end gap-1">
       <label className="flex shrink-0 cursor-pointer items-center gap-2 font-mono text-[11px] text-muted-foreground">
-        Redact in tool results
+        Redact value
         <Switch
           busy={pending !== undefined}
           checked={pending ?? redacted}
