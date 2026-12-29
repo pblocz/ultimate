@@ -91,6 +91,21 @@ it('places hook entries transactionally before initial and queued run inputs, no
     gate.resolve()
     await Promise.all([first.wait(context), steer.wait(context), next.wait(context)])
     const view = await f.root.context(context)
+    const placed = view.entries.filter(
+      (entry) => entry.kind === 'input-test.note' || entry.kind === 'pi.user',
+    )
+    expect(placed.map((entry) => entry.kind)).toEqual([
+      'input-test.note',
+      'pi.user',
+      'pi.user',
+      'input-test.note',
+      'pi.user',
+    ])
+    expect(placed.filter((entry) => entry.kind === 'pi.user').map((entry) => entry.input)).toEqual([
+      true,
+      true,
+      true,
+    ])
     expect(
       view.messages.filter((message) => message.role === 'user').map((message) => message.content),
     ).toEqual(['before 1', 'first', 'steer', 'before 2', 'next'])
