@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T17:42:09Z'
+updated_date: '2026-12-29T18:15:29Z'
 labels:
   - security
   - tools
@@ -79,4 +79,9 @@ Refinement in progress, #391900. Research on how other agents make the pattern o
 - Codex CLI: two answers, the exact command for the session, and "commands that start with <prefix>" saved as a `prefix_rule`. The prefix answer shows only when the agent's own call proposed a prefix or a heuristic matched, and the prefix must pass a banned-prefix list and cover the command (https://github.com/openai/codex/issues/38328).
 - OpenCode: once, always, reject; "always" saves the tool's proposed patterns, shell proposes command prefixes (https://opencode.ai/docs/permissions/). Users ask to edit the pattern before saving (issue 24795).
 - Hermes Agent: once, session, always, deny; the pattern is the key of the dangerous-command rule that matched; "always" writes `command_allowlist`; a "smart" mode lets an auxiliary model approve low-risk commands (https://aiprofitboardroom.com/blog/hermes-agent-permissions/).
+
+Refinement in progress, #391900. Correction: on card 3875 the option "simple prefix with a banned list" was called close to Codex. That was wrong: Codex mainly takes the prefix that the agent proposes; a fixed rule is only its fallback.
+
+User decision (card 3875), replacing the hard card that posts from inside `bash` and the small model for a permanent rule. The user's words: "we have a special tool or action to basically request a uh a permission ... similar to the marker that we said that we are going to use with the soft stop, we can have maybe on the hardest stop a similar pattern, but we ask the agent to use a special action or tool to request it so they can propose the the pattern to use and then I can decide based on that pattern. That way we don't need a separate small model for it."
+So: a hard command is refused with guidance; the agent calls a permission-request tool with the command and its proposed pattern; the user decides on a card; no small model.
 <!-- SECTION:NOTES:END -->
