@@ -4,6 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
+updated_date: '2026-12-29T11:57:07Z'
 labels:
   - security
   - tools
@@ -50,3 +51,15 @@ Facts checked in conversation #391900:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #391900. Workflow exception, the user's decision: the refinement runs in #391900, where the research was done, not in a separate branch ("We should do it here, that is where you have all the research and all the context."). The refinement branch #392210 was concluded by the user without results. The user asked the refinement to propose the split into child tasks (card 3860, answer 1b).
+
+Findings from the first reading:
+- `bash` (`extensions/coding-tools/server.ts`) and `process run` (`extensions/processes/server.ts`) call `guards.refuseBash` before they run. The result is a refusal message or nothing.
+- `ask_user` (`extensions/messages/ask-user.ts`) parks the tool call on the `QuestionAnswered` signal and resumes from its checkpoint. A call from a codemode script cannot park (call id with a slash). A hard check can reuse this park.
+- `coding-tools` and `messages` are core tier; `processes` and `codemode` are not. `docs/architecture/patterns.md` rule "The core keeps its decisions": a core service does not ask an optional extension to allow or refuse an action. The owner of the rules must respect it.
+- Related task: ULT-32 "Warn when bash writes the ledger with the Backlog CLI" asks to refuse the first call with a warning and let the agent continue. That is the soft level of this epic.
+<!-- SECTION:NOTES:END -->
