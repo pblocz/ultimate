@@ -23,7 +23,7 @@
 Choose the newest release of the Pi packages that was published more than seven days ago; a newer release is not usable yet. On a Pi upgrade, run `rg "Pi upstream:"` and recheck each marked item against the new version; `scripts/pi-upstream.ts` (part of `pnpm check`) checks that every tracked marker matches the installed package version and its path appears in this list, and the backticked path each entry starts with is tracked and contains a marker; backticks later in an entry are prose.
 Delete copies and patches that Pi now exports or fixes, then update the remaining markers and this list after verification. Keep only the patches and copies that this repository's code uses; do not add a patch that serves a feature it does not have.
 
-Run a Pi Durable storage check when a release changes the SQLite schema or the stored version of a task, document or entry. Record it in a section named with the release version. When neither changes, keep the latest check.
+Run a Pi Durable storage check when a release changes the SQLite schema or the stored version of a task, document or entry. Record it in a section named with the release version. When neither changes, keep the latest check. To show that neither changed, record `diff -r` of `dist/storage` between the releases (without `*.map`), the stored versions of tasks, documents and entries, and the SQLite schema version in the task notes.
 
 ## Pi Durable 1.6.0 storage check
 
