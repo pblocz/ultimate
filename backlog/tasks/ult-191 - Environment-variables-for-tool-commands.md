@@ -1,10 +1,10 @@
 ---
 id: ULT-191
 title: Environment variables for tool commands
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-23T02:59:40Z'
-updated_date: '2026-12-23T12:01:44Z'
+updated_date: '2026-12-29T10:31:46Z'
 labels:
   - tools
 milestone: m-4
