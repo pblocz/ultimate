@@ -461,7 +461,7 @@ it('shows the redaction switch on stored rows only, with an off marker when not 
     secret({ name: 'REDACTED', set: true, redacted: true, updatedAt: '2026-01-01T00:00:00.000Z' }),
   ])
   const on = render(SecretsBody)
-  expect(on).toContain('Redact in tool results')
+  expect(on).toContain('Redact value')
   expect(switches()).toHaveLength(1)
   expect(switches()[0].checked).toBe(true)
   expect(on).not.toContain('not redacted')
@@ -487,13 +487,13 @@ it('shows the redaction switch on stored rows only, with an off marker when not 
   reset()
   list([secret({ name: 'MISSING', declaredBy: ['mcp'] })])
   const missing = render(SecretsBody)
-  expect(missing).not.toContain('Redact in tool results')
+  expect(missing).not.toContain('Redact value')
   expect(switches()).toHaveLength(0)
 
   reset()
   list([secret({ name: 'VIA', via: 'anthropic', declaredBy: ['models'] })])
   const via = render(SecretsBody)
-  expect(via).not.toContain('Redact in tool results')
+  expect(via).not.toContain('Redact value')
   expect(switches()).toHaveLength(0)
 
   // The Add a secret form show no switch.
@@ -503,7 +503,7 @@ it('shows the redaction switch on stored rows only, with an off marker when not 
   button('Add a secret').onClick()
   const add = render(SecretsBody)
   expect(add).toContain('Name of the new secret')
-  expect(add).not.toContain('Redact in tool results')
+  expect(add).not.toContain('Redact value')
   expect(switches()).toHaveLength(0)
 })
 

@@ -20,6 +20,8 @@ import type {
 } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
+import { secretMatcher } from '@ultimate/lib/secrets.ts'
+import type { SecretHost } from '@ultimate/lib/secrets.ts'
 import { ToolGuards } from '@ultimate/ext/coding-tools/api.ts'
 import { strEnum } from '@ultimate/lib/schema.ts'
 import { watchSteer } from '@ultimate/lib/steer.ts'
@@ -216,6 +218,18 @@ async function untilSettled(
   }
 }
 
+/**
+ * The last `lines` of the output of `id`, with every stored secret value replaced by `[secret NAME]`. Every reader of
+ * the tail calls it, so the actions, the running details of `wait` and the `processes.ended` entry are redacted. The
+ * log on disk keeps the printed text.
+ */
+async function tailOf(host: SecretHost, deps: Deps, id: string, lines: number) {
+  const output = await runner.linesOf(deps, id, lines)
+  if (!output) return output
+  const matcher = await secretMatcher(host)
+  return matcher ? matcher.text(output) : output
+}
+
 /** The line a `wait` that ended without its process adds, so the model knows the process still runs. */
 function noticeOf(id: string, waited: Waited, ms: number) {
   if (waited === 'cap')
@@ -226,18 +240,19 @@ function noticeOf(id: string, waited: Waited, ms: number) {
 
 /** One `wait` call: the record with the tail of its output, and why the wait ended early when it did. */
 export async function waitFor(
-  deps: Deps,
+  host: ExtensionHost,
   args: unknown,
   api: ToolExecutionApi,
   context: Context,
 ): Promise<ToolExecutionResult<Details>> {
+  const deps = depsOf(host)
   const id = idOf(args)
   const started = performance.now()
   // The card shows what is being waited for while the call blocks, and grows its output from `status`.
   const before = await runner.read(deps, id)
-  await api.details({ ...before, output: await runner.linesOf(deps, id, TAIL) }, context)
+  await api.details({ ...before, output: await tailOf(host, deps, id, TAIL) }, context)
   const { record, waited } = await untilSettled(deps, id, capOf(args, deps.waitCap), api, context)
-  const output = await runner.linesOf(deps, id, TAIL)
+  const output = await tailOf(host, deps, id, TAIL)
   // The notice goes last: long output keeps its tail, so a leading notice would be cut.
   const text =
     waited === undefined
@@ -280,7 +295,7 @@ export function runTask(host: ExtensionHost) {
         // process that ended inside its own `run` call has no task, so it never reaches this line.
         const conversation = await runtime.conversation(runtime.conversationId, context)
         if (conversation) {
-          const output = await runner.linesOf(deps, record.id, END_LINES)
+          const output = await tailOf(host, deps, record.id, END_LINES)
           try {
             await conversation.submit(
               {
@@ -345,11 +360,11 @@ export const actions = {
     const deps = depsOf(host)
     const id = idOf(args)
     const record = await runner.read(deps, id)
-    return { ...record, output: await runner.linesOf(deps, id, TAIL) }
+    return { ...record, output: await tailOf(host, deps, id, TAIL) }
   }),
   output: implementAction(OutputAction, async (args, { host }) => {
     const deps = depsOf(host)
-    return runner.linesOf(deps, idOf(args), linesOf(args))
+    return tailOf(host, deps, idOf(args), linesOf(args))
   }),
   list: implementAction(ListAction, async (_args, { host, conversationId }) =>
     conversationId === undefined ? [] : runner.list(depsOf(host), conversationId),
@@ -400,7 +415,7 @@ export default function processes(host: ExtensionHost) {
             call: api.callId,
           })
           // A process that already ended has no row to show: its result carries what it printed.
-          const output = await runner.linesOf(deps, record.id, TAIL)
+          const output = await tailOf(host, deps, record.id, TAIL)
           if (record.state === 'running')
             await api.createTask(
               Run,
@@ -428,7 +443,7 @@ export default function processes(host: ExtensionHost) {
         }
         case 'status': {
           const record = await runner.read(deps, idOf(args))
-          const output = await runner.linesOf(deps, record.id, TAIL)
+          const output = await tailOf(host, deps, record.id, TAIL)
           return {
             output: [{ type: 'text', text: described(record, output) }],
             details: { ...record, output },
@@ -436,14 +451,14 @@ export default function processes(host: ExtensionHost) {
         }
         case 'output': {
           const id = idOf(args)
-          const output = await runner.linesOf(deps, id, linesOf(args))
+          const output = await tailOf(host, deps, id, linesOf(args))
           return {
             output: [{ type: 'text', text: output || '(no output)' }],
             details: { id, output },
           }
         }
         case 'wait':
-          return waitFor(deps, args, api, context)
+          return waitFor(host, args, api, context)
         case 'kill': {
           const record = await runner.stop(deps, idOf(args), runner.KILLED_REASON)
           return {
