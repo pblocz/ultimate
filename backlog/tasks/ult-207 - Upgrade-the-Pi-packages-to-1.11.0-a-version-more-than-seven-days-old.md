@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.11.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-29T09:00:03Z'
-updated_date: '2026-12-29T10:26:09Z'
+updated_date: '2026-12-29T10:47:20Z'
 labels:
   - dependencies
   - pi
@@ -269,4 +269,62 @@ Rejected: adopt the new 1.11.0 features or add the original main branch's pi-ai 
 Rejected: leave the storage-comparison sentence out of docs/pi-upstream.md; the user chose to add it and land it from this refinement branch in commit d99b4679f.
 
 Refinement review outcome (full findings and results are in the Draft 1 note): all 7 evidence gaps resolved (criterion 12 added for the storage comparison; criterion 6 is now a fast harness test; the scratch-copy method is in Approach step 2 and criteria 5 to 9; criterion 4 uses git grep; criterion 13 checks the docs diff; criterion 15 names the 900-second window), 2 findings with no change (criteria 13 and 14 run the full checks as the task requires; criterion 2 keeps the pnpm list check), 1 documentation gap decided by the user and landed in d99b4679f, 2 minor gaps fixed ("the comments"; the Success line), and 5 detail cuts made (hashes and internal names, the repeated non-adoption list, Problem changelog items, the minimatch hedge, the diagram). No finding remains open.
+
+Implementation, #391133
+
+Commit: 2ca08dc71 (before review; the Review section and any follow-up commit are added below).
+
+### Upstream comparison (v1.10.0 23b38e60d to v1.11.0 968e93846)
+
+Upstream has no patch files: `git ls-tree -r --name-only v1.11.0 | grep -E '\.patch$'` and the same at v1.10.0 print nothing. Both patches remain. The original `main` branch's `pi-ai` and `pi-coding-agent` patches were not added.
+
+Patches:
+- `patches/@earendil-works__chord@1.11.0.patch`: `packages/chord/src/output.ts` (and `dist/output.js`) is unchanged between v1.10.0 and v1.11.0. The hunk applies unchanged; result: kept, only renamed to 1.11.0.
+- `patches/@earendil-works__pi-durable@1.11.0.patch`: no upstream patch files; all five patched behaviors remain absent from 1.11.0. Upstream `agentHooks()` in `packages/durable/src/harness/agent.ts` now takes the selected extensions instead of the agent, so the harness `beforeInput` hunk calls `agentHooks(agent.extensions, "pi.generation")`. Upstream rewrote the end of an answered run around `endAnsweredRun(runtime, fallback, context)` and `answerOf()` in `generation.ts`, so the `prepareBoundary(..., "final", runtime.now())` hunk moved to the new call site. The other hunks (inbox, submissions, scheduler, env/node, compaction, session, transaction and types) still apply with their behavior; result: regenerated and kept.
+
+Borrowed from Pi entries in `docs/pi-upstream.md`:
+- `server/http.ts`: `packages/coding-agent/src/core/http-dispatcher.ts` is unchanged between v1.10.0 and v1.11.0, and `@earendil-works/pi-coding-agent` still does not export `configureHttpDispatcher` or `applyHttpProxySettings` at its package root; result: kept.
+- `pnpm-workspace.yaml`: covered under Patches: chord `output.ts` unchanged and every pi-durable patched behavior absent from 1.11.0; both patch registrations renamed to 1.11.0; result: kept.
+- `extensions/messages/server.ts`: upstream 1.11.0 changes generation end handling (`onRunEnd`, `endAnsweredRun`) but adds no `beforeInput` hook; result: kept.
+- `extensions/prompt/server.ts` (beforeInput use): no `beforeInput` hook in 1.11.0; result: kept.
+- `extensions/conversations/server.ts`: no `beforeInput` hook in 1.11.0; result: kept.
+- `extensions/setup/server.ts`: no `beforeInput` hook in 1.11.0; result: kept.
+- `extensions/models/server.ts`: no `beforeInput` hook in 1.11.0; the generation end rewrite changed `endRun` to async and added run-end notes, but the patched boundary arguments still apply at every changed boundary; result: kept.
+- `extensions/pause/server.ts`: upstream `scheduler.ts` changed abort withdrawal to return withdrawn inputs and `agentHooks()` callers, but still has no scheduler `hold()`/`release()`; result: kept.
+- `extensions/coding-tools/diff.tsx`: durable `packages/durable/src/tools/edit.ts` changed path resolution and added `subject`, `edit-diff.ts` is unchanged; the internal untyped `details.patch` and `details.diff` results remain; result: kept.
+- `extensions/prompt/server.ts` (copied tool guidance): `packages/coding-agent/src/core/system-prompt.ts` is unchanged between v1.10.0 and v1.11.0; the coding-agent `src/core/tools/*.ts` files changed path resolution, image diagnostic text, output limits and PowerShell telemetry, but the root still exports neither `buildSystemPromptSections` nor the per-tool prompt contributions, and the adapted guidance remains accurate; result: kept.
+- `web/src/app/model.ts`: durable `harness/tool.ts` changed for `subject`, park arguments and abort settlement, but `renderDiagnostics()` still appends the trailing `<harness>` block; result: kept.
+- `web/src/sdk/format.ts`: coding-agent `footer.ts` changed billing label rendering, but `formatTokens` is unchanged and still not exported at the package root; result: kept.
+- `web/src/sdk/events.ts`: `packages/coding-agent/src/core/event-bus.ts` is unchanged between v1.10.0 and v1.11.0; result: kept.
+- `extensions/coding-tools/web.tsx`: durable `tools/bash.ts` changed shell output limit options and PowerShell telemetry, `tools/edit.ts` changed path lookup and added `subject`, but the `exit_code` diagnostic and untyped `details.patch`/`details.diff` remain; result: kept.
+- `server/tool-arguments.ts`: `packages/ai/src/utils/retry.ts` adds `schema_enforcement_failed` to `RETRYABLE_PROVIDER_ERROR_PATTERN`; our quota wording and non-retryable rule do not change; result: kept.
+- `.ultimate/skills/measure-switch/copy-paused.ts`: `packages/durable/src/storage/sqlite/migrations.ts` is unchanged and `dist/storage` is identical; chord document transaction changes do not change the stored document operation format, and no offline document-update API is exposed; result: kept.
+- `extensions/subagents/server.ts`: durable `harness/tool.ts` changes around `subject` and settling leave `ToolTaskInput.assistant` for kind `"model"` unchanged; result: kept.
+- `extensions/automations/providers/codemode.ts`: durable `ToolTask` with a code-written assistant entry (`kind: "model"`) is still supported by `harness/tool.ts`; result: kept.
+- `lib/skills.ts`: coding-agent `agent-session.ts` changed direct-call error loading and tool loadout, but `_expandSkillCommand` is unchanged and still not exported; result: kept.
+
+### Storage comparison (1.10.0 to 1.11.0)
+
+- `diff -r --exclude='*.map' pi-durable-1.10.0/package/dist/storage pi-durable-1.11.0/package/dist/storage` prints nothing, exit 0.
+- Stored versions in both releases: `pi.generation` 3 (`dist/harness/generation.js`), `pi.live` 4 (`dist/harness/live.js`), `pi.tool` 5 (`dist/harness/tool.js`), `CODEMODE_MODULE_VERSION` 3 (`dist/codemode/codemode.js`), SQLite schema version 3 (`CURRENT_SQLITE_SCHEMA_VERSION`, last migration version 3 in `dist/storage/sqlite/migrations.js`).
+- No `Pi Durable 1.11.0 storage check` section is added; `## Pi Durable 1.10.0 storage check` remains the latest storage check in `docs/pi-upstream.md`.
+
+### Acceptance criteria evidence
+
+1. Met. `grep -rn '"@earendil-works/\(chord\|pi-ai\|pi-codemode\|pi-coding-agent\|pi-durable\|pi-mcp\|pi-schema\)":' --include=package.json --exclude-dir=node_modules .` prints the seven lines of `package.json:27-33` all at `1.11.0`, no 1.10.0.
+2. Met. `CI=true pnpm install --frozen-lockfile` exited 0. `CI=true pnpm list --depth 0` lists `@earendil-works/chord`, `pi-ai`, `pi-codemode`, `pi-coding-agent`, `pi-durable`, `pi-mcp` and `pi-schema` at 1.11.0.
+3. Met. `ls patches` prints only `@earendil-works__chord@1.11.0.patch` and `@earendil-works__pi-durable@1.11.0.patch`.
+4. Met. `git grep -n "1\.10\.0" -- . ':!pnpm-lock.yaml' ':!backlog'` prints only lines 53-59 inside the `## Pi Durable 1.10.0 storage check` section of `docs/pi-upstream.md`.
+5. Met. Branch: `pnpm test test/ansi-output.test.ts` passed 13 tests. Scratch unpatched 1.11.0 install at `/tmp/ult-207-unpatched` (copy of the worktree without `patchedDependencies`, then `pnpm install --prefer-offline`): `pnpm test test/ansi-output.test.ts` exited 1, 7 failed and 6 passed; failing assertions include `AssertionError: expected 'Heading\n\t[brackets] reset' to be '\u001b[1m\u001b[94mHeading\u001b[22;3…'`, `expected '\u007f\u0085text' to be 'text'`, and `expected { text: 'Heading\nlast\n', …(2) } to deeply equal { …(3) }`.
+6. Met. `test/pi-durable-input.test.ts`, test "places hook entries transactionally before initial and queued run inputs, not steering", now asserts `view.entries` of kinds note/`pi.user` are ordered `input-test.note`, `pi.user`, `pi.user`, `input-test.note`, `pi.user` (hook entry before its input), and all three `pi.user` entries have `entry.input === true`. Branch: `pnpm test test/pi-durable-input.test.ts` passed 4 tests. Scratch unpatched: exited 1, 2 failed and 2 passed, with `AssertionError: expected +0 to be 1` (beforeInput hook never called) and `expected [ 'first', 'next' ] to deeply equal [ 'before', 'first', 'before', 'next' ]`.
+7. Met. Branch: `pnpm test test/compaction-summary.test.ts` passed 1 test. Scratch unpatched: exited 1, 1 failed, `AssertionError: expected 13107 to be 16384`.
+8. Met. Branch: `pnpm test extensions/pause/test/pause.test.ts` passed 23 tests. Scratch unpatched: exited 1, 16 failed and 7 passed, with `TypeError: harness.hold is not a function`.
+9. Met. Branch: `pnpm test test/node-execution-env-spawn.test.ts` passed 1 test. Scratch unpatched: exited 1, 1 failed, `AssertionError: expected [] to have a length of 1 but got +0`.
+10. Met. `node scripts/pi-upstream.ts` prints `✓ 18 Pi couplings listed in docs/pi-upstream.md, each present and marked.` and exits 0.
+11. Met. The Upstream comparison section above covers both files in `patches/` and every entry under Borrowed from Pi, names each upstream change and each result, and records that upstream has no patch files, both patches remain, and the original `main` branch's `pi-ai` and `pi-coding-agent` patches were not added.
+12. Met. The Storage comparison section above records the empty `diff -r --exclude='*.map'` of `dist/storage` between 1.10.0 and 1.11.0, the stored versions `pi.generation` 3, `pi.live` 4, `pi.tool` 5, `CODEMODE_MODULE_VERSION` 3, and SQLite schema version 3.
+13. Met. `git diff 888cea14a8d525846ad56b792b423e2917389507 -- docs/pi-upstream.md` changes only line 4 (patch names and the prose version to 1.11.0). The sentences added in `aab95bf98` and the storage-comparison sentence from `d99b4679f` are unchanged; `Pi Durable 1.10.0 storage check` remains the latest section and there is no `Pi Durable 1.11.0 storage check`.
+14. Met. `pnpm check` exited 0: `vp check` reported all 1270 files formatted and no warnings, lint errors or type errors in 1151 files; `node scripts/deps.ts` reported 57 extensions and no cycles; `node scripts/pi-upstream.ts` printed its checkmark.
+15. Met. `pnpm test --maxWorkers 2 --hookTimeout 15000` (the fast-suite command from `/workspace/.ultimate/settings.json`, 900-second window) exited 0: 417 test files, 2989 tests passed in 362.92s. Targeted five-file run passed 42 tests exit 0.
+16. Pending. Review section is appended after the reviewer round; this note is updated then.
 <!-- SECTION:NOTES:END -->
