@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T18:32:35Z'
+updated_date: '2026-12-29T18:34:45Z'
 labels:
   - security
   - tools
@@ -100,4 +100,6 @@ Refinement in progress, #391900. Scope playback on card 3883. User decisions:
 - The Settings section with the rules is wanted: "you mentioned on the settings panel, I was going to say to add that."
 - Open: how the Settings section shows the 1-hour allowances, which are per conversation ("So how would that work? We just show Which conversations have the least active?").
 My reading of card 3881 (trusted project saves to project settings, otherwise user settings) got no correction on card 3883.
+
+Refinement in progress, #391900. User decision (card 3885): the active 1-hour allowances show only in the Settings section, next to the rules. One row for each allowance: conversation number and title with a link, pattern, minutes left, End button. Rejected: a status-line item in the conversation, and the status line only. The scope is settled with this answer; next is the split.
 <!-- SECTION:NOTES:END -->
