@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.11.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-29T09:00:03Z'
-updated_date: '2026-12-29T10:47:20Z'
+updated_date: '2026-12-29T10:48:37Z'
 labels:
   - dependencies
   - pi
@@ -327,4 +327,10 @@ Borrowed from Pi entries in `docs/pi-upstream.md`:
 14. Met. `pnpm check` exited 0: `vp check` reported all 1270 files formatted and no warnings, lint errors or type errors in 1151 files; `node scripts/deps.ts` reported 57 extensions and no cycles; `node scripts/pi-upstream.ts` printed its checkmark.
 15. Met. `pnpm test --maxWorkers 2 --hookTimeout 15000` (the fast-suite command from `/workspace/.ultimate/settings.json`, 900-second window) exited 0: 417 test files, 2989 tests passed in 362.92s. Targeted five-file run passed 42 tests exit 0.
 16. Pending. Review section is appended after the reviewer round; this note is updated then.
+
+Review, #391595, range 888cea14a8d525846ad56b792b423e2917389507..2ca08dc71feccdb2d330a4734254544f4daa5c15: APPROVED
+- [P3] Criterion 6 failing evidence does not name the new assertions, test/pi-durable-input.test.ts:94-108: no change to the committed test. The unpatched copy stops earlier at `expect(calls).toBe(1)`; a one-off scratch run with only that line bypassed shows the new placement assertion failing with `expected [ 'pi.user', 'pi.user', 'pi.user' ] to deeply equal [ 'input-test.note', 'pi.user', …(3) ]`. The new assertions pass on the patched 1.11.0 run (4 tests).
+Decisions: none
+
+Criterion 16 is met: the Review section above covers the submitted tip 2ca08dc71 and there are no P0 to P2 findings.
 <!-- SECTION:NOTES:END -->
