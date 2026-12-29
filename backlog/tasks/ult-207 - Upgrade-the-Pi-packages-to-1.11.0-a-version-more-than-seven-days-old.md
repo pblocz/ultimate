@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.11.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2026-12-29T09:00:03Z'
-updated_date: '2026-12-29T10:48:37Z'
+updated_date: '2026-12-29T10:48:45Z'
 labels:
   - dependencies
   - pi
@@ -333,4 +333,6 @@ Review, #391595, range 888cea14a8d525846ad56b792b423e2917389507..2ca08dc71feccdb
 Decisions: none
 
 Criterion 16 is met: the Review section above covers the submitted tip 2ca08dc71 and there are no P0 to P2 findings.
+
+Post-landing check (Approach step 6): after the landing, restart the host so the running process loads the 1.11.0 packages. A landing concludes this branch, so this remains for the starter or user.
 <!-- SECTION:NOTES:END -->
