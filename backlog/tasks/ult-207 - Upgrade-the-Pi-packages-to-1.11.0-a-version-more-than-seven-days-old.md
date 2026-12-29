@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.11.0, a version more than seven days old
 status: To refine
 assignee: []
 created_date: '2026-12-29T09:00:03Z'
-updated_date: '2026-12-29T10:06:22Z'
+updated_date: '2026-12-29T10:17:15Z'
 labels:
   - dependencies
   - pi
@@ -51,4 +51,6 @@ Refinement in progress, #389433: The user approved the scope (option 1a): same a
 Upstream check of `github.com/earendil-works/pi` tags `v1.10.0` (`23b38e60d`) to `v1.11.0` (`968e93846`, 3,329 commits): no patch files. The chord patch applies unchanged (`packages/chord/src/output.ts` unchanged). The pi-durable patch needs two rebases: `beforeInput` in `dist/harness/harness.js` must call `agentHooks(agent.extensions, "pi.generation")` because `agentHooks()` now takes the selected extensions instead of the agent, and the `endAnsweredRun` hunk in `dist/harness/generation.js` must move to 1.11.0's rewritten end path (`endAnsweredRun(runtime, run, context)`, with `onRunEnd`). All five patched behaviors remain absent from 1.11.0. No copied item became exported at the package root; the copied `http-dispatcher.ts`, `system-prompt.ts`, `event-bus.ts`, `formatTokens` and `_expandSkillCommand` are unchanged. `pi-ai/src/utils/retry.ts` adds `schema_enforcement_failed` to the retryable pattern; our quota wording and non-retryable rule do not change. `dist/storage` is unchanged and `pi.tool` stays 5, `pi.live` stays 4 and `pi.generation` stays 3.
 
 Upstream Ultimate app check (`HazAT/ultimate` main, commit `c065874cd` on 2026-12-22, still current at 1.11.0): moved all seven packages to 1.11.0, rebased its patches (including the same `agentHooks()` change in pi-durable), updated markers and docs, added no storage check section, and made code changes only in its Claude Code extension (cache test for Opus 5.6 and Sonnet 5.6, price fallback). Our line removed the Claude Code extension and `pi-claude-code` in ULT-151.1, so those changes do not apply.
+
+Refinement in progress, #389433: The user chose (1a) to add the storage-comparison sentence to `docs/pi-upstream.md` and land it from this refinement branch. Added after the storage-check rule: "To show that neither changed, record `diff -r` of `dist/storage` between the releases (without `*.map`), the stored versions of tasks, documents and entries, and the SQLite schema version in the task notes." Committed as `d99b4679f` on this refinement branch, only `docs/pi-upstream.md`; it lands when this refinement branch submits.
 <!-- SECTION:NOTES:END -->
