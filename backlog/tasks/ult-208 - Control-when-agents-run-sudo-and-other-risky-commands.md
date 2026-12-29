@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T11:57:07Z'
+updated_date: '2026-12-29T15:02:34Z'
 labels:
   - security
   - tools
@@ -62,4 +62,10 @@ Findings from the first reading:
 - `ask_user` (`extensions/messages/ask-user.ts`) parks the tool call on the `QuestionAnswered` signal and resumes from its checkpoint. A call from a codemode script cannot park (call id with a slash). A hard check can reuse this park.
 - `coding-tools` and `messages` are core tier; `processes` and `codemode` are not. `docs/architecture/patterns.md` rule "The core keeps its decisions": a core service does not ask an optional extension to allow or refuse an action. The owner of the rules must respect it.
 - Related task: ULT-32 "Warn when bash writes the ledger with the Backlog CLI" asks to refuse the first call with a warning and let the agent continue. That is the soft level of this epic.
+
+Refinement in progress, #391900. The user corrected the order: refine the epic itself (outcome, scope, behavior) before any split (card 3865: "We have not refined the epic... so let's refine the epic."). The split question of card 3865 is withdrawn until the scope is settled.
+
+Normal path proposed on card 3867: rules with a command pattern, a level (allow, soft, hard) and a message; sources are built-in defaults, extensions, user settings and project settings; the most specific pattern wins, then project over user over extension over built-in; defaults: any `sudo` hard, `sudo apt-get` soft; a call takes its strictest level; soft runs with the marker; hard asks a yes/no card and waits, refused in codemode; non-goals: no security boundary, no sudoers change, no detection inside scripts, `bash -c` or `eval`.
+
+User decision (card 3867), added scope: remembered approvals. The user's words: "if you use cloud code or similar, they have this allow in this conversation or allow always or something similar. So we probably want to maybe do something like that to be able to make it easier on the next iterations." The hard card gets more answers than yes/no: allow once, allow in this conversation, allow always.
 <!-- SECTION:NOTES:END -->
