@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T15:25:55Z'
+updated_date: '2026-12-29T17:42:09Z'
 labels:
   - security
   - tools
@@ -73,4 +73,10 @@ Refinement in progress, #391900. User decisions (card 3869), replacing the card 
 - No "allow in this conversation". The user's words: "the allowing this conversation, because conversations are so long term, is probably the wrong one. I think we should use some kind of list so we allow it for a set amount of time." A remembered answer is time-limited instead.
 - "Allow always" adds a rule, so it needs more control. The user's words: "on the allow Always for remember I think we should have more controls since this is about adding like patterns. Maybe we just need to have like another small model generate the pattern and then some kind of secondary approval for that."
 Open: what the time-limited answer covers; question 1 of card 3869 (exact command or proposed pattern) is replaced by this.
+
+Refinement in progress, #391900. Research on how other agents make the pattern of a remembered approval (asked by the user on card 3873):
+- Claude Code: the Bash prompt offers "Yes, and don't ask again for: npm test *" and saves the rule to `.claude/settings.local.json`; a compound command saves one rule per subcommand (https://code.claude.com/docs/en/permissions). A 2025 look at its requests shows a small-model prompt "Bash command prefix detection" with examples (`git commit -m "foo"` => `git commit`, `npm test` => none, `$(...)` => command_injection_detected) (https://medium.com/@outsightai/peeking-under-the-hood-of-claude-code-70f5a94a9a62). Current docs do not say how the prefix is made.
+- Codex CLI: two answers, the exact command for the session, and "commands that start with <prefix>" saved as a `prefix_rule`. The prefix answer shows only when the agent's own call proposed a prefix or a heuristic matched, and the prefix must pass a banned-prefix list and cover the command (https://github.com/openai/codex/issues/38328).
+- OpenCode: once, always, reject; "always" saves the tool's proposed patterns, shell proposes command prefixes (https://opencode.ai/docs/permissions/). Users ask to edit the pattern before saving (issue 24795).
+- Hermes Agent: once, session, always, deny; the pattern is the key of the dangerous-command rule that matched; "always" writes `command_allowlist`; a "smart" mode lets an auxiliary model approve low-risk commands (https://aiprofitboardroom.com/blog/hermes-agent-permissions/).
 <!-- SECTION:NOTES:END -->
