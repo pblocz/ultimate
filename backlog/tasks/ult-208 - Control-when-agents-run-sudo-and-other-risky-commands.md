@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T18:27:19Z'
+updated_date: '2026-12-29T18:32:35Z'
 labels:
   - security
   - tools
@@ -94,4 +94,10 @@ Resulting card answers: allow once (exact command), allow the pattern for 1 hour
 Refinement in progress, #391900. User decision (card 3879): a 1-hour allowance applies only in the conversation that asked. Consequence: the guard check must know the conversation of the call; today `GuardCall` has no conversation.
 
 Refinement in progress, #391900. User decision (card 3881) on where a permanent rule is saved: "both, depending on if the project is trusted or not. I think basically Clot and probably Codex save it to the project settings." My reading, to confirm in the scope playback: in a trusted project the card saves to `<project>/.ultimate/settings.json`; otherwise to `~/.ultimate/settings.json`, because an untrusted project's settings do not apply.
+
+Refinement in progress, #391900. Scope playback on card 3883. User decisions:
+- The marker is `USER_APPROVED=1`, not `ULTIMATE_APPROVED=1`: "Make this something like user approved rather than ultimate approve To make clear that it was approved by me."
+- The Settings section with the rules is wanted: "you mentioned on the settings panel, I was going to say to add that."
+- Open: how the Settings section shows the 1-hour allowances, which are per conversation ("So how would that work? We just show Which conversations have the least active?").
+My reading of card 3881 (trusted project saves to project settings, otherwise user settings) got no correction on card 3883.
 <!-- SECTION:NOTES:END -->
