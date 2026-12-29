@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-29T15:02:34Z'
+updated_date: '2026-12-29T15:25:55Z'
 labels:
   - security
   - tools
@@ -68,4 +68,9 @@ Refinement in progress, #391900. The user corrected the order: refine the epic i
 Normal path proposed on card 3867: rules with a command pattern, a level (allow, soft, hard) and a message; sources are built-in defaults, extensions, user settings and project settings; the most specific pattern wins, then project over user over extension over built-in; defaults: any `sudo` hard, `sudo apt-get` soft; a call takes its strictest level; soft runs with the marker; hard asks a yes/no card and waits, refused in codemode; non-goals: no security boundary, no sudoers change, no detection inside scripts, `bash -c` or `eval`.
 
 User decision (card 3867), added scope: remembered approvals. The user's words: "if you use cloud code or similar, they have this allow in this conversation or allow always or something similar. So we probably want to maybe do something like that to be able to make it easier on the next iterations." The hard card gets more answers than yes/no: allow once, allow in this conversation, allow always.
+
+Refinement in progress, #391900. User decisions (card 3869), replacing the card answers proposed in #391900 before card 3869:
+- No "allow in this conversation". The user's words: "the allowing this conversation, because conversations are so long term, is probably the wrong one. I think we should use some kind of list so we allow it for a set amount of time." A remembered answer is time-limited instead.
+- "Allow always" adds a rule, so it needs more control. The user's words: "on the allow Always for remember I think we should have more controls since this is about adding like patterns. Maybe we just need to have like another small model generate the pattern and then some kind of secondary approval for that."
+Open: what the time-limited answer covers; question 1 of card 3869 (exact command or proposed pattern) is replaced by this.
 <!-- SECTION:NOTES:END -->
