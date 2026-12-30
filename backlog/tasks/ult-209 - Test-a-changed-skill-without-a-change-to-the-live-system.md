@@ -4,6 +4,7 @@ title: Test a changed skill without a change to the live system
 status: To refine
 assignee: []
 created_date: '2026-12-30T13:21:05Z'
+updated_date: '2026-12-30T13:28:20Z'
 labels:
   - skills
   - tests
@@ -30,3 +31,15 @@ ordinal: 262000
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #397071
+
+Draft correction: An agent test does not require a change to the live skill folder. `docs/running.md` describes an Ultimate server with a separate user home and state. `docs/settings.md` and `server/skills.ts` show that the user home selects personal skills. A Git worktree alone does not isolate those skills. The installed host has the `instance` preview extension disabled, so the draft uses the documented scratch server without a live settings change. This route still needs a real model run to prove it works for this case.
+
+Existing checks: `pnpm test --run test/skills.test.ts test/prompt.test.ts extensions/instance/test/instance-previews.test.ts` passed 43 tests. These tests check skill discovery, prompt content and preview copy behavior. They do not check whether a model reads `skill-creator` in time.
+
+Relationship check: ULT-209 has no parent, dependencies or dependents. ULT-132, “Add skill overlays that append to a shipped skill,” is completed context in the same milestone, Improvements to tools. ULT-210, “Make refinement diagrams show real components and use sequence diagrams,” may use the procedure later but does not need this spike to start. No ledger relationship or milestone change proposed.
+<!-- SECTION:NOTES:END -->
