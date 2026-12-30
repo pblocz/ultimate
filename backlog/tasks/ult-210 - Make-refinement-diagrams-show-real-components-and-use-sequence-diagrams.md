@@ -1,10 +1,10 @@
 ---
 id: ULT-210
 title: Make refinement diagrams show real components and use sequence diagrams
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T13:42:43Z'
+updated_date: '2026-12-30T13:43:08Z'
 labels:
   - backlog
   - skills
