@@ -4,7 +4,7 @@ title: Improve the UI of the subagents of a branch in the sidebar
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
-updated_date: '2026-12-30T14:50:27Z'
+updated_date: '2026-12-30T15:14:01Z'
 labels:
   - subagents
   - sidebar
@@ -38,4 +38,6 @@ Related: ULT-79 "Visualize the subagents of a conversation, a branch and a branc
 The user's screenshot: ![Sidebar on a phone: a branch with 26 expanded subagent rows](../assets/ULT-215/subagents-list-phone.webp)
 
 Refinement in progress, #404207. User decision (message 3998): the problem is the space that one branch's subagent list takes in the side panel. The answer names the screenshot: a single branch fills most of the panel and pushes the next branch down. The requested outcome is that an In flight branch stays compact when it has many subagents. In the code today, the In flight branch row renders `SubagentLines` (`extensions/lineage/sidebar.tsx`), which lists every descendant, always open.
+
+Refinement in progress, #404207. User decision (message 4002): the In flight branch's subagents use the active-and-recent form with a fold for the rest. With a few subagents the list stays as it is; with more than a few, the active and the most recent subagents stay visible and the rest fold. The user's note: "With a few subagents works, so we want to show only the fold on more than a few subagents and keep the most recent / active subagents visibel". The rejected options: the existing closed fold with child cards and no visible lines (option a), and a closed fold whose open list is the one-line rows with all subagents hidden at start (option b).
 <!-- SECTION:NOTES:END -->
