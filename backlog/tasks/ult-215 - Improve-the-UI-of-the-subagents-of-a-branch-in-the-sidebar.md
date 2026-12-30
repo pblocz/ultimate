@@ -4,6 +4,7 @@ title: Improve the UI of the subagents of a branch in the sidebar
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
+updated_date: '2026-12-30T14:17:35Z'
 labels:
   - subagents
   - sidebar
@@ -30,3 +31,9 @@ Related: ULT-79 "Visualize the subagents of a conversation, a branch and a branc
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+The user's screenshot: ![Sidebar on a phone: a branch with 26 expanded subagent rows](../assets/ULT-215/subagents-list-phone.webp)
+<!-- SECTION:NOTES:END -->
