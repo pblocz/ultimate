@@ -4,6 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: To refine
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
+updated_date: '2026-12-30T13:27:43Z'
 labels:
   - backlog
   - skills
@@ -31,3 +32,11 @@ The review, the online sources (C4 model, arc42, UML component diagram) and the 
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #394729: the user confirmed (message 3966) that the refinement of ULT-210 runs in conversation #394729 and not in a separate refinement branch. Consequences that the user accepted: a lasting document goes into the Files list for the implementation branch, because this chat has no worktree; the approval card has no "Approve and implement here" option, and the implementation runs in a separate branch.
+
+Refinement in progress, #394729: reading findings. The refine-task size check already defines a module ("a part of the code with its own owner and boundary"), and `/repo/src/AGENTS.md` maps it for this project ("a module is an extension and the files in it"). ULT-137 requires generic text in shipped skills, so Ultimate-specific hints such as `ultimate.catalogue()` stay out of the skill. No test covers the refine-task skill text. The eval subagents read the skill from the branch worktree, so the task does not depend on ULT-209. No open task overlaps (searched: diagram, visual, mermaid, refine-task, sequence, component, skill-creator, eval). Milestone m-0 stays.
+<!-- SECTION:NOTES:END -->
