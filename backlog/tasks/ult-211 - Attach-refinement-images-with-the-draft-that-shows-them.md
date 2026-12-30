@@ -4,7 +4,7 @@ title: Attach refinement images with the draft that shows them
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:40:43Z'
-updated_date: '2026-12-30T14:35:33Z'
+updated_date: '2026-12-30T14:35:57Z'
 labels:
   - backlog
   - skills
@@ -139,4 +139,14 @@ Reuse the `backlog` `attach`, `replace` and `detach` actions. In the draft step 
 The task changes no code and no test, so the independent review is skipped (Step 6). Read as the implementer: the files, the actions and the labels are named, and no guess changes what the user gets. Documentation check: no lasting design decision outside the skill files; the README paragraph is in the Files list with criterion 5.
 
 Approved by the user on 2026-12-30 in #398018: Draft 1 (unapproved), #398018, with "Approve and implement here". Rejected: keep the images of every saved draft as history: the user chose the current draft only. Refinement review: skipped, because the task changes no code and no test; documentation check found no lasting decision outside the Files list.
+
+Evidence, commit 78aa44d12 (#398018):
+1. ledger-write.md draft step: names `attach` before the draft note, the link and the label "MOCK, not approved". Observed.
+2. Same step: `replace` a changed image, `detach` a dropped one, the task holds only the current draft's images, earlier notes keep no working links. Observed.
+3. ledger-write.md "Visuals": approval note names approved visuals; `detach` each unapproved image. Observed.
+4. `grep -rn "home/node/refine" extensions/backlog/` prints nothing; visuals.md "Where it goes" holds the same rule. Observed.
+5. README draft paragraph names inline diagrams, attached images, the label, the current-draft rule and the approval detach. Observed.
+6. `grep -rn -i "after the approval\|only after approval" extensions/backlog/skills/refine-task/` prints nothing, so no contradicting line remains.
+Also: `quick_validate.py extensions/backlog/skills/refine-task`: Skill is valid!
+Drift: none. Review: not run, the branch changes no source file.
 <!-- SECTION:NOTES:END -->
