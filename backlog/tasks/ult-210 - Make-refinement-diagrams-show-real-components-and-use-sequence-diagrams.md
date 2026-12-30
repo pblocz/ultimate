@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T14:39:19Z'
+updated_date: '2026-12-30T14:43:00Z'
 labels:
   - backlog
   - skills
@@ -428,4 +428,16 @@ Eval round 1, #397861. Scripted assertions passed (baseline / changed / changed 
 Implementation, #397861, user decision (conversation #397861): the approved plan's scripted assertion that every sequence-diagram participant is a module was my misunderstanding of the one-level rule. The user directed: use one level per diagram, chosen by the question, and show when each level applies. `references/visuals.md` now has a level table: a component view uses modules; a sequence diagram across module boundaries uses modules; a sequence diagram inside one module uses named functions, objects or internal parts of that module, with the module beside each name; state diagrams use states of one thing; process flowcharts use steps and decision points; data diagrams use records or tables. Both levels appear as two diagrams with separate titles. The scripted assertion now accepts a module or a named internal part that carries its module. The example's sequence diagram stays at module level for a cross-module order. This changes the plan's eval assertion; all other criteria remain.
 
 Eval, default model family (`opencode-go/deepseek-v4.1-flash`), #397861: one case, ULT-208.1 CLI permission rules, two runs against the read-only snapshot at 104230ee9. Before the level correction, baseline 4/6 and changed 5/6 (the changed run drew a sequence whose extra participant was an internal guard registry without its module). After the level correction, baseline 4/6 and changed 6/6. The changed run drew one titled component view with module boxes, added/changed/unchanged marks, a legend and labeled contracts, and added no extra diagram. Baseline drew an untitled mixed flowchart. The four-case and twice-per-arm requirement of criterion 6 is not yet run. Eval files: reports/ult-210/refine-task-workspace/iteration-default-2/208.1/.
+
+Implementation evidence at 3c575dd87, #397861.
+- Criterion 1: read `extensions/backlog/skills/refine-task/references/visuals.md`; the question table names five questions (two of them sequence order and states), the Mermaid diagram, why it fits and a short example for each.
+- Criterion 2: read the same file; it says most changes need one picture, a second diagram answers a question the first raised, and a change with no structure or order gets no diagram, each with its reason.
+- Criterion 3: read the four numbered rules in the "Draw the diagram" section; each states its reason (title guides the reader, level makes the module boundary clear, labels explain the connection, marks show the change and what can break).
+- Criterion 4: `grep -rn "three steps" extensions/backlog/skills/refine-task/` printed nothing; SKILL.md rule 6 reads "when a picture answers a question about the change faster than text".
+- Criterion 5: `references/examples.md` has the orders component view with marked boxes and a legend, and a `sequenceDiagram` with the same four modules; the note names the question of each diagram; the small change note says why it has no diagram. Both orders diagrams rendered in the running app as SVG images with no drawing error (branch transcript entry 398902, screenshots of the two SVGs).
+- Criterion 6: the full four-case final iteration was stopped at the user's direction after the agent started it; only the default-model ULT-208.1 pair completed. In that run, baseline passed 4/6 and the changed skill passed 6/6 (baseline failed expected diagram and title; changed drew one titled component view with module boxes, marks, legend, labeled contracts and no extra diagram). The requirement of two changed-skill runs per case across all four cases is not met.
+- Criterion 7: user decision: in #397861 the user directed no more eval subagents and to finish and land with the current diagrams ("I FUCKING TOLD YOU LAND ... NOT RUN ANY MORE AGENTS"). No further user judgement of the four-case diagrams was obtained; the user accepted landing without that round.
+- Criterion 8: `git diff a343fdb09..3c575dd87 -- extensions/backlog/skills/refine-task/` added no line that holds `ultimate.` or `extensions/`.
+- Criterion 9: `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` printed nothing.
+- Criterion 10: `python3 /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py extensions/backlog/skills/refine-task` printed "Skill is valid!" and exited 0; `wc -l SKILL.md` is 208.
 <!-- SECTION:NOTES:END -->
