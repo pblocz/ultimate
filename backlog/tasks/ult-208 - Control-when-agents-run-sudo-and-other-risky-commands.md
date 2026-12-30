@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T11:05:59Z'
+updated_date: '2026-12-30T11:09:21Z'
 labels:
   - security
   - tools
@@ -466,4 +466,6 @@ Refinement in progress, #391900. Refinement review of Draft 2 and later notes (r
 Refinement in progress, #391900. User decision (card 3908): an extension can add only soft and hard rules. Allow rules come only from the user's settings or a permission card. Rejected: any level, because an optional extension could then switch off a protection, against "The core keeps its decisions".
 
 Refinement in progress, #391900. User decision (card 3911): when a project rule and a user rule have the same pattern, the project file wins, as in Draft 2 decision 15. Rejected: the user file wins; the stricter level wins. The review finding (a repository could loosen a user rule) is settled by this decision.
+
+Refinement in progress, #391900. User decision (card 3915): the wait, the deadline and the resume of a parked card become a shared helper that `messages` offers in its `api.ts`; `ask_user` and `request_permission` both use it, and `ask_user` keeps its behavior. Child 2 therefore also changes `messages` (replaces Draft 2 decision 16, "`ask_user` does not change"). Rejected: a copy in `cli-permissions`. Dependencies of `cli-permissions` on `messages`, all one way: `dispatch`, the `questionAnswered` signal, and the new helper.
 <!-- SECTION:NOTES:END -->
