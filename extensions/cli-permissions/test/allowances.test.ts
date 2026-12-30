@@ -26,6 +26,7 @@ function fakeHost(commit?: () => Promise<void>) {
 }
 
 it('stores the allowances document with no checkpoint and an empty initial list', () => {
+  expect(ALLOWANCE_DURATION_MS).toBe(3_600_000)
   expect(Allowances.definition.checkpointWhen({ allowances: [] }, [], {} as never)).toBe(false)
   expect(Allowances.definition.initial()).toEqual({ allowances: [] })
 })

@@ -5,12 +5,7 @@ import { expect, it } from 'vitest'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { extensionRules, rulesOf, rulesService } from '../registry.ts'
-import {
-  DEFAULT_BANNED_PATTERNS,
-  layerRules,
-  readBannedPatterns,
-  readPermissionRules,
-} from '../settings.ts'
+import { layerRules, readBannedPatterns, readPermissionRules } from '../settings.ts'
 
 const user = { kind: 'user' as const }
 
@@ -131,7 +126,16 @@ it('rejects an invalid cliPermissions.banned value in its layer with one notice 
         return resources.get(key) as T
       },
     } as unknown as ExtensionHost
-    expect(await readBannedPatterns(host)).toEqual(DEFAULT_BANNED_PATTERNS)
+    expect(await readBannedPatterns(host)).toEqual([
+      'sudo *',
+      'sudo bash *',
+      'sudo bash -c *',
+      'sudo sh *',
+      'sudo sh -c *',
+      'sudo rm *',
+      'sudo rm -rf *',
+      'sudo su *',
+    ])
     expect(notices).toHaveLength(1)
     expect(notices[0]).toContain('cliPermissions.banned')
     expect(notices[0]).toContain('expected a list of non-empty pattern strings')

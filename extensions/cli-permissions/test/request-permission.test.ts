@@ -18,7 +18,6 @@ import type {
 import { answerOf } from '@ultimate/ext/messages/parked.ts'
 import { parkWith } from '@ultimate/ext/messages/park.ts'
 import type { ParkDeps } from '@ultimate/ext/messages/park.ts'
-import { ALLOWANCE_DURATION_MS } from '../allowances.ts'
 import { fixture } from './fixture.ts'
 
 const ONCE = 'Allow once'
@@ -407,7 +406,7 @@ it('allows an exact command once, replaying its call id, and ends an unused allo
     context,
   )
   // An unused once allowance ends after one hour.
-  now += ALLOWANCE_DURATION_MS
+  now += 3_600_000
   expect(
     f.refuse('sudo apt-get install -y curl', {
       conversationId: 42 as ConversationId,
@@ -447,7 +446,7 @@ it('allows each matching command for 1 hour in the asking conversation', async (
   expect(
     f.refuse('sudo apt-get install jq', { conversationId: 77 as ConversationId, callId: 'c3' }),
   ).toBe(hardText('sudo apt-get install jq', 'sudo *', 'user settings'))
-  now += ALLOWANCE_DURATION_MS - 1
+  now += 3_600_000 - 1
   expect(
     f.refuse('sudo apt-get install jq', { conversationId: 42 as ConversationId, callId: 'c4' }),
   ).toBeUndefined()
@@ -863,7 +862,7 @@ it('follows the allowances document through commits and starts empty without one
     conversation: 42,
     kind: 'pattern',
     value: 'sudo apt-get install *',
-    endsAt: now + ALLOWANCE_DURATION_MS,
+    endsAt: now + 3_600_000,
   }
   const document = (kind: string, value: unknown, conversationId = 1) => ({
     type: 'document',
