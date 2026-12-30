@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T14:51:22Z'
+updated_date: '2026-12-30T14:51:36Z'
 labels:
   - backlog
   - skills
@@ -440,6 +440,11 @@ Implementation evidence at 3c575dd87, #397861.
 - Criterion 8: `git diff a343fdb09..3c575dd87 -- extensions/backlog/skills/refine-task/` added no line that holds `ultimate.` or `extensions/`.
 - Criterion 9: `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` printed nothing.
 - Criterion 10: `python3 /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py extensions/backlog/skills/refine-task` printed "Skill is valid!" and exited 0; `wc -l SKILL.md` is 208.
+
+Audit #404767 fixes at 1dead14a2, #397861.
+- Criterion 3: `references/visuals.md` rule 2 now gives its reason, "One level keeps every part comparable, so the reader can see the module boundaries and which contracts cross them." Rules 1, 3 and 4 already state their reasons. Check: read the four rules in "Draw the diagram"; each has its reason.
+- Criterion 11 / review: `Review: not run, the branch changes no source file.` The branch changes only Markdown files under `extensions/backlog/skills/refine-task/`.
+- Rechecked guards at 1dead14a2: `quick_validate.py` prints "Skill is valid!" and exits 0; `SKILL.md` is 208 lines; grep for negative wording in `visuals.md` prints nothing; no added line holds `ultimate.` or `extensions/`; `git diff --check` is clean.
 <!-- SECTION:NOTES:END -->
 
 ## Comments
