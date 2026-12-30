@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T11:11:17Z'
+updated_date: '2026-12-30T11:15:42Z'
 labels:
   - security
   - tools
@@ -470,4 +470,224 @@ Refinement in progress, #391900. User decision (card 3911): when a project rule 
 Refinement in progress, #391900. User decision (card 3915): the wait, the deadline and the resume of a parked card become a shared helper that `messages` offers in its `api.ts`; `ask_user` and `request_permission` both use it, and `ask_user` keeps its behavior. Child 2 therefore also changes `messages` (replaces Draft 2 decision 16, "`ask_user` does not change"). Rejected: a copy in `cli-permissions`. Dependencies of `cli-permissions` on `messages`, all one way: `dispatch`, the `questionAnswered` signal, and the new helper.
 
 Refinement in progress, #391900. User decision (card 3917): child 2 stays one child, with the tool, the card, the allowances document, the save of permanent rules, the call id in the guard check, and the shared wait helper in `messages`. Rejected: the helper as its own child; the save of permanent rules as its own child. The review is fully resolved; next is Draft 3.
+
+Draft 3 (unapproved), #391900. Replaces Draft 2. Adds the decisions and the refinement review after Draft 2, and the findings of the video branch #392752 (all six are settled below: the rules key merges layers by a rule; the allowances document is one project-level document; refresh through `reloadOnSettings`; the "once" allowance is tied to the call id; the subagent exception; the `questions` and `messages` READMEs).
+
+### Problem
+
+Every agent in the container can run any command as root: `Dockerfile` gives `node` `NOPASSWD: ALL`. Agents that are careless or too eager use it without being asked, for example to install a tool with sudo when the user only asked about the tool.
+
+**Why:** the user's words: "I want the capability of an agent to run sudo if I want them to install it. The thing is that I do not want them to install it if it's not something I wanted them to do." Success: a common command such as `sudo apt-get install` runs when the user asked for it, a risky one needs the user's explicit yes, an approval can be remembered, and the rules grow from settings and extensions.
+
+### Outcome
+
+`bash` and `process run` apply CLI permission rules with the levels allow, soft and hard. A soft command needs the `USER_APPROVED=1` marker. A hard command needs the user's yes on a permission card, which can allow once, for 1 hour in that conversation, or always as an allow or soft rule. The Settings page lists the rules and the active allowances.
+
+### Components today
+
+Each box with a title is one extension; the title gives its tier. Each arrow is a dependency, labeled with the contract and the pattern of `docs/architecture/patterns.md`.
+
+```mermaid
+flowchart TB
+  classDef core fill:#1e293b,stroke:#60a5fa
+  classDef opt fill:#1f2937,stroke:#a3a3a3,stroke-dasharray:4 3
+  subgraph CT["coding-tools (core)"]
+    bash[bash tool]
+    TG[ToolGuards: guard registry]
+    bash -->|refuseBash| TG
+  end
+  subgraph SE["secrets (core)"]
+    sg[check secrets.store]
+  end
+  subgraph PR["processes (optional)"]
+    prun[process run]
+  end
+  subgraph CM["codemode (optional)"]
+    nested[nested tool calls]
+  end
+  subgraph MS["messages (core)"]
+    ask[ask_user tool: park and resume inside]
+    MA[MessagesApi: dispatch, questionAnswered]
+  end
+  subgraph ST["settings (core)"]
+    sec[settings.section web point]
+  end
+  sg -->|register a check, Service| TG
+  prun -->|need ToolGuards, Service| TG
+  nested -->|runs bash, the checks apply| bash
+  class CT,SE,MS,ST core
+  class PR,CM opt
+```
+
+### Components after
+
+```mermaid
+flowchart TB
+  classDef core fill:#1e293b,stroke:#60a5fa
+  classDef opt fill:#1f2937,stroke:#a3a3a3,stroke-dasharray:4 3
+  classDef new fill:#14532d,stroke:#4ade80
+  subgraph CP["cli-permissions (core, NEW)"]
+    chk["check: allow / soft marker / hard allowance"]
+    reg["cli-permissions.rules: kind registry (soft, hard only)"]
+    doc[allowances document, project level]
+    rp[request_permission tool]
+    view[Settings section]
+  end
+  subgraph CT["coding-tools (core)"]
+    bash[bash tool]
+    TG["ToolGuards: guard registry<br/>CHANGED: the check gets the conversation and the call id"]
+    bash -->|refuseBash| TG
+  end
+  subgraph SE["secrets (core)"]
+    sg[check secrets.store]
+  end
+  subgraph PR["processes (optional)"]
+    prun[process run]
+  end
+  subgraph CM["codemode (optional)"]
+    nested[nested tool calls]
+  end
+  subgraph MS["messages (core)"]
+    MA[MessagesApi: dispatch, questionAnswered]
+    PK["NEW: shared park helper (wait, deadline, resume)"]
+    ask[ask_user tool]
+    ask -->|uses| PK
+  end
+  subgraph ST["settings (core), unchanged"]
+    sec[settings.section web point]
+  end
+  subgraph EXT["any optional extension"]
+    erule[its own soft or hard rules]
+  end
+  subgraph CORE2["conversations, documents (core), unchanged"]
+    cv[conversation title and link]
+    dc[document storage]
+  end
+  subgraph LIB["lib/settings.ts"]
+    rd[settings read, updateSettings]
+  end
+  chk -->|register a check, Service| TG
+  sg -->|register a check, Service| TG
+  prun -->|need ToolGuards, passes conversation and call id| TG
+  nested -->|runs bash, the checks apply| bash
+  rp -->|dispatch the card, Service| MA
+  rp -->|wait and resume, Service| PK
+  view -->|fills, Web point| sec
+  view -->|reads| cv
+  erule -->|register in onOpen, Kind registry| reg
+  chk -->|reads both layers, merges by rule| rd
+  rp -->|saves a permanent rule| rd
+  doc -->|stored as| dc
+  class CT,SE,MS,ST,CORE2 core
+  class PR,CM,EXT opt
+  class CP new
+```
+
+- Dependencies point toward the core: `cli-permissions` is core and depends only on core parts. All dependencies on `messages` go one way: `dispatch`, `questionAnswered` and the new park helper.
+- The core keeps its decisions: only core checks refuse `bash`. An optional extension adds only soft or hard rules; it cannot loosen a rule.
+- No extension imports another one's code: each arrow is an `api.ts` token or a web point.
+- The levels live in the one check that `cli-permissions` registers in `ToolGuards`. allow: no refusal. soft: no refusal with `USER_APPROVED=1` directly before that command, otherwise a refusal with guidance. hard: no refusal when an active allowance covers the command, otherwise a refusal that names `request_permission`. `ToolGuards` keeps its contract (a refusal or nothing) and gets the conversation and the call id. Not a `beforeTool` hook, because codemode nested calls skip tool hooks. The check is synchronous, so `cli-permissions` keeps the rules and the allowances in memory and refreshes them through `reloadOnSettings` and on a document change.
+
+### Where things are stored
+
+| What | Where | Written when |
+|---|---|---|
+| Permanent rules from the user | A key in `<project>/.ultimate/settings.json` when the project is trusted (`host.projectSetup()`), otherwise `~/.ultimate/settings.json`. The key merges both layers by a rule, not with `readLayeredSetting` | The user edits the file, or picks "Always allow" or "Add as a soft rule" on the card (`updateSettings`) |
+| Built-in rules | The code of `cli-permissions` | Never |
+| Rules from extensions | In memory, in the kind registry; soft and hard only | The extension opens; removed when it closes |
+| Banned patterns | A settings key with defaults `sudo *`, `sudo bash *`, `sudo sh *`, `sudo rm *`, `sudo su *` | The user edits the file |
+| Allowances (once, 1 hour) | One project-level document of `cli-permissions`: conversation, pattern, end time, and for once the call id that used it | The user picks "Allow once" or "Allow for 1 hour"; removed when the hour ends or on End; a once allowance is used by the call that it covers, and a replay of that call passes again |
+
+### Normal flow
+
+```mermaid
+sequenceDiagram
+  participant Ag as Agent
+  participant Ba as bash (coding-tools)
+  participant Ch as cli-permissions check
+  participant Rq as request_permission (cli-permissions)
+  participant Ms as messages
+  participant Us as User
+  Ag->>Ba: sudo apt-get install -y jq
+  Ba->>Ch: ToolGuards check: command, conversation, call id
+  Ch-->>Ba: refusal: hard (rule sudo *), no allowance
+  Ba-->>Ag: refused: call request_permission with a pattern
+  Ag->>Rq: command, pattern sudo apt-get install *, reason
+  Rq->>Rq: pattern covers the command, not banned
+  Rq->>Ms: dispatch the card, park with the shared helper
+  Ms->>Us: permission card
+  Us-->>Ms: allow the pattern for 1 hour, note
+  Ms-->>Rq: questionAnswered wakes the call
+  Rq->>Rq: write the allowance to the document
+  Rq-->>Ag: allowed for 1 hour, and the note
+  Ag->>Ba: sudo apt-get install -y jq
+  Ba->>Ch: ToolGuards check
+  Ch-->>Ba: no refusal: the allowance covers it
+  Ba-->>Ag: command output
+  Note over Ag,Ch: Soft: refused once, then USER_APPROVED=1 sudo apt-get ... runs
+```
+
+Mocks (MOCK, not approved), attached to the task: the permission card ([desktop](../assets/ULT-208/card-mock-desktop.png), [phone](../assets/ULT-208/card-mock-phone.png)) and the Settings section "CLI permissions" ([desktop](../assets/ULT-208/settings-mock-desktop.png), [phone](../assets/ULT-208/settings-mock-phone.png)). The card's lines go in its Markdown text; the mock shows the intent, not exact styling. With several hard commands, the card has one question for each pattern.
+
+### Children
+
+In order. Each child can land and work alone.
+
+1. CLI permission rules and the soft check: the `cli-permissions` extension (core) with rules from user settings and project settings (merged by a rule), the kind registry for extensions (soft and hard only) and built-in defaults; levels allow, soft and hard; patterns with `*` anywhere, wrappers and sudo flags skipped; the strictest level of a call applies; one check in `ToolGuards`, which gets the conversation and the call id; a soft command runs with `USER_APPROVED=1`; a hard command is a plain refusal that tells the agent to ask the user. No default rules yet.
+2. Permission requests for hard commands: the shared park helper in `messages`, used by `ask_user` with no change in its behavior; the `request_permission` tool checks that each proposed pattern covers its command and is not banned (banned patterns key and defaults), posts the permission card (only "Allow once" and "No" for a banned pattern), stores "once" and 1-hour allowances for the asking conversation in the allowances document, and saves a permanent allow or soft rule to the project settings when the project is trusted, otherwise to the user settings. Dismiss and a timeout count as "No". Refused in a codemode script; a hard command in a subagent is always refused. Waits on child 1.
+3. The default sudo rules: an unknown `sudo` command is hard and `sudo apt-get` is soft, as built-in rules; the instructions that tell agents to use sudo (`/workspace/AGENTS.md` in `/repo`, and skills that run sudo apt commands) match the new rules. Waits on child 2.
+4. The Settings section "CLI permissions": the rules by source, the banned patterns, and the active allowances with the conversation, the pattern, the minutes left and an End button. Waits on child 2.
+
+**Why this cut:** the work spans `coding-tools`, `processes`, `messages`, the new `cli-permissions`, the Settings page and the documentation, and holds four separate concerns: the rules, the permission request, the default rules, and the view. Child 1 works alone with user rules. Child 3 waits on child 2, so sudo is never blocked with no way to ask. Child 4 needs the allowances of child 2, and can land before child 3.
+
+### Non-goals
+
+- Do not make a security boundary against a hostile agent. The container is that boundary.
+- Do not change the sudoers file, the `Dockerfile` or the entrypoint.
+- Do not detect a command inside a script file, `bash -c "..."` or `eval`.
+- Do not add a deny level.
+- Do not use a small model to make or judge a pattern.
+- Do not edit rules in the Settings section.
+- Do not show allowances in the conversation's status line.
+- Do not add a rule for the browser extension.
+- Do not let a subagent request permission.
+
+### Decisions
+
+1. Protect against careless or over-eager agents, not a hostile agent. [user]
+2. Rules cover any command pattern, customizable from settings, sudo first. [user]
+3. Rules come from settings and extensions. [user]
+4. An unknown sudo command is hard; some patterns, such as `sudo apt-get`, are soft. [user]
+5. The soft marker is `USER_APPROVED=1`. [user]
+6. The hard check: the agent requests permission with a tool and proposes the pattern; no small model. Rejected: a card from inside `bash`; a small model for each card. [user]
+7. Card answers: allow once, allow the pattern for 1 hour, always allow, add as a soft rule, no; a note goes to the agent. Rejected: "allow in this conversation"; 15 minutes as a second duration. [user]
+8. A 1-hour allowance applies only in the conversation that asked. [user]
+9. A permanent rule goes to the project settings when the project is trusted, otherwise to the user settings. [user]
+10. Active allowances show only in the Settings section. [user]
+11. The extension is named `cli-permissions`. [user]
+12. No browser rule. [user]
+13. The levels live in the one check that `cli-permissions` contributes to `ToolGuards`. Rejected: a `beforeTool` hook. [user]
+14. A hard command in a subagent is always refused; no `request_permission` there. Rejected: the parent's allowances; a card in the parent's name. [user]
+15. An extension adds only soft and hard rules. Rejected: any level. [user]
+16. At the same pattern, the project file wins over the user file. Rejected: the user file; the stricter level. [user]
+17. The park code of `ask_user` becomes a shared helper in `messages`. Rejected: a copy. [user]
+18. Child 2 stays one child. Rejected: the park helper or the permanent-rule save as their own children. [user]
+19. `cli-permissions` is core tier, as a new extension, by "The core keeps its decisions" and "One concern per extension". [mine]
+20. The most specific pattern (most literal characters) wins; then project, user, extension, built-in. [mine]
+21. A banned pattern leaves only "Allow once" and "No"; several hard commands get one question each on one card; `*` can stand anywhere; the card waits 24 hours by default. [mine]
+22. Matching skips leading variable assignments, the wrappers `env`, `timeout`, `nohup`, `nice`, `time`, `xargs`, and the sudo flags `-n -E -H -S`, and uses the basename of the first word. [mine]
+23. A soft command in a subagent works as anywhere else; an automation run waits on the card. [mine]
+24. The card's lines go in its Markdown text, so the card's web code does not change. [mine]
+
+### Related tasks
+
+None that sets an order. ULT-32 "Warn when bash writes the ledger with the Backlog CLI" stays separate, because `USER_APPROVED=1` means the user approved, which does not fit a warning.
+
+### Documentation check
+
+No document can be landed before the implementation. Each child lists its documents with a criterion:
+- Child 1: `docs/architecture/patterns.md` (guard registry rule, the rules kind registry with soft and hard only), `docs/extensions/core-tier.md` (the new core extension), `docs/extensions/registries.md` (the rules registry; the guard check gets the conversation and the call id), `docs/settings.md` (the rules key, in the "merge the layers by a rule" list), `extensions/coding-tools/README.md`, and the `cli-permissions` README.
+- Child 2: `docs/settings.md` (banned patterns, the save of a permanent rule), `docs/architecture/conversations-and-branches.md` (the subagent exception for hard commands), `extensions/messages/README.md` (the shared park helper), `extensions/questions/README.md` (questions also go with `request_permission`), and the `cli-permissions` README.
+- Child 3: the `cli-permissions` README (default rules).
+- Child 4: the `cli-permissions` README (the Settings section).
 <!-- SECTION:NOTES:END -->
