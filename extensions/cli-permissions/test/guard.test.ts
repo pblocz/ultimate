@@ -52,7 +52,7 @@ it('lets a specific allow rule override a broader soft rule, and refuses nothing
   expect(f.refuse('sudo ls')).toBe(softText('sudo ls', 'sudo *', 'user settings'))
   const none = await fixture()
   await none.open()
-  expect(none.refuse('sudo ls')).toBeUndefined()
+  expect(none.refuse('npm install lodash')).toBeUndefined()
 })
 
 it('applies the strictest level of a call and covers only the command after the marker', async () => {
@@ -91,7 +91,7 @@ it('matches wildcards, basenames, keywords, assignments and wrappers, and reject
   }
   const misses: [pattern: string, command: string][] = [
     ['sudo *', 'sudoers'],
-    ['sudo apt-get *', 'sudo apt-getx'],
+    ['apt-get *', 'apt-getx'],
   ]
   for (const [pattern, command] of misses) {
     const f = await fixture({ user: { cliPermissions: { soft: [pattern] } } })
@@ -121,7 +121,7 @@ it('prefers the most specific rule, then project, user, extension and built-in, 
   userOverExtension.rules.register('example', [{ pattern: 'sudo ext *', level: 'soft' }])
   expect(userOverExtension.refuse('sudo ext x')).toBeUndefined()
 
-  // Built-in rules are empty until ULT-208.3, so the resolver takes both directly.
+  // The built-in rules hold only the broad `sudo *`, so an equal-specificity case calls the resolver directly.
   const extension = {
     pattern: 'sudo up *',
     level: 'soft' as const,
@@ -164,27 +164,27 @@ it('combines both settings files and skips an invalid entry with one notice nami
 it('exports reloadOnSettings and applies changed rules when opened again', async () => {
   expect(reloadOnSettings).toBe(true)
   const f = await fixture({
-    user: { cliPermissions: { soft: ['sudo old-user *'] } },
-    project: { cliPermissions: { soft: ['sudo old-project *'] } },
+    user: { cliPermissions: { soft: ['npm old-user *'] } },
+    project: { cliPermissions: { soft: ['npm old-project *'] } },
   })
   await f.open()
-  expect(f.refuse('sudo old-user x')).toBe(
-    softText('sudo old-user x', 'sudo old-user *', 'user settings'),
+  expect(f.refuse('npm old-user x')).toBe(
+    softText('npm old-user x', 'npm old-user *', 'user settings'),
   )
-  expect(f.refuse('sudo old-project x')).toBe(
-    softText('sudo old-project x', 'sudo old-project *', 'project settings'),
+  expect(f.refuse('npm old-project x')).toBe(
+    softText('npm old-project x', 'npm old-project *', 'project settings'),
   )
-  await f.writeUser({ cliPermissions: { hard: ['sudo new-user *'] } })
-  await f.writeProject({ cliPermissions: { hard: ['sudo new-project *'] } })
+  await f.writeUser({ cliPermissions: { hard: ['npm new-user *'] } })
+  await f.writeProject({ cliPermissions: { hard: ['npm new-project *'] } })
   await f.close()
   await f.open()
-  expect(f.refuse('sudo old-user x')).toBeUndefined()
-  expect(f.refuse('sudo old-project x')).toBeUndefined()
-  expect(f.refuse('sudo new-user x')).toBe(
-    hardText('sudo new-user x', 'sudo new-user *', 'user settings'),
+  expect(f.refuse('npm old-user x')).toBeUndefined()
+  expect(f.refuse('npm old-project x')).toBeUndefined()
+  expect(f.refuse('npm new-user x')).toBe(
+    hardText('npm new-user x', 'npm new-user *', 'user settings'),
   )
-  expect(f.refuse('sudo new-project x')).toBe(
-    hardText('sudo new-project x', 'sudo new-project *', 'project settings'),
+  expect(f.refuse('npm new-project x')).toBe(
+    hardText('npm new-project x', 'npm new-project *', 'project settings'),
   )
 })
 
@@ -192,26 +192,75 @@ it('keeps extension rules across a reinstall, removes them on close, and refuses
   const f = await fixture()
   await f.open()
   const remove = f.rules.register('example', [
-    { pattern: 'sudo soft-ext *', level: 'soft' },
-    { pattern: 'sudo hard-ext *', level: 'hard', message: 'Use the other tool.' },
+    { pattern: 'npm soft-ext *', level: 'soft' },
+    { pattern: 'npm hard-ext *', level: 'hard', message: 'Use the other tool.' },
   ])
-  expect(f.refuse('sudo soft-ext x')).toBe(
-    softText('sudo soft-ext x', 'sudo soft-ext *', 'example'),
-  )
-  expect(f.refuse('sudo hard-ext x')).toBe(
-    hardText('sudo hard-ext x', 'sudo hard-ext *', 'example', 'Use the other tool.'),
+  expect(f.refuse('npm soft-ext x')).toBe(softText('npm soft-ext x', 'npm soft-ext *', 'example'))
+  expect(f.refuse('npm hard-ext x')).toBe(
+    hardText('npm hard-ext x', 'npm hard-ext *', 'example', 'Use the other tool.'),
   )
   await f.close()
   await expect(f.close()).resolves.toBeUndefined()
   await expect(f.open()).resolves.toBeUndefined()
-  expect(f.refuse('sudo soft-ext x')).toBe(
-    softText('sudo soft-ext x', 'sudo soft-ext *', 'example'),
-  )
+  expect(f.refuse('npm soft-ext x')).toBe(softText('npm soft-ext x', 'npm soft-ext *', 'example'))
   remove()
-  expect(f.refuse('sudo soft-ext x')).toBeUndefined()
-  expect(f.refuse('sudo hard-ext x')).toBeUndefined()
+  expect(f.refuse('npm soft-ext x')).toBeUndefined()
+  expect(f.refuse('npm hard-ext x')).toBeUndefined()
   expect(() => f.rules.register('bad', [{ pattern: 'sudo *', level: 'allow' as never }])).toThrow(
     'An extension cannot register an allow rule',
   )
-  expect(f.refuse('sudo x')).toBeUndefined()
+  expect(f.refuse('npm x')).toBeUndefined()
+})
+
+it('refuses sudo commands with the built-in hard rule and ignores the user marker', async () => {
+  const f = await fixture()
+  await f.open()
+  const commands = [
+    'sudo ls',
+    'sudo apt-get install -y jq',
+    'sudo apt-get remove x',
+    'sudo apt-get update',
+  ]
+  for (const command of commands) {
+    expect(f.refuse(command)).toBe(hardText(command, 'sudo *', 'built-in rules'))
+    expect(f.refuse(`USER_APPROVED=1 ${command}`)).toBe(
+      hardText(`USER_APPROVED=1 ${command}`, 'sudo *', 'built-in rules'),
+    )
+  }
+})
+
+it('refuses sudo apt-get install and update by the project soft rules and keeps other sudo commands hard', async () => {
+  const f = await fixture({
+    project: {
+      cliPermissions: { soft: ['sudo apt-get install *', 'sudo apt-get update *'] },
+    },
+  })
+  await f.open()
+  const soft: [string, string][] = [
+    ['sudo apt-get install', 'sudo apt-get install *'],
+    ['sudo apt-get install -y jq', 'sudo apt-get install *'],
+    ['sudo apt-get update', 'sudo apt-get update *'],
+    ['sudo apt-get update -qq', 'sudo apt-get update *'],
+  ]
+  for (const [command, pattern] of soft) {
+    expect(f.refuse(command)).toBe(softText(command, pattern, 'project settings'))
+    expect(f.refuse(`USER_APPROVED=1 ${command}`)).toBeUndefined()
+  }
+  for (const command of ['sudo apt-get remove x', 'sudo apt-get -y install x']) {
+    expect(f.refuse(command)).toBe(hardText(command, 'sudo *', 'built-in rules'))
+  }
+})
+
+it('lets a settings rule at the same pattern win over the built-in sudo rule', async () => {
+  const f = await fixture()
+  await f.open()
+  expect(f.refuse('sudo ls')).toBe(hardText('sudo ls', 'sudo *', 'built-in rules'))
+  await f.writeUser({ cliPermissions: { soft: ['sudo *'] } })
+  await f.close()
+  await f.open()
+  expect(f.refuse('sudo ls')).toBe(softText('sudo ls', 'sudo *', 'user settings'))
+  await f.writeUser({ cliPermissions: { allow: ['sudo *'] } })
+  await f.close()
+  await f.open()
+  expect(f.refuse('sudo ls')).toBeUndefined()
 })
