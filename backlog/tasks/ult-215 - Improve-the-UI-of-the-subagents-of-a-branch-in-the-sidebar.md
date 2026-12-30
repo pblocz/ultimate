@@ -4,7 +4,7 @@ title: Improve the UI of the subagents of a branch in the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
-updated_date: '2026-12-30T15:45:48Z'
+updated_date: '2026-12-30T15:46:36Z'
 labels:
   - subagents
   - sidebar
@@ -365,3 +365,25 @@ Review follow-up, #408236, range fbc881ecebfeeec393c1d1172adb811dc0d77138..f4c29
 - B1 fixed in task notes: the Review section above covers the same submitted tip, and the re-review confirmed no blocking findings; no P0-P2 finding remains.
 - The reviewer noted the earlier stale line "Criterion 9 (review): pending review section below" and asked for the final verdict line. The Review section and this follow-up cover criterion 9; the code, tests and tip f4c295c1b6ea85253be8568c0523abf2a5ed14d2 are unchanged since the first review.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-30T15:46:36Z
+
+---
+
+Landing audit #408381 checked f4c295c: passed.
+- Criterion 1: met. The new `fold.test.ts` test renders fixtures (a) to (e) and asserts the shown rows, depths and triggers. The commit message records that it failed on base fbc881ece and passes at the tip.
+- Criterion 2: met. The new `fold.test.ts` test asserts the 3 closed rows, `Sub-agents · 2`, the open rows below the trigger, the id in `ext.conversations.expanded`, the unchanged `subagentsHidden`, the second render and the close. The commit message records the base failure and the tip pass.
+- Criterion 3: met. The new `composed.test.ts` test renders the sidebar slot for branches 70 and 71 and asserts the row order, the trigger label and text, the absent rows, and the open rows below the trigger. The commit message records the base failure and the tip pass.
+- Criterion 4: met. The task notes hold image links to `built-sidebar-desktop.png` and `built-sidebar-phone.png` in `assets/ULT-215/`. The images show the three one-line rows above the `Sub-agents · 2` trigger, with the next branch visible on the phone screenshot.
+- Criterion 5: met. The README diff states the branch mode facts in `extensions/subagents/README.md` and the list with its fold in `extensions/lineage/README.md`. The search matches only the default-open sentence at `extensions/subagents/README.md:213`.
+- Criterion 6: met. `extensions/sidebar/README.md` no longer compares the pinned fold with In flight and still states the pinned fold behavior. `extensions/backlog/README.md` now says the line shows while its audit runs, with no setting hiding it.
+- Criterion 7: met. The diff of `composed.test.ts` only adds a new test, so the ordinary-chat and pinned-chat fold tests are unchanged. `rows.test.ts` retargets the one-line row test to `SubagentFold` with `branch` and keeps the glyph, state, class and padding assertions. The commit message records the base and tip runs.
+- Criterion 8: met. `rg SubagentLines extensions docs` returns no match, and `extensions/lineage/sidebar.tsx` renders `SubagentFold` with `branch`.
+- Criterion 9: met. The `Review, #408236` section covers `fbc881ece..f4c295c1b`, the submitted tip. Its P2 finding has a fixed result in the task notes, the P3 findings need no result, and the `Review follow-up, #408236` over the same range is APPROVED.
+
+---
+<!-- COMMENTS:END -->
