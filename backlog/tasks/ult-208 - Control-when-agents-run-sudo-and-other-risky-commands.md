@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T10:47:22Z'
+updated_date: '2026-12-30T11:02:46Z'
 labels:
   - security
   - tools
@@ -462,4 +462,6 @@ Refinement in progress, #391900. Refinement review of Draft 2 and later notes (r
   - Documents for the children's Files lists: `docs/extensions/core-tier.md`, `docs/extensions/registries.md`, `docs/architecture/conversations-and-branches.md` (the subagent exception), `docs/architecture/patterns.md`, `docs/settings.md` (the rules key merges layers by a rule), `extensions/coding-tools/README.md`, and a README for `cli-permissions`.
 - Answered: the trusted check is `host.projectSetup().decision`; a settings change reaches the rules through `reloadOnSettings`.
 - For the user, open: extensions may register `allow` (review: breaks "The core keeps its decisions"); project over user at equal specificity (review: `docs/settings.md` keeps settings that a repository must not choose in the user layer); the park and resume code of `ask_user` is internal to `messages` (copy it, or a shared helper in `messages`, which is added scope); optional split of the permanent-rule write out of child 2.
+
+Refinement in progress, #391900. User decision (card 3908): an extension can add only soft and hard rules. Allow rules come only from the user's settings or a permission card. Rejected: any level, because an optional extension could then switch off a protection, against "The core keeps its decisions".
 <!-- SECTION:NOTES:END -->
