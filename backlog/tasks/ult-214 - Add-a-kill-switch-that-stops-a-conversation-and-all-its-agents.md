@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-30T15:00:22Z'
+updated_date: '2026-12-30T15:13:31Z'
 labels:
   - conversations
   - subagents
@@ -42,4 +42,6 @@ Related, not the same work:
 
 <!-- SECTION:NOTES:BEGIN -->
 Refinement in progress, #404318: the user answered the normal-path question (message 4000): the kill switch must stop everything, including processes and bash calls, and it must drop queued inputs so no queued message reaches the agent. The user also proposed that the conversation stay paused, a localized Pause of one conversation, until the user unpauses it. The behavior of that paused state is open.
+
+Refinement in progress, #404318: the user chose 1a (message 4006) for the paused state: while a conversation is paused, every new message waits until the user resumes the conversation, the same as host Pause. A message the user types, a delivery from another conversation, an automation and a subagent report all queue, and Resume runs the queued messages in order.
 <!-- SECTION:NOTES:END -->
