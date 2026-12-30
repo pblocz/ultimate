@@ -403,7 +403,10 @@ export default function processes(host: ExtensionHost) {
         case 'run': {
           const command = args.command?.trim()
           if (!command) throw new Error('A command is required')
-          const refused = guards.refuseBash(command)
+          const refused = guards.refuseBash(command, {
+            conversationId: api.conversationId,
+            callId: api.callId,
+          })
           if (refused) throw new Error(refused)
           const agent = await api.agent(context)
           const base = agent.cwd ?? process.cwd()

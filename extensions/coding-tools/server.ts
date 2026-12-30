@@ -197,7 +197,10 @@ export default function codingTools(
     ...shell,
     parameters,
     async execute({ interruptible, ...args }, api, context) {
-      const refused = guards.refuseBash(args.command)
+      const refused = guards.refuseBash(args.command, {
+        conversationId: api.conversationId,
+        callId: api.callId,
+      })
       if (refused) throw new Error(refused)
       const sleep = longSleep(args.command)
       if (sleep) {

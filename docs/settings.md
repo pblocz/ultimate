@@ -125,6 +125,20 @@ Use the name of an existing resident definition, a conversation ID such as `12`,
 
 `extensions/web-search/README.md` describes the tools and the provider registry.
 
+`cliPermissions` sets command rules for `bash` and `process run`, with one list for each level: `allow` runs the command, `soft` refuses it until the agent runs it again with `USER_APPROVED=1` directly before that command, and `hard` refuses it with guidance to ask the user. An entry is a pattern string, or an object with `pattern` and an optional `message` string that the refusal adds. A pattern is a command pattern where `*` matches any characters. Default: no rules, so no command is refused. The user settings file and the trusted project settings file apply together: the rules merge by precedence, where the most specific pattern wins and at equal specificity the project value wins over the user value, and the same pattern at two levels in one file takes the stricter level. An invalid entry is skipped with one notice naming the file and the entry, and the other entries still apply. `cli-permissions` exports `reloadOnSettings`, so a change applies without a restart.
+
+```json
+{
+  "cliPermissions": {
+    "allow": ["sudo systemctl status *"],
+    "soft": ["sudo ln -sf * /usr/local/bin/*"],
+    "hard": ["npm publish *", { "pattern": "pip install *", "message": "Use uv instead of pip." }]
+  }
+}
+```
+
+`extensions/cli-permissions/README.md` describes the matching rules, the refusal texts, the precedence and the rules registry for extensions.
+
 `traceRetention` sets the call trace limits in `<home>/trace.sqlite`: an object with optional `rows` and `days` fields. `rows` limits the number of rows kept (default 200,000), and `days` limits the row age in days (default 7). Both fields must be positive safe integers. Set it in `~/.ultimate/settings.json` or in a trusted project's `.ultimate/settings.json`; a valid trusted project value replaces the user value as a whole, and a field the winning object omits keeps its default. A value that is not an object with only `rows` and `days` is rejected in its layer with one notice, and the other layer or the defaults apply. The harness reads the setting when it prepares the harness, so a change, or a project that becomes trusted, applies at the next start.
 
 ```json
@@ -237,7 +251,7 @@ Most settings that both the user and a project can set use the layered read in `
 
 Other settings patterns in use today:
 
-- Merge the layers by a rule: `extensions.enable` and `extensions.disable` with `packages`, `mcpServers`, and `modelFamilies` combine the layers with their own rules.
+- Merge the layers by a rule: `extensions.enable` and `extensions.disable` with `packages`, `mcpServers`, and `modelFamilies` combine the layers with their own rules; `cliPermissions` combines the rules of both files by pattern precedence.
 - Read one layer only: user only: `onboarding`, `watchdog`, `cloud`, `telegram.allow`, `remoteProjects` (a repository must not choose network destinations); project only: `app`, `backlog`, `isolates`, `lander`, `folders`, `trackedRepos`.
 - Keep the setting in another file: Pi's `compaction` settings in `~/.pi/agent/settings.json` and `<project>/.pi/settings.json`, and `~/.ultimate/model-families.json` for `modelFamilies`.
 

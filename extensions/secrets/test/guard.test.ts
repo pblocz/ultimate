@@ -1,4 +1,5 @@
 import { join } from 'node:path'
+import type { ConversationId } from '@earendil-works/pi-durable'
 import { expect, it } from 'vitest'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
@@ -15,7 +16,13 @@ it('refuses bash commands that name the secret store, except chmod, ls and stat'
   const home = await temp()
   const check = storeCheck(home)
   const bash = (command: string) =>
-    check({ tool: 'bash', command, commands: simpleCommands(command) })
+    check({
+      tool: 'bash',
+      command,
+      commands: simpleCommands(command),
+      conversationId: 9 as ConversationId,
+      callId: 'call-9',
+    })
   for (const command of [
     'cat ~/.ultimate/secrets.json',
     'jq . "$HOME/.ultimate/secrets.json"',
