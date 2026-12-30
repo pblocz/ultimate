@@ -23,7 +23,7 @@ import {
 import type { KeptWork } from '@ultimate/ext/conversations/types.ts'
 import { ConversationLogDoc, emptyConversationLog } from '@ultimate/lib/message-state.ts'
 import { useShell, useSidebarState } from '@ultimate/ext/sidebar/ui.tsx'
-import { SubagentFold, SubagentLines, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
+import { SubagentFold, useCoordinator } from '@ultimate/ext/subagents/ui.tsx'
 import { InFlight } from './root.tsx'
 import type { Flight } from './root.tsx'
 import { Row } from './rows.tsx'
@@ -197,7 +197,7 @@ function InFlightRows({
     queued: branch?.queued(open.id),
     work: branch?.work(open.id),
     menu: branch?.menu(open.id),
-    subagents: <SubagentLines conversation={open.id} />,
+    subagents: <SubagentFold branch conversation={open.id} />,
   }))
   return (
     <>

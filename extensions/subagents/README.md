@@ -210,10 +210,14 @@ it from the conversation and the seen record and unseen rule from `conversations
 agents group both show it. A shown row, a row with a seen answer or no seen record, a working row and a `waits on you`
 row keep their present dot and word. The subagent fold under a conversation row is a component of this extension: it shows the
 child count, unfolds the conversation's children and each child's own subagents, and keeps its fold state in
-`ext.conversations.expanded`. Its default-open mode starts open with one-line rows for every descendant; its `N` is the
-number of one-line child rows it hides including descendants. That mode records the chats the user hid in
-`ext.conversations.subagentsHidden`. A child's isolated-checkout icon comes through the `subagents.child-isolated`
-point, which `workspaces` fills.
+`ext.conversations.expanded`. Its default-open mode starts open with one-line rows for every descendant; its `N` is
+the number of one-line child rows it hides including descendants. That mode records the chats the user hid in
+`ext.conversations.subagentsHidden`. Its branch mode, used under In flight branch rows, shows all working subagents
+and fills the remaining visible rows up to 3 with the most recently active other subagents as one-line rows. A fold
+appears only when it hides at least 2 rows. The trigger reads `Sub-agents · N`, where N is the hidden rows, and sits
+after the visible rows; opening shows the hidden rows below it, and the open state is kept in
+`ext.conversations.expanded`. A child's isolated-checkout icon comes through the `subagents.child-isolated` point,
+which `workspaces` fills.
 
 ## Contract
 

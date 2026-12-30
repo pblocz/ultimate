@@ -233,7 +233,6 @@ vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   StandingRow: pass,
   SubagentFold: ({ conversation }: { conversation: number }) =>
     h('div', { 'data-subagent-fold': conversation }),
-  SubagentLines: () => null,
   standingStateOf: () => () => 'idle',
   talkToCoordinator: async () => undefined,
   useCoordinator: () => undefined,

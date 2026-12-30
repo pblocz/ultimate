@@ -158,7 +158,6 @@ vi.mock('@ultimate/ext/subagents/ui.tsx', () => ({
   StandingPhase: () => null,
   StandingRow: pass,
   SubagentFold: () => null,
-  SubagentLines: () => null,
   standingStateOf: () => () => 'idle',
   talkToCoordinator: async () => undefined,
   useCoordinator: () => undefined,

@@ -46,6 +46,9 @@ const none: ReadonlySet<number> = new Set()
 /** The UI state key that records the chats whose default-open subagent fold the user closed. */
 const HIDDEN_KEY = 'ext.conversations.subagentsHidden'
 
+/** The target number of one-line rows above an In flight branch row's subagent fold. */
+const BRANCH_ROWS = 3
+
 /** One descendant of a conversation and its depth below it, for the one-line rows. */
 type Descendant = { conversation: ConversationSummary; depth: number }
 
@@ -64,6 +67,50 @@ function descendantsOf(
     { conversation: child, depth },
     ...descendantsOf(conversations, child.id, depth + 1),
   ])
+}
+
+const latestOf = (conversation: ConversationSummary) =>
+  Math.max(conversation.inputAt ?? 0, conversation.answerAt ?? 0)
+
+const byRecency = (a: Descendant, b: Descendant) =>
+  latestOf(b.conversation) - latestOf(a.conversation) || b.conversation.id - a.conversation.id
+
+const subagentState = (
+  conversation: ConversationSummary,
+  parked: boolean,
+  row: { runState?: 'working' | 'queued' | 'idle' | 'answered' | 'error' } | undefined,
+  primary: number | undefined,
+) =>
+  conversationState(
+    {
+      id: conversation.id,
+      kind: 'subagent',
+      runState: row?.runState,
+      busy: conversation.busy,
+      parked,
+      primary,
+    },
+    emptyConversationLog,
+  )
+
+/**
+ * The branch mode's visible rows: all working rows and the most recent others up to 3 rows in total, or all rows
+ * when fewer than 2 rows would hide.
+ */
+function branchSelection(
+  descendants: readonly Descendant[],
+  working: ReadonlySet<number>,
+): { visible: Descendant[]; hidden: Descendant[] } {
+  const shown = new Set(working)
+  const slots = Math.max(0, BRANCH_ROWS - working.size)
+  descendants
+    .filter(({ conversation }) => !working.has(conversation.id))
+    .toSorted(byRecency)
+    .slice(0, slots)
+    .forEach(({ conversation }) => shown.add(conversation.id))
+  const visible = descendants.filter(({ conversation }) => shown.has(conversation.id))
+  const hidden = descendants.filter(({ conversation }) => !shown.has(conversation.id))
+  return hidden.length < 2 ? { visible: [...descendants], hidden: [] } : { visible, hidden }
 }
 
 /** The shell's actions for sidebar rows: opening a row brings the Agent surface back. */
@@ -273,25 +320,36 @@ function FoldChild({
 
 /**
  * The subagent fold under a conversation row: a `Sub-agents · N` toggle that unfolds the conversation's children, with
- * each child's checkout icon from `subagents.child-isolated` when an extension provides it. The default-open mode starts
- * open with one-line rows for every descendant, hides them on a click, and records each hidden chat in
- * `ext.conversations.subagentsHidden`.
+ * each child's checkout icon from `subagents.child-isolated` when an extension provides it. The default-open mode
+ * starts open with one-line rows for every descendant, hides them on a click, and records each hidden chat in
+ * `ext.conversations.subagentsHidden`. The branch mode shows the working rows and the most recent other rows up to 3 in
+ * total, with the rest behind the trigger below them and the open choice in `ext.conversations.expanded`.
  */
 export function SubagentFold({
   conversation,
   defaultOpen = false,
+  branch = false,
 }: {
   conversation: number
   /** Start open with one-line rows for every descendant instead of the closed child cards. */
   defaultOpen?: boolean
+  /** Show the working and recent one-line rows with a fold after them for the rest. */
+  branch?: boolean
 }) {
   return (
     <Provided input={null} point={ParkedRuns}>
-      {(parked) => <Fold defaultOpen={defaultOpen} id={conversation} parked={parked ?? none} />}
+      {(parked) =>
+        branch ? (
+          <BranchFold id={conversation} parked={parked ?? none} />
+        ) : (
+          <Fold defaultOpen={defaultOpen} id={conversation} parked={parked ?? none} />
+        )
+      }
     </Provided>
   )
 }
 
+/** The closed child-card fold and the pinned default-open fold. */
 function Fold({
   id,
   parked,
@@ -305,7 +363,6 @@ function Fold({
   const [expanded, setExpanded] = useUiState<number[]>('ext.conversations.expanded', [])
   const [hidden, setHidden] = useUiState<number[]>(HIDDEN_KEY, [])
   const children = directChildren(conversations, id)
-  // The default-open mode lists every descendant in one-line rows; the other mode shows direct child cards.
   const descendants = descendantsOf(conversations, id)
   const count = defaultOpen ? descendants.length : children.length
   if (!count) return null
@@ -346,6 +403,53 @@ function Fold({
                 <FoldChild conversation={child} key={child.id} parked={parked.has(child.id)} />
               )))}
       </CollapsibleContent>
+    </Collapsible>
+  )
+}
+
+/** The In flight branch list: working rows and the newest other rows up to 3, with a fold after them for the rest. */
+function BranchFold({ id, parked }: { id: number; parked: ReadonlySet<number> }) {
+  const conversations = useConversations()
+  const [expanded, setExpanded] = useUiState<number[]>('ext.conversations.expanded', [])
+  const overview = useOverview()
+  const primary = useCoordinator()?.id
+  const descendants = descendantsOf(conversations, id)
+  const working = new Set(
+    descendants
+      .filter(
+        ({ conversation }) =>
+          subagentState(
+            conversation,
+            parked.has(conversation.id),
+            overview[conversation.id],
+            primary,
+          ) === 'working',
+      )
+      .map(({ conversation }) => conversation.id),
+  )
+  const { visible, hidden: folded } = branchSelection(descendants, working)
+  const open = expanded.includes(id)
+  const line = ({ conversation: child, depth }: Descendant) => (
+    <SubagentLine conversation={child} depth={depth} key={child.id} parked={parked.has(child.id)} />
+  )
+  if (!folded.length) return <>{visible.map(line)}</>
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={(next) =>
+        setExpanded((previous) => [...previous.filter((key) => key !== id), ...(next ? [id] : [])])
+      }
+    >
+      {visible.map(line)}
+      <CollapsibleTrigger
+        aria-label={`Sub-agents of conversation ${id}`}
+        className="group/agents ml-5 flex cursor-pointer items-center gap-1 py-1 text-[10.5px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-ring"
+      >
+        <ChevronRightIcon className="size-3 transition-transform group-data-[state=open]/agents:rotate-90" />
+        Sub-agents · {folded.length}
+      </CollapsibleTrigger>
+      {/* Closed sections mount nothing, so their rows are not built either: a long history has thousands. */}
+      <CollapsibleContent>{open && folded.map(line)}</CollapsibleContent>
     </Collapsible>
   )
 }
@@ -435,21 +539,10 @@ export function SubagentLine({
   parked?: boolean
 }) {
   const actions = useRowShell()
-  const log = useDocOf(1, ConversationLogDoc) ?? emptyConversationLog
   const row = useOverview()[conversation.id]
   const primary = useCoordinator()?.id
   const shown = useShownId()
-  const state = conversationState(
-    {
-      id: conversation.id,
-      kind: 'subagent',
-      runState: row?.runState,
-      busy: conversation.busy,
-      parked,
-      primary,
-    },
-    log,
-  )
+  const state = subagentState(conversation, parked, row, primary)
   const working = state === 'working'
   const known = isSettledState(state) ? settledState[state] : undefined
   return (
@@ -492,20 +585,4 @@ export function SubagentLine({
       </span>
     </button>
   )
-}
-
-/** One-line rows for every subagent below `conversation`, each at its depth. */
-export function SubagentLines({ conversation }: { conversation: number }) {
-  return (
-    <Provided input={null} point={ParkedRuns}>
-      {(parked) => <LineRows id={conversation} parked={parked ?? none} />}
-    </Provided>
-  )
-}
-
-function LineRows({ id, parked }: { id: number; parked: ReadonlySet<number> }) {
-  const conversations = useConversations()
-  return descendantsOf(conversations, id).map(({ conversation: child, depth }) => (
-    <SubagentLine conversation={child} depth={depth} key={child.id} parked={parked.has(child.id)} />
-  ))
 }

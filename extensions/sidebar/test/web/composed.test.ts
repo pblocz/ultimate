@@ -777,6 +777,105 @@ it('shows the subagents of a pinned chat open in the pinned group, with a fold t
   expect(pinned.slice(secondRow)).not.toContain('data-child-conversation')
 })
 
+it('shows an In flight branch row with its visible subagent rows, fold trigger and next branch', () => {
+  const child = (
+    id: number,
+    parentConversationId: number,
+    extra: Partial<ConversationSummary> = {},
+  ): ConversationSummary => ({
+    id,
+    label: 'worker',
+    title: `Child ${id}`,
+    busy: false,
+    parentConversationId,
+    ownerTaskId: id,
+    ...extra,
+  })
+  state.conversations = [
+    ...state.conversations.filter((item) => item.id !== 12 && item.id !== 13),
+    conversation(70, {
+      label: 'coordinator',
+      title: 'Many subagents',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: state.now - 100,
+    }),
+    conversation(71, {
+      label: 'coordinator',
+      title: 'Few subagents',
+      branchOf: { conversationId: 1, at: 1 },
+      inputAt: state.now - 200,
+    }),
+    child(701, 70, { busy: true }),
+    child(702, 70, { answerAt: state.now - 1000 }),
+    child(703, 70, { answerAt: state.now - 2000 }),
+    child(704, 70, { answerAt: state.now - 3000 }),
+    child(705, 70, { answerAt: state.now - 4000 }),
+    child(711, 71, { answerAt: state.now - 5000 }),
+    child(712, 71, { answerAt: state.now - 6000 }),
+  ]
+  state.overview = {
+    ...state.overview,
+    70: { feature: 'Ledger Task', runState: 'working' },
+    71: { feature: 'Ledger Tasks' },
+    701: { runState: 'working' },
+    702: { runState: 'answered' },
+    703: { runState: 'answered' },
+    704: { runState: 'answered' },
+    705: { runState: 'answered' },
+    711: { runState: 'answered' },
+    712: { runState: 'answered' },
+  }
+  state.ui.delete('ext.conversations.expanded')
+  state.toggles = []
+  state.foldTriggers = {}
+
+  const first = renderToStaticMarkup(h(Slot, { name: 'sidebar' }))
+  const inFlightStart = first.indexOf('data-sidebar-section="in-flight"')
+  const footerStart = first.indexOf('data-sidebar-region="footer"', inFlightStart)
+  expect(inFlightStart).toBeGreaterThan(-1)
+  expect(footerStart).toBeGreaterThan(inFlightStart)
+  const inFlight = first.slice(inFlightStart, footerStart)
+  const firstBranch = inFlight.indexOf('data-in-flight="70"')
+  const child701 = inFlight.indexOf('data-child-conversation="701"')
+  const child702 = inFlight.indexOf('data-child-conversation="702"')
+  const child703 = inFlight.indexOf('data-child-conversation="703"')
+  const trigger = inFlight.indexOf('aria-label="Sub-agents of conversation 70"')
+  const secondBranch = inFlight.indexOf('data-in-flight="71"')
+  const child711 = inFlight.indexOf('data-child-conversation="711"')
+  const child712 = inFlight.indexOf('data-child-conversation="712"')
+  expect(firstBranch).toBeGreaterThan(-1)
+  expect(child701).toBeGreaterThan(firstBranch)
+  expect(child702).toBeGreaterThan(child701)
+  expect(child703).toBeGreaterThan(child702)
+  expect(trigger).toBeGreaterThan(child703)
+  expect(inFlight.slice(trigger, inFlight.indexOf('</button>', trigger))).toContain(
+    'Sub-agents · 2',
+  )
+  expect(inFlight).not.toContain('data-child-conversation="704"')
+  expect(inFlight).not.toContain('data-child-conversation="705"')
+  expect(secondBranch).toBeGreaterThan(trigger)
+  expect(child711).toBeGreaterThan(secondBranch)
+  expect(child712).toBeGreaterThan(child711)
+  expect(inFlight).not.toContain('aria-label="Sub-agents of conversation 71"')
+  expect(inFlight.match(/Sub-agents ·/g)).toHaveLength(1)
+
+  state.foldTriggers['Sub-agents of conversation 70']!(true)
+  expect(state.ui.get('ext.conversations.expanded')).toEqual([70])
+  const opened = renderToStaticMarkup(h(Slot, { name: 'sidebar' }))
+  const openedInFlight = opened.slice(
+    opened.indexOf('data-sidebar-section="in-flight"'),
+    opened.indexOf(
+      'data-sidebar-region="footer"',
+      opened.indexOf('data-sidebar-section="in-flight"'),
+    ),
+  )
+  const openedTrigger = openedInFlight.indexOf('aria-label="Sub-agents of conversation 70"')
+  const child704 = openedInFlight.indexOf('data-child-conversation="704"')
+  const child705 = openedInFlight.indexOf('data-child-conversation="705"')
+  expect(child704).toBeGreaterThan(openedTrigger)
+  expect(child705).toBeGreaterThan(child704)
+})
+
 it('registers no removed sidebar insertion point in any of the facets', () => {
   const removed = [
     'sidebar.top',

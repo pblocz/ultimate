@@ -202,9 +202,11 @@ images). An image-only Branch draft sends empty text and the references, and `st
 `Write what the branch should do`, keeping the draft and images. A branch start with images over the branch model's
 image limits fails with the model's limit message and creates no branch.
 
-In flight lists the open branches, with their subagent rows and `conversations.under-row` rows below each. Earlier and
-Concluded list every other top-level conversation that no section claims through `conversations.listed`, except
-conversation 1. A branch shows only in In flight, Earlier or Concluded, never nested under another conversation row.
+In flight lists the open branches, each with its subagent list and fold under the branch row (the branch mode of the
+`subagents` fold, described in [the subagents README](../subagents/README.md#sidebar-and-points)) and
+`conversations.under-row` rows below that. Earlier and Concluded list every other top-level conversation that no
+section claims through `conversations.listed`, except conversation 1. A branch shows only in In flight, Earlier or
+Concluded, never nested under another conversation row.
 It declares the web point:
 
 - `lineage.branch-row`: the worktree state of branch rows: the isolate badge, the commits and edits line, the
