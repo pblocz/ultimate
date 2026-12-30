@@ -4,7 +4,7 @@ title: Improve the UI of the subagents of a branch in the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
-updated_date: '2026-12-30T15:45:29Z'
+updated_date: '2026-12-30T15:45:48Z'
 labels:
   - subagents
   - sidebar
@@ -360,4 +360,8 @@ Review, #408236, range fbc881ecebfeeec393c1d1172adb811dc0d77138..f4c295c1b6ea852
 - [P3] Uncommitted vite.config.ts working-tree change, vite.config.ts: reported by reviewer: no change; this branch worktree has no diff or untracked change for vite.config.ts (`git diff -- vite.config.ts` and `git diff fbc881ece HEAD -- vite.config.ts` are empty). Nothing outside the 12 task files is touched.
 - [P3] Visible rows keep tree order, rows.tsx:111: no change; the task did not require recency reordering and Draft 1's choice recorded that visible rows keep their current order.
 Decisions: none. Scope: all 12 changed files are inside the task's Files areas (subagents, lineage, sidebar README plus composed test, backlog README); no unapproved decisions.
+
+Review follow-up, #408236, range fbc881ecebfeeec393c1d1172adb811dc0d77138..f4c295c1b6ea85253be8568c0523abf2a5ed14d2: APPROVED
+- B1 fixed in task notes: the Review section above covers the same submitted tip, and the re-review confirmed no blocking findings; no P0-P2 finding remains.
+- The reviewer noted the earlier stale line "Criterion 9 (review): pending review section below" and asked for the final verdict line. The Review section and this follow-up cover criterion 9; the code, tests and tip f4c295c1b6ea85253be8568c0523abf2a5ed14d2 are unchanged since the first review.
 <!-- SECTION:NOTES:END -->
