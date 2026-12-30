@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-30T15:42:07Z'
+updated_date: '2026-12-30T15:48:39Z'
 labels:
   - conversations
   - subagents
@@ -52,4 +52,156 @@ Refinement in progress, #404318: the user chose the placement (message 4025): th
 Refinement in progress, #404318: the user answered the mock question (message 4025): put the action that stops work and pauses only in the sidebar row menu, not beside Stop in the composer, so a click near Send cannot trigger it. Resume appears in both places: the sidebar row menu and the strip under the composer of the shown conversation. The mock is /tmp/playwright-cli/c404318-mock-214.png; the composer button shown in its first state is now dropped.
 
 Refinement in progress, #404318: the user answered the thread question (message 4030) and chose 1a on message 4032. Threads get no sidebar row menu. Instead the Ctrl+K palette offers two commands: "Stop all and pause conversation" stops the shown conversation, and "Stop all and pause thread" stops the thread open in the right panel and appears while a thread is open. The sidebar row menu keeps the same item for branches, ordinary chats and standing agents. Final mock updated to this placement: /tmp/playwright-cli/c404318-mock-214.png.
+
+Refinement in progress, #404318: independent review of the draft (refinement-review, /tmp/ULT-214-draft-1.md) found no open user decisions, 5 evidence gaps and 7 minor gaps, 4 documentation gaps and 2 too-much items. Resolutions recorded in the draft:
+- Evidence gaps 1 to 5: fixed. Criterion 12 is split into a fast web test (now 14) and a screenshot for the look (now 16); criterion 10 names one test per row menu extension plus the pause item test; criterion 5 now asserts the answers in order, not the entry time; criterion 4 names the Previews and Release test providers; criterion 17 lists the statement each document must hold.
+- Documentation gaps: the boundary between Conclude, host Pause and a paused conversation goes to docs/architecture/conversations-and-branches.md in the Files list (criterion 17); docs/extensions/contracts.md needs no change because it names ParkedRuns only by its owner pause; the Approach names the <AllProvided> menu point and why it is not lineage.branch-row; the pause README statement is in criterion 17.
+- Minor gaps: the lander stays in the one path (Choice); the stop reuses the Conclude tree stop with top-level queued inputs withdrawn and summary tasks left running (Approach, Choices, criterion 4); a new criterion 10 proves no report, retry or model request starts the parent after Resume; the stop repeats the tree computation to catch a child started during the stop (Approach, criterion 1); the action refuses a concluded conversation and is idempotent (criteria 9 and 15, Choices); criterion 7 covers host pause with conversation Resume; the Size line names the modules and the note of message 4013.
+- Too much: the paused tooltip change stays with criterion 14 because the shared paused state uses it; pnpm-lock.yaml stays in the Files list because pnpm validates the patch hash and the landing audit reads that list.
+The approved look mock is attached as ULT-214-mock.png.
+
+Draft 1 (unapproved), #404318
+
+### Problem
+
+A conversation can run many agents at once. In the incident for ULT-213, the implementation branch of ULT-210 started 24 subagents in two groups of 12. The user had no single control to stop the branch and all its agents, and restarted Ultimate.
+
+Today:
+
+- The composer Stop button and `Esc` abort only the shown conversation's own run. Each subagent runs on its own.
+- Conclude stops the conversation's tree and its previews, then ends the conversation, hides it under Concluded and releases its checkout.
+- Host Pause holds the whole host and does not kill anything.
+- The `subagent` tool can stop one child by its id.
+
+**Why:** "We need a couple of things based on this, first is a throttle on subagents, send is a kill switch for a conversation. I ended up having to restart the instance to stop all the agent." In the refinement: "the clean switch should stop everything. Processes, bash. ... freeze the conversation as a localized Pause until I unpause the conversation." Success: one control stops every agent and process of a conversation, leaves its work usable, and keeps it frozen until the user resumes it.
+
+### Outcome
+
+One user control stops all work in a top-level conversation and its agents, drops queued inputs, freezes the conversation and its tree, and keeps the conversation open until the user resumes it.
+
+### Approach
+
+**Ownership.** `pause` owns pausing, so it owns the paused state of a conversation, the stop-and-pause action and the Resume action. `conversations` stays the core owner of conversation rows. It declares a new web point, `conversations.row-menu`, and exposes the tree stop that Conclude already uses as a service method, with an option to withdraw the top-level queued inputs. The row menus of `lineage`, `sidebar` and `subagents` render the web point. `threads` shows the paused state on its sidebar rows. The Pi Durable patch that already adds the host scheduler hold gains a conversation-scoped hold. `docs/pi-upstream.md` records the patch.
+
+`conversations.row-menu` is an `<AllProvided>` web point that returns menu items for a conversation id, as `conversations.under-row` returns rows. It is not `lineage.branch-row`: that point belongs to `lineage` and carries worktree state, while this item belongs on every conversation row menu and `conversations` is the core owner.
+
+**Paused state.** A durable state beside `pause.state` records each paused top-level conversation, when the pause began, and the conversation ids of its tree. On server open, `pause` restores the holds before scheduling resumes, so a restart does not start paused work.
+
+**Kill switch.** The user-only action checks that the id is a top-level conversation, computes its owned tree, holds the tree in the scheduler, records the pause, then stops the tree. The stop withdraws the queued inputs of every conversation in the tree and aborts every live task in the tree: the run, tools, processes, subagents, reporters and retry timers. A running summary task keeps going, as with Conclude. The stop repeats the tree computation after the abort, and holds and stops a conversation that joined the tree meanwhile, until no new conversation appears. It stops the previews the tree starts through the `conversations.previews` point. It does not conclude the conversation and does not release its checkout. Reporter and retry tasks stop before the child runs end, so a stopped child leaves no failed-turn report or retry that starts its parent again after Resume.
+
+**Resume.** The user-only action removes the pause record and releases the tree hold. The scheduler then starts the queued messages in their order.
+
+**While paused.** No task in the conversation's tree starts. New messages and deliveries wait. Other conversations run. Host Pause and Play stay independent of a conversation pause.
+
+**UI.** `pause` fills the row menu point with `Stop all and pause`, or `Resume` while paused. Its `ParkedRuns` provider now includes paused conversations, so the existing rows show the amber pause mark and the word `paused`; threads show `paused` on their row. Its composer status item shows `Paused — your message waits until you resume` with a Resume button for the shown conversation. Its two palette commands target the shown conversation and the open thread.
+
+The approved look is the mock `../assets/ULT-214/ULT-214-mock.png`. It is a mock, not the built feature.
+
+### Scope
+
+**Size:** one branch. It changes the `pause`, `conversations`, `lineage`, `sidebar`, `subagents` and `threads` extensions, a shared message-state text, and the Pi Durable patch. This spans more than three modules; the user chose to finish this refinement as one task before any split (note of message 4013).
+
+**Non-goals:**
+
+- Do not conclude the conversation, release its checkout or delete its worktree. Conclude owns that.
+- Do not change host Pause or Play, or their status line controls. The kill switch does not hold the host.
+- Do not add a stop control to the composer, the message cards or the thread sidebar rows. The sidebar row menu and Ctrl+K are the controls.
+- Do not pause an individual subagent. Stop one child with the `subagent` tool.
+- Do not cancel a landing that the lander already holds when the branch is stopped. Stopping the lander conversation itself stops its landing work.
+- Do not stop processes started by hand outside the conversation's tasks.
+- Do not add a transcript divider entry.
+- Do not pause a concluded conversation.
+
+**Files:**
+
+- `patches/@earendil-works__pi-durable@1.11.0.patch`: the conversation-scoped scheduler hold.
+- `pnpm-lock.yaml`: the patch hash that pnpm updates.
+- `extensions/pause/`: paused state and holds, stop and resume actions, `ParkedRuns`, the composer strip, the row menu items, the Ctrl+K commands, README and tests.
+- `extensions/conversations/`: the `conversations.row-menu` web point, the tree stop service method, README and tests.
+- `extensions/lineage/`, `extensions/sidebar/`, `extensions/subagents/`: render the row menu point in their row menus.
+- `extensions/threads/`: the paused word on a thread sidebar row.
+- `lib/message-state.ts`: the paused tooltip text.
+- `web/src/sdk/types.ts`: the `ParkedRuns` description.
+- `docs/pi-upstream.md`: the patch entry.
+- `docs/extensions/core-tier.md`: the web point list.
+- `docs/architecture/conversations-and-branches.md`: the difference between Conclude, host Pause and a paused conversation.
+
+**Related tasks:**
+
+- ULT-213 Throttle the number of subagents that run at the same time: the first idea from the same message. It limits how many subagents start; this task stops the agents that run.
+- ULT-117 Decide the shared design of the tool-call cancel: cancels one running tool call. This task stops a whole tree.
+- ULT-210 Make refinement diagrams show real components and use sequence diagrams: the branch that started the 24 subagents.
+
+### Decisions
+
+1. The kill switch stops every agent and process of the conversation: its run, subagents at every depth, tools, processes and bash calls, pending reports and retry timers. Queued inputs are dropped. [user]
+2. The kill switch also pauses the conversation until the user resumes it. [user]
+3. While a conversation is paused, every new message waits, from the user, another conversation, an automation or a report. Resume runs the queued messages in order. [user]
+4. The kill switch is in the sidebar row menu of each top-level conversation, not in the composer, so a click near Send cannot trigger it. Resume is in both the sidebar row menu and the composer strip. [user]
+5. Threads get no sidebar row menu. Ctrl+K offers `Stop all and pause conversation` for the shown conversation, and `Stop all and pause thread` for the thread open in the right panel; the thread command appears only while a thread is open. [user]
+
+### Choices I made
+
+- The kill switch stops the preview servers the tree started, through `conversations.previews`, and keeps checkouts and worktrees: previews are processes the conversation runs, and checkouts are work the user resumes.
+- A running summary task keeps going and its result stays, as with Conclude: it is background bookkeeping, not an agent or a process.
+- The stop repeats its tree computation after the abort and stops a child that joined the tree meanwhile: a subagent can start before the stop lands.
+- Reporter and retry tasks stop before the child runs end: a child's abort would otherwise send its parent a failed-turn report that starts it again after Resume.
+- The paused mark and word show on the paused top-level conversation, not on its stopped subagents: finished or aborted children keep their own state, and Resume belongs to the top-level conversation.
+- The pause survives a restart: a restart must not start the paused work.
+- The actions are user-only, like Pause and Play: a model cannot pause or resume the user's conversation.
+- The actions are idempotent: pausing a paused conversation and resuming a conversation that is not paused change nothing.
+- An idle conversation can also be paused from its menu: one control serves both cases, and it holds future work.
+- The lander is not a special case: its row menu gets the same item, and pausing it holds or stops its landing work like any conversation.
+- The action refuses a concluded conversation: a concluded conversation has no work and its row menu shows its Conclude Resume. A pause that exists before Conclude stays; after un-conclude the conversation is still paused.
+- The action refuses an unknown conversation and an owned conversation with an error: only a top-level conversation has a Resume control.
+- The stop palette commands are hidden while their target is paused: Resume has its own controls.
+- There is no transcript divider: the stopped turn shows its aborted status, and the row and composer show paused.
+- A paused conversation holds its whole tree, so no new subagent starts in it.
+- The paused row tooltip reads `Paused: nothing runs until you resume` for both host pause and conversation pause: the old text named Play only.
+
+### Acceptance criteria
+
+1. The kill switch stops the conversation's own run and all its subagents, at every depth, including a child that starts while the stop runs. Check: one fast test in `extensions/pause/test/`: with a child and a grandchild mid-run and another child started during the stop, the action returns only after every task in the tree is terminal and no further model request runs.
+2. Running processes and bash calls in the tree end with the kill switch. Check: one fast test: a process task and a tool call of the tree receive their abort and are terminal when the action returns.
+3. The kill switch drops the queued inputs of the conversation and its subagents. Check: one fast test: with a queued input for the conversation and one for a child, after the action and Resume neither input starts a model request.
+4. The kill switch stops the previews the tree started, does not conclude the conversation and does not release its checkout. Check: one fast test with `Previews` and `Release` test providers: the action calls preview stop with the tree's ids, and neither the conclude listener nor the release runs.
+5. While a conversation is paused, a message from the user and a message from another conversation do not run, and Resume answers both in the order sent. Check: one fast test with the faux model: no model request happens while paused; after Resume both messages are answered in the order sent.
+6. Pausing one conversation leaves other conversations running and their tasks alive. Check: one fast test: with a paused conversation, a message to a second conversation gets its answer and a task in the second conversation continues.
+7. Host Pause and conversation pause are independent. Check: one fast test: host Pause, then Play, leaves a queued message in a paused conversation waiting; a conversation Resume while the host is paused leaves its run parked until host Play; the matching release then runs the message.
+8. A paused conversation stays paused across a server restart, and its queued message runs after Resume. Check: one fast test: close and reopen the host on the same home; no model request runs; Resume runs the message.
+9. The action refuses an unknown conversation, an owned conversation and a concluded conversation with an error, and changes nothing. Check: one fast test: it rejects each id, writes no pause and stops no task.
+10. After Resume, nothing from the stopped tree starts its parent again: no failed-turn report, no watchdog retry and no model request runs. Check: one fast test: with a subagent mid-run stopped by the kill, after Resume and when idle the parent has no new entry and no model request ran.
+11. The sidebar row menu of a branch, an ordinary chat and a standing agent offers `Stop all and pause`, and while paused offers `Resume` in its place. Check: one fast web test in each of `extensions/lineage/test/web/`, `extensions/sidebar/test/web/` and `extensions/subagents/test/web/` renders that row menu with a `conversations.row-menu` test provider and finds the item; one fast web test in `extensions/pause/test/web/` finds `Stop all and pause` for the pause item when not paused and `Resume` when paused.
+12. Thread rows keep no actions menu. Check: one fast web test in `extensions/threads/test/web/` renders a thread row and finds no conversation actions button (this guard passes before the change too).
+13. The Ctrl+K palette offers `Stop all and pause conversation` for the shown conversation and `Stop all and pause thread` only while a thread is open; each stops and pauses its target, and both are hidden while their target is paused. Check: fast web test of the pause facet's commands with a test context and UI state.
+14. A paused conversation's row shows the amber pause mark and the word `paused`, its mark's tooltip reads `Paused: nothing runs until you resume`, a paused thread row shows `paused`, and the composer of a paused conversation shows `Paused — your message waits until you resume` with a Resume button. Check: fast web tests in `extensions/pause/test/web/` and `extensions/threads/test/web/` assert the paused set, the tooltip text, the thread row word and the strip with its button.
+15. Clicking Resume in the composer strip or the row menu ends the pause of that conversation. Check: fast web test in `extensions/pause/test/web/`: each Resume control calls the resume action with the conversation's id.
+16. The paused row, the row menu and the composer strip match the approved mock at desktop width and at 390 px. Check: screenshots in the app next to the mock `ULT-214-mock.png`.
+17. `docs/pi-upstream.md` names the conversation hold added to the pi-durable patch and when the patch can go; `docs/extensions/core-tier.md` lists `conversations.row-menu`; `extensions/pause/README.md` explains the kill switch, the paused state, every message waiting (user, conversation, automation and report) and how the paused state differs from host Pause and Conclude; `docs/architecture/conversations-and-branches.md` states that a paused conversation is not an ended one and the kill switch does not conclude it. Check: read each document; each statement and its reason is present.
+18. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Independent review of Draft 1 by `refinement-review`: 0 open user decisions, 5 evidence gaps, 7 minor gaps, 4 documentation gaps and 2 too-much items. Resolutions:
+
+- Evidence gap: criterion 12 mixed fast-test state with the look. Fixed: criterion 14 covers the row state, tooltip, thread row and composer strip by fast web tests; criterion 16 covers the look by screenshots at desktop and 390 px.
+- Evidence gap: criterion 10 did not name where the menu tests live, and its thread part passed before the change. Fixed: criterion 11 names one web test per menu extension and the pause item test; the thread no-menu guard is criterion 12.
+- Evidence gap: criterion 5 named entry placement. Fixed: it checks the answers in order.
+- Evidence gap: criterion 4 had no check for the checkout. Fixed: the test names the `Previews` and `Release` test providers and asserts no release.
+- Evidence gap: criterion 14 named no statements. Fixed: criterion 17 lists each statement.
+- Documentation gap: the boundary between Conclude, host Pause and a paused conversation. Fixed: `docs/architecture/conversations-and-branches.md` is in Files, criterion 17.
+- Documentation gap: `docs/extensions/contracts.md` names `ParkedRuns`. No change: it names only the owner `pause`; the SDK comment in `web/src/sdk/types.ts` is updated.
+- Documentation gap: the mechanism of the web point. Fixed: the Approach names the `<AllProvided>` menu point and why it is not `lineage.branch-row`.
+- Documentation gap: the pause README wording. Fixed: criterion 17.
+- Gap: lander row. No change (choice): one path for every conversation; the lander gets the item and holds its landing work, and only stopping the lander itself stops its landing.
+- Gap: stop mechanism versus Conclude. Fixed: the Approach reuses the Conclude tree stop with top-level queued inputs withdrawn and summary tasks left running; criteria 2, 4 and 6 cover processes, no conclude or release, and other conversations.
+- Gap: a failed report after Resume. Fixed: the Approach stops reporter and retry tasks first; criterion 10 proves no report, retry or model request starts the parent.
+- Gap: a child started during the stop. Fixed: the Approach repeats the tree computation; criterion 1 covers it.
+- Gap: concluded and double calls. Fixed: criterion 9 includes a concluded id; the Choices record the refusal and idempotence.
+- Gap: Resume while the host is paused. Fixed: criterion 7 covers both directions.
+- Gap: size. Fixed: the Size line names the modules and the note of message 4013.
+- Too much: the paused tooltip text. Fixed: kept, and criterion 14 checks it.
+- Too much: `pnpm-lock.yaml`. No change: pnpm validates the patch hash and the landing audit reads the Files list.
+
+All findings are resolved. No open user decision remains before the approval card.
 <!-- SECTION:NOTES:END -->
