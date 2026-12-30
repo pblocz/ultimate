@@ -1,10 +1,10 @@
 ---
 id: ULT-211
 title: Attach refinement images with the draft that shows them
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-30T13:40:43Z'
-updated_date: '2026-12-30T14:36:26Z'
+updated_date: '2026-12-30T14:49:05Z'
 labels:
   - backlog
   - skills
@@ -31,12 +31,12 @@ Possible fix, discussed in #393726 and not yet decided: attach each image with t
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `references/ledger-write.md` tells the agent to attach each image of a draft before it saves the draft note, and to link it in the note as a mock that is not approved. Check: read the draft step; it names `attach`, the link and the label.
-- [ ] #2 A new draft replaces a changed image and detaches an image it no longer shows, so the task holds only the images of the current draft. Check: read the draft step; it names `replace` and `detach` and says earlier drafts keep no images.
-- [ ] #3 The approval step names the approved visuals in the approval note and detaches the images that are not approved. Check: read the approval step; both statements are present.
-- [ ] #4 `references/visuals.md` "Where it goes" holds the same rule, with no `/home/node/refine/` path and no instruction to keep an image out of the task. Check: `grep -rn "home/node/refine" extensions/backlog/` prints nothing, and read the section.
-- [ ] #5 The README paragraph on drafts says where the images of a draft live. Check: read the paragraph; it names attached images, the label and the current-draft rule.
-- [ ] #6 Guard: no line in the refine-task files contradicts another on when an image is attached. Check: `grep -rn -i "after the approval\|only after approval" extensions/backlog/skills/refine-task/` shows only lines about the approval note and the detach.
+- [x] #1 `references/ledger-write.md` tells the agent to attach each image of a draft before it saves the draft note, and to link it in the note as a mock that is not approved. Check: read the draft step; it names `attach`, the link and the label.
+- [x] #2 A new draft replaces a changed image and detaches an image it no longer shows, so the task holds only the images of the current draft. Check: read the draft step; it names `replace` and `detach` and says earlier drafts keep no images.
+- [x] #3 The approval step names the approved visuals in the approval note and detaches the images that are not approved. Check: read the approval step; both statements are present.
+- [x] #4 `references/visuals.md` "Where it goes" holds the same rule, with no `/home/node/refine/` path and no instruction to keep an image out of the task. Check: `grep -rn "home/node/refine" extensions/backlog/` prints nothing, and read the section.
+- [x] #5 The README paragraph on drafts says where the images of a draft live. Check: read the paragraph; it names attached images, the label and the current-draft rule.
+- [x] #6 Guard: no line in the refine-task files contradicts another on when an image is attached. Check: `grep -rn -i "after the approval\|only after approval" extensions/backlog/skills/refine-task/` shows only lines about the approval note and the detach.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -170,3 +170,11 @@ Landing audit #402484 checked 78aa44d: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 73870af46f5f98e05b1744e676070167ff4751bb on ulti-agent-main (#24069), 2 commits.
+
+The branch moves image handling in the refine-task skill to the draft step: each image is attached before the draft note and linked with the label 'MOCK, not approved', a new draft replaces or detaches images so only the current draft keeps them, and the approval note names the approved visuals and detaches the rest. The /home/node/refine/ holding folder is removed, and the backlog README paragraph now states the same rule. The grep checks, the skill validation in the commit message and the read of the three files prove all six criteria. The branch has not been landed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
