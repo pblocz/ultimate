@@ -182,7 +182,6 @@ vi.mock('@/components/ui/tooltip', () => ({
 
 import {
   SubagentFold,
-  SubagentLines,
   StandingPhase,
   StandingRow,
   StandingState,
@@ -417,7 +416,7 @@ it('shows one-line subagent rows with their depth, model, activity and click nav
   }
   state.docs['subagents.runs'] = { '2': { model: 'faux/model', adhoc: true } }
   state.shownId = 2
-  const html = renderToStaticMarkup(h(SubagentLines, { conversation: 1 }))
+  const html = renderToStaticMarkup(h(SubagentFold, { conversation: 1, branch: true }))
   expect(html).toContain('data-child-conversation="2"')
   expect(html).toContain('data-child-conversation="3"')
   expect(html).toContain('padding-left:20px')
@@ -440,7 +439,7 @@ it('shows one-line subagent rows with their depth, model, activity and click nav
   // Clicking a row brings the Agent surface forward and opens the conversation.
   state.menuSelects = []
   function ClickChild() {
-    return h(SubagentLines, { conversation: 1 })
+    return h(SubagentFold, { conversation: 1, branch: true })
   }
   renderToStaticMarkup(h(ClickChild))
   const source = state.conversations[1]

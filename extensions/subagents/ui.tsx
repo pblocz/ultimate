@@ -33,7 +33,6 @@ export {
   standingStateOf,
   SubagentFold,
   SubagentLine,
-  SubagentLines,
 } from './rows.tsx'
 export { StandingAgents, standingAgents, useStandingListed } from './standing.tsx'
 export type { AgentOrigin } from './message-types.ts'

@@ -86,9 +86,9 @@ pinned chats show the newest pin first.
 
 A pinned row copies the In flight branch row: the pin glyph, the state dot and the title, then its label tag, its state
 word and the age. It always says where the chat stands, `idle` included, and its dot turns amber for an answer the user
-has not read. It shows its subagents open when the page loads, as an In flight branch row does: the `subagents`
-one-line child rows sit under a `Sub-agents · N` fold trigger that hides them when clicked and shows them again on a
-second click. It also renders `conversations.under-row` for its conversation.
+has not read. Its subagents start open when the page loads: the `subagents` one-line child rows sit under a
+`Sub-agents · N` fold trigger that hides them when clicked and shows them again on a second click. It also renders
+`conversations.under-row` for its conversation.
 
 The pins are the user's own sidebar state, `ext.conversations.pinned` in `state.tsx` (`usePins`): a `number[]` whose
 last entry is the newest pin. They survive a reload like `ext.conversations.seen` and `ext.conversations.openSections`,
