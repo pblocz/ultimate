@@ -4,7 +4,7 @@ title: Attach refinement images with the draft that shows them
 status: To refine
 assignee: []
 created_date: '2026-12-30T13:40:43Z'
-updated_date: '2026-12-30T14:33:14Z'
+updated_date: '2026-12-30T14:35:28Z'
 labels:
   - backlog
   - skills
@@ -29,6 +29,16 @@ Facts checked in conversation #393726, in `extensions/backlog/skills/refine-task
 Possible fix, discussed in #393726 and not yet decided: attach each image with the draft note that shows it, marked as a mock that is not approved, so diagrams and images follow one rule; the approval note names the approved visuals.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 `references/ledger-write.md` tells the agent to attach each image of a draft before it saves the draft note, and to link it in the note as a mock that is not approved. Check: read the draft step; it names `attach`, the link and the label.
+- [ ] #2 A new draft replaces a changed image and detaches an image it no longer shows, so the task holds only the images of the current draft. Check: read the draft step; it names `replace` and `detach` and says earlier drafts keep no images.
+- [ ] #3 The approval step names the approved visuals in the approval note and detaches the images that are not approved. Check: read the approval step; both statements are present.
+- [ ] #4 `references/visuals.md` "Where it goes" holds the same rule, with no `/home/node/refine/` path and no instruction to keep an image out of the task. Check: `grep -rn "home/node/refine" extensions/backlog/` prints nothing, and read the section.
+- [ ] #5 The README paragraph on drafts says where the images of a draft live. Check: read the paragraph; it names attached images, the label and the current-draft rule.
+- [ ] #6 Guard: no line in the refine-task files contradicts another on when an image is attached. Check: `grep -rn -i "after the approval\|only after approval" extensions/backlog/skills/refine-task/` shows only lines about the approval note and the detach.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -36,6 +46,46 @@ Possible fix, discussed in #393726 and not yet decided: attach each image with t
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+The `refine-task` skill treats diagrams and images differently before the approval. A Mermaid diagram goes into the saved draft note at once, but an image is only mentioned, and its file waits in `/home/node/refine/<task id>/` until the approval. `references/visuals.md` line 29 says an image goes into the draft "as a link", and line 31 says to attach it after the approval, so no link exists. The user saw this in ULT-208.
+
+**Why:** "I have not approved any of the drafts or the diagrams, and you have already added them, so that does not make sense as it's not consistent." Success: one rule for diagrams and images, and a draft that shows everything the user is asked to review.
+
+### Outcome
+Each saved draft note shows its diagrams inline and its images by link, with the images attached to the task and marked as mocks that are not approved. The approval keeps only the approved visuals.
+
+### Approach
+Reuse the `backlog` `attach`, `replace` and `detach` actions. In the draft step of `references/ledger-write.md`, attach each image before the draft note and link it from the note, with the label "MOCK, not approved". A new draft after **Change** replaces an image that changed and detaches an image it no longer shows, so the task holds only the images of the current draft. Earlier draft notes stay as text, and their image links can break. After the approval, the approval note names the approved visuals and detaches the others. `references/visuals.md` states the same rule in "Where it goes" and drops the `/home/node/refine/<task id>/` folder.
+
+### Scope
+**Size:** small change.
+
+**Non-goals:**
+- Do not change the `backlog` tool or its actions.
+- Do not keep the images of earlier drafts.
+- Do not change when a diagram or a mock is shown, or its form (ULT-210 owns the choice of diagram).
+
+**Files:** repository `/repo/src`.
+- `extensions/backlog/skills/refine-task/references/ledger-write.md`: the draft step and the approval step.
+- `extensions/backlog/skills/refine-task/references/visuals.md`: "Where it goes".
+- `extensions/backlog/README.md`: the paragraph on drafts.
+
+**Related tasks:**
+- ULT-210 Make refinement diagrams show real components and use sequence diagrams: edits `references/visuals.md` too; either can land first.
+
+### Decisions
+1. Attach each image with the draft that shows it, marked as a mock that is not approved. [user]
+2. Keep images only for the current draft. Rejected: keep the images of every draft. [user]
+
+### Choices I made
+- An image that stays in the next draft is not attached again.
+- The label "MOCK, not approved" goes in the draft note beside the link.
+- No code review criterion: skill text and one README paragraph only, like ULT-93.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -87,4 +137,6 @@ Reuse the `backlog` `attach`, `replace` and `detach` actions. In the draft step 
 
 ### Refinement review
 The task changes no code and no test, so the independent review is skipped (Step 6). Read as the implementer: the files, the actions and the labels are named, and no guess changes what the user gets. Documentation check: no lasting design decision outside the skill files; the README paragraph is in the Files list with criterion 5.
+
+Approved by the user on 2026-12-30 in #398018: Draft 1 (unapproved), #398018, with "Approve and implement here". Rejected: keep the images of every saved draft as history: the user chose the current draft only. Refinement review: skipped, because the task changes no code and no test; documentation check found no lasting decision outside the Files list.
 <!-- SECTION:NOTES:END -->
