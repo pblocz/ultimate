@@ -12,7 +12,7 @@ import { Metadata } from '@ultimate/server/metadata.ts'
 import { ConversationsApi } from '@ultimate/ext/conversations/api.ts'
 import conversations from '@ultimate/ext/conversations/server.ts'
 import { ToolGuards } from '@ultimate/ext/coding-tools/api.ts'
-import type { GuardsService } from '@ultimate/ext/coding-tools/api.ts'
+import type { GuardCall, GuardsService } from '@ultimate/ext/coding-tools/api.ts'
 import { guardService } from '@ultimate/ext/coding-tools/guards.ts'
 import { ProcessLaunchers } from '../api.ts'
 import type { Launch, Launcher, Running } from '../api.ts'
@@ -674,11 +674,13 @@ it('names the wait in what the model reads about the tool', async () => {
 
 it('refuses a run command when a guard check returns a message, before the process starts', async () => {
   const { host, groups, guards, deps } = await setup()
-  guards.register('test', (call) =>
-    call.tool === 'bash' && call.command === 'cat ~/.ultimate/secrets.json'
+  const seen: GuardCall[] = []
+  guards.register('test', (call) => {
+    seen.push(call)
+    return call.tool === 'bash' && call.command === 'cat ~/.ultimate/secrets.json'
       ? 'Refused: use the right way'
-      : undefined,
-  )
+      : undefined
+  })
   const tool = processes(host).tools!.find((item) => item.name === 'process')!
   const created: unknown[] = []
   const api = {
@@ -697,6 +699,15 @@ it('refuses a run command when a guard check returns a message, before the proce
       context,
     ),
   ).rejects.toThrow('Refused: use the right way')
+  expect(seen).toEqual([
+    {
+      tool: 'bash',
+      command: 'cat ~/.ultimate/secrets.json',
+      commands: [['cat', '~/.ultimate/secrets.json']],
+      conversationId: 5,
+      callId: 'call-run',
+    },
+  ])
   expect(groups.started).toEqual([])
   expect(created).toEqual([])
   expect(await list(deps, 5)).toEqual([])

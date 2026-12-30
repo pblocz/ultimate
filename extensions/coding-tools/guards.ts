@@ -35,7 +35,14 @@ export function guardService(host: Pick<ExtensionHost, 'resource' | 'onRelease'>
         if (guards.get(name) === check) guards.delete(name)
       }
     },
-    refuseBash: (command) => refusal({ tool: 'bash', command, commands: simpleCommands(command) }),
+    refuseBash: (command, ids) =>
+      refusal({
+        tool: 'bash',
+        command,
+        commands: simpleCommands(command),
+        conversationId: ids.conversationId,
+        callId: ids.callId,
+      }),
     refuseRead: (path, cwd) => refusal({ tool: 'read', path, cwd }),
   }
 }

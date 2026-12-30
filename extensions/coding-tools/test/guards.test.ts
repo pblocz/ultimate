@@ -1,5 +1,5 @@
 import { createReadTool } from '@earendil-works/pi-durable/tools'
-import type { ToolExecutionApi } from '@earendil-works/pi-durable'
+import type { ConversationId, ToolExecutionApi } from '@earendil-works/pi-durable'
 import { expect, it, vi } from 'vitest'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { context } from '@ultimate/server/harness.ts'
@@ -41,8 +41,8 @@ function bashOverFakeShell(host: ExtensionHost) {
   const bash = codingTools(host).tools!.find((tool) => tool.name === 'bash')!
   const api = {
     env: { cwd: '/tmp', exec },
-    conversationId: 1,
-    callId: 'call',
+    conversationId: 42 as ConversationId,
+    callId: 'call-42',
     agent: async () => ({ tools: [{ name: 'bash' }, { name: 'process' }] }),
     snapshot: async () => ({}),
     watchDoc: async () => ({ value: { calls: {} }, start() {}, stop: async () => {} }),
@@ -69,6 +69,8 @@ it('refuses a bash call when a registered check returns a message, before the co
     tool: 'bash',
     command: 'echo no',
     commands: [['echo', 'no']],
+    conversationId: 42,
+    callId: 'call-42',
   })
   await run({ command: 'echo yes' })
   expect(exec).toHaveBeenCalledTimes(1)
@@ -126,10 +128,11 @@ it('removes a registered check and refuses a duplicate name or a blank name', ()
     onRelease: () => {},
   }
   const service = guardService(host)
+  const ids = { conversationId: 42 as ConversationId, callId: 'call-42' }
   const remove = service.register('test', () => 'Refused: one')
-  expect(service.refuseBash('x')).toBe('Refused: one')
+  expect(service.refuseBash('x', ids)).toBe('Refused: one')
   remove()
-  expect(service.refuseBash('x')).toBeUndefined()
+  expect(service.refuseBash('x', ids)).toBeUndefined()
   expect(() => service.register('   ', () => undefined)).toThrow('Expected a guard name')
   service.register('test', () => 'Refused: two')
   expect(() => service.register('test', () => undefined)).toThrow(
@@ -146,7 +149,9 @@ it('skips a check that allows the call and returns the first refusal', () => {
   service.register('allows', () => undefined)
   service.register('first', () => 'Refused: first')
   service.register('second', () => 'Refused: second')
-  expect(service.refuseBash('x')).toBe('Refused: first')
+  expect(service.refuseBash('x', { conversationId: 42 as ConversationId, callId: 'call-42' })).toBe(
+    'Refused: first',
+  )
 })
 
 it('splits a command into the words of each simple command', () => {
@@ -174,10 +179,11 @@ it('clears checks on release and a stale remover does not remove a newer check',
     onRelease: (callback: () => Promise<void>) => void releases.push(callback),
   }
   const service = guardService(host)
+  const ids = { conversationId: 42 as ConversationId, callId: 'call-42' }
   const removeOld = service.register('test', () => 'Refused: old')
   for (const callback of releases) await callback()
   expect(guardsOf(host).size).toBe(0)
   service.register('test', () => 'Refused: new')
   removeOld()
-  expect(service.refuseBash('x')).toBe('Refused: new')
+  expect(service.refuseBash('x', ids)).toBe('Refused: new')
 })
