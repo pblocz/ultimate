@@ -1,10 +1,10 @@
 ---
 id: ULT-208
 title: Control when agents run sudo and other risky commands
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T11:18:00Z'
+updated_date: '2026-12-30T17:04:43Z'
 labels:
   - security
   - tools
@@ -46,10 +46,10 @@ Facts checked in conversation #391900:
 
 ## Definition of Done
 <!-- DOD:BEGIN -->
-- [ ] #1 Checks pass
-- [ ] #2 Docs updated
-- [ ] #3 Final summary written
-- [ ] #4 Scope map clean, or each scope change approved
+- [x] #1 Checks pass
+- [x] #2 Docs updated
+- [x] #3 Final summary written
+- [x] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
 
 ## Implementation Plan
@@ -920,3 +920,17 @@ Rejected: three children with the Settings section or the sudo defaults merged i
 Children: ULT-208.1 "CLI permission rules and the soft check"; ULT-208.2 "Permission requests for hard commands" (waits on ULT-208.1); ULT-208.3 "Default sudo rules" (waits on ULT-208.2); ULT-208.4 "CLI permissions section on the Settings page" (waits on ULT-208.2).
 Refinement review: run at the user's request; every finding is settled in the notes "Refinement in progress, #391900" and in Draft 3. Video branch #392752: its six findings are settled in Draft 3.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+All four children landed, so the epic outcome holds: `bash`, `process run` and codemode apply CLI permission rules with the levels allow, soft and hard; a soft command runs with `USER_APPROVED=1`; a hard command needs the user's yes on a permission card (once, 1 hour in the asking conversation, or a saved allow or soft rule); the Settings section "CLI permissions" lists the rules, the banned patterns and the active 1-hour allowances.
+
+Children and evidence:
+- ULT-208.1 "CLI permission rules and the soft check": Done, 13/13 criteria, landed as ab928b6 on ulti-agent-main (lander #24069).
+- ULT-208.2 "Permission requests for hard commands": Done, 14/14, landed as 3938cab on ulti-agent-main (#24069). The 3 commits that arrived during its checks were ledger commits only.
+- ULT-208.3 "Default sudo rules": Done, 9/9, landed as 84cfb9a on main in /repo (#30170): built-in hard `sudo *`; `sudo apt-get install *` and `sudo apt-get update *` soft only in the /workspace project file; AGENTS.md of the server and assist stacks point to /shared/startup/README.md; two skills updated.
+- ULT-208.4 "CLI permissions section on the Settings page": Done, 12/12, landed as 2a0baa3 on ulti-agent-main (#24069); preview approved on card 4034; two small UI behaviors beyond the task text approved on card 4037 (an inline error line when End fails; minutes left capped at 60).
+
+Each child's checks, documents and review are recorded in its own task. Scope changes during refinement were the user's decisions, recorded in the child notes. Follow-up idea: ULT-212 "Remove installation-specific startup script references from the browser skill" (To refine).
+<!-- SECTION:FINAL_SUMMARY:END -->
