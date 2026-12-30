@@ -39,8 +39,9 @@ extension depending on an optional one. The core layers, lowest first, each depe
 4. subagents and status-line: child conversations and standing agents; the status-line body, its sections and the
    `status-line.layout` and `status-line.cwd` points.
 5. messages: delivery, replies, the shared park helper, and optional points.
-6. `cli-permissions`: command rules, allowances and the `request_permission` tool. It needs `coding-tools` for the guard
-   registry and `messages` for the shared park helper.
+6. `cli-permissions`: command rules, allowances, the CLI permissions Settings section and the `request_permission`
+   tool. It imports `settings` for the `settings.section` point and `conversations` for `ConversationRef`, and needs
+   `coding-tools` for the guard registry and `messages` for the shared park helper.
 7. extensions and agent. Extensions is the extension list and the project decision, and registers no tool: it is UI over
    settings and project trust. It imports `settings` (the section point) and `secrets` (the secret list).
 8. sidebar: the sidebar column and its three sections (`sidebar.header`, `sidebar.main`, `sidebar.footer`), the title
@@ -60,7 +61,8 @@ events
 core the same way: questions, `lineage`, `workspaces` and `supercoordinator` provide points and react to events; the core never imports them. A
 web point is `definePoint` in the owner's `ui.tsx`, rendered with `<Provided>` and filled by `provides` in another
 facet (see [Web points](contracts.md#web-points)). The Settings page combines every provider of `settings.section` with
-`<AllProvided>`, so `models`, `subagents`, `extensions` and `secrets` each add their section without the page importing them.
+`<AllProvided>`, so `models`, `subagents`, `extensions`, `secrets` and `cli-permissions` each add their section without
+the page importing them.
 
 `workspaces`, `lineage`, `memory` and `supercoordinator` are optional and stay enabled by default in the full checkout.
 `memory` needs only `conversations` and wants `subagents`; `memory` fills `conversations.compaction-brief`

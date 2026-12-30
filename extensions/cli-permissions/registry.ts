@@ -50,8 +50,11 @@ export function rulesService(
   }
 }
 
+/** An extension's rule with its extension name as its source. */
+export type ExtensionRule = Rule & { source: { kind: 'extension'; name: string } }
+
 /** The rules of every registered extension, in registration order, with the extension name as their source. */
-export function extensionRules(host: Pick<ExtensionHost, 'resource'>): Rule[] {
+export function extensionRules(host: Pick<ExtensionHost, 'resource'>): ExtensionRule[] {
   return [...rulesOf(host)].flatMap(([name, rules]) =>
     rules.map((rule) => ({
       pattern: rule.pattern,

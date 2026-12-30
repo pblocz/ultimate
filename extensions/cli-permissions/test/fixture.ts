@@ -101,6 +101,7 @@ export async function fixture(
     },
   }
   const now = options.now ?? (() => Date.now())
+  let trusted = options.trusted === true
   const messages: Partial<MessagesService> = options.messages ?? {
     park: async (): Promise<ParkOutcome> => ({
       status: 'waiting',
@@ -126,8 +127,11 @@ export async function fixture(
     },
     projectSetup: async () => ({
       config: true,
-      decision: options.trusted === true,
+      decision: trusted,
     }),
+    projectAccess: {
+      trusted: () => trusted,
+    },
     notice: (message: string) => void notices.push(message),
     resource: <T>(key: string, create: () => T): T => {
       if (!resources.has(key)) resources.set(key, create())
@@ -148,6 +152,7 @@ export async function fixture(
     projectRoot,
     userFile,
     projectFile,
+    host,
     notices,
     guards,
     messages: messages as MessagesService,
@@ -170,6 +175,9 @@ export async function fixture(
     },
     release: async () => {
       for (const callback of releases) await callback()
+    },
+    setTrusted: (value: boolean) => {
+      trusted = value
     },
     refuse: (command: string, callIds = ids) => guards.refuseBash(command, callIds),
   }

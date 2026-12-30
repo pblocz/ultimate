@@ -1,9 +1,11 @@
 /** CLI permissions: one `ToolGuards` check that applies the allow, soft and hard rules to `bash` and `process run`. */
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
+import type { ExtensionAction } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { MessagesApi } from '@ultimate/ext/messages/api.ts'
 import { ToolGuards } from '@ultimate/ext/coding-tools/api.ts'
+import { implementAction } from '@ultimate/lib/actions.ts'
 import { onCommit } from '@ultimate/lib/commits.ts'
 import { Allowances, allowanceStore } from './allowances.ts'
 import type { Allowance } from './allowances.ts'
@@ -12,7 +14,15 @@ import { permissionCheck } from './check.ts'
 import type { Rule } from './matching.ts'
 import { extensionRules, rulesService } from './registry.ts'
 import { requestPermissionTool } from './request-permission.ts'
-import { DEFAULT_BANNED_PATTERNS, readBannedPatterns, readPermissionRules } from './settings.ts'
+import { EndAction, ListAction } from './refs.ts'
+import type { ListedRule } from './refs.ts'
+import {
+  DEFAULT_BANNED_PATTERNS,
+  readBannedLayer,
+  readBannedPatterns,
+  readPermissionLayers,
+  readPermissionRules,
+} from './settings.ts'
 
 /** Reinstall on a settings change, so a changed `cliPermissions` rule applies without a restart. */
 export const reloadOnSettings = true
@@ -24,6 +34,55 @@ export const docs = [Allowances]
 const builtInRules: readonly Rule[] = [
   { pattern: 'sudo *', level: 'hard', source: { kind: 'built-in' } },
 ]
+
+const listed = (rule: Rule): ListedRule => ({
+  pattern: rule.pattern,
+  level: rule.level,
+  ...(rule.message === undefined ? {} : { message: rule.message }),
+})
+
+function isPositiveInteger(value: unknown): value is number {
+  // Stryker disable next-line ConditionalExpression: Number.isSafeInteger rejects every non-number too.
+  if (typeof value !== 'number') return false
+  return Number.isSafeInteger(value) && value > 0
+}
+
+function endInput(args: unknown): { conversation: number; value: string } {
+  const fields = (args ?? {}) as { conversation?: unknown; value?: unknown }
+  if (!isPositiveInteger(fields.conversation))
+    throw new Error('Conversation must be a positive integer')
+  if (typeof fields.value !== 'string' || !fields.value.trim())
+    throw new Error('Value must be a non-empty pattern')
+  return { conversation: fields.conversation, value: fields.value }
+}
+
+/** `end` removes an allowance at the user's click; agents cannot end an allowance. */
+export const userActions = ['end']
+
+export const actions: Record<string, ExtensionAction> = {
+  list: implementAction(ListAction, async (_args, { host }) => {
+    const trusted = host.projectAccess?.trusted() === true
+    const layers = await readPermissionLayers(host, trusted)
+    const banned = await readBannedLayer(host)
+    return {
+      projectPath: layers.projectFile,
+      userPath: layers.userFile,
+      trusted,
+      project: layers.project.map(listed),
+      user: layers.user.map(listed),
+      extensions: extensionRules(host).map((rule) => ({
+        ...listed(rule),
+        extension: rule.source.name,
+      })),
+      builtIn: builtInRules.map(listed),
+      banned: { patterns: [...banned.patterns], source: banned.source },
+    }
+  }),
+  end: implementAction(EndAction, async (args, { host }) => {
+    const { conversation, value } = endInput(args)
+    return { ended: await allowanceStore(host, Date.now).end(conversation, value) }
+  }),
+}
 
 type CliPermissionsHost = Pick<
   ExtensionHost,
