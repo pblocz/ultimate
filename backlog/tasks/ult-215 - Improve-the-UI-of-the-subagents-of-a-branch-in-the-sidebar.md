@@ -4,7 +4,7 @@ title: Improve the UI of the subagents of a branch in the sidebar
 status: In progress
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
-updated_date: '2026-12-30T15:44:25Z'
+updated_date: '2026-12-30T15:45:29Z'
 labels:
   - subagents
   - sidebar
@@ -353,4 +353,11 @@ Implementation evidence at tip f4c295c1b (base fbc881ece):
 - Criterion 9 (review): pending review section below.
 
 Checks at tip: `pnpm test --run extensions/subagents/test/web extensions/sidebar/test/web extensions/lineage/test/web` -> 20 files, 117 tests passed. `pnpm exec vp check --no-fmt` and `pnpm exec vp fmt --check` on the changed TS/TSX files passed. Mutation after `pnpm test:mutation:ranges fbc881ece HEAD` with `--force` on the changed ranges and six covering test files: 70 recorded mutants, 67 Killed, 3 Ignored static, 0 Survived, 0 NoCoverage, 0 Timeout, 0 errors; ignored static tests are named in the commit message. Scope: no drift; `extensions/sidebar/pinned.tsx` has no diff from base, and the only sidebar files are its README and the composed test.
+
+Review, #408236, range fbc881ecebfeeec393c1d1172adb811dc0d77138..f4c295c1b6ea85253be8568c0523abf2a5ed14d2: NEEDS CHANGES
+- [P2] Criterion 9 Review section missing, backlog task ULT-215 notes: fixed in the task notes by this section; the reviewer confirmed the code, tests and docs meet criteria 1-8 and the only blocker was this recorded-process gap.
+- [P3] SubagentLine no longer reads the conversation-1 log; rows.tsx:542, rows.tsx:545: no change; the helper passes the empty log for kind 'subagent' where conversationState never reads the log, and the report records this as the N1 divergence. It also removes one per-row log subscription.
+- [P3] Uncommitted vite.config.ts working-tree change, vite.config.ts: reported by reviewer: no change; this branch worktree has no diff or untracked change for vite.config.ts (`git diff -- vite.config.ts` and `git diff fbc881ece HEAD -- vite.config.ts` are empty). Nothing outside the 12 task files is touched.
+- [P3] Visible rows keep tree order, rows.tsx:111: no change; the task did not require recency reordering and Draft 1's choice recorded that visible rows keep their current order.
+Decisions: none. Scope: all 12 changed files are inside the task's Files areas (subagents, lineage, sidebar README plus composed test, backlog README); no unapproved decisions.
 <!-- SECTION:NOTES:END -->
