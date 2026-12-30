@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T10:34:14Z'
+updated_date: '2026-12-30T10:40:20Z'
 labels:
   - security
   - tools
@@ -440,4 +440,10 @@ The Settings section "CLI permissions" (the extension rule is an example for ULT
 ![Settings section, phone](../assets/ULT-208/settings-mock-phone.png)
 
 Sources: [card-mock.html](../assets/ULT-208/card-mock.html), [settings-mock.html](../assets/ULT-208/settings-mock.html). They load the running app's stylesheet `/assets/index-CMOl_zUg.css`, which changes with each build.
+
+Refinement in progress, #391900. Settled after Draft 2:
+- User decision (card 3906): a subagent always gets a refusal for a hard command, and it is not offered `request_permission`. The user's words: "I would keep it simple for now ... They are not going to have the tool ... we are always going to reject on them. I see this being a blocker, we will extend the uh the code later." Rejected: parent's allowances cover its subagents; a card in the parent's name.
+- My choices, stated in #391900 with no correction: a banned pattern leaves only "Allow once" for the exact command and "No" (like Codex); a call with several hard commands sends one pattern for each, on one card, one allowance for each pattern (like Claude Code); `*` can stand anywhere in a pattern (corrects "prefix" in Draft 2); the card waits as long as an `ask_user` card, 24 hours by default.
+- My choices, new: matching skips leading variable assignments and the wrappers `env`, `timeout`, `nohup`, `nice`, `time`, `xargs`, so `timeout 300 sudo apt-get ...` matches `sudo apt-get *`; a soft command in a subagent behaves as anywhere else (the marker), because the decision covers only hard commands; an automation run waits on the card like any other conversation that can ask.
+These go into Draft 3 together with the findings of the video branch #392752.
 <!-- SECTION:NOTES:END -->
