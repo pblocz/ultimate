@@ -31,7 +31,11 @@ Rules come from the `cliPermissions` key of `~/.ultimate/settings.json` and, whe
 ```
 
 An entry is a pattern string, or an object with `pattern` and an optional `message` string that the refusal adds. A
-pattern must not be empty. The default is no rules, so nothing is refused.
+pattern must not be empty. With no `cliPermissions` key, one built-in hard rule applies: `sudo *` refuses every `sudo`
+command. Soft rules are not built in, because they would apply to every Ultimate user; write soft rules in a settings
+file. A rule in a settings file with the same pattern wins over a built-in rule, so `"allow": ["sudo *"]` turns the
+built-in rule off. The permission card cannot save that pattern: `sudo *` is in the default banned patterns, so the
+card offers only "Allow once" and "No" for it.
 
 Both settings files apply together; the key does not replace a whole layer. An invalid value or entry is skipped, and
 the other entries still apply. The extension reports one notice for each invalid entry while the server runs, naming
@@ -77,8 +81,9 @@ level: a hard command outranks a soft command, which outranks an allow rule or n
   `<command>` needs the user's permission (rule `<pattern>`, hard, <source>). Call `request_permission` with the command, a pattern that covers it, and the reason. In a subagent, report to your parent instead.
   ```
 
-`<source>` is `project settings`, `user settings` or the name of the extension that registered the rule. `<command>` is
-the simple command as written, without leading shell keywords. A rule's `message` is added at the end of its refusal.
+`<source>` is `project settings`, `user settings`, `built-in rules` or the name of the extension that registered the
+rule. `<command>` is the simple command as written, without leading shell keywords. A rule's `message` is added at the
+end of its refusal.
 
 ## Precedence
 
@@ -140,7 +145,7 @@ its next `host.onOpen`.
 
 ## Non-goals
 
-- No built-in rules: ULT-208.3 adds the default sudo rules.
+- No built-in soft rules.
 - No Settings section: ULT-208.4 adds the view of the rules, the banned patterns and the active allowances.
 - Do not let the user edit the pattern on the card: the note asks the agent for another pattern.
 - Do not share an allowance between conversations, and do not add other durations.

@@ -221,6 +221,69 @@ it('posts one card with the park marker and call id, and one question with the a
   )
 })
 
+it('asks for a built-in hard sudo command: all answers for a narrower pattern, only once or no for sudo *, and allows the saved rule', async () => {
+  const replies: (readonly (string | undefined)[])[] = [[NO], [ALWAYS]]
+  const { messages, parked } = answeredMessages(() => replies.shift() ?? [NO])
+  const f = await fixture({ messages })
+  await f.open()
+
+  const denied = await f.tool!.execute(
+    {
+      command: 'sudo ls',
+      patterns: [{ command: 'sudo ls', pattern: 'sudo *' }],
+      reason: 'List files',
+    },
+    toolApi(() => 1_000),
+    context,
+  )
+  expect(parked[0].text).toContain(
+    '- 1. `sudo ls` with pattern `sudo *` (hard rule `sudo *`, built-in rules).',
+  )
+  expect(parked[0].questions).toEqual([
+    {
+      ref: '1',
+      kind: 'choice',
+      text: 'Entry 1: allow `sudo ls` with pattern `sudo *`?',
+      options: [
+        { key: 'a', label: ONCE },
+        { key: 'e', label: NO },
+      ],
+    },
+  ])
+  expect(outputText(denied)).toContain('refused')
+
+  const allowed = await f.tool!.execute(
+    install,
+    toolApi(() => 1_000),
+    context,
+  )
+  expect(parked[1].text).toContain(
+    '- 1. `sudo apt-get install -y jq` with pattern `sudo apt-get install *` (hard rule `sudo *`, built-in rules).',
+  )
+  expect(parked[1].questions).toEqual([
+    {
+      ref: '1',
+      kind: 'choice',
+      text: 'Entry 1: allow `sudo apt-get install -y jq` with pattern `sudo apt-get install *`?',
+      options: [
+        { key: 'a', label: ONCE },
+        { key: 'b', label: HOUR },
+        { key: 'c', label: ALWAYS },
+        { key: 'd', label: SOFT },
+        { key: 'e', label: NO },
+      ],
+    },
+  ])
+  expect(outputText(allowed)).toBe(
+    'The user answered message 7.\n' +
+      '- `sudo apt-get install -y jq` (`sudo apt-get install *`): added as an allow rule in user settings',
+  )
+
+  await f.close()
+  await f.open()
+  expect(f.refuse('sudo apt-get install -y jq')).toBeUndefined()
+})
+
 it('refuses, before any card, an entry whose command is not hard', async () => {
   const soft = recordingMessages()
   const first = await fixture({

@@ -20,8 +20,10 @@ export const reloadOnSettings = true
 /** The allowances document is part of the project's documents on conversation 1. */
 export const docs = [Allowances]
 
-/** Built-in rules: none yet; ULT-208.3 adds the default sudo rules. */
-const builtInRules: readonly Rule[] = []
+/** Built-in rules: hard `sudo *` for every user; soft rules live in settings, not here. */
+const builtInRules: readonly Rule[] = [
+  { pattern: 'sudo *', level: 'hard', source: { kind: 'built-in' } },
+]
 
 type CliPermissionsHost = Pick<
   ExtensionHost,
