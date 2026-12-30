@@ -84,11 +84,42 @@ Modules register order settings with the orders module, and `placeOrder` records
 The orders module adds a registration point that several modules can use. Each registration holds a key, a line of help text, a check of the value, and an optional write in the start. `placeOrder` takes one `settings` object and refuses an unknown key before it starts. The function's documentation lists the registered keys. The result and the order card show the settings.
 
 ```mermaid
+---
+title: Component view, order settings in my-app
+---
 flowchart LR
-  mod["registering module"] -- "register a key" --> orders["orders"]
-  caller["caller"] -- "placeOrder with settings" --> orders
-  orders -- "orders.order-started" --> mod
-  orders -- "result text with settings" --> card["order card in the UI"]
+  loyalty["loyalty: records vouchers (unchanged)"]
+  checkout["checkout: submits orders (unchanged)"]
+  orders["orders: places orders (changed)"]
+  card["ui order card: shows orders (changed)"]
+  loyalty -->|Settings registry| orders
+  loyalty -->|orders.order-started| orders
+  checkout -->|placeOrder| orders
+  card -->|Order read| orders
+```
+
+Legend: **changed** marks a module this task changes. **Unchanged** marks a module this task keeps as is. Each arrow points from the module that uses a contract to the module that provides it.
+
+```mermaid
+---
+title: Sequence diagram, place an order with a setting
+---
+sequenceDiagram
+  participant L as loyalty
+  participant C as checkout
+  participant O as orders
+  participant U as ui order card
+  L->>O: Register voucher key
+  C->>O: placeOrder with voucher SPRING-10
+  alt Unknown key
+    O-->>C: Unknown order setting, no order starts
+  else Registered key
+    O->>O: Record setting on the order
+    O-)L: orders.order-started with settings
+    O-->>C: Order 12 placed with settings
+    U->>O: Order read
+    O-->>U: Order with settings
+  end
 ```
 
 ### Scope
@@ -127,7 +158,7 @@ flowchart LR
 
 Notes on this example:
 - For an extension point, the contract is what other code sees, so it is in the task: the parameter name, the error text, the event name and the result text.
-- The diagram came from the discussion. It stays in the task because it shows the boundary between the modules faster than the text does. It names the parts and the messages between them, not the internal code.
+- The component view answers which modules change and which use the orders module's contracts. The sequence diagram answers the next question: does the setting pass its check before the order starts and the event goes out?
 - Left out: the registry's storage, the memo on a rerun, the release hooks, the type rename and the exact entry signature. The original task had 13 decisions and 15 criteria about them. The implementer designs these inside the contract.
 - Each check is a fast test at the smallest boundary that proves it. Here, the module's test harness opens the real orders module without a server, so it proves an order start, its record and its event. The original task had e2e checks here.
 
@@ -157,4 +188,5 @@ A cart card with a lone coupon renders the coupon, and a cart with items and a c
 
 Notes on this example:
 - A small change drops Approach, Decisions and Choices. The cause in the task notes is enough for the implementer.
+- A sentence explains the fix inside the cart card. It changes no module boundary or order of messages, so this task needs no diagram.
 - Three criteria: the fix, the behavior that must not change, and the standard review criterion that every task that changes source ends with.
