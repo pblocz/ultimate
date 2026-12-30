@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T11:09:21Z'
+updated_date: '2026-12-30T11:11:17Z'
 labels:
   - security
   - tools
@@ -468,4 +468,6 @@ Refinement in progress, #391900. User decision (card 3908): an extension can add
 Refinement in progress, #391900. User decision (card 3911): when a project rule and a user rule have the same pattern, the project file wins, as in Draft 2 decision 15. Rejected: the user file wins; the stricter level wins. The review finding (a repository could loosen a user rule) is settled by this decision.
 
 Refinement in progress, #391900. User decision (card 3915): the wait, the deadline and the resume of a parked card become a shared helper that `messages` offers in its `api.ts`; `ask_user` and `request_permission` both use it, and `ask_user` keeps its behavior. Child 2 therefore also changes `messages` (replaces Draft 2 decision 16, "`ask_user` does not change"). Rejected: a copy in `cli-permissions`. Dependencies of `cli-permissions` on `messages`, all one way: `dispatch`, the `questionAnswered` signal, and the new helper.
+
+Refinement in progress, #391900. User decision (card 3917): child 2 stays one child, with the tool, the card, the allowances document, the save of permanent rules, the call id in the guard check, and the shared wait helper in `messages`. Rejected: the helper as its own child; the save of permanent rules as its own child. The review is fully resolved; next is Draft 3.
 <!-- SECTION:NOTES:END -->
