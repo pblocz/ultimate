@@ -4,6 +4,7 @@ title: Attach refinement images with the draft that shows them
 status: To refine
 assignee: []
 created_date: '2026-12-30T13:40:43Z'
+updated_date: '2026-12-30T14:32:58Z'
 labels:
   - backlog
   - skills
@@ -35,3 +36,9 @@ Possible fix, discussed in #393726 and not yet decided: attach each image with t
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #398018. Decision [user]: when a draft changes, Backlog keeps the images only for the current draft (the user picked option b on the card, "Keep images only for the current draft"). Rejected: keep the images of every saved draft as history. Earlier draft notes stay as text; their image links can break. Draft fix [mine]: attach each image with the draft note that shows it, marked as a mock that is not approved; a new draft replaces or detaches the images it changes or drops; the approval note names the approved visuals and the approval detaches the rest. The `/home/node/refine/<task id>/` holding folder goes away.
+<!-- SECTION:NOTES:END -->
