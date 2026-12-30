@@ -3,30 +3,17 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context'
 import { defineDoc, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { matchesPattern } from './matching.ts'
+import { AllowancesRef } from './refs.ts'
+import type { Allowance, AllowancesDoc } from './refs.ts'
+
+export type { Allowance, AllowancesDoc } from './refs.ts'
 
 /** How long an allowance lasts: one hour. */
 export const ALLOWANCE_DURATION_MS = 60 * 60 * 1000
 
-/** One allowance the user gave on a permission card. */
-export type Allowance = {
-  /** The conversation that asked for it; another conversation is not covered. */
-  conversation: number
-  /** `once` covers one exact command until it is used or the hour ends; `pattern` covers matching commands for an hour. */
-  kind: 'once' | 'pattern'
-  /** The normalized exact command for `once`, or the pattern for `pattern`. */
-  value: string
-  /** When the allowance ends, in milliseconds since the epoch. */
-  endsAt: number
-  /** For `once`: the call id that used it first; a replay of that call id passes again. */
-  usedBy?: string
-}
-
-/** The allowances stored in the project-level document on conversation 1. */
-export type AllowancesDoc = { allowances: Allowance[] }
-
 /** The project-level document of active and expired allowances, on conversation 1. */
 export const Allowances = defineDoc<AllowancesDoc>({
-  kind: 'cli-permissions.allowances',
+  kind: AllowancesRef.kind,
   checkpointWhen: () => false,
   version: 1,
   scope: 'conversation',
@@ -43,6 +30,8 @@ export type AllowanceStore = {
   load(allowances: readonly Allowance[]): void
   /** Add allowances from a permission answer and save the document. */
   add(added: readonly Allowance[]): Promise<void>
+  /** Remove the 1-hour pattern allowance of `conversation` and `value` from memory and the document. */
+  end(conversation: number, value: string): Promise<boolean>
   /**
    * Whether an allowance of `conversation` covers the command for `callId`: a pattern matches the normalized
    * `command`, and a once allowance matches the exact `display` command. A once use is recorded.
@@ -93,6 +82,20 @@ export function allowanceStore(host: StoreHost, now: () => number): AllowanceSto
         state.allowances.push({ ...allowance })
       }
       await persist()
+    },
+    end: async (conversation, value) => {
+      const before = state.allowances.length
+      state.allowances = state.allowances.filter(
+        (allowance) =>
+          !(
+            allowance.kind === 'pattern' &&
+            allowance.conversation === conversation &&
+            allowance.value === value
+          ),
+      )
+      if (state.allowances.length === before) return false
+      await persist()
+      return true
     },
     cover: (conversation, command, display, callId) => {
       const current = now()

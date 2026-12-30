@@ -143,10 +143,41 @@ The registry keeps its entries in a host resource, as the guard registry does. A
 the rules of other extensions, and a server release empties the registry, after which each extension registers again in
 its next `host.onOpen`.
 
+## Settings section
+
+The Settings page has the **CLI permissions** section (`web.tsx`, provider of the `settings.section` point in
+`extensions/settings/ui.tsx`). It shows:
+
+- **Active allowances**: only the active 1-hour (`pattern`) allowances that have not expired, each with the
+  conversation reference (`ConversationRef` from `conversations`), the minutes left rounded up, an **End** button and
+  the pattern under it. A click on the conversation opens it in the Agent surface. With none it shows `No active
+  allowances.`. The list reads the allowances document on conversation 1 live, so an allowance appears and ends
+  without a reload, and the minutes left and the summary update each minute.
+- **Rules**: the rules by source in the groups Project (only when the project's setup is trusted), User, Extensions
+  with the extension name on each row, and Built-in. Each row has its level tag and pattern; a rule's message shows
+  under it. An empty group does not show, and invalid entries do not show.
+- **Banned patterns**: the active patterns, and whether they come from the defaults, the user file or the project
+  file.
+
+The closed row shows `<n> rules · <m> active allowances`, with `1 active allowance` for one. **End** removes the
+allowance at once, with no confirm step.
+
+`refs.ts` defines the actions `list` and `end` and the document `AllowancesRef` that the section reads:
+
+- `list` takes no arguments and returns the rules of each source with level, pattern, message and extension name, the
+  banned patterns with their source, the two settings file paths and the trust flag. It reads the settings files again
+  with the deduplication that the check uses, so it reports no second notice for an invalid entry. It is open to
+  agents.
+- `end { conversation, value }` removes that 1-hour pattern allowance from the allowance memory that the check reads
+  and from the allowances document, and returns `{ ended }`. `ended` is false when the allowance was not there. It is a
+  user-only action (`userActions`).
+
+The section reads `list` again when `cli-permissions` reloads its settings, when the project decision changes and when
+an extension is enabled or disabled.
+
 ## Non-goals
 
 - No built-in soft rules.
-- No Settings section: ULT-208.4 adds the view of the rules, the banned patterns and the active allowances.
 - Do not let the user edit the pattern on the card: the note asks the agent for another pattern.
 - Do not share an allowance between conversations, and do not add other durations.
 - No check of `read` calls or other tools.

@@ -82,11 +82,17 @@ export function layerRules(
   return rules
 }
 
+/** The active banned patterns and the layer they come from. */
+export type BannedPatterns = {
+  patterns: readonly string[]
+  source: 'defaults' | 'user' | 'project'
+}
+
 /**
  * The banned patterns of `cliPermissions.banned`: a project value replaces the user value, and a user value replaces
  * the defaults. A value that is not a list of non-empty pattern strings is rejected in its layer with one notice.
  */
-export async function readBannedPatterns(host: SettingsHost): Promise<readonly string[]> {
+export async function readBannedLayer(host: SettingsHost): Promise<BannedPatterns> {
   const setting = await readLayeredSetting<readonly string[]>(host, 'cliPermissions.banned', {
     read: (settings) => {
       const configured = settings.cliPermissions
@@ -99,11 +105,28 @@ export async function readBannedPatterns(host: SettingsHost): Promise<readonly s
       return { ok: true, value: raw as string[] }
     },
   })
-  return setting.value ?? DEFAULT_BANNED_PATTERNS
+  if (setting.value === undefined) return { patterns: DEFAULT_BANNED_PATTERNS, source: 'defaults' }
+  return { patterns: setting.value, source: setting.source }
 }
 
-/** The rules of the trusted project settings and the user settings, read when the extension opens. */
-export async function readPermissionRules(host: SettingsHost): Promise<Rule[]> {
+export async function readBannedPatterns(host: SettingsHost): Promise<readonly string[]> {
+  return (await readBannedLayer(host)).patterns
+}
+
+/** The rules of the two settings files, with their file paths and trust, read again on each call. */
+export type PermissionRuleLayers = {
+  trusted: boolean
+  projectFile: string
+  userFile: string
+  project: Rule[]
+  user: Rule[]
+}
+
+/** Read both settings files, reporting each invalid entry once while the server runs. */
+export async function readPermissionLayers(
+  host: SettingsHost,
+  trusted: boolean,
+): Promise<PermissionRuleLayers> {
   // Stryker disable next-line StringLiteral: the resource key is private to this extension; any stable key behaves the same.
   const reported = host.resource('cli-permissions.reported', () => new Set<string>())
   const report = (message: string) => {
@@ -112,11 +135,21 @@ export async function readPermissionRules(host: SettingsHost): Promise<Rule[]> {
     host.notice(message)
   }
   const projectFile = join(host.projectRoot, '.ultimate/settings.json')
-  const project = await host.projectSettings()
+  const userFile = userSettingsPath(host.userHome)
+  const project = trusted ? await host.projectSettings() : {}
   // As readLayeredSetting: a missing or invalid settings file counts as unset and must not stop the extension.
-  const user = await readSettings(userSettingsPath(host.userHome)).catch((): JsonObject => ({}))
-  return [
-    ...layerRules(project, { kind: 'project' }, projectFile, report),
-    ...layerRules(user, { kind: 'user' }, userSettingsPath(host.userHome), report),
-  ]
+  const user = await readSettings(userFile).catch((): JsonObject => ({}))
+  return {
+    trusted,
+    projectFile,
+    userFile,
+    project: layerRules(project, { kind: 'project' }, projectFile, report),
+    user: layerRules(user, { kind: 'user' }, userFile, report),
+  }
+}
+
+/** The rules of the trusted project settings and the user settings, read when the extension opens. */
+export async function readPermissionRules(host: SettingsHost): Promise<Rule[]> {
+  const layers = await readPermissionLayers(host, true)
+  return [...layers.project, ...layers.user]
 }

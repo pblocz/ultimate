@@ -1,8 +1,8 @@
 /** CLI permissions: command rules with the levels allow, soft and hard, and the kind registry that optional extensions add rules to. */
 import { defineApi } from '@ultimate/shared/extension-api.ts'
+import type { CliPermissionLevel } from './refs.ts'
 
-/** A level of a CLI permission rule: allow runs the command, soft needs the user's request, hard needs the user's permission. */
-export type CliPermissionLevel = 'allow' | 'soft' | 'hard'
+export type { CliPermissionLevel } from './refs.ts'
 
 /** A rule from settings or built-in defaults: a command pattern, its level and an optional message for the refusal. */
 export type CliPermissionRule = {
