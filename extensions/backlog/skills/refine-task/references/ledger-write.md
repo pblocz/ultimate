@@ -10,7 +10,9 @@ Do not change the plan, criteria, status, dependencies, or milestone before task
 
 ## Before the approval summary: save the draft note
 
-Use the same notes-only edit to save the full plan, criteria, and **Refinement review** report. Keep inline diagrams beside what they explain. Refer to images shown during refinement. Attach approved images only after approval.
+Use the same notes-only edit to save the full plan, criteria, and **Refinement review** report. Keep inline diagrams beside what they explain.
+
+Attach each image that the draft shows before you save the draft note, with the `backlog` `attach` action, and link it in the note with the relative path that the answer gives. Label each image "MOCK, not approved" beside its link. An image that stays in a new draft keeps its link. The task holds only the images of the current draft: for a new draft, `replace` an image that changed and `detach` an image that the draft no longer shows. Earlier draft notes stay as text, and their image links can break.
 
 Give the note a unique draft label, such as `Draft 1 (unapproved), #<conversation>`. Draft notes do not approve scope or change any approved field. For a new version after **Change**, append a complete draft with a new label. Keep earlier drafts as history. Use the label of the current draft in the summary and approval card.
 
@@ -36,7 +38,9 @@ Write with the `backlog` tool, not with the CLI, so that the extension commits t
 
 ## Visuals
 
-Attach each approved visual with the `backlog` `attach` action: give the task `id`, the image's `file` path and, when it differs, its `name` in the ledger's `assets/<task id>/` folder. The action commits the file in the checkout that holds the ledger. Link it from the plan or the notes with the relative path that the answer gives, `../assets/<task id>/<name>`.
+The images of the approved draft are attached already. Name each approved visual in the approval note, and `detach` each attached image that the user did not approve. Link each approved image from the plan with the relative path that `attach` gave, `../assets/<task id>/<name>`.
+
+To attach an image, give the `backlog` tool the task `id`, the image's `file` path and, when it differs, its `name` in the ledger's `assets/<task id>/` folder. The action commits the file in the checkout that holds the ledger.
 
 ## Other tasks
 

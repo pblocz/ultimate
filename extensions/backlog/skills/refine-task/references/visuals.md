@@ -26,6 +26,6 @@ Label a mock as a mock, not the built feature. Show the states that matter, for 
 
 ## Where it goes
 
-A visual that backs the explanation of the task goes into the draft, next to the part that it explains: a mermaid block as it is, an image as a link. The implementer then sees what the user approved.
+A visual that backs the explanation of the task goes into the draft, next to the part that it explains: a mermaid block as it is, an image as a link. The user then reviews the diagrams and the images in the same note, and the implementer sees what the user approved.
 
-Before the approval, keep the image files in `/home/node/refine/<task id>/`. An approval can wait for a day, and `/tmp` is lost when the container is recreated. After the approval, attach each visual that the user approved with the `backlog` `attach` action, as `references/ledger-write.md` says. The action puts the file in the ledger's `assets/<task id>/` folder.
+Attach each image with the draft that shows it, as `references/ledger-write.md` says: the `backlog` `attach` action puts the file in the ledger's `assets/<task id>/` folder, and the draft labels it a mock that is not approved. The approval note names the approved visuals, and the other images are detached.
