@@ -13,6 +13,7 @@ import { OnConclude } from '@ultimate/ext/conversations/api.ts'
 import { isOpen, isOwed } from '@ultimate/lib/message-state.ts'
 import { Standing, SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { Messages, MessagesApi, MessagesWorkflow } from './api.ts'
+import { messagePark } from './park.ts'
 import { QuestionAnswered } from './parked.ts'
 import { gist, openQuestion, openQuestionsNote } from './questions.ts'
 import { plainText } from '@ultimate/lib/plain.ts'
@@ -217,6 +218,7 @@ export default function messages(host: ExtensionHost) {
   })
   host.implement(MessagesApi, {
     questionAnswered: QuestionAnswered,
+    park: messagePark(host),
     answer: (messageId, text, ctx, device, via) =>
       answer(host, messageId, text, ctx, { device, via }),
     dispatch: async (from, input, ctx, options) => (await send(host, from, input, ctx, options)).id,

@@ -8,7 +8,7 @@ const softText = (command: string, pattern: string, source: string, message?: st
   (message ? ` ${message}` : '')
 
 const hardText = (command: string, pattern: string, source: string, message?: string) =>
-  `\`${command}\` needs the user's permission (rule \`${pattern}\`, hard, ${source}). Ask the user. Do not run it in another way.` +
+  `\`${command}\` needs the user's permission (rule \`${pattern}\`, hard, ${source}). Call \`request_permission\` with the command, a pattern that covers it, and the reason. In a subagent, report to your parent instead.` +
   (message ? ` ${message}` : '')
 
 it('refuses a command under a soft rule with guidance and lets the marker through', async () => {

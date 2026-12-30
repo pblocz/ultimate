@@ -11,14 +11,25 @@ export function refusalText(command: string, rule: Rule, level: RefusalLevel): s
   const body =
     level === 'soft'
       ? `If the user asked for this command, run it again as \`USER_APPROVED=1 ${command}\`. If not, ask the user first.`
-      : 'Ask the user. Do not run it in another way.'
+      : 'Call `request_permission` with the command, a pattern that covers it, and the reason. In a subagent, report to your parent instead.'
   return rule.message ? `${head} ${body} ${rule.message}` : `${head} ${body}`
 }
+
+/** Whether an allowance of `conversationId` covers the command for `callId`. */
+export type AllowanceCover = (
+  conversationId: number,
+  command: string,
+  display: string,
+  callId: string,
+) => boolean
 
 const levelRank: Record<RefusalLevel, number> = { soft: 1, hard: 2 }
 
 /** The check that refuses a Bash call by the strictest rule that applies to any of its simple commands. */
-export function permissionCheck(rulesNow: () => readonly Rule[]): GuardCheck {
+export function permissionCheck(
+  rulesNow: () => readonly Rule[],
+  cover: AllowanceCover,
+): GuardCheck {
   return (call) => {
     if (call.tool !== 'bash') return undefined
     const rules = rulesNow()
@@ -26,9 +37,11 @@ export function permissionCheck(rulesNow: () => readonly Rule[]): GuardCheck {
     for (const words of call.commands) {
       const parsed = parseCommand(words)
       if (!parsed.words.length) continue
-      const rule = resolveCommand(parsed.words.join(' '), rules)
+      const command = parsed.words.join(' ')
+      const rule = resolveCommand(command, rules)
       if (!rule || rule.level === 'allow') continue
       if (rule.level === 'soft' && parsed.approved) continue
+      if (cover(call.conversationId, command, parsed.display, call.callId)) continue
       if (!chosen || levelRank[rule.level] > levelRank[chosen.level])
         chosen = { rule, command: parsed.display, level: rule.level }
     }

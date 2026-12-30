@@ -56,6 +56,10 @@ A final answer stays in its conversation. Subagents still report their final ans
   entry id names an older one. At most `maxImages`, each at most
   `maxImageBytes`. `branch` takes `images` for its first message too.
 
+### Shared park helper
+
+`MessagesApi.park` (`park.ts`) is the shared park helper for a tool that asks the user on a card and waits for the answer. It posts the card with its park marker (`parked: { task, signalKey, deadline }`, `api.ts`) and the call id, refuses a wait in a Codemode script before any card goes out, resumes from the checkpoint after a restart, and returns a `ParkOutcome`: `waiting` with the `ToolPark`, `answered` with the message id and the recorded answer, or `timedOut` with the message id and the wait. `ask_user` runs on it and keeps its behavior, and `cli-permissions` uses it for `request_permission`. A caller that ends without an answer may close the card with `MessagesApi.dismiss`.
+
 ### `ask_user`: the answer as the call's result
 
 `ask_user` sends a question card and then **parks**: the tool call holds no invocation, the run waits on it, and the
@@ -66,7 +70,7 @@ fallbacks below cover a card whose call is gone.
 
 The schema lists only valid fields. A check before schema validation gives a targeted error if a question has a field that belongs on an option.
 
-- **The park.** `ask-user.ts` commits the card through `send()`, which also writes the message's park marker
+- **The park.** `park.ts` commits the card through `send()`, which also writes the message's park marker
   (`parked: { task, signalKey, deadline }`, `api.ts`) in the same transaction, and then returns a `ToolPark` sleeping on
   the signal `messages.question-answered` (`parked.ts`), keyed by the message ID, until that deadline. The marker and
   the signal key commit with the card, so a rerun after a restart asks once and `answer()` never races the wait.

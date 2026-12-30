@@ -60,6 +60,11 @@ const wrappers = new Map<string, WrapperSpec>([
   ],
 ])
 
+/** The words of one simple command text, split on whitespace as a refusal writes them. */
+export function commandWords(command: string): string[] {
+  return command.match(/\S+/g) ?? []
+}
+
 /** The index after a wrapper, its options and the operands it takes before the wrapped command. */
 function skipWrapper(words: readonly string[], index: number, spec: WrapperSpec): number {
   let i = index + 1
@@ -149,6 +154,14 @@ export function matchesPattern(pattern: string, command: string): boolean {
   return new RegExp(`^${source}${trailing ? '(?: .*)?' : ''}$`, 's').test(command)
 }
 
+/**
+ * Whether `pattern` is equal to or broader than one of the `banned` patterns: its range covers every command of a banned
+ * entry, such as `sudo *` for banned `sudo *` or `s* *` for banned `sudo *`.
+ */
+export function isBannedPattern(pattern: string, banned: readonly string[]): boolean {
+  return banned.some((entry) => matchesPattern(pattern, entry))
+}
+
 /** The number of literal characters in a pattern: its length without the `*` wildcards. */
 export function specificity(pattern: string): number {
   return pattern.replaceAll('*', '').length
@@ -184,6 +197,24 @@ export function resolveCommand(command: string, rules: readonly Rule[]): Rule | 
     if (!best || stronger(rule, best)) best = rule
   }
   return best
+}
+
+/** The settings layer that a saved permanent rule goes to. */
+export type SettingSource = { kind: 'project' } | { kind: 'user' }
+
+/** Whether a saved rule of `pattern` and `level` at `source` would be the rule that resolves `command`. */
+export function savedRuleApplies(
+  command: string,
+  pattern: string,
+  level: 'allow' | 'soft',
+  source: SettingSource,
+  rules: readonly Rule[],
+): boolean {
+  if (level !== 'allow' && level !== 'soft') return false
+  const resolved = resolveCommand(command, [...rules, { pattern, level, source }])
+  if (resolved === undefined || resolved.pattern !== pattern || resolved.level !== level)
+    return false
+  return resolved.source.kind === source.kind
 }
 
 const sourceNames: Record<Exclude<RuleSource['kind'], 'extension'>, string> = {
