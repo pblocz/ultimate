@@ -4,7 +4,7 @@ title: Attach refinement images with the draft that shows them
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:40:43Z'
-updated_date: '2026-12-30T14:35:57Z'
+updated_date: '2026-12-30T14:36:26Z'
 labels:
   - backlog
   - skills
@@ -150,3 +150,23 @@ Evidence, commit 78aa44d12 (#398018):
 Also: `quick_validate.py extensions/backlog/skills/refine-task`: Skill is valid!
 Drift: none. Review: not run, the branch changes no source file.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-30T14:36:26Z
+
+---
+
+Landing audit #402484 checked 78aa44d: passed.
+- Criterion 1: met. ledger-write.md line 15, in the draft step, names the `backlog` `attach` action before the draft note is saved, the link from the answer, and the label "MOCK, not approved".
+- Criterion 2: met. ledger-write.md line 15 tells the agent to `replace` a changed image and `detach` an image the draft no longer shows, says the task holds only the images of the current draft, and says earlier draft notes stay as text and their image links can break.
+- Criterion 3: met. ledger-write.md line 41, in the Visuals section under the approval steps, says to name each approved visual in the approval note and to `detach` each attached image the user did not approve.
+- Criterion 4: met. `grep -rn "home/node/refine" extensions/backlog/` prints nothing, and visuals.md line 31, in "Where it goes", tells the agent to attach each image with the draft that shows it and label it a mock that is not approved.
+- Criterion 5: met. README.md line 254 names the inline diagrams, the attached images, the label "MOCK, not approved", the current-draft rule with replace and detach, and the approval detach.
+- Criterion 6: met. `grep -rn -i "after the approval\|only after approval" extensions/backlog/skills/refine-task/` prints nothing, so no line instructs the agent to attach an image after the approval.
+- Criterion 7 (not in the task): met. The branch changes only Markdown files (extensions/backlog/README.md and two files under extensions/backlog/skills/refine-task/references/), so it changes no source file, and the task notes record `Review: not run, the branch changes no source file.`
+
+---
+<!-- COMMENTS:END -->
