@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T10:40:20Z'
+updated_date: '2026-12-30T10:47:22Z'
 labels:
   - security
   - tools
@@ -446,4 +446,20 @@ Refinement in progress, #391900. Settled after Draft 2:
 - My choices, stated in #391900 with no correction: a banned pattern leaves only "Allow once" for the exact command and "No" (like Codex); a call with several hard commands sends one pattern for each, on one card, one allowance for each pattern (like Claude Code); `*` can stand anywhere in a pattern (corrects "prefix" in Draft 2); the card waits as long as an `ask_user` card, 24 hours by default.
 - My choices, new: matching skips leading variable assignments and the wrappers `env`, `timeout`, `nohup`, `nice`, `time`, `xargs`, so `timeout 300 sudo apt-get ...` matches `sudo apt-get *`; a soft command in a subagent behaves as anywhere else (the marker), because the decision covers only hard commands; an automation run waits on the card like any other conversation that can ask.
 These go into Draft 3 together with the findings of the video branch #392752.
+
+Refinement in progress, #391900. Refinement review of Draft 2 and later notes (refinement-review subagent, run at the user's request although an epic usually skips it). Results:
+- Minor, settled (draft fixes for Draft 3):
+  - Subagent: the result stays "always refused"; child 2 picks the mechanism (withhold the tool, or the tool fails because `MessagesApi.dispatch` already refuses a subagent, `messages/send.ts:40-44`); the hard refusal text tells a subagent to report to its parent.
+  - "Once" allowance: consumed by the check and tied to the call id, so a replayed `process run` (`replay: 'safe'`) passes again; `GuardCall` gains `callId` with the conversation. Child 2.
+  - Matching (child 1): match the basename of the first word (`/usr/bin/sudo`); skip the sudo flags `-n -E -H -S` like the wrapper list; `*` matches any characters, a trailing ` *` also matches no argument; "most specific" is the most literal characters; the marker counts only as an inline assignment directly before that simple command and never for a hard command; a pattern is banned when it is at least as broad as a banned pattern; default banned list `sudo *`, `sudo bash *`, `sudo sh *`, `sudo rm *`, `sudo su *`.
+  - Codemode: `request_permission` refuses in a script as `ask_user` does (`ask-user.ts:44-51`). Dismiss and an expired wait count as "No".
+  - Card look: the Command, Pattern, Reason and Rule lines go in the Markdown text of the card; `messages` web code does not change; the mock rows show the intent, not exact styling.
+  - Several hard commands: one card with one question for each pattern, so each gets its own answer; one note for the card.
+  - ULT-32: the "Related tasks" claim is removed, because `USER_APPROVED=1` means the user approved, which does not fit a warning; ULT-32 stays separate.
+  - Dependencies of `cli-permissions` also include `conversations` (title and link in the Settings rows) and `documents`.
+  - The banned patterns key moves from child 1 to child 2. Child 4 can land before child 3.
+  - Child 3 names the instructions that tell agents to use sudo: `/workspace/AGENTS.md` (repository `/repo`) and skills that run sudo apt commands.
+  - Documents for the children's Files lists: `docs/extensions/core-tier.md`, `docs/extensions/registries.md`, `docs/architecture/conversations-and-branches.md` (the subagent exception), `docs/architecture/patterns.md`, `docs/settings.md` (the rules key merges layers by a rule), `extensions/coding-tools/README.md`, and a README for `cli-permissions`.
+- Answered: the trusted check is `host.projectSetup().decision`; a settings change reaches the rules through `reloadOnSettings`.
+- For the user, open: extensions may register `allow` (review: breaks "The core keeps its decisions"); project over user at equal specificity (review: `docs/settings.md` keeps settings that a repository must not choose in the user layer); the park and resume code of `ask_user` is internal to `messages` (copy it, or a shared helper in `messages`, which is added scope); optional split of the permanent-rule write out of child 2.
 <!-- SECTION:NOTES:END -->
