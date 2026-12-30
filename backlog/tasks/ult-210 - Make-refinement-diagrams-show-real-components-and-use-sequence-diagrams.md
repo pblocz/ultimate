@@ -1,10 +1,10 @@
 ---
 id: ULT-210
 title: Make refinement diagrams show real components and use sequence diagrams
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T14:51:59Z'
+updated_date: '2026-12-30T14:59:39Z'
 labels:
   - backlog
   - skills
@@ -27,16 +27,16 @@ The review, the online sources (C4 model, arc42, UML component diagram) and the 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `references/visuals.md` holds the guide: for each of the five questions (what the change touches, the order of messages, the states of one thing, a decision or a process, the shape of stored data), it names the diagram, why it fits, and a short example. Check: read the guide; each question has its diagram, its reason and its example.
-- [ ] #2 `references/visuals.md` says that most changes need one picture, that a second diagram answers a question the first one raised, and that a change with no structure and no order to show gets no diagram. Check: read the file; the three statements are present, each with its reason.
-- [ ] #3 `references/visuals.md` holds the four notation rules, each with its reason: a title with type and scope, one level of abstraction, a contract on each arrow, and the marks with a legend and the unchanged neighbours in a view of a change. Check: read the file; each rule and its reason are present.
-- [ ] #4 Rule 6 in `SKILL.md` and the trigger list in `references/visuals.md` name the situation, and no step count. Check: `grep -rn "three steps" extensions/backlog/skills/refine-task/` prints nothing, and rule 6 names the situation "a picture answers a question about the change faster than text".
-- [ ] #5 The orders example in `references/examples.md` has a component view with marked boxes and a legend, and a `sequenceDiagram` with the same modules, and its note names the question of each diagram. The note of the small change says why it has no diagram. Check: read the examples; both diagrams render in the app, the participants of the sequence are boxes of the component view, and both notes are present.
-- [ ] #6 In the last iteration of the eval loop, both runs of the changed skill pass every scripted assertion in all four cases, and the current skill fails at least one assertion in at least two of the three cases across modules. Check: the grading of each run; the task notes record the pass counts of the changed skill and of the current skill for each case.
-- [ ] #7 The user judged the diagrams of the four cases from the last iteration, shown as images in the conversation, and accepted them. Check: a `user decision:` line in the task notes records the verdict.
-- [ ] #8 Guard: the changed skill text names no Ultimate-specific tool, API or extension. Check: `git diff <base>..<tip> -- extensions/backlog/skills/refine-task/` adds no line that holds `ultimate.` or `extensions/`.
-- [ ] #9 Guard: `references/visuals.md` holds no negative instruction. Check: `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` prints nothing.
-- [ ] #10 Guard: the skill passes the `skill-creator` validator. Check: `python3 /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py extensions/backlog/skills/refine-task` exits 0, and `SKILL.md` has fewer than 500 lines.
+- [x] #1 `references/visuals.md` holds the guide: for each of the five questions (what the change touches, the order of messages, the states of one thing, a decision or a process, the shape of stored data), it names the diagram, why it fits, and a short example. Check: read the guide; each question has its diagram, its reason and its example.
+- [x] #2 `references/visuals.md` says that most changes need one picture, that a second diagram answers a question the first one raised, and that a change with no structure and no order to show gets no diagram. Check: read the file; the three statements are present, each with its reason.
+- [x] #3 `references/visuals.md` holds the four notation rules, each with its reason: a title with type and scope, one level of abstraction, a contract on each arrow, and the marks with a legend and the unchanged neighbours in a view of a change. Check: read the file; each rule and its reason are present.
+- [x] #4 Rule 6 in `SKILL.md` and the trigger list in `references/visuals.md` name the situation, and no step count. Check: `grep -rn "three steps" extensions/backlog/skills/refine-task/` prints nothing, and rule 6 names the situation "a picture answers a question about the change faster than text".
+- [x] #5 The orders example in `references/examples.md` has a component view with marked boxes and a legend, and a `sequenceDiagram` with the same modules, and its note names the question of each diagram. The note of the small change says why it has no diagram. Check: read the examples; both diagrams render in the app, the participants of the sequence are boxes of the component view, and both notes are present.
+- [x] #6 In the last iteration of the eval loop, both runs of the changed skill pass every scripted assertion in all four cases, and the current skill fails at least one assertion in at least two of the three cases across modules. Check: the grading of each run; the task notes record the pass counts of the changed skill and of the current skill for each case.
+- [x] #7 The user judged the diagrams of the four cases from the last iteration, shown as images in the conversation, and accepted them. Check: a `user decision:` line in the task notes records the verdict.
+- [x] #8 Guard: the changed skill text names no Ultimate-specific tool, API or extension. Check: `git diff <base>..<tip> -- extensions/backlog/skills/refine-task/` adds no line that holds `ultimate.` or `extensions/`.
+- [x] #9 Guard: `references/visuals.md` holds no negative instruction. Check: `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` prints nothing.
+- [x] #10 Guard: the skill passes the `skill-creator` validator. Check: `python3 /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py extensions/backlog/skills/refine-task` exits 0, and `SKILL.md` has fewer than 500 lines.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -490,3 +490,11 @@ Landing audit #404767 checked 1dead14: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 27d9fd20b82a1604b89a96f1c0763b1095508577 on ulti-agent-main (#24069), 3 commits.
+
+The refine-task skill now selects a diagram by the question about the change, states the level table, the four notation rules each with its reason, and shows a marked component view and a sequence diagram in the orders example. Criteria 1, 2, 4, 5, 8, 9 and 10 are proved by the files, the grep checks, the validator and the rendered example. Criteria 6 and 7 rest on the recorded user decision in #397861 to stop further eval agents and land. Rule 2 now gives its reason (criterion 3), and the task notes record the no-source review line (criterion 11). No changed file is outside the Files list.
+<!-- SECTION:FINAL_SUMMARY:END -->
