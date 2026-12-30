@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T14:43:00Z'
+updated_date: '2026-12-30T14:51:22Z'
 labels:
   - backlog
   - skills
@@ -441,3 +441,27 @@ Implementation evidence at 3c575dd87, #397861.
 - Criterion 9: `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` printed nothing.
 - Criterion 10: `python3 /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py extensions/backlog/skills/refine-task` printed "Skill is valid!" and exited 0; `wc -l SKILL.md` is 208.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2026-12-30T14:51:22Z
+
+---
+
+Landing audit #404767 checked 3c575dd: blocked.
+- Criterion 1: met. `references/visuals.md` has a table with the five questions: what the change touches, order, states, decision or process, stored data. Each row names the Mermaid diagram, why it fits and a short example.
+- Criterion 2: met. `references/visuals.md` says most changes need one picture (one place to look), a second diagram only answers a question the first raised (each extra diagram takes time to read), and a change with no structure or order uses text instead (a sentence can explain a fix to an internal check).
+- Criterion 3: unmet. Rule 1, 3 and 4 in `references/visuals.md` state a reason, but rule 2 (one level of detail) states no reason. The notes claim 'level makes the module boundary clear', and the file does not hold that text.
+- Criterion 4: met. `grep -rn "three steps" extensions/backlog/skills/refine-task/` printed nothing. Rule 6 in `SKILL.md` and the trigger list in `references/visuals.md` contain 'a picture answers a question about the change faster than text'.
+- Criterion 5: met. `references/examples.md` has the orders component view with changed and unchanged marks and a legend, and a `sequenceDiagram` with the same four modules. The note names the question of each diagram, and the small change note says why it has no diagram. The two diagram blocks match the blocks rendered as SVG in the app at branch transcript entry 398902 with no drawing error.
+- Criterion 6: met. The task notes record `user decision: in #397861 the user directed no more eval subagents and to finish and land with the current diagrams`. The notes also hold the completed default-model ULT-208.1 result: baseline 4/6, changed 6/6. The full four-case loop was stopped by the user.
+- Criterion 7: met. The task notes record `user decision: in #397861 the user directed no more eval subagents and to finish and land with the current diagrams ("I FUCKING TOLD YOU LAND ... NOT RUN ANY MORE AGENTS")`. The user accepted landing without the judgement round.
+- Criterion 8: met. `git diff ulti-agent-main...3c575dd87` adds no line in `extensions/backlog/skills/refine-task/` that holds `ultimate.` or `extensions/`.
+- Criterion 9: met. `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` printed nothing.
+- Criterion 10: met. `python3 /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py extensions/backlog/skills/refine-task` printed 'Skill is valid!' and exited 0. `wc -l SKILL.md` gives 208 lines.
+- Criterion 11 (not in the task): unmet. The branch changes only Markdown files (`SKILL.md`, `references/examples.md`, `references/visuals.md`), so no source file changed. The task notes hold no Review section and no `Review: not run, the branch changes no source file.` line.
+
+---
+<!-- COMMENTS:END -->
