@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T14:30:12Z'
+updated_date: '2026-12-30T14:39:19Z'
 labels:
   - backlog
   - skills
@@ -426,4 +426,6 @@ The live app rendered both orders example blocks from branch transcript entry 39
 Eval round 1, #397861. Scripted assertions passed (baseline / changed / changed repeat): CLI permission rules 4/6, 5/6, 5/6; direct file serving 4/6, 3/6, 4/6; Git status chip 4/6, 5/6, 5/6; Bash card crash 5/6, 6/6, 6/6. All three named architecture cases failed on the baseline. The changed skill still picked a decision flow for CLI rules and a placement sketch for the Git chip. One file serving run drew a sequence but also drew a partial component view and left a sketch untitled. The other used a partial component view and skipped the sequence. The second round tests clearer guidance: pick the reader's ownership or timing question, show actual module names, keep facets of one module together, and put the title inside each Mermaid block. The original baseline, input prompts and check requirements stay the same. Fixed a grader parsing error where the start of a sequence arrow could be read as part of its participant name; regraded the baseline and changed runs with the fix.
 
 Implementation, #397861, user decision (conversation #397861): the approved plan's scripted assertion that every sequence-diagram participant is a module was my misunderstanding of the one-level rule. The user directed: use one level per diagram, chosen by the question, and show when each level applies. `references/visuals.md` now has a level table: a component view uses modules; a sequence diagram across module boundaries uses modules; a sequence diagram inside one module uses named functions, objects or internal parts of that module, with the module beside each name; state diagrams use states of one thing; process flowcharts use steps and decision points; data diagrams use records or tables. Both levels appear as two diagrams with separate titles. The scripted assertion now accepts a module or a named internal part that carries its module. The example's sequence diagram stays at module level for a cross-module order. This changes the plan's eval assertion; all other criteria remain.
+
+Eval, default model family (`opencode-go/deepseek-v4.1-flash`), #397861: one case, ULT-208.1 CLI permission rules, two runs against the read-only snapshot at 104230ee9. Before the level correction, baseline 4/6 and changed 5/6 (the changed run drew a sequence whose extra participant was an internal guard registry without its module). After the level correction, baseline 4/6 and changed 6/6. The changed run drew one titled component view with module boxes, added/changed/unchanged marks, a legend and labeled contracts, and added no extra diagram. Baseline drew an untitled mixed flowchart. The four-case and twice-per-arm requirement of criterion 6 is not yet run. Eval files: reports/ult-210/refine-task-workspace/iteration-default-2/208.1/.
 <!-- SECTION:NOTES:END -->
