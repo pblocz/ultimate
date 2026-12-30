@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T13:43:08Z'
+updated_date: '2026-12-30T13:43:15Z'
 labels:
   - backlog
   - skills
@@ -416,4 +416,6 @@ The independent review (`refinement-review`) read draft 1. Draft 2 changes the a
 - Criteria 5, 6 and 7 (now 8, 9 and 10) already pass: **Fixed.** They are labelled as guards.
 - Too much (the Mermaid syntax, the eval workspace path, the grading file name): **Fixed.** The draft keeps the modules and the labels, leaves the syntax to the implementer, and drops the path and the file name.
 - Documentation: the change makes no document false. `extensions/backlog/README.md` says only that the skill "shows a visual without a request". The diagram guide lives in the skill's own `visuals.md`, which is in the Files list.
+
+Implementation branch #397861 started from #394729 in a worktree of `/repo/src`, with the model family `sol` as the user asked, and `settings: {task: 'ULT-210'}`.
 <!-- SECTION:NOTES:END -->
