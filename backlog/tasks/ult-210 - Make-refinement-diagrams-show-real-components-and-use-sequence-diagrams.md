@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T13:43:15Z'
+updated_date: '2026-12-30T13:49:27Z'
 labels:
   - backlog
   - skills
@@ -418,4 +418,8 @@ The independent review (`refinement-review`) read draft 1. Draft 2 changes the a
 - Documentation: the change makes no document false. `extensions/backlog/README.md` says only that the skill "shows a visual without a request". The diagram guide lives in the skill's own `visuals.md`, which is in the Files list.
 
 Implementation branch #397861 started from #394729 in a worktree of `/repo/src`, with the model family `sol` as the user asked, and `settings: {task: 'ULT-210'}`.
+
+Implementation, #397861: froze the baseline skill from a343fdb09 before edits. Eval cases use detached checkouts at 104230ee9 (ULT-208.1), ffc17fb26 (ULT-193), 9e3612a27 (ULT-28), and a343fdb09 (unlanded ULT-72). The pre-run module lists come from each landed diff against its first parent. ULT-208.1 changes cli-permissions, coding-tools and processes (secrets has a test-only change). ULT-193's three child landings change coding-tools, file-preview, files, the web extension, the web core, inbox and messages. ULT-28 changes project-git only: the browser and server are facets of that extension. It remains one of the three named diagram cases, and its unchanged status-line neighbour can show the boundary. Each case has one baseline run and two independent changed-skill runs on the same model. The agents get the idea text and the source snapshot, not the later refinement or the expected diagram.
+
+The live app rendered both orders example blocks from branch transcript entry 398902 as SVG images. The component view shows the changed and unchanged marks and the four labeled contracts. The sequence shows the same four modules and the unknown-key path. The app reported no drawing errors.
 <!-- SECTION:NOTES:END -->
