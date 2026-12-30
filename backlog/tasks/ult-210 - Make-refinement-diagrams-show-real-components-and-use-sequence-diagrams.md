@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: To refine
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T13:33:23Z'
+updated_date: '2026-12-30T13:37:25Z'
 labels:
   - backlog
   - skills
@@ -53,4 +53,6 @@ Refinement in progress, #394729: independent review of draft 1 (`refinement-revi
 - Too much: the Mermaid syntax of the proposed diagrams, the eval workspace path, and the grading file name. Draft fix: the draft keeps the modules and the contract labels and leaves the syntax to the implementer. It drops the path choice and says "the grading of each run".
 - Documentation gap, the syntax of a component view: draft fix, `visuals.md` says that a component view is a Mermaid `flowchart`. The text mode of the `diagrams` extension draws `flowchart` and has no `C4Component` type (`extensions/diagrams/README.md`). `visuals.md` is in the Files list, and criterion 1 checks it.
 Open for the user: how the orders example shows modules that the example does not change, and how a script tells a component view from another flowchart.
+
+Refinement in progress, #394729: user correction (message 3972): "You are asking me low level details about modules made up in the skill. Research this yourself for best practices, this is already a solved pattern. Also there must not be a single rule of thumb, as that goes against the best practices. You should show when one or another diagram fits and why." This replaces part (2) of the normal path in the note of message 3969: rule 6 no longer maps one situation ("the change crosses modules") to a fixed pair of diagrams. The skill shows when each diagram fits and why. How a component view shows modules that the task does not change is an agent choice from the published practice, not a user question.
 <!-- SECTION:NOTES:END -->
