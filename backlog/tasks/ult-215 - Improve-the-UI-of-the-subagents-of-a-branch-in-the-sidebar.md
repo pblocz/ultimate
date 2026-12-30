@@ -1,10 +1,10 @@
 ---
 id: ULT-215
 title: Improve the UI of the subagents of a branch in the sidebar
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
-updated_date: '2026-12-30T15:26:38Z'
+updated_date: '2026-12-30T15:26:58Z'
 labels:
   - subagents
   - sidebar
