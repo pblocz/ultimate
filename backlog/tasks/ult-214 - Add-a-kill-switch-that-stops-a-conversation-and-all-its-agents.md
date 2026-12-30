@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-30T15:48:39Z'
+updated_date: '2026-12-30T18:51:17Z'
 labels:
   - conversations
   - subagents
@@ -204,4 +204,6 @@ Independent review of Draft 1 by `refinement-review`: 0 open user decisions, 5 e
 - Too much: `pnpm-lock.yaml`. No change: pnpm validates the patch hash and the landing audit reads the Files list.
 
 All findings are resolved. No open user decision remains before the approval card.
+
+Refinement in progress, #404318: user Change on the approval card (message 4035): "I told you that resume should show also on the conversation, beside the send message". Decision 4 and the mock change: Resume is in the sidebar row menu and in the composer beside the Send button; the paused strip keeps its own Resume button beside the wait text. Criteria 15 and 16 now cover the third Resume control. New draft: Draft 2 (unapproved), #404318.
 <!-- SECTION:NOTES:END -->
