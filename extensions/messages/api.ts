@@ -10,13 +10,15 @@ import type {
   ConversationId,
   EntryId,
   JsonObject,
+  ToolExecutionApi,
+  ToolPark,
   Tx,
 } from '@earendil-works/pi-durable'
 import { defineApi } from '@ultimate/shared/extension-api.ts'
 import type { Device } from '@ultimate/shared/events.ts'
 import { MessagesDoc } from './refs.ts'
-import type { Parked, QuestionAnswered } from './parked.ts'
-import type { MessageFile, Question, Remote, Via } from './refs.ts'
+import type { Answer, Parked, QuestionAnswered } from './parked.ts'
+import type { ImagesRef, MessageFile, Question, Remote, Via } from './refs.ts'
 import type { send } from './send.ts'
 import type { DeliveryInput } from './delivery.ts'
 
@@ -72,6 +74,30 @@ export type NoteSource = {
   requestId?: string
 }
 
+/** The card a parked tool sends to the user: its text, questions and optional files, images and timeout. */
+export type ParkRequest = {
+  /** The tool that asks, named in the Codemode refusal. */
+  tool: string
+  /** What the tool tells the model to do instead when a Codemode script cannot wait. */
+  scriptHint: string
+  /** The Markdown text above the questions. */
+  text: string
+  /** The questions shown on the card. */
+  questions: Question[]
+  /** Paths of local files to send with the card. */
+  files?: string[]
+  /** Images forwarded from the caller's conversation. */
+  images?: ImagesRef
+  /** Optional whole seconds to wait for the answer; default 24 hours. */
+  timeout?: number
+}
+
+/** What a parked call gets back: still waiting, the user's answer, or the wait's expiry. */
+export type ParkOutcome =
+  | { status: 'waiting'; park: ToolPark }
+  | { status: 'answered'; message: number; answer: Answer; files?: MessageFile[] }
+  | { status: 'timedOut'; message: number; timeoutMs: number; files?: MessageFile[] }
+
 /** Every message between conversations and the user, on the root conversation. */
 export const Messages = defineDoc<{ messages: Message[]; next: number }>({
   kind: MessagesDoc.kind,
@@ -86,6 +112,12 @@ export const Messages = defineDoc<{ messages: Message[]; next: number }>({
 export type MessagesService = {
   /** The signal for a task waiting on a user question it posted. */
   questionAnswered: typeof QuestionAnswered
+  /**
+   * Post the user a card of `request.questions` and wait for the answer as the tool call's own result: return the park
+   * to wait on, the answer, or the expiry. A wait in a Codemode script is refused before any card goes out. The card
+   * commits with its park marker and the call id, so a restart resumes the same wait.
+   */
+  park(request: ParkRequest, api: ToolExecutionApi, ctx: Context): Promise<ParkOutcome>
   /**
    * Reply `text` from the user to open message `messageId`, from browser `device`; returns the reply's message
    * id. Records a `user.input` event.
@@ -154,6 +186,7 @@ export type MessagesService = {
 }
 export { MessageSent } from './refs.ts'
 export type { Question, Remote, ImagesRef } from './refs.ts'
+export type { Answer } from './parked.ts'
 /** Messages between conversations; core, so `need` it. */
 export const MessagesApi = defineApi<MessagesService>()('messages')
 

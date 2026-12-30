@@ -1,8 +1,9 @@
 # Questions
 
-Answer cards for questions to the user. One thing asks: an `ask_user { text, questions }` call. It declares them; messages validates them at the tool
-boundary (`extensions/messages/questions.ts`) and stores them on the message, and the card renders exactly what was
-declared. No model reads the text, and nothing is extracted. Final answers never ask: the agents' instructions put
+Answer cards for questions to the user. Two tools ask: `ask_user { text, questions }` and `request_permission` for a
+hard command, whose permission card uses the same questions. The tool declares them; messages validates them at the
+tool boundary (`extensions/messages/questions.ts`) and stores them on the message, and the card renders exactly what
+was declared. No model reads the text, and nothing is extracted. Final answers never ask: the agents' instructions put
 every decision in such a message.
 
 The `ask_user` call waits for the answer and returns it as its result in the same turn, unless it asks with `wait: false`
@@ -35,7 +36,7 @@ one line, without its marks.
 The tool refuses, naming the question: no questions, a choice or multi with fewer than two options or repeated labels
 or keys, an option that is "Something else"/"Other" (the card adds it), a scale without an ascending range of at most
 10 steps, and repeated question texts or refs. Fields that do not apply to a kind are dropped, text is trimmed.
-`questions` goes only with `ask_user`.
+`questions` goes with `ask_user` and with the permission card of `request_permission`.
 
 ## Who can ask
 

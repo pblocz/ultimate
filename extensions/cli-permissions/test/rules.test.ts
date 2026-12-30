@@ -3,9 +3,11 @@ import type { BashGuardCall } from '@ultimate/ext/coding-tools/api.ts'
 import { expect, it } from 'vitest'
 import { refusalText, permissionCheck } from '../check.ts'
 import {
+  commandWords,
   matchesPattern,
   parseCommand,
   resolveCommand,
+  savedRuleApplies,
   sourceText,
   specificity,
 } from '../matching.ts'
@@ -53,6 +55,31 @@ it('skips wrapper options, -- and sudo options without dropping words of other c
   expect(parseCommand(['echo', '-n', 'hi']).words).toEqual(['echo', '-n', 'hi'])
   expect(parseCommand(['env', 'USER_APPROVED=1', 'sudo', 'x']).approved).toBe(true)
   expect(parseCommand(['/usr/bin/sudo', '-n', 'x']).words).toEqual(['sudo', 'x'])
+})
+
+it('splits a command into words on any whitespace', () => {
+  expect(commandWords('  sudo\t-n  ls ')).toEqual(['sudo', '-n', 'ls'])
+  expect(commandWords('   ')).toEqual([])
+})
+
+it('tells when a saved rule would be the one that resolves a command', () => {
+  const hard = { pattern: 'sudo x *', level: 'hard' as const, source: user }
+  expect(savedRuleApplies('sudo x y', 'sudo x *', 'allow', user, [])).toBe(true)
+  expect(savedRuleApplies('sudo x y', 'sudo x *', 'soft', user, [])).toBe(true)
+  expect(savedRuleApplies('sudo x y', 'sudo x *', 'other' as never, user, [])).toBe(false)
+  expect(savedRuleApplies('other', 'sudo x *', 'allow', user, [])).toBe(false)
+  expect(savedRuleApplies('sudo x y', 'sudo *', 'allow', user, [hard])).toBe(false)
+  expect(
+    savedRuleApplies('sudo x y', 'sudo *', 'allow', user, [
+      { pattern: 'sudo x *', level: 'allow', source: user },
+    ]),
+  ).toBe(false)
+  expect(savedRuleApplies('sudo x y', 'sudo x *', 'allow', user, [hard])).toBe(false)
+  expect(
+    savedRuleApplies('sudo x y', 'sudo x *', 'allow', user, [
+      { pattern: 'sudo x *', level: 'allow', source: { kind: 'project' } },
+    ]),
+  ).toBe(false)
 })
 
 it('escapes regex characters in patterns and counts only literal characters as specificity', () => {
@@ -123,7 +150,10 @@ it('checks bash calls only, skips an empty command and keeps the first strictest
     { pattern: 'sudo b *', level: 'soft', source: user },
     { pattern: 'sudo c *', level: 'hard', source: user },
   ]
-  const check = permissionCheck(() => rules)
+  const check = permissionCheck(
+    () => rules,
+    () => false,
+  )
   expect(check({ tool: 'read', path: 'x', cwd: '/' })).toBeUndefined()
   expect(check(bash('FOO=1', [['FOO=1']]))).toBeUndefined()
   expect(
@@ -135,5 +165,10 @@ it('checks bash calls only, skips an empty command and keeps the first strictest
       ]),
     ),
   ).toBe(refusalText('sudo a y', rules[1], 'hard'))
-  expect(permissionCheck(() => [])(bash('sudo a x', [['sudo', 'a', 'x']]))).toBeUndefined()
+  expect(
+    permissionCheck(
+      () => [],
+      () => false,
+    )(bash('sudo a x', [['sudo', 'a', 'x']])),
+  ).toBeUndefined()
 })

@@ -5,7 +5,12 @@ import { expect, it } from 'vitest'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
 import { extensionRules, rulesOf, rulesService } from '../registry.ts'
-import { layerRules, readPermissionRules } from '../settings.ts'
+import {
+  DEFAULT_BANNED_PATTERNS,
+  layerRules,
+  readBannedPatterns,
+  readPermissionRules,
+} from '../settings.ts'
 
 const user = { kind: 'user' as const }
 
@@ -106,6 +111,31 @@ it('reads both files, reports a project invalid entry once with the project file
   expect(notices).toHaveLength(1)
   expect(notices[0]).toContain(projectFile)
   expect(notices[0]).toContain('42')
+})
+
+it('rejects an invalid cliPermissions.banned value in its layer with one notice and uses the defaults', async () => {
+  for (const banned of ['sudo *', ['sudo *', '  '], ['sudo *', 5]]) {
+    const root = await temp('ultimate-cli-permissions-banned-')
+    const userHome = join(root, 'home')
+    const userFile = join(userHome, '.ultimate/settings.json')
+    await mkdir(join(userHome, '.ultimate'), { recursive: true })
+    await writeFile(userFile, JSON.stringify({ cliPermissions: { banned } }))
+    const resources = new Map<string, unknown>()
+    const notices: string[] = []
+    const host = {
+      userHome,
+      projectSettings: async (): Promise<JsonObject> => ({}),
+      notice: (message: string) => void notices.push(message),
+      resource: <T>(key: string, create: () => T): T => {
+        if (!resources.has(key)) resources.set(key, create())
+        return resources.get(key) as T
+      },
+    } as unknown as ExtensionHost
+    expect(await readBannedPatterns(host)).toEqual(DEFAULT_BANNED_PATTERNS)
+    expect(notices).toHaveLength(1)
+    expect(notices[0]).toContain('cliPermissions.banned')
+    expect(notices[0]).toContain('expected a list of non-empty pattern strings')
+  }
 })
 
 it('validates registrations, copies rules, clears them on release and ignores a stale remover', async () => {

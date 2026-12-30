@@ -1,7 +1,7 @@
 /** The `cliPermissions` key of both settings files: parsed into rules, with one notice for each invalid entry. */
 import { join } from 'node:path'
 import type { JsonObject } from '@earendil-works/pi-durable'
-import { readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
+import { readLayeredSetting, readSettings, userSettingsPath } from '@ultimate/lib/settings.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import type { CliPermissionLevel } from './api.ts'
 import type { Rule, RuleSource } from './matching.ts'
@@ -13,7 +13,19 @@ type SettingsHost = Pick<
 
 const levels: readonly CliPermissionLevel[] = ['allow', 'soft', 'hard']
 
-function isObject(value: unknown): value is Record<string, unknown> {
+/** The patterns banned from a permanent rule when `cliPermissions.banned` is unset. */
+export const DEFAULT_BANNED_PATTERNS: readonly string[] = [
+  'sudo *',
+  'sudo bash *',
+  'sudo bash -c *',
+  'sudo sh *',
+  'sudo sh -c *',
+  'sudo rm *',
+  'sudo rm -rf *',
+  'sudo su *',
+]
+
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -68,6 +80,26 @@ export function layerRules(
     }
   }
   return rules
+}
+
+/**
+ * The banned patterns of `cliPermissions.banned`: a project value replaces the user value, and a user value replaces
+ * the defaults. A value that is not a list of non-empty pattern strings is rejected in its layer with one notice.
+ */
+export async function readBannedPatterns(host: SettingsHost): Promise<readonly string[]> {
+  const setting = await readLayeredSetting<readonly string[]>(host, 'cliPermissions.banned', {
+    read: (settings) => {
+      const configured = settings.cliPermissions
+      if (!isObject(configured)) return undefined
+      return configured.banned
+    },
+    parse: (raw) => {
+      if (!Array.isArray(raw) || raw.some((entry) => typeof entry !== 'string' || !entry.trim()))
+        return { ok: false, reason: 'expected a list of non-empty pattern strings' }
+      return { ok: true, value: raw as string[] }
+    },
+  })
+  return setting.value ?? DEFAULT_BANNED_PATTERNS
 }
 
 /** The rules of the trusted project settings and the user settings, read when the extension opens. */
