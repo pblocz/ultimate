@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T13:49:27Z'
+updated_date: '2026-12-30T13:51:22Z'
 labels:
   - backlog
   - skills
@@ -422,4 +422,6 @@ Implementation branch #397861 started from #394729 in a worktree of `/repo/src`,
 Implementation, #397861: froze the baseline skill from a343fdb09 before edits. Eval cases use detached checkouts at 104230ee9 (ULT-208.1), ffc17fb26 (ULT-193), 9e3612a27 (ULT-28), and a343fdb09 (unlanded ULT-72). The pre-run module lists come from each landed diff against its first parent. ULT-208.1 changes cli-permissions, coding-tools and processes (secrets has a test-only change). ULT-193's three child landings change coding-tools, file-preview, files, the web extension, the web core, inbox and messages. ULT-28 changes project-git only: the browser and server are facets of that extension. It remains one of the three named diagram cases, and its unchanged status-line neighbour can show the boundary. Each case has one baseline run and two independent changed-skill runs on the same model. The agents get the idea text and the source snapshot, not the later refinement or the expected diagram.
 
 The live app rendered both orders example blocks from branch transcript entry 398902 as SVG images. The component view shows the changed and unchanged marks and the four labeled contracts. The sequence shows the same four modules and the unknown-key path. The app reported no drawing errors.
+
+Eval round 1, #397861. Scripted assertions passed (baseline / changed / changed repeat): CLI permission rules 4/6, 5/6, 5/6; direct file serving 4/6, 3/6, 4/6; Git status chip 4/6, 5/6, 5/6; Bash card crash 5/6, 6/6, 6/6. All three named architecture cases failed on the baseline. The changed skill still picked a decision flow for CLI rules and a placement sketch for the Git chip. One file serving run drew a sequence but also drew a partial component view and left a sketch untitled. The other used a partial component view and skipped the sequence. The second round tests clearer guidance: pick the reader's ownership or timing question, show actual module names, keep facets of one module together, and put the title inside each Mermaid block. The original baseline, input prompts and check requirements stay the same. Fixed a grader parsing error where the start of a sequence arrow could be read as part of its participant name; regraded the baseline and changed runs with the fix.
 <!-- SECTION:NOTES:END -->
