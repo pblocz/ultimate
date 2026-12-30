@@ -1,0 +1,38 @@
+---
+id: ULT-214
+title: Add a kill switch that stops a conversation and all its agents
+status: To refine
+assignee: []
+created_date: '2026-12-30T14:02:24Z'
+labels:
+  - conversations
+  - subagents
+milestone: m-6
+dependencies: []
+ordinal: 267000
+---
+
+## Description
+
+<!-- SECTION:DESCRIPTION:BEGIN -->
+The user's words (#394729, #391779): "We need a couple of things based on this, first is a throttle on subagents, send is a kill switch for a conversation. I ended up having to restart the instance to stop all the agent".
+
+What happened: the implementation branch of ULT-210 (#397861) started 24 subagents in two groups of 12 (#398376 to #399720). The user had no single control to stop the branch and all its subagents, and restarted the instance instead.
+
+Today:
+- The `subagent` tool can `stop` one child by its id. A stop of the parent does not stop its children (`extensions/subagents/README.md`).
+- Pause (`extensions/pause`) holds the whole host, not one conversation. It is a soft pause: a running model response or bash call finishes, and nothing new starts until Play.
+- The `conclude` action (`extensions/conversations/README.md`) aborts the live tasks in the tree of a top-level conversation, subagents and reporters included. It also concludes the conversation and releases its checkouts. The user did not use it, and it ends the conversation as well as its work.
+
+Related, not the same work:
+- ULT-117 "Decide the shared design of the tool-call cancel": the cancel of one running tool call.
+- ULT-213 "Throttle the number of subagents that run at the same time": the first idea from the same message.
+<!-- SECTION:DESCRIPTION:END -->
+
+## Definition of Done
+<!-- DOD:BEGIN -->
+- [ ] #1 Checks pass
+- [ ] #2 Docs updated
+- [ ] #3 Final summary written
+- [ ] #4 Scope map clean, or each scope change approved
+<!-- DOD:END -->
