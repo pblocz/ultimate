@@ -1,10 +1,10 @@
 ---
 id: ULT-211
 title: Attach refinement images with the draft that shows them
-status: To refine
+status: In progress
 assignee: []
 created_date: '2026-12-30T13:40:43Z'
-updated_date: '2026-12-30T14:35:28Z'
+updated_date: '2026-12-30T14:35:33Z'
 labels:
   - backlog
   - skills
