@@ -1,10 +1,10 @@
 ---
 id: ULT-215
 title: Improve the UI of the subagents of a branch in the sidebar
-status: To refine
+status: To implement
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
-updated_date: '2026-12-30T15:21:06Z'
+updated_date: '2026-12-30T15:26:38Z'
 labels:
   - subagents
   - sidebar
@@ -24,6 +24,19 @@ What the screenshot shows (phone, 2026-12-30 15:16): in the "In flight" section,
 Related: ULT-79 "Visualize the subagents of a conversation, a branch and a branch note" (Done) added this view. ULT-213 "Throttle the number of subagents that run at the same time" and ULT-214 "Add a kill switch that stops a conversation and all its agents" come from the same run of 24 subagents.
 <!-- SECTION:DESCRIPTION:END -->
 
+## Acceptance Criteria
+<!-- AC:BEGIN -->
+- [ ] #1 When a conversation has more subagents than the visible rows, only the working subagents and enough of the most recently active other subagents to show 3 rows in total appear as one-line rows; the rest are hidden behind the trigger `Sub-agents · N`, where N is the number of hidden rows. A fold appears only when it hides at least 2 rows, so 4 subagents or fewer always show all with no trigger. Every working subagent shows with no cap; only `working` counts as active (a paused, failed or idle row fills a visible slot by recency only); a working grandchild counts as a working row and shows at its depth even when its parent is hidden. Check: one fast web test in `extensions/subagents/` renders the branch subagent list for five conversations and asserts the shown `data-child-conversation` rows and the trigger: (a) 5 subagents, 1 working and 4 done at different times, shows the working row and the 2 most recent done rows, hides the 2 oldest, and reads `Sub-agents · 2`; (b) 6 subagents, a working child, a working grandchild whose parent is the oldest done child, and 3 other done children, shows the 2 working rows and the newest done row, hides the grandchild's parent and the 2 older done rows, shows the grandchild at depth 1 (`padding-left:32px`), and reads `Sub-agents · 3`; (c) 4 working and 2 done shows all 4 working rows, hides the 2 done rows, and reads `Sub-agents · 2`; (d) 4 working and 1 done shows all 5 rows and no `Sub-agents ·` trigger; (e) 4 subagents shows all 4 rows and no trigger. It fails on the base revision, where the list shows every descendant with no trigger.
+- [ ] #2 The trigger sits after the visible rows. Opening it shows the hidden one-line rows below the trigger, and records the conversation id in `ext.conversations.expanded`; a later render with that saved state keeps them shown. Closing removes the id and hides the rows again. `ext.conversations.subagentsHidden` is not used. Check: one fast web test in `extensions/subagents/` renders a conversation with 5 subagents (1 working and 4 done), asserts 3 rows show and the trigger reads `Sub-agents · 2`, and asserts the 2 hidden rows are absent; it opens the fold, asserts all 5 rows show, the trigger still reads `Sub-agents · 2`, and the conversation id is in `ext.conversations.expanded` while `ext.conversations.subagentsHidden` still holds its seeded value; it renders again with that state and asserts the 2 rows still show; it closes and asserts the 2 rows are gone and the id is removed. It fails on the base revision, where the branch list has no fold trigger.
+- [ ] #3 The composed sidebar renders the In flight branch row with this list: for two open branches, one with 5 subagents (1 working and 4 done) and one with 2 done subagents, the first render before any fold opens shows, inside the In flight section and after the first branch row (`data-in-flight="<branch id>"`), its working row and 2 most recent done rows as one-line rows, then the trigger `aria-label="Sub-agents of conversation <branch id>"` reading `Sub-agents · 2`; its 2 oldest done rows are absent. Opening the trigger shows them below it. The second open branch shows both child rows and no trigger. Check: one fast web test in the composed sidebar suite in `extensions/sidebar/` renders the sidebar slot directly and asserts these elements and their order. It fails on the base revision, where the first branch row shows all 5 child rows and no trigger.
+- [ ] #4 The look of the built sidebar matches the approved mock `../assets/ULT-215/subagents-mock.png`: under a branch with many subagents, the working and most recent one-line rows sit above the `Sub-agents · N` trigger, and the next branch follows on the same phone screen. Check: screenshots of the branch's built sidebar at desktop width and at 390 px width, with an open branch that has 5 subagents (1 working, 4 done) and a second branch after it, next to the approved mock; the three one-line rows, the `Sub-agents · 2` trigger and the next branch show as the mock shows them.
+- [ ] #5 `extensions/subagents/README.md` states the branch mode of the fold: working rows always show, the most recent other rows fill up to 3 visible rows, a fold appears only when it hides at least 2 rows, the trigger reads `Sub-agents · N` with N the hidden rows, and the open state is kept in `ext.conversations.expanded`. `extensions/lineage/README.md` states that In flight branch rows show this list with the fold. Check: read the "Sidebar and points" section of `extensions/subagents/README.md` and the "UI" section of `extensions/lineage/README.md`; both state these facts, and `rg "every subagent|every descendant" extensions/subagents/README.md extensions/lineage/README.md` matches only the pinned default-open mode's sentence.
+- [ ] #6 `extensions/sidebar/README.md` no longer says a pinned chat row shows its subagents open as an In flight branch row does, and still states the pinned fold's behavior (open on load, `Sub-agents · N` hides the rows, a second click shows them). `extensions/backlog/README.md` states that the landing-audit line shows while its audit runs with no setting hiding it, not that it always shows. Check: read the "Pinned chats" section of `extensions/sidebar/README.md` and the "The record on the task" section of `extensions/backlog/README.md`; the false sentences are gone and the remaining statements are true.
+- [ ] #7 The ordinary chat fold, the pinned chat fold and the one-line row look stay as they are: an ordinary chat row still shows a closed `Sub-agents · 1` fold that reveals its child card when opened; a pinned chat row still shows its one-line rows under `Sub-agents · N` that hides them when closed; the one-line row still shows the `└` glyph, its state mark and word, the `mx-2 flex h-6` line, and the depth padding 20 px at depth 0 and 32 px at depth 1. Check: the existing fast composed sidebar tests for the ordinary chat fold and the pinned chat fold assert these and pass unchanged, on the base revision and after the change; the existing fast one-line row test, retargeted to the new list, asserts the row's glyph, state mark, line classes and depth padding and passes after the change.
+- [ ] #8 The always-open In flight list `SubagentLines` is gone: the In flight branch row uses the new fold mode and nothing imports `SubagentLines`. Check: `rg SubagentLines extensions docs` returns nothing.
+- [ ] #9 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+<!-- AC:END -->
+
 ## Definition of Done
 <!-- DOD:BEGIN -->
 - [ ] #1 Checks pass
@@ -31,6 +44,78 @@ Related: ULT-79 "Visualize the subagents of a conversation, a branch and a branc
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Plan
+
+<!-- SECTION:PLAN:BEGIN -->
+### Problem
+
+In the sidebar's In flight section, each open branch row lists every subagent of the branch as a one-line row, always open. A branch that ran many subagents, such as the 26 in the screenshot (`subagents-list-phone.webp`), fills most of the side panel on a phone and pushes the next branch down.
+
+**Why:** the user's answer (#404207, message 3998): "a single branch takes most of the side panel". The branch must stay compact when it has many subagents.
+
+### Outcome
+
+An In flight branch with a few subagents shows them as today: one-line rows under the branch row. With more subagents, it shows its active (working) subagents and the most recent of the others as one-line rows, and folds the rest behind a `Sub-agents · N` trigger. A click opens the hidden rows below the trigger, and a second click folds them again; the choice stays saved like the other folds. The branch row, its work line, its state, and the pinned chat and ordinary chat folds stay as they are.
+
+The approved mock `../assets/ULT-215/subagents-mock.png` shows the three states: the closed fold under a branch with 26 subagents, the same branch with the fold open, and the phone width.
+
+### Approach
+
+`subagents` owns the subagent rows and the fold; `lineage` only places the list under an In flight branch row, through the import it already has. The existing one-line row, the fold trigger and the durable UI state key `ext.conversations.expanded` are reused. A new mode of the fold shows the active and recent rows, with the trigger for the rest. The ordinary chat fold, the pinned chat fold and the Earlier and Concluded branch folds keep their current modes. The always-open `SubagentLines` is removed, so there is one subagent list path.
+
+```mermaid
+---
+title: Component view, subagents of an In flight branch
+---
+flowchart LR
+  lineage["lineage: In flight branch row (changed)"]
+  subagents["subagents: subagent list and fold (changed)"]
+  conversations["conversations: conversation state and UI state (unchanged)"]
+  lineage -->|subagent list| subagents
+  subagents -->|conversation state, ext.conversations.expanded| conversations
+```
+
+Legend: **changed** marks a module this task changes. **Unchanged** marks a module this task keeps as is. Each arrow points from the module that uses a contract to the module that provides it.
+
+### Scope
+
+**Size:** one branch, two code modules (`extensions/subagents`, `extensions/lineage`). The two modules are one behavior: `subagents` selects the visible rows and draws the fold, and `lineage` draws it in the In flight row. No valid cut exists: a split would leave the branch row either always open or empty. `lineage` already imports `subagents`, so there is no new dependency edge. `extensions/sidebar` and `extensions/backlog` change only one README sentence each, and the composed sidebar test sits in `extensions/sidebar/test/`.
+
+**Non-goals:**
+- Do not change the ordinary chat row's closed child-card fold, the pinned chat row's open fold with its hide trigger, or the Earlier, Concluded, @ultimate and standing-agent folds.
+- Do not change the one-line row's look, text, truncation, states or depth indentation.
+- Do not change the branch row's state, work line, menu, title, age or `conversations.under-row` rows.
+- Do not change how many subagents run at the same time (ULT-213 owns it) or add a stop control (ULT-214 owns it).
+- Do not hide working subagents, and do not cap them.
+- Do not change the In flight list order or which branches it lists.
+
+**Files:**
+- `extensions/subagents/` (source, README, tests): the branch subagent list and its fold: the visible-row selection, the trigger, the durable open state; the README states the mode.
+- `extensions/lineage/` (source, README, tests): the In flight branch row renders the new list instead of the always-open lines; the README states it.
+- `extensions/sidebar/README.md`: the pinned-chat sentence that compares a pinned row to an In flight row becomes false and changes.
+- `extensions/backlog/README.md`: the landing-audit sentence "The line always shows" is narrowed to while its audit runs.
+
+**Related tasks:**
+- ULT-79 Visualize the subagents of a conversation, a branch and a branch note (Done): added the subagent fold and the one-line rows that this task reuses.
+- ULT-213 Throttle the number of subagents that run at the same time, and ULT-214 Add a kill switch that stops a conversation and all its agents: change behavior, not this display; either may land first.
+- ULT-81 Move the ordinary chat list into an extension of its own: moves ordinary chat rows, which this task does not change.
+
+### Decisions
+
+1. The problem is the space that one branch's subagent list takes in the side panel. [user, message 3998]
+2. With a few subagents the list stays as today; with more than a few, the active and the most recent subagents stay visible and the rest fold. [user, message 4002]
+
+### Choices I made
+
+- Three one-line rows are the target when the list folds, counting the working rows; every working subagent stays visible with no cap, and the most recent of the others fill the free slots. A fold appears only when it hides at least 2 rows, so 4 subagents or fewer always show all. Reason: the trigger takes the space of one row, so a fold that hides one row saves nothing; the user's "a few" sets the boundary, and the space saves from 5 subagents on.
+- "Most recent" means the latest input or answer time, descending; a missing time counts as 0 and a tie goes to the higher id (as `byInput` does). Only `working` counts as active; a paused, failed or idle subagent fills a visible slot only by recency. Reason: it uses the times and states the conversation already has.
+- The trigger comes after the visible rows and reads `Sub-agents · N`, where N is the number of hidden rows; opening shows the hidden rows below it. Reason: it matches the existing trigger look and the existing rule that N counts the rows a fold hides (the pinned chat's default-open fold).
+- The open choice is stored in `ext.conversations.expanded` under the branch's conversation id. This reuses the closed-fold key, so a branch whose fold was opened in In flight starts with its Earlier child-card fold open when it concludes. Reason: both mean show all the branch's subagents; a new key duplicates the meaning.
+- The task stays in milestone m-6 "Conversation improvements" and has no dependency. Reason: a sidebar conversation row change; the related tasks change behavior and do not block it.
+- The task lands without a separate preview round: it changes behavior with its own selection and fold logic. A fast test proves the rows, and criterion 4 compares screenshots of the built sidebar with the approved mock.
+- No document lands from this refinement branch: the four READMEs describe the changed behavior, so they change with the code.
+<!-- SECTION:PLAN:END -->
 
 ## Implementation Notes
 
@@ -244,4 +329,14 @@ The three review questions, answered by the review and confirmed here:
 Final criteria check: 9 criteria, one requirement each; criteria 1, 2 and 3 are fast tests that fail before and pass after; criterion 4 is a screenshot observation; criteria 5 and 6 are document observations; criterion 7 is a regression check (the composed folds pass on the base revision and after; the retargeted row test asserts the base values after the change); criterion 8 is a search; criterion 9 is the standard review criterion. No criterion mixes evidence types or includes a post-landing check.
 
 Documentation check: the documents this change makes false are `extensions/sidebar/README.md` (pinned row "as an In flight branch row does") and `extensions/backlog/README.md` ("The line always shows"), beside `extensions/subagents/README.md` and `extensions/lineage/README.md`. All are in Files and criteria 5 and 6; only the implementation makes them true, so no document lands from this refinement branch. `docs/architecture/core-and-extensions.md` still names `subagents` as the fold owner and `lineage` as the In flight owner; no design decision changes and no settings key changes. No follow-up task.
+
+Approved by the user on 2026-12-30 in #404207, from the approval card with option "Approve and request implementation" and draft label Draft 2 (unapproved), #404207. Approved visual: `subagents-mock.png`. The approved plan and criteria are the task fields, not this note.
+
+Rejected: the existing closed fold with child cards and no visible lines (option a of the second question): the user chose to keep the active and most recent subagents visible and fold the rest.
+Rejected: a closed fold whose open list is the one-line rows with all subagents hidden at start (option b): the user wanted the working and most recent subagents visible.
+Rejected: a separate preview round: the task changes behavior with its own selection and fold logic; criterion 4 compares screenshots with the approved mock.
+Rejected: a new UI state key for the branch fold's open choice: the plan reuses `ext.conversations.expanded` and accepts the Earlier-fold carry-over.
+Rejected: a fold that hides only one row: a fold appears only when it hides at least 2 rows.
+
+Refinement review for Draft 2 (independent, `refinement-review`; Draft 1 reviewed, findings resolved in Draft 2): one blocker fixed (criterion 1's fixture contradicted its rule; criterion 1 now has five consistent fixtures and the rule that a fold appears only when it hides at least 2 rows); four user findings resolved (state key reuse stated in Choices and checked in criterion 2; screenshot criterion 4 added; `extensions/sidebar/README.md` and `extensions/backlog/README.md` added to Files and checked in criterion 6); eight minor findings fixed in criteria 1, 2, 3, 5, 7 and 8 and in Choices. No blocker remains and no criterion needs a post-landing check. Full draft and review report remain in the Draft 2 note.
 <!-- SECTION:NOTES:END -->
