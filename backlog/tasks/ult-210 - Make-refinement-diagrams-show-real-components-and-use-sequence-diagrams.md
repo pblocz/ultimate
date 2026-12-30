@@ -4,7 +4,7 @@ title: Make refinement diagrams show real components and use sequence diagrams
 status: In progress
 assignee: []
 created_date: '2026-12-30T13:23:28Z'
-updated_date: '2026-12-30T14:51:36Z'
+updated_date: '2026-12-30T14:51:59Z'
 labels:
   - backlog
   - skills
@@ -467,6 +467,26 @@ Landing audit #404767 checked 3c575dd: blocked.
 - Criterion 9: met. `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` printed nothing.
 - Criterion 10: met. `python3 /home/node/.ultimate/skills/skill-creator/scripts/quick_validate.py extensions/backlog/skills/refine-task` printed 'Skill is valid!' and exited 0. `wc -l SKILL.md` gives 208 lines.
 - Criterion 11 (not in the task): unmet. The branch changes only Markdown files (`SKILL.md`, `references/examples.md`, `references/visuals.md`), so no source file changed. The task notes hold no Review section and no `Review: not run, the branch changes no source file.` line.
+
+---
+
+author: landing-audit
+created: 2026-12-30T14:51:59Z
+
+---
+
+Landing audit #404767 checked 1dead14: passed.
+- Criterion 1: met. Audit #404767 checked commit 3c575dd. The new commit and new note change neither the question table in `references/visuals.md` (five questions, each with diagram, reason and example) nor anything else that criterion 1 rests on.
+- Criterion 2: met. Audit #404767 checked commit 3c575dd. The new commit changes only rule 2, and the new note records fixes. The three statements in `references/visuals.md` and their reasons did not change.
+- Criterion 3: met. Checked again: commit 1dead14a2 added to rule 2 the reason 'One level keeps every part comparable, so the reader can see the module boundaries and which contracts cross them.' Rules 1, 3 and 4 state their reasons.
+- Criterion 4: met. Audit #404767 checked commit 3c575dd. The new commit changes neither rule 6 in `SKILL.md` nor the trigger list in `references/visuals.md`. `grep -rn "three steps"` prints nothing at the new tip.
+- Criterion 5: met. Audit #404767 checked commit 3c575dd. The new commit changes neither `references/examples.md` nor the rendered blocks at entry 398902, so the component view, the sequence diagram, the notes and the render evidence stand.
+- Criterion 6: met. Audit #404767 checked commit 3c575dd. The new note adds the review line and no new eval evidence, so the recorded `user decision: in #397861 the user directed no more eval subagents and to finish and land with the current diagrams` still applies, with the ULT-208.1 result baseline 4/6 and changed 6/6.
+- Criterion 7: met. Audit #404767 checked commit 3c575dd. The recorded `user decision: in #397861 the user directed no more eval subagents and to finish and land with the current diagrams` in the task notes still covers this criterion.
+- Criterion 8: met. Checked again at commit 1dead14a2: `git diff ulti-agent-main...1dead14a2` adds no line in `extensions/backlog/skills/refine-task/` that holds `ultimate.` or `extensions/`.
+- Criterion 9: met. Checked again at commit 1dead14a2 because the commit added a line to `visuals.md`: `grep -nEi "(do not|don't|never)" extensions/backlog/skills/refine-task/references/visuals.md` printed nothing.
+- Criterion 10: met. Checked again at commit 1dead14a2: `quick_validate.py` printed 'Skill is valid!' and exited 0, and `wc -l SKILL.md` gives 208 lines.
+- Criterion 11 (not in the task): met. Checked again because the task notes changed: `git diff --name-only` lists only `SKILL.md`, `references/examples.md` and `references/visuals.md`, so no source file changed, and the task notes record `Review: not run, the branch changes no source file.`
 
 ---
 <!-- COMMENTS:END -->
