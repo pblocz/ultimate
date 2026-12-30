@@ -4,7 +4,7 @@ title: Improve the UI of the subagents of a branch in the sidebar
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:17:24Z'
-updated_date: '2026-12-30T15:16:37Z'
+updated_date: '2026-12-30T15:20:48Z'
 labels:
   - subagents
   - sidebar
@@ -126,4 +126,13 @@ Legend: **changed** marks a module this task changes. **Unchanged** marks a modu
 ### Refinement review
 
 Pending.
+
+Refinement in progress, #404207. Refinement review of Draft 1 (independent, refinement-review) returned 1 blocker, 4 findings for the user and 8 minor findings. No finding adds scope and no criterion needs a post-landing check. Results, recorded in Draft 2:
+- Blocker: criterion 1's fixture contradicted its own rule (a working grandchild inside the 5-subagent fixture) and the "4 or more working has no trigger" sentence was false. Draft fix: criterion 1 uses separate fixtures and the rule that a fold appears only when it hides at least 2 rows; fixtures cover 5 subagents, 6 subagents with a working grandchild whose parent is hidden, 4 working + 2 done, 4 working + 1 done, and 4 subagents.
+- State key (user): reuse `ext.conversations.expanded` and accept that a branch whose fold was opened in In flight starts with its Earlier child-card fold open when it concludes. Reason: both mean show all subagents of the branch; a new key duplicates the meaning. Draft 2 states the carry-over in Choices; criterion 2 asserts `ext.conversations.subagentsHidden` stays unchanged.
+- Look proof (user): add a screenshot criterion. Draft 2 criterion 4 compares desktop-width and 390 px screenshots of the built sidebar with the approved mock. The task lands without a separate preview round because it changes behavior with its own selection and fold logic.
+- `extensions/sidebar/README.md` "as an In flight branch row does" becomes false: Draft fix; the file is in Files and criterion 6 checks it.
+- `extensions/backlog/README.md` "The line always shows" is narrowed to while its audit runs: Draft fix; the file is in Files and criterion 6 checks it.
+- One-line row look and `SubagentLines` removal: Draft fix; criterion 7 retargets the existing one-line row test to the new list, and criterion 8 requires `rg SubagentLines extensions docs` to return nothing.
+- Minor findings settled in Draft 2: criterion 3 proves placement and wiring only, with two open branches; criterion 2 asserts `Sub-agents · 2` while the fold is open too; most recent is `max(inputAt, answerAt)` descending, missing time 0, ties to the higher id; only `working` is active (paused, failed and idle rows fold by recency); a hidden parent can leave a visible grandchild at its own depth; a fold appears only when it hides at least 2 rows, so the space saves from 5 subagents on; criteria 5 and 6 add the `rg "every subagent|every descendant"` check for the docs.
 <!-- SECTION:NOTES:END -->
