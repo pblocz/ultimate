@@ -137,7 +137,7 @@ it('posts one card with the park marker and call id, and one question with the a
   expect(f.tool!.description).toBe(
     [
       'Ask the user for permission to run a hard command that a CLI permission rule refused.',
-      'Give the command, one entry for each hard command of it with the pattern you propose to remember, and the reason.',
+      'Give the command, one entry for each hard command of it with the pattern you propose to keep, and the reason.',
       'The user answers a permission card: allow once, allow the pattern for 1 hour in this conversation, always allow the pattern, add the pattern as a soft rule, or no, with a note that comes back to you.',
       'The call waits for the answer. In a Codemode script it is refused. In a subagent, report to your parent instead.',
     ].join('\n'),
@@ -146,7 +146,7 @@ it('posts one card with the park marker and call id, and one question with the a
   for (const description of [
     'The command the agent wants to run.',
     'One hard command of the call, as the refusal showed it.',
-    'The proposed pattern to remember for that command; `*` matches any characters.',
+    'The proposed pattern to keep for that command; `*` matches any characters.',
     'One entry for each hard command of the call.',
     'Why the command is needed, shown on the permission card.',
   ])

@@ -205,7 +205,7 @@ export function requestPermissionTool(deps: PermissionDeps) {
     name: 'request_permission',
     description: [
       'Ask the user for permission to run a hard command that a CLI permission rule refused.',
-      'Give the command, one entry for each hard command of it with the pattern you propose to remember, and the reason.',
+      'Give the command, one entry for each hard command of it with the pattern you propose to keep, and the reason.',
       'The user answers a permission card: allow once, allow the pattern for 1 hour in this conversation, always allow the pattern, add the pattern as a soft rule, or no, with a note that comes back to you.',
       'The call waits for the answer. In a Codemode script it is refused. In a subagent, report to your parent instead.',
     ].join('\n'),
@@ -223,7 +223,7 @@ export function requestPermissionTool(deps: PermissionDeps) {
           pattern: str({
             minLength: 1,
             description:
-              'The proposed pattern to remember for that command; `*` matches any characters.',
+              'The proposed pattern to keep for that command; `*` matches any characters.',
           }),
         }),
         { minItems: 1, description: 'One entry for each hard command of the call.' },
