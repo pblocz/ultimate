@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-30T15:42:07Z'
+updated_date: '2026-12-30T15:48:15Z'
 labels:
   - conversations
   - subagents
@@ -52,4 +52,11 @@ Refinement in progress, #404318: the user chose the placement (message 4025): th
 Refinement in progress, #404318: the user answered the mock question (message 4025): put the action that stops work and pauses only in the sidebar row menu, not beside Stop in the composer, so a click near Send cannot trigger it. Resume appears in both places: the sidebar row menu and the strip under the composer of the shown conversation. The mock is /tmp/playwright-cli/c404318-mock-214.png; the composer button shown in its first state is now dropped.
 
 Refinement in progress, #404318: the user answered the thread question (message 4030) and chose 1a on message 4032. Threads get no sidebar row menu. Instead the Ctrl+K palette offers two commands: "Stop all and pause conversation" stops the shown conversation, and "Stop all and pause thread" stops the thread open in the right panel and appears while a thread is open. The sidebar row menu keeps the same item for branches, ordinary chats and standing agents. Final mock updated to this placement: /tmp/playwright-cli/c404318-mock-214.png.
+
+Refinement in progress, #404318: independent review of the draft (refinement-review, /tmp/ULT-214-draft-1.md) found no open user decisions, 5 evidence gaps and 7 minor gaps, 4 documentation gaps and 2 too-much items. Resolutions recorded in the draft:
+- Evidence gaps 1 to 5: fixed. Criterion 12 is split into a fast web test (now 14) and a screenshot for the look (now 16); criterion 10 names one test per row menu extension plus the pause item test; criterion 5 now asserts the answers in order, not the entry time; criterion 4 names the Previews and Release test providers; criterion 17 lists the statement each document must hold.
+- Documentation gaps: the boundary between Conclude, host Pause and a paused conversation goes to docs/architecture/conversations-and-branches.md in the Files list (criterion 17); docs/extensions/contracts.md needs no change because it names ParkedRuns only by its owner pause; the Approach names the <AllProvided> menu point and why it is not lineage.branch-row; the pause README statement is in criterion 17.
+- Minor gaps: the lander stays in the one path (Choice); the stop reuses the Conclude tree stop with top-level queued inputs withdrawn and summary tasks left running (Approach, Choices, criterion 4); a new criterion 10 proves no report, retry or model request starts the parent after Resume; the stop repeats the tree computation to catch a child started during the stop (Approach, criterion 1); the action refuses a concluded conversation and is idempotent (criteria 9 and 15, Choices); criterion 7 covers host pause with conversation Resume; the Size line names the modules and the note of message 4013.
+- Too much: the paused tooltip change stays with criterion 14 because the shared paused state uses it; pnpm-lock.yaml stays in the Files list because pnpm validates the patch hash and the landing audit reads that list.
+The approved look mock is attached as ULT-214-mock.png.
 <!-- SECTION:NOTES:END -->
