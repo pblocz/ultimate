@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: To refine
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-30T15:25:54Z'
+updated_date: '2026-12-30T15:28:52Z'
 labels:
   - conversations
   - subagents
@@ -46,4 +46,6 @@ Refinement in progress, #404318: the user answered the normal-path question (mes
 Refinement in progress, #404318: the user chose 1a (message 4006) for the paused state: while a conversation is paused, every new message waits until the user resumes the conversation, the same as host Pause. A message the user types, a delivery from another conversation, an automation and a subagent report all queue, and Resume runs the queued messages in order.
 
 Refinement in progress, #404318: the user answered the split question (message 4013) with "Finish refining the top level task first", so refinement continues on ULT-214 as one task and does not split it now.
+
+Refinement in progress, #404318: the user chose the placement (message 4025): the kill switch action that stops the work and pauses the conversation is only in the sidebar row menu, so that a click near Send cannot trigger it. Resume appears in both places: the sidebar row menu and the strip under the composer of the shown conversation.
 <!-- SECTION:NOTES:END -->
