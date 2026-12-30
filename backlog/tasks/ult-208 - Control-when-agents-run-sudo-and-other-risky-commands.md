@@ -4,7 +4,7 @@ title: Control when agents run sudo and other risky commands
 status: To refine
 assignee: []
 created_date: '2026-12-29T11:52:18Z'
-updated_date: '2026-12-30T10:30:07Z'
+updated_date: '2026-12-30T10:34:14Z'
 labels:
   - security
   - tools
@@ -428,4 +428,16 @@ In order. Each child can land and work alone.
 - `docs/architecture/patterns.md`: the guard registry rule gains the conversation and the CLI permission levels. Children 1 and 2 list it in their Files list with a criterion.
 - `docs/settings.md`: the rules key and the banned patterns key (child 1), the save of a permanent rule (child 2).
 - No document can be landed before the implementation.
+
+Mocks of Draft 2 (unapproved), #391900. MOCK, not the built feature, and not approved. Attached before the approval at the user's request: "I have not approved any of the draphs or the diagrams, and you have already added them, so that does not make sense as it's not consistent."
+
+The permission card, open and answered:
+![Permission card, desktop](../assets/ULT-208/card-mock-desktop.png)
+![Permission card, phone](../assets/ULT-208/card-mock-phone.png)
+
+The Settings section "CLI permissions" (the extension rule is an example for ULT-32):
+![Settings section, desktop](../assets/ULT-208/settings-mock-desktop.png)
+![Settings section, phone](../assets/ULT-208/settings-mock-phone.png)
+
+Sources: [card-mock.html](../assets/ULT-208/card-mock.html), [settings-mock.html](../assets/ULT-208/settings-mock.html). They load the running app's stylesheet `/assets/index-CMOl_zUg.css`, which changes with each build.
 <!-- SECTION:NOTES:END -->
