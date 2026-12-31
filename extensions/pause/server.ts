@@ -565,18 +565,15 @@ export default function pauseExtension(host: Host) {
     await serial(host, async () => {
       const doc = await read(host)
       flag(host).paused = doc.paused
-      if (doc.paused) {
-        host.harness().hold()
-        arm(host, doc)
-        // A crash between the pause and its card left none; its request ID makes this a no-op otherwise.
-        await card(host, doc)
-      }
       // Restore every paused conversation's hold before scheduling resumes, so a restart starts none of its work.
       const paused = await readPaused(host)
-      for (const [key, entry] of Object.entries(paused.paused ?? {})) {
-        host.harness().hold(Number(key) as ConversationId)
+      for (const entry of Object.values(paused.paused ?? {}))
         for (const at of entry.tree) host.harness().hold(at as ConversationId)
-      }
+      if (!doc.paused) return
+      host.harness().hold()
+      arm(host, doc)
+      // A crash between the pause and its card left none; its request ID makes this a no-op otherwise.
+      await card(host, doc)
     })
     // Every model answer Pi records lands in a commit; the first rate-limited one pauses.
     unsubscribe = onCommit(host.harness(), (publication) => {

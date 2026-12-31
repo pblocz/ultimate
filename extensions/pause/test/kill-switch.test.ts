@@ -231,6 +231,16 @@ async function fixture(options: TreeOptions = {}) {
     },
     abort: (task, runtime, ctx) => runtime.commit(() => aborted, ctx),
   })
+  const OtherRoot = defineTask<{ conversation: ConversationId }, { phase: 'wait' }, null>({
+    name: 'kill-test.other-root',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: (task, runtime, ctx) =>
+        runtime.sleepUntil(Date.now() + 3_600_000, { phase: 'wait' }, ctx),
+    },
+    abort: (task, runtime, ctx) => runtime.commit(() => aborted, ctx),
+  })
   const SpawnOnAbort = defineTask<
     { parent: ConversationId; spawn?: 'both' | 'watchdog' },
     { phase: 'wait' },
@@ -290,7 +300,17 @@ async function fixture(options: TreeOptions = {}) {
   prepared.registry.install(
     defineExtension({
       name: 'kill-test',
-      tasks: [Work, Anchor, SlowAbort, Process, Deliver, Reporter, WatchdogRetry, SpawnOnAbort],
+      tasks: [
+        Work,
+        Anchor,
+        SlowAbort,
+        Process,
+        Deliver,
+        Reporter,
+        WatchdogRetry,
+        SpawnOnAbort,
+        OtherRoot,
+      ],
       tools: [
         defineTool({
           name: 'work',
@@ -388,6 +408,20 @@ async function fixture(options: TreeOptions = {}) {
         ),
       context,
     )
+  const startOtherRoot = (conversation: ConversationId) =>
+    harness().commit(
+      (tx) =>
+        tx.createTask(
+          OtherRoot,
+          { conversation },
+          {
+            conversationId: ROOT_CONVERSATION_ID,
+            ownership: { kind: 'conversation' },
+            background: true,
+          },
+        ),
+      context,
+    )
   const startForeground = (conversationId: ConversationId) =>
     harness().commit(
       (tx) =>
@@ -463,6 +497,7 @@ async function fixture(options: TreeOptions = {}) {
     startSlowAbort,
     startSpawnOnAbort,
     startForeground,
+    startOtherRoot,
     services,
     startProcess,
     deliver,
@@ -715,21 +750,27 @@ it('keeps host Pause and a conversation pause independent', async () => {
 
 it('keeps a paused conversation paused across a restart and runs its queued message after Resume', async () => {
   const f = await fixture()
-  f.prepared.faux!.setResponses([anAnswer('after restart')])
+  f.prepared.faux!.setResponses([anAnswer('parent after'), anAnswer('child after')])
   const paused = await f.conversation(undefined, 'paused')
+  const child = await f.conversation(paused, 'child')
   await f.action('stopAll', { id: paused })
   await f.submit(paused, 'queued across restart')
+  await f.submit(child, 'child queued across restart')
   await tick()
   expect(f.prepared.faux!.state.callCount).toBe(0)
   await f.close()
   await f.open()
   await tick()
   expect(f.prepared.faux!.state.callCount).toBe(0)
-  expect((await f.pausedDoc()).paused?.[paused]).toBeDefined()
+  expect((await f.pausedDoc()).paused?.[paused]?.tree).toEqual(
+    [paused, child].toSorted((a, b) => a - b),
+  )
   await f.action('resume', { id: paused })
-  await until(() => f.prepared.faux!.state.callCount === 1)
+  await until(() => f.prepared.faux!.state.callCount === 2)
   await (await f.conversationOf(paused)).waitForIdle(context)
-  expect(await f.entryTexts(paused, 'pi.assistant')).toContain('after restart')
+  await (await f.conversationOf(child)).waitForIdle(context)
+  expect(await f.entryTexts(paused, 'pi.assistant')).toHaveLength(1)
+  expect(await f.entryTexts(child, 'pi.assistant')).toHaveLength(1)
 })
 
 it('refuses unknown, owned and concluded conversations and changes nothing', async () => {
@@ -886,10 +927,12 @@ it('stops through the conversations service: sorted tree, foreground stops, opti
     status: 'terminal',
     outcome: { status: 'aborted' },
   })
-  const withdrawn = await service.stopTree([parent], { withdrawTopLevel: true }, context)
+  const withdrawn = await service.stopTree([child, parent], { withdrawTopLevel: true }, context)
   expect(withdrawn.tree).toEqual(tree)
   expect(await inbox()).toEqual([])
 
+  const legacy = await service.conclude([parent], { from: parent }, context)
+  expect(legacy).toMatchObject({ concluded: [parent], stopped: [], previews: [] })
   const concluded = await f.conversation(undefined, 'concluded')
   f.services.delete(Previews.name)
   expect(await service.conclude([concluded], {}, context)).toMatchObject({
@@ -898,9 +941,10 @@ it('stops through the conversations service: sorted tree, foreground stops, opti
   })
 })
 
-it('stops a watchdog retry that targets the tree and is the only task an abort handler starts', async () => {
+it('stops a watchdog retry that targets the tree and leaves another root task that names it', async () => {
   const f = await fixture()
   const parent = await f.conversation(undefined, 'parent')
+  const other = await f.startOtherRoot(parent)
   await f.startSpawnOnAbort(parent, 'watchdog')
   await until(async () =>
     (await f.tasks()).some(({ record }) => record.kind === 'kill-test.spawn-on-abort'),
@@ -911,4 +955,5 @@ it('stops a watchdog retry that targets the tree and is the only task an abort h
       ({ record }) => record.kind === 'watchdog.failure' && record.state.status !== 'terminal',
     ),
   ).toBe(false)
+  expect((await f.taskRecord(other))?.state.status).not.toBe('terminal')
 })
