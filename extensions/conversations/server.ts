@@ -333,7 +333,7 @@ async function stopTree(
         await (await harness.conversation(id, ctx))?.abort(ctx)
       }),
   )
-  await Promise.all(tasks.filter((task) => !waiting.includes(task)).map(abort))
+  await Promise.all(tasks.map(abort))
   return [
     ...new Set(tasks.filter((task) => !task.background).map((task) => task.conversationId)),
   ].toSorted((a, b) => a - b)

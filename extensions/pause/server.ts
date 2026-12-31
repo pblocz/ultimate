@@ -77,12 +77,8 @@ const readPaused = async (host: Host): Promise<PausedConversationsState> =>
 
 /** The conversation id of a pause action's `{ id }` argument. */
 function conversationIdOf(args: unknown): ConversationId {
-  const id =
-    args && typeof args === 'object' && !Array.isArray(args)
-      ? (args as { id?: unknown }).id
-      : undefined
-  if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 1)
-    throw new Error('Expected a conversation id')
+  const id = (args as { id?: unknown } | null | undefined)?.id
+  if (!Number.isSafeInteger(id) || (id as number) < 1) throw new Error('Expected a conversation id')
   return id as ConversationId
 }
 
@@ -101,7 +97,6 @@ async function liveTreeTasks(host: Host, tree: readonly number[]) {
     .map(({ record }) => record)
     .filter(
       (task) =>
-        task.state.status !== 'terminal' &&
         task.kind !== 'conversations.summary' &&
         (scope.has(task.conversationId) ||
           (task.kind === 'watchdog.failure' &&
@@ -128,7 +123,6 @@ async function stopAll(host: Host, args: unknown) {
     const heldIds = new Set<number>()
     const holdAll = (tree: readonly number[]) => {
       for (const at of tree) {
-        if (heldIds.has(at)) continue
         heldIds.add(at)
         harness.hold(at as ConversationId)
       }
@@ -139,7 +133,7 @@ async function stopAll(host: Host, args: unknown) {
         const doc = await tx.doc(ConversationsState, ROOT_CONVERSATION_ID)
         doc.paused = {
           ...doc.paused,
-          [id]: { since, tree: [...heldIds].toSorted((a, b) => a - b) },
+          [id]: { since, tree: [...heldIds] },
         }
       }, context)
     holdAll(await conversations.ownedTree([id], context))
@@ -174,9 +168,8 @@ async function resumeConversation(host: Host, args: unknown) {
     if (!entry) return doc
     await harness.commit(async (tx) => {
       const next = await tx.doc(ConversationsState, ROOT_CONVERSATION_ID)
-      if (!next.paused) return
-      delete next.paused[id]
-      if (Object.keys(next.paused).length === 0) delete next.paused
+      delete next.paused![id]
+      if (Object.keys(next.paused!).length === 0) delete next.paused
     }, context)
     for (const at of new Set([id, ...entry.tree])) harness.release(at as ConversationId)
     return readPaused(host)

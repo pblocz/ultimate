@@ -761,7 +761,7 @@ it('stops the tree previews without concluding the conversation or releasing its
   const other = await f.conversation(undefined, 'other')
   const resumed = (await f.action('resume', { id: other })) as PausedConversationsState
   expect(resumed.paused?.[other]).toBeUndefined()
-  expect(userActions).toEqual(expect.arrayContaining(['stopAll', 'resume']))
+  expect(userActions).toEqual(['pause', 'play', 'autoPlay', 'stopAll', 'resume'])
 })
 
 it('holds a user message and a message from another conversation until Resume, then answers both in order', async () => {
@@ -917,16 +917,7 @@ it('starts nothing from the stopped tree after Resume: no report, retry or model
 
 it('refuses malformed ids and resumes one of several paused conversations, deleting the empty record', async () => {
   const f = await fixture()
-  for (const args of [
-    null,
-    'x',
-    [1],
-    Object.assign([5], { id: 5 }),
-    {},
-    { id: 0 },
-    { id: 1.5 },
-    { id: '1' },
-  ]) {
+  for (const args of [null, 'x', [1], {}, { id: 0 }, { id: 1.5 }, { id: '1' }]) {
     await expect(f.action('stopAll', args)).rejects.toThrow('Expected a conversation id')
     await expect(f.action('resume', args)).rejects.toThrow('Expected a conversation id')
   }

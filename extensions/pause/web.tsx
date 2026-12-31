@@ -376,9 +376,9 @@ function Hint() {
   const { conversationId } = useUltimate()
   const paused = usePausedConversations()
   const phone = useViewport() === 'phone'
-  if (conversationId !== undefined && paused.has(conversationId))
+  if (paused.has(conversationId!))
     // On a phone the composer.status row folds into the status line, too short for this strip; PauseComposer shows it.
-    return phone ? null : <ConversationHint id={conversationId} />
+    return phone ? null : <ConversationHint id={conversationId!} />
   if (!pausedNow) return null
   return (
     <span className="flex items-center gap-1.5 text-warning" data-pause-hint>
@@ -393,7 +393,7 @@ function PauseComposer({ core }: { core: ReactNode; dock?: boolean }) {
   const phone = useViewport() === 'phone'
   const { conversationId } = useUltimate()
   const paused = usePausedConversations()
-  if (!phone || conversationId === undefined || !paused.has(conversationId)) return <>{core}</>
+  if (!phone || !paused.has(conversationId!)) return <>{core}</>
   return (
     <>
       {core}
@@ -401,7 +401,7 @@ function PauseComposer({ core }: { core: ReactNode; dock?: boolean }) {
         className="flex min-w-0 items-center gap-3 overflow-hidden px-2 pt-1.5 font-mono text-[11px] whitespace-nowrap text-muted-foreground"
         data-pause-strip
       >
-        <ConversationHint id={conversationId} />
+        <ConversationHint id={conversationId!} />
       </div>
     </>
   )
@@ -411,13 +411,13 @@ function PauseComposer({ core }: { core: ReactNode; dock?: boolean }) {
 function ResumeBesideSend() {
   const { conversationId } = useUltimate()
   const paused = usePausedConversations()
-  if (conversationId === undefined || !paused.has(conversationId)) return null
+  if (!paused.has(conversationId!)) return null
   return (
     <Button
       className="h-7 cursor-pointer gap-1 px-1.5 font-mono text-[11px] text-warning"
       data-pause-resume="composer"
       onClick={() =>
-        void api.action(ConversationResumeAction, { id: conversationId }).catch(notify)
+        void api.action(ConversationResumeAction, { id: conversationId! }).catch(notify)
       }
       size="sm"
       title="Resume this conversation"
