@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: In progress
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-31T17:43:21Z'
+updated_date: '2026-12-31T19:24:37Z'
 labels:
   - conversations
   - subagents
@@ -489,4 +489,43 @@ Changed after review at the user's request (message 4035): Resume shows in the s
 Refinement review: independent review of Draft 1 by `refinement-review`, every finding resolved in Draft 2 as recorded in the draft note's Refinement review section; none left open before approval.
 
 No follow-up tasks, no dependency change, no milestone change. Implementation branch folder: /repo/src. The `branch` tool is not offered in this conversation, so the starter starts it.
+
+Implementation evidence (branch ultimate/2d418b-409224, commits bedcd3c15..b0d26c4c2)
+
+Checks:
+- pnpm check: pass (format, lint, types, dependencies graph, pi-upstream markers).
+- pnpm test extensions/pause/ extensions/conversations/test/web/row-menu.test.ts extensions/conversations/test/web/state-mark.test.ts extensions/lineage/test/web/tree.test.ts extensions/sidebar/test/web/composed.test.ts extensions/subagents/test/web/rows.test.ts extensions/subagents/test/web/standing.test.ts extensions/threads/test/web/threads.test.ts extensions/messages/test/web/state.test.ts: 13 files, 120 tests passed.
+- Full pnpm test earlier: 425 files passed; the 2 failures were stale assertions (state-mark paused tooltip, messages state test), both updated and passing; process-group.test.ts passed alone after a timeout under load.
+- Mutation: changed lines from pnpm test:mutation:ranges 0adb5c8b2..HEAD; final run on 307 mutants: 268 killed, 3 timeout, 1 ignored, 35 survived (21 static mutants flagged static:true that the runner cannot reload; 14 dynamic survivors classified below). Report kept in reports/mutation.json and reports/stryker-incremental.json. Timeouts count as detected (3 loop-guard mutants).
+
+Acceptance criteria evidence:
+1. kill-switch.test.ts: 'stops the conversation and all its subagents at every depth, including one started during the stop'. Parent, child, grandchild mid-run; a late child is created while a slow abort holds the stop; asserts the paused tree includes all ids, every task is terminal, callCount stays 4, parent input unanswered.
+2. kill-switch.test.ts: 'ends running processes and tool calls of the tree with the kill switch'. A work tool call and a background processes.run task both receive abort; both task records are terminal aborted when stopAll returns; workAborted=1, processAborted=1.
+3. kill-switch.test.ts: 'drops the queued inputs of the conversation and its subagents'. Queued inbox inputs on parent and child are empty after stopAll; after Resume callCount stays 2.
+4. kill-switch.test.ts: 'stops the tree previews without concluding the conversation or releasing its checkout'. Previews.stop receives the sorted tree ids; OnConclude.prepare calls 0; Release.release calls 0; concluded UI state unchanged; paused tree recorded; repeated stopAll changes nothing; resume of unpaused changes nothing; userActions contains stopAll and resume.
+5. kill-switch.test.ts: 'holds a user message and a message from another conversation until Resume, then answers both in order'. No model call while paused; after Resume answers and inputs appear in sent order.
+6. kill-switch.test.ts: 'leaves other conversations running while one is paused'. A deferred model response in another conversation finishes after the pause; a second message is answered.
+7. kill-switch.test.ts: 'keeps host Pause and a conversation pause independent'. Host pause/play leaves conversation-paused input waiting; conversation Resume while host paused stays parked; host play runs it.
+8. kill-switch.test.ts: 'keeps a paused conversation paused across a restart and runs its queued message after Resume'. Parent and child queued inputs do not run after close/reopen; Resume runs both (2 calls) and each has one assistant entry.
+9. kill-switch.test.ts: 'refuses unknown, owned and concluded conversations and changes nothing' and 'refuses malformed ids and resumes one of several paused conversations, deleting the empty record'. Rejects unknown id, child owned id and concluded id; paused doc unchanged; running task not aborted; no preview stop; rejects malformed args including arrays with an id field; resume deletes only the named pause and removes the empty paused object.
+10. kill-switch.test.ts: 'starts nothing from the stopped tree after Resume: no report, retry or model request'. Reporter and watchdog retry tasks waiting on the child task end aborted before child run ends; after Resume the parent has no new entries and callCount stays 2; 'ends a reporter task before the child run tasks of the tree' asserts reporter and watchdog terminal before the run abort handler checks them; 'stops a watchdog retry that targets the tree and leaves another root task that names it' proves watchdog target filter while another root task with input.conversation stays alive.
+11. extensions/lineage/test/web/tree.test.ts: 'renders a conversations.row-menu provider item in the row menu'; extensions/sidebar/test/web/composed.test.ts: 'renders a conversations.row-menu provider item in a row menu'; extensions/subagents/test/web/rows.test.ts: 'renders a conversations.row-menu provider item in a standing row menu'; extensions/pause/test/web/pause-conversation.test.ts: 'offers Stop all and pause in the row menu, and Resume while paused, each calling its action' (checks Stop all and pause, then Resume, and the keys).
+12. extensions/threads/test/web/threads.test.ts: 'draws a paused thread row with paused and keeps thread rows without an actions menu'. Finds no 'Conversation actions' button and shows paused.
+13. extensions/pause/test/web/pause-conversation.test.ts: 'offers the kill switch in the palette for the shown conversation and the open thread' and 'names its palette commands, keeps Pause and Play as before, and hides the thread item without a number'. Checks titles, when/run, hidden while paused, non-number thread state.
+14. extensions/pause/test/web/pause-conversation.test.ts: 'parks paused conversations in the parked set, and says the paused tooltip' (paused ids set, settledState label 'Paused: nothing runs until you resume', word paused); 'shows the paused strip with its Resume button on a paused conversation' and 'shows the strip on desktop and below the composer on a phone, and the host hint while the host pauses'; extensions/threads/test/web/threads.test.ts: paused thread row word; extensions/conversations/test/web/state-mark.test.ts updated paused label.
+15. extensions/pause/test/web/pause-conversation.test.ts: row menu action asserts ConversationResumeAction with id 5; strip Resume button onClick asserts ConversationResumeAction with id 5; composer ResumeBesideSend onClick asserts ConversationResumeAction with id 5.
+16. Screenshots captured in the branch server at desktop 1280x720 and 390x844, attached in this task:
+- ![desktop paused row, strip and Resume beside Send](../assets/ULT-214/ULT-214-desktop.png)
+- ![desktop row menu while paused](../assets/ULT-214/ULT-214-desktop-menu.png)
+- ![phone 390 paused strip and Resume beside Send](../assets/ULT-214/ULT-214-phone.png)
+- ![phone 390 row menu while paused](../assets/ULT-214/ULT-214-phone-menu.png)
+They match the approved mock ULT-214-mock.png for the paused row mark/word, Resume at the top of the row menu, the strip text and Resume button, and the Resume control beside Send. The ordinary chat menu shows Pin to top in place of the mock branch's Conclude; the menu item order and styling match.
+17. Documents read: docs/pi-upstream.md names the conversation-scoped hold in the pi-durable patch and when the patch can go; docs/extensions/core-tier.md lists conversations.row-menu; extensions/pause/README.md explains the kill switch, paused state, waiting messages (user, another conversation, automation, report), and differences from host Pause and Conclude; docs/architecture/conversations-and-branches.md states a paused conversation is not an ended one and the kill switch does not conclude it; extensions/conversations/README.md lists the row-menu point.
+18. Pending code review. Will be recorded in the Review section.
+
+Divergence and notes:
+- Added extensions/pause/ui.tsx as the browser-safe export of the paused conversations document and helpers so threads imports pause through its ui.tsx (api-only-imports lint rule). This is inside the pause folder.
+- The patch marker text in pnpm-workspace.yaml stays unchanged; docs/pi-upstream.md records the conversation hold.
+- Tests in messages/status-line/conversations were updated for the shared paused label and pause action union types.
+- Mutation dynamic survivors (14) and static survivors (21): static survivors are flagged static:true by Stryker although ignoreStatic is on; covering tests: paude refs values asserted in kill-switch.test.ts 'defines the paused conversations document...' and test/refs.test.ts; doc definition in the same kill-switch test; action/command object literals asserted in pause-conversation.test.ts 'offers Stop all and pause...' and 'names its palette commands...'. Dynamic survivors: conversations stopTree duplicate abort of already terminal waiting tasks (line 336) is a no-op; pause/server comparator no-op on already sorted held ids (142/159), status check on live-only inspect results (104), duplicate hold skip (131), defensive empty-doc and non-number checks (177, 81, 84), and pause/web conditions where pausedConversationsIds contains only numbers so undefined checks are equivalent (379,396,414). No coverage survivors 0.
 <!-- SECTION:NOTES:END -->
