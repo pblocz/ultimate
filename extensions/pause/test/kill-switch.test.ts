@@ -245,20 +245,6 @@ async function fixture(options: TreeOptions = {}) {
   const reporterStartedPromise = new Promise<void>((resolve) => (reporterStarted = resolve))
   const reporterGate = Promise.withResolvers<void>()
   let orderObserved: boolean | undefined
-  const OrderReporter = defineTask<null, { phase: 'wait' }, null>({
-    name: 'ultimate.subagent-reporter',
-    version: 1,
-    initial: () => ({ phase: 'wait' }),
-    phases: {
-      wait: (task, runtime, ctx) =>
-        runtime.sleepUntil(Date.now() + 3_600_000, { phase: 'wait' }, ctx),
-    },
-    abort: async (task, runtime, ctx) => {
-      reporterStarted()
-      await reporterGate.promise
-      await runtime.commit(() => aborted, ctx)
-    },
-  })
   const OrderRun = defineTask<{ reporter: TaskId }, { phase: 'wait' }, null>({
     name: 'kill-test.order-run',
     version: 1,
