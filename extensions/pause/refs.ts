@@ -43,6 +43,18 @@ export type RunningTask = {
   startedAt?: number
 }
 
+/** One paused top-level conversation: when the kill switch paused it (ms) and the ids it holds. */
+export type PausedConversation = {
+  since: number
+  /** The conversation and every conversation of its tree held by the pause. */
+  tree: number[]
+}
+
+/** Every paused top-level conversation, by id: nothing in its tree runs until Resume. */
+export type PausedConversationsState = {
+  paused?: Record<string, PausedConversation>
+}
+
 export type PauseState = {
   paused: boolean
   since?: number
@@ -73,6 +85,20 @@ export const PlayAction = actionRef<null, PauseState>('pause', 'play')
  * plays by itself. Returns the state.
  */
 export const AutoPlayAction = actionRef<{ minutes: number | null }, PauseState>('pause', 'autoPlay')
+
+/** The paused conversations, on conversation 1. */
+export const PausedConversationsDoc = docRef<PausedConversationsState>('pause.conversations')
+/**
+ * User-only `{ id }`: stop every agent, task and process of top-level conversation `id` and its tree, drop their queued
+ * inputs, stop their previews, and hold the conversation paused until resumed. Refuses unknown, owned and concluded
+ * conversations. Returns the paused conversations.
+ */
+export const StopAllAction = actionRef<{ id: number }, PausedConversationsState>('pause', 'stopAll')
+/** User-only `{ id }`: resume paused top-level conversation `id`; queued messages then run in their order. */
+export const ConversationResumeAction = actionRef<{ id: number }, PausedConversationsState>(
+  'pause',
+  'resume',
+)
 
 /**
  * The note Play leaves on a run that was mid-turn: paused from `since` to `until` (ms); `finished` when the run gave

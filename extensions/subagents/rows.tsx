@@ -25,6 +25,8 @@ import {
   ConversationPhase,
   isSettledState,
   isUnseen,
+  RowMenuItems,
+  RowMenuTop,
   settledState,
   StateMark,
   stateTone,
@@ -225,7 +227,9 @@ export function CompactMenu({
         <EllipsisIcon className="size-3.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-44 [&_[role=menuitem]]:cursor-pointer">
+        <RowMenuTop id={conversation.id} />
         <CompactItem conversation={conversation} />
+        <RowMenuItems id={conversation.id} />
       </DropdownMenuContent>
     </DropdownMenu>
   )

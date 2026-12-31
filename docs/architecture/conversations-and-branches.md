@@ -19,6 +19,10 @@ Every conversation is the same kind of record. Its kind comes from how it starte
 
 A `codemode` automation run holds one assistant entry that the automation wrote, not a model. The entry carries the single `codemode` call of the script, and the run settles from its result. Code also writes display entries and user-role notes, but this is the only case where code writes an entry in the assistant role. A new case is a design question for the user.
 
+## A paused conversation is not an ended one
+
+A paused conversation stays open. The kill switch of the `pause` extension stops the conversation's run, its subagents, processes and previews, drops its queued inputs and holds it until the user resumes it. It does not conclude the conversation, does not hide it under Concluded and does not release its checkout; the conversation stays usable and keeps its worktree. The host `Pause` is not the same: it holds the whole host, kills nothing, and `Play` releases it. `Conclude` ends the conversation, releases its checkout and stops its previews; a message resumes a concluded conversation. The kill switch leaves a conversation that is paused, with its transcript, rows and work in place. See [Pause](../../extensions/pause/README.md#the-conversation-kill-switch).
+
 ## Which kind to use
 
 Use the kind whose purpose matches the work. Do not make one kind do the work of another kind. These principles apply to the choice:

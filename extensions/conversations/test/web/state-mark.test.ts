@@ -39,7 +39,7 @@ it('shows each settled state with its icon, label and tone', () => {
     ['awaiting', 'Awaiting @ultimate', 'lucide-circle-help', 'text-brand'],
     ['done', 'Done: its answer went to its parent', 'lucide-circle-check', 'text-success'],
     ['failed', 'Its latest run failed', 'lucide-circle-x', 'text-error'],
-    ['paused', 'Paused: its run continues on Play', 'lucide-pause', 'text-warning'],
+    ['paused', 'Paused: nothing runs until you resume', 'lucide-pause', 'text-warning'],
   ] as const
   for (const [state, label, icon, tone] of cases) {
     const html = render({ state, unseen: false })

@@ -30,11 +30,13 @@ vi.mock('@/sdk', () => ({
   useDocOf: () => state.doc,
   useNow: () => state.now,
   useTasks: () => undefined,
+  useViewport: () => 'desktop',
   useUltimate: () => ({ switchConversation: () => {} }),
 }))
 vi.mock('@/sdk/client.ts', () => ({ store: { notify: () => {} } }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   ConversationRef: ({ id }: { id: number }) => createElement('span', null, `#${id}`),
+  ConversationRowMenu: { point: 'conversations.row-menu' },
 }))
 vi.mock('@/components/ui/button', () => ({
   Button: ({

@@ -66,7 +66,7 @@ it('gives each state its word, tone and settled icon', () => {
     awaiting: { label: 'Awaiting @ultimate', word: 'Awaiting @ultimate' },
     done: { label: 'Done: its answer went to its parent', word: 'Done' },
     failed: { label: 'Its latest run failed', word: 'Failed' },
-    paused: { label: 'Paused: its run continues on Play', word: 'Paused' },
+    paused: { label: 'Paused: nothing runs until you resume', word: 'Paused' },
   })
   expect(isSettledState('waits')).toBe(true)
   expect(isSettledState('working')).toBe(false)

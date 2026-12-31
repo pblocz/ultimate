@@ -124,7 +124,7 @@ index e00cad4..7c68381 100644
              await addTools(tx, conversationId, added);
          const live = await tx.doc(LiveDoc, conversationId);
 diff --git a/dist/harness/harness.js b/dist/harness/harness.js
-index dcfa9a3..7fe61ef 100644
+index dcfa9a3..5a5a70a 100644
 --- a/dist/harness/harness.js
 +++ b/dist/harness/harness.js
 @@ -6,7 +6,7 @@ import { ResetEntry } from "../entries.js";
@@ -156,11 +156,11 @@ index dcfa9a3..7fe61ef 100644
          this.assertUsable();
          this.#tasks.resume();
      }
-+    hold() {
-+        this.#tasks.hold();
++    hold(conversationId) {
++        this.#tasks.hold(conversationId);
 +    }
-+    release() {
-+        this.#tasks.release();
++    release(conversationId) {
++        this.#tasks.release(conversationId);
 +    }
      wake() {
          this.assertUsable();
@@ -241,55 +241,69 @@ index 5ceb382..0b0eadf 100644
  /** The kind and data of an input's entry as strict JSON, without other fields an untyped caller might pass. */
  export function pickInputEntry({ kind, data }) {
 diff --git a/dist/harness/scheduler.d.ts b/dist/harness/scheduler.d.ts
-index 1002cde..edaf951 100644
+index 1002cde..033cc6c 100644
 --- a/dist/harness/scheduler.d.ts
 +++ b/dist/harness/scheduler.d.ts
-@@ -123,6 +123,8 @@ export declare class TaskScheduler {
+@@ -123,6 +123,9 @@ export declare class TaskScheduler {
       * Idempotent; the kick does nothing once closing.
       */
      resume(): void;
-+    hold(): void;
-+    release(): void;
++    /** Hold every task run, or only `conversationId`'s tasks, until released; running invocations and abort handlers go on. */
++    hold(conversationId?: ConversationId): void;
++    release(conversationId?: ConversationId): void;
      /**
       * Why a live task cannot run here, if it cannot: its definition is missing, too old, or failed to migrate. A running
       * task, an abort-marked one, and one holding its outcome are never blocked.
 diff --git a/dist/harness/scheduler.js b/dist/harness/scheduler.js
-index 4abd643..a91cfc8 100644
+index 4abd643..1ff83fe 100644
 --- a/dist/harness/scheduler.js
 +++ b/dist/harness/scheduler.js
-@@ -195,6 +195,7 @@ export class TaskScheduler {
+@@ -195,6 +195,8 @@ export class TaskScheduler {
      #cascadePending = false;
      #unsubscribeRegistry = () => { };
      #enabled = false;
 +    #held = false;
++    #heldConversations = new Set();
      #readOnly;
      #closing = false;
      /** Aborted at the seal: cancels the cleanups an abort must not cancel (`closeSignal()`). */
-@@ -227,6 +228,14 @@ export class TaskScheduler {
+@@ -227,6 +229,26 @@ export class TaskScheduler {
          this.#context = options.context;
          this.#readOnly = options.readOnly === true;
      }
-+    /** Start no run invocation until `release()`; running invocations and abort handlers go on. Overrides `resume()`. */
-+    hold() {
-+        this.#held = true;
++    /**
++     * Start no run invocation until `release()`, for the whole scheduler or only for `conversationId`'s tasks; running
++     * invocations and abort handlers go on. Overrides `resume()`.
++     */
++    hold(conversationId) {
++        if (conversationId === undefined)
++            this.#held = true;
++        else
++            this.#heldConversations.add(conversationId);
 +    }
-+    release() {
-+        this.#held = false;
++    release(conversationId) {
++        if (conversationId === undefined)
++            this.#held = false;
++        else
++            this.#heldConversations.delete(conversationId);
 +        this.#kick();
++    }
++    #heldRecord(record) {
++        return this.#held || this.#heldConversations.has(record.conversationId);
 +    }
      /**
       * Load live tasks and change surviving `running` tasks back to `pending`, counting the restart. Dispatches nothing;
       * a task cut off `settings.restartLimit` times ends when it is next reserved. Read-only, it only loads them: a
-@@ -1824,6 +1833,8 @@ export class TaskScheduler {
+@@ -1824,6 +1846,8 @@ export class TaskScheduler {
                  for (const { record, woke } of plan.ready) {
                      const id = record.id;
                      const mode = record.abortRequested ? "abort" : "run";
-+                    if (mode === "run" && this.#held)
++                    if (mode === "run" && this.#heldRecord(record))
 +                        continue;
                      // Work cut off `restartLimit` times in a row would run forever: an abort handler, or a phase of a kind that
                      // does not end itself at the limit, ends the task `faulted` instead.
                      // The settings are read only for a task that was cut off at all.
-@@ -2072,7 +2083,7 @@ export class TaskScheduler {
+@@ -2072,7 +2096,7 @@ export class TaskScheduler {
          const tasks = [];
          for (const record of this.#live.values())
              tasks.push({ record, state: this.#inspectTask(record, snapshot) });
@@ -298,12 +312,12 @@ index 4abd643..a91cfc8 100644
          return { scheduling, tasks };
      }
      #inspectTask(record, snapshot) {
-@@ -2264,6 +2275,11 @@ export class TaskScheduler {
+@@ -2264,6 +2288,11 @@ export class TaskScheduler {
       * invocation continues.
       */
      #progress(tx, current, state, extension, context) {
 +        // Held: park at this phase boundary, as a handover does; reservation starts it again after `release()`.
-+        if (this.#held) {
++        if (this.#heldRecord(current)) {
 +            tx.setTask(pendingAgain(current, current.state));
 +            return false;
 +        }
@@ -351,20 +365,23 @@ index b9de656..d91c55f 100644
      const input = { ...fields, type: "input", status: "placed", entry: entry.id };
      const { id } = await tx.createSubmission(input);
 diff --git a/dist/harness/types.d.ts b/dist/harness/types.d.ts
-index 7bc6eb0..239398e 100644
+index 7bc6eb0..ab96da4 100644
 --- a/dist/harness/types.d.ts
 +++ b/dist/harness/types.d.ts
-@@ -989,6 +989,9 @@ export interface Harness extends Session {
+@@ -989,6 +989,12 @@ export interface Harness extends Session {
       * never do.
       */
      resume(): void;
-+    /** Start no task run until `release()`, whatever `resume()` says; running invocations and abort handlers go on. */
-+    hold(): void;
-+    release(): void;
++    /**
++     * Start no task run until `release()`, for every conversation or only for `conversationId`'s tasks, whatever
++     * `resume()` says; running invocations and abort handlers go on.
++     */
++    hold(conversationId?: ConversationId): void;
++    release(conversationId?: ConversationId): void;
      /**
       * When this Session next needs a running process, from the scheduler's memory: `active` while some task can run now
       * or is running, `at` for the earliest sleep. Answers also while scheduling is paused. A host that wakes the
-@@ -1072,6 +1075,8 @@ export interface HookApi extends DocumentReader {
+@@ -1072,6 +1078,8 @@ export interface HookApi extends DocumentReader {
  export type HookResult<T> = T | undefined | Promise<T | undefined>;
  /** Hooks of the built-in generation task. */
  export interface GenerationHooks {

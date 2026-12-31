@@ -39,6 +39,7 @@ const state = vi.hoisted(() => ({
   branchEnabled: true,
   branchPending: [] as { id: number; uncommitted: number; unlanded: number }[],
   boardDoc: { messages: [] } as { messages: unknown[] } | undefined,
+  rowMenu: [] as { top?: ReactNode; items?: ReactNode }[],
 }))
 
 type Point = { point: string }
@@ -85,7 +86,14 @@ vi.mock('@/sdk', async () => {
     }: {
       point?: Point
       children: (values: readonly unknown[]) => ReactNode
-    }) => children(point?.point === 'conversations.listed' ? state.claimedSets : []),
+    }) =>
+      children(
+        point?.point === 'conversations.listed'
+          ? state.claimedSets
+          : point?.point === 'conversations.row-menu'
+            ? state.rowMenu
+            : [],
+      ),
     api: {
       action: async (ref: { extension?: string; name?: string }, args?: unknown) => {
         state.actionCalls.push({ ...ref, args })
@@ -310,6 +318,7 @@ beforeEach(() => {
   state.actionGate = undefined
   state.resolveAction = undefined
   state.boardDoc = { messages: [] }
+  state.rowMenu = []
 })
 
 it('shows only the branch and the unclaimed conversation in the branch lists, never claimed conversations or conversation 1', () => {
@@ -780,4 +789,18 @@ it('resumes a concluded conversation and asks when one without pending work is n
     args: { ids: [12] },
   })
   expect(state.switched).toEqual([])
+})
+
+it('renders a conversations.row-menu provider item in the row menu', () => {
+  state.conversations = [
+    conversation(5, { label: 'automation', title: 'Unclaimed run', inputAt: 100 }),
+  ]
+  state.rowMenu = [
+    {
+      items: h('span', { key: 'menu', 'data-test-row-menu': true }, 'Stop all and pause'),
+    },
+  ]
+  const html = render()
+  expect(html).toContain('data-test-row-menu="true"')
+  expect(html).toContain('Stop all and pause')
 })

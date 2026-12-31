@@ -148,7 +148,7 @@ async function fixture(home?: string, retry: { maxRetries?: number } = {}, faux 
     opened.harness.resume()
     return opened
   }
-  const action = (name: keyof typeof actions) =>
+  const action = (name: 'state' | 'pause' | 'play') =>
     actions[name](null, { host } as unknown as ActionContext)
   return {
     home,

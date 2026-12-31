@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
   shownId: undefined as number | undefined,
   seen: {} as Record<string, number>,
   coordinator: undefined as { name?: string; id?: number } | undefined,
+  rowMenu: [] as { top?: ReactNode; items?: ReactNode }[],
   actions: {
     switchConversation: (id: number, _options?: unknown) => {
       state.switched.push(id)
@@ -51,6 +52,13 @@ vi.mock('@/sdk', async () => {
         state.compacted.push(args)
       },
     },
+    AllProvided: ({
+      point,
+      children,
+    }: {
+      point?: Point
+      children: (values: readonly unknown[]) => ReactNode
+    }) => children(point?.point === 'conversations.row-menu' ? state.rowMenu : []),
     cn: (...values: unknown[]) => values.filter(Boolean).join(' '),
     definePoint: (point: string) => ({ point }),
     ParkedRuns: { point: 'ultimate.parked' },
@@ -78,7 +86,21 @@ vi.mock('@/sdk', async () => {
 vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', async () => {
   const stateModule = await import('@ultimate/lib/message-state.ts')
+  const sdk = await import('@/sdk')
   return {
+    ConversationRowMenu: { point: 'conversations.row-menu' },
+    RowMenuTop: ({ id }: { id: number }) =>
+      sdk.AllProvided({
+        point: { point: 'conversations.row-menu' },
+        input: id,
+        children: (values: readonly { top?: ReactNode }[]) => values.map((value) => value?.top),
+      }),
+    RowMenuItems: ({ id }: { id: number }) =>
+      sdk.AllProvided({
+        point: { point: 'conversations.row-menu' },
+        input: id,
+        children: (values: readonly { items?: ReactNode }[]) => values.map((value) => value?.items),
+      }),
     AgentMark: ({ name, presence }: { name: string; presence: string }) =>
       h('span', {
         'data-agent-mark': name,
@@ -221,6 +243,7 @@ beforeEach(() => {
   state.shownId = undefined
   state.seen = {}
   state.coordinator = undefined
+  state.rowMenu = []
 })
 
 it('maps a standing or subagent state to its presence', () => {
@@ -553,4 +576,17 @@ it('renders a run name without a run record and reads the coordinator and opens 
   expect(state.surfaces).toEqual(['agent'])
   expect(state.switched).toEqual([5])
   expect(state.calls).toEqual([[{ extension: 'subagents', name: 'openCoordinator' }, null]])
+})
+
+it('renders a conversations.row-menu provider item in a standing row menu', () => {
+  state.rowMenu = [
+    {
+      items: h('span', { key: 'menu', 'data-test-row-menu': true }, 'Stop all and pause'),
+    },
+  ]
+  const html = renderToStaticMarkup(
+    h(CompactMenu, { className: 'x', conversation: { id: 2, busy: false } }),
+  )
+  expect(html).toContain('data-test-row-menu="true"')
+  expect(html).toContain('Stop all and pause')
 })

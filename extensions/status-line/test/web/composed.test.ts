@@ -383,6 +383,7 @@ vi.mock('@/components/ui/popover', async () => {
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   ContextDoc: { kind: 'conversations.context' },
   ConversationRef: () => null,
+  ConversationRowMenu: { point: 'conversations.row-menu' },
   OverviewDoc: { kind: 'ultimate.conversation-overview' },
 }))
 vi.mock('@ultimate/ext/extensions/ui.tsx', () => ({

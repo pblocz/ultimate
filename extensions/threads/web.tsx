@@ -11,7 +11,9 @@ import {
   defineWebExtension,
   errorMessage,
   formatAgo,
+  ParkedRuns,
   provide,
+  Provided,
   useConversations,
   useNow,
   useStore,
@@ -258,54 +260,61 @@ function useThreadRows(source: number): ReactNode {
   if (source === undefined || live.length === 0) return null
   const { shown, more } = expanded ? { shown: live, more: 0 } : rowWindow(live)
   return (
-    <div
-      aria-label="Threads"
-      className="flex flex-col gap-px pt-0.5 pb-0.5 pl-[30px]"
-      data-thread-rows={source}
-      key={`threads-${source}`}
-      role="group"
-    >
-      {shown.map((thread) => {
-        const busy = conversations.find((candidate) => candidate.id === thread.id)?.busy
-        const latest = thread.latest
-        return (
-          <button
-            aria-current={thread.id === open ? 'true' : undefined}
-            className={cn(
-              'flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-sm py-0.5 pr-1.5 text-left outline-none hover:bg-sidebar-accent/50 focus-visible:ring-1 focus-visible:ring-ring',
-              thread.id === open && 'bg-sidebar-accent',
-            )}
-            data-thread-row={thread.id}
-            key={thread.id}
-            onClick={() => openIn(thread.id)}
-            type="button"
-          >
-            <MessagesSquareIcon className="size-3 shrink-0 text-brand" />
-            <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-foreground/80">
-              {thread.title}
-            </span>
-            {busy ? (
-              <span className="shrink-0 font-mono text-[9.5px] text-brand">replying…</span>
-            ) : (
-              latest !== undefined && (
-                <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground/70">
-                  {formatAgo(latest, now)}
-                </span>
-              )
-            )}
-          </button>
-        )
-      })}
-      {more > 0 && (
-        <button
-          className="w-fit cursor-pointer rounded-sm px-1 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
-          onClick={() => setExpanded(true)}
-          type="button"
+    <Provided input={null} key={`threads-${source}`} point={ParkedRuns}>
+      {(parked) => (
+        <div
+          aria-label="Threads"
+          className="flex flex-col gap-px pt-0.5 pb-0.5 pl-[30px]"
+          data-thread-rows={source}
+          key={`threads-${source}`}
+          role="group"
         >
-          +{more} more
-        </button>
+          {shown.map((thread) => {
+            const busy = conversations.find((candidate) => candidate.id === thread.id)?.busy
+            const latest = thread.latest
+            const paused = parked?.has(thread.id) === true
+            return (
+              <button
+                aria-current={thread.id === open ? 'true' : undefined}
+                className={cn(
+                  'flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-sm py-0.5 pr-1.5 text-left outline-none hover:bg-sidebar-accent/50 focus-visible:ring-1 focus-visible:ring-ring',
+                  thread.id === open && 'bg-sidebar-accent',
+                )}
+                data-thread-row={thread.id}
+                key={thread.id}
+                onClick={() => openIn(thread.id)}
+                type="button"
+              >
+                <MessagesSquareIcon className="size-3 shrink-0 text-brand" />
+                <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-foreground/80">
+                  {thread.title}
+                </span>
+                {paused ? (
+                  <span className="shrink-0 font-mono text-[9.5px] text-warning">paused</span>
+                ) : busy ? (
+                  <span className="shrink-0 font-mono text-[9.5px] text-brand">replying…</span>
+                ) : (
+                  latest !== undefined && (
+                    <span className="shrink-0 font-mono text-[9.5px] text-muted-foreground/70">
+                      {formatAgo(latest, now)}
+                    </span>
+                  )
+                )}
+              </button>
+            )
+          })}
+          {more > 0 && (
+            <button
+              className="w-fit cursor-pointer rounded-sm px-1 py-0.5 font-mono text-[10px] text-muted-foreground hover:text-foreground"
+              onClick={() => setExpanded(true)}
+              type="button"
+            >
+              +{more} more
+            </button>
+          )}
+        </div>
       )}
-    </div>
+    </Provided>
   )
 }
 

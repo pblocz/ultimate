@@ -269,7 +269,9 @@ async function finishConclusion(
 ) {
   const harness = host.harness()
   const inside = from !== undefined && tree.has(from as ConversationId)
-  const stopped = inside ? [] : await stopTree(harness, ids, tree, keep, callerTool, through, ctx)
+  const stopped = inside
+    ? []
+    : await stopTree(harness, ids, tree, keep, callerTool, through, false, ctx)
   const previews = (await host.want(Previews)?.stop([...tree], ctx)) ?? []
   const kept = keep === undefined ? ((await host.want(Release)?.release(ids, ctx)) ?? []) : []
   return { concluded: ids, stopped, previews, kept }
@@ -296,33 +298,42 @@ async function stopTree(
   keep: TaskId | undefined,
   callerTool: TaskId | undefined,
   through: TaskId | undefined,
+  withdrawTopLevel: boolean,
   ctx: Context,
 ) {
   const tasks = (await harness.inspect(ctx)).tasks
     .map(({ record: task }) => task)
     .filter(
       (task) =>
-        tree.has(task.conversationId) &&
+        (tree.has(task.conversationId) ||
+          (task.kind === 'watchdog.failure' &&
+            tree.has(
+              (task.input as { conversation?: number } | undefined)?.conversation as ConversationId,
+            ))) &&
         task.id !== keep &&
         task.id !== callerTool &&
         task.kind !== 'conversations.summary' &&
         (through === undefined || task.id <= through),
     )
-  // Withdraw owned inputs before aborting their runs. A top-level input instead resumes its conversation.
+  const abort = async (task: (typeof tasks)[number]) => {
+    await harness.abortTask(task.id, ctx)
+    await harness.waitForTask(task.id, ctx)
+  }
+  // Reporters and retry timers end first, so an aborted child cannot deliver a report or retry that starts the tree.
+  const waiting = tasks.filter(
+    (task) => task.kind === 'ultimate.subagent-reporter' || task.kind === 'watchdog.failure',
+  )
+  await Promise.all(waiting.map(abort))
+  // Withdraw queued inputs before aborting their runs. A top-level input instead resumes its conversation unless asked.
   await Promise.all(
     [...tree]
-      .filter((id) => !ids.includes(id))
+      .filter((id) => withdrawTopLevel || !ids.includes(id))
       .map(async (id) => {
         // The explicit task list below stops background work but leaves summaries alone.
         await (await harness.conversation(id, ctx))?.abort(ctx)
       }),
   )
-  await Promise.all(
-    tasks.map(async ({ id }) => {
-      await harness.abortTask(id, ctx)
-      await harness.waitForTask(id, ctx)
-    }),
-  )
+  await Promise.all(tasks.filter((task) => !waiting.includes(task)).map(abort))
   return [
     ...new Set(tasks.filter((task) => !task.background).map((task) => task.conversationId)),
   ].toSorted((a, b) => a - b)
@@ -469,6 +480,27 @@ export default (host: ExtensionHost) => {
       if (keep !== undefined) {
         await host.harness().commit((tx) => scheduleRelease(host, tx, ids, keep), ctx)
         host.harness().resume()
+      }
+    },
+    ownedTree: async (ids, caller) =>
+      [...(await host.harness().commit((tx) => ownedTree(tx, ids), caller))].toSorted(
+        (a, b) => a - b,
+      ),
+    stopTree: async (ids, options, ctx) => {
+      const tree = await host.harness().commit((tx) => ownedTree(tx, ids), ctx)
+      const stopped = await stopTree(
+        host.harness(),
+        ids,
+        tree,
+        options.keep,
+        options.callerTool,
+        options.through,
+        options.withdrawTopLevel === true,
+        ctx,
+      )
+      return {
+        tree: [...tree].toSorted((a, b) => a - b),
+        stopped,
       }
     },
     concludedIn,
