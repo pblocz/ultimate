@@ -36,7 +36,7 @@ The host Pause and a conversation pause are independent: Play releases only the 
 - Row menu: `Stop all and pause` on the `…` menu of a branch, an ordinary chat and a standing agent, and `Resume` in its place while the conversation is paused. Thread rows keep no actions menu.
 - ⌘K: `Stop all and pause conversation` for the shown conversation, and `Stop all and pause thread` only while a thread is open; each is hidden while its target is paused.
 - Row mark: the amber pause mark with the tooltip `Paused: nothing runs until you resume` and the word `paused`. A paused thread row shows `paused`.
-- Composer: below a paused conversation's composer, `Paused — your message waits until you resume` with a Resume button; a second Resume button sits in the composer's action row beside Send.
+- Composer: below a paused conversation's composer, `Paused — your message waits until you resume` with a Resume button; a second Resume button sits in the composer's action row beside Send. On a phone the composer status row folds into the status line, too short for this strip, so `PauseComposer` shows the strip directly under the composer instead.
 
 ## Rate limits
 
