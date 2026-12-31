@@ -214,7 +214,7 @@ async function fixture(options: TreeOptions = {}) {
     abort: (task, runtime, ctx) => runtime.commit(() => aborted, ctx),
   })
   const Reporter = defineTask<
-    { parent: ConversationId; childTask: TaskId },
+    { parent: ConversationId; childTask: TaskId; order?: true },
     { phase: 'deliver' },
     null
   >({
@@ -223,13 +223,55 @@ async function fixture(options: TreeOptions = {}) {
     initial: () => ({ phase: 'deliver' }),
     phases: {
       deliver: async (task, runtime, ctx) => {
+        if (task.input.order) {
+          await runtime.sleepUntil(Date.now() + 3_600_000, { phase: 'deliver' }, ctx)
+          return
+        }
         await runtime.waitForTask(task.input.childTask, ctx)
         const parent = (await runtime.conversation(task.input.parent, ctx))!
         await parent.submit({ type: 'input', content: 'child report' }, ctx)
         await runtime.commit(() => terminal, ctx)
       },
     },
-    abort: (task, runtime, ctx) => runtime.commit(() => aborted, ctx),
+    abort: async (task, runtime, ctx) => {
+      if (task.input.order) {
+        reporterStarted()
+        await reporterGate.promise
+      }
+      await runtime.commit(() => aborted, ctx)
+    },
+  })
+  let reporterStarted!: () => void
+  const reporterStartedPromise = new Promise<void>((resolve) => (reporterStarted = resolve))
+  const reporterGate = Promise.withResolvers<void>()
+  let orderObserved: boolean | undefined
+  const OrderReporter = defineTask<null, { phase: 'wait' }, null>({
+    name: 'ultimate.subagent-reporter',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: (task, runtime, ctx) =>
+        runtime.sleepUntil(Date.now() + 3_600_000, { phase: 'wait' }, ctx),
+    },
+    abort: async (task, runtime, ctx) => {
+      reporterStarted()
+      await reporterGate.promise
+      await runtime.commit(() => aborted, ctx)
+    },
+  })
+  const OrderRun = defineTask<{ reporter: TaskId }, { phase: 'wait' }, null>({
+    name: 'kill-test.order-run',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: (task, runtime, ctx) =>
+        runtime.sleepUntil(Date.now() + 3_600_000, { phase: 'wait' }, ctx),
+    },
+    abort: async (task, runtime, ctx) => {
+      const record = await opened!.harness.getTask(task.input.reporter, ctx)
+      orderObserved = record?.state.status === 'terminal'
+      await runtime.commit(() => aborted, ctx)
+    },
   })
   const OtherRoot = defineTask<{ conversation: ConversationId }, { phase: 'wait' }, null>({
     name: 'kill-test.other-root',
@@ -310,6 +352,7 @@ async function fixture(options: TreeOptions = {}) {
         WatchdogRetry,
         SpawnOnAbort,
         OtherRoot,
+        OrderRun,
       ],
       tools: [
         defineTool({
@@ -408,6 +451,20 @@ async function fixture(options: TreeOptions = {}) {
         ),
       context,
     )
+  const startOrder = (conversationId: ConversationId) =>
+    harness().commit(async (tx) => {
+      const reporter = await tx.createTask(
+        Reporter,
+        { parent: conversationId, childTask: 0 as TaskId, order: true },
+        { conversationId, ownership: { kind: 'conversation' }, background: true },
+      )
+      await tx.createTask(
+        OrderRun,
+        { reporter },
+        { conversationId, ownership: { kind: 'conversation' } },
+      )
+      return reporter
+    }, context)
   const startOtherRoot = (target: ConversationId) =>
     harness().commit(
       (tx) =>
@@ -498,6 +555,12 @@ async function fixture(options: TreeOptions = {}) {
     startSpawnOnAbort,
     startForeground,
     startOtherRoot,
+    startOrder,
+    reporterStarted: reporterStartedPromise,
+    releaseReporter: () => reporterGate.resolve(),
+    get orderObserved() {
+      return orderObserved
+    },
     services,
     startProcess,
     deliver,
@@ -971,4 +1034,19 @@ it('stops a watchdog retry that targets the tree and leaves another root task th
     ),
   ).toBe(false)
   expect((await f.taskRecord(other))?.state.status).not.toBe('terminal')
+})
+
+it('ends a reporter task before the child run tasks of the tree', async () => {
+  const f = await fixture()
+  const parent = await f.conversation(undefined, 'parent')
+  await f.startOrder(parent)
+  await until(async () =>
+    (await f.tasks()).some(({ record }) => record.kind === 'kill-test.order-run'),
+  )
+  const stopping = f.action('stopAll', { id: parent })
+  await f.reporterStarted
+  await tick(5)
+  f.releaseReporter()
+  await stopping
+  expect(f.orderObserved).toBe(true)
 })
