@@ -1,10 +1,10 @@
 ---
 id: ULT-214
 title: Add a kill switch that stops a conversation and all its agents
-status: To implement
+status: In progress
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-31T17:43:03Z'
+updated_date: '2026-12-31T17:43:21Z'
 labels:
   - conversations
   - subagents
