@@ -244,8 +244,11 @@ async function fixture(options: TreeOptions = {}) {
   let reporterStarted!: () => void
   const reporterStartedPromise = new Promise<void>((resolve) => (reporterStarted = resolve))
   const reporterGate = Promise.withResolvers<void>()
+  let watchdogStarted!: () => void
+  const watchdogStartedPromise = new Promise<void>((resolve) => (watchdogStarted = resolve))
+  const watchdogGate = Promise.withResolvers<void>()
   let orderObserved: boolean | undefined
-  const OrderRun = defineTask<{ reporter: TaskId }, { phase: 'wait' }, null>({
+  const OrderRun = defineTask<{ reporter: TaskId; watchdog: TaskId }, { phase: 'wait' }, null>({
     name: 'kill-test.order-run',
     version: 1,
     initial: () => ({ phase: 'wait' }),
@@ -255,7 +258,8 @@ async function fixture(options: TreeOptions = {}) {
     },
     abort: async (task, runtime, ctx) => {
       const record = await opened!.harness.getTask(task.input.reporter, ctx)
-      orderObserved = record?.state.status === 'terminal'
+      const watchdog = await opened!.harness.getTask(task.input.watchdog, ctx)
+      orderObserved = record?.state.status === 'terminal' && watchdog?.state.status === 'terminal'
       await runtime.commit(() => aborted, ctx)
     },
   })
@@ -303,7 +307,7 @@ async function fixture(options: TreeOptions = {}) {
     },
   })
   const WatchdogRetry = defineTask<
-    { conversation: ConversationId; childTask: TaskId },
+    { conversation: ConversationId; childTask: TaskId; order?: true },
     { phase: 'wait' | 'retry' },
     null
   >({
@@ -323,7 +327,13 @@ async function fixture(options: TreeOptions = {}) {
         await runtime.commit(() => terminal, ctx)
       },
     },
-    abort: (task, runtime, ctx) => runtime.commit(() => aborted, ctx),
+    abort: async (task, runtime, ctx) => {
+      if (task.input.order) {
+        watchdogStarted()
+        await watchdogGate.promise
+      }
+      await runtime.commit(() => aborted, ctx)
+    },
   })
   prepared.registry.install(
     defineExtension({
@@ -444,13 +454,34 @@ async function fixture(options: TreeOptions = {}) {
         { parent: conversationId, childTask: 0 as TaskId, order: true },
         { conversationId, ownership: { kind: 'conversation' }, background: true },
       )
+      const watchdog = await tx.createTask(
+        WatchdogRetry,
+        { conversation: conversationId, childTask: 0 as TaskId, order: true },
+        {
+          conversationId: ROOT_CONVERSATION_ID,
+          ownership: { kind: 'conversation' },
+          background: true,
+        },
+      )
       await tx.createTask(
         OrderRun,
-        { reporter },
+        { reporter, watchdog },
         { conversationId, ownership: { kind: 'conversation' } },
       )
       return reporter
     }, context)
+  const startSummary = (conversationId: ConversationId, generation: TaskId) => {
+    const task = prepared.registry.snapshot().task('conversations.summary')!
+    return harness().commit(
+      (tx) =>
+        tx.createTask(task as never, { revision: 0, inputs: [], generation } as never, {
+          conversationId,
+          ownership: { kind: 'conversation' },
+          background: true,
+        }),
+      context,
+    )
+  }
   const startOtherRoot = (target: ConversationId) =>
     harness().commit(
       (tx) =>
@@ -542,8 +573,13 @@ async function fixture(options: TreeOptions = {}) {
     startForeground,
     startOtherRoot,
     startOrder,
+    startSummary,
     reporterStarted: reporterStartedPromise,
-    releaseReporter: () => reporterGate.resolve(),
+    watchdogStarted: watchdogStartedPromise,
+    releaseOrder: () => {
+      reporterGate.resolve()
+      watchdogGate.resolve()
+    },
     get orderObserved() {
       return orderObserved
     },
@@ -1030,9 +1066,21 @@ it('ends a reporter task before the child run tasks of the tree', async () => {
     (await f.tasks()).some(({ record }) => record.kind === 'kill-test.order-run'),
   )
   const stopping = f.action('stopAll', { id: parent })
-  await f.reporterStarted
+  await Promise.all([f.reporterStarted, f.watchdogStarted])
   await tick(5)
-  f.releaseReporter()
+  f.releaseOrder()
   await stopping
   expect(f.orderObserved).toBe(true)
+})
+
+it('leaves a live summary task of the tree going', async () => {
+  const f = await fixture()
+  const parent = await f.conversation(undefined, 'parent')
+  const other = await f.conversation(undefined, 'other')
+  const generation = await f.startProcess(other)
+  const summary = await f.startSummary(parent, generation)
+  await tick(3)
+  await f.action('stopAll', { id: parent })
+  expect((await f.taskRecord(summary))?.state.status).not.toBe('terminal')
+  expect((await f.taskRecord(generation))?.state.status).not.toBe('terminal')
 })
