@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: In progress
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-31T19:24:37Z'
+updated_date: '2026-12-31T19:36:29Z'
 labels:
   - conversations
   - subagents
@@ -528,4 +528,14 @@ Divergence and notes:
 - The patch marker text in pnpm-workspace.yaml stays unchanged; docs/pi-upstream.md records the conversation hold.
 - Tests in messages/status-line/conversations were updated for the shared paused label and pause action union types.
 - Mutation dynamic survivors (14) and static survivors (21): static survivors are flagged static:true by Stryker although ignoreStatic is on; covering tests: paude refs values asserted in kill-switch.test.ts 'defines the paused conversations document...' and test/refs.test.ts; doc definition in the same kill-switch test; action/command object literals asserted in pause-conversation.test.ts 'offers Stop all and pause...' and 'names its palette commands...'. Dynamic survivors: conversations stopTree duplicate abort of already terminal waiting tasks (line 336) is a no-op; pause/server comparator no-op on already sorted held ids (142/159), status check on live-only inspect results (104), duplicate hold skip (131), defensive empty-doc and non-number checks (177, 81, 84), and pause/web conditions where pausedConversationsIds contains only numbers so undefined checks are equivalent (379,396,414). No coverage survivors 0.
+
+Review round 1 fixes and final evidence (tip dbee454e2)
+
+- Commit messages: final commit dbee454e2 records checks and the mutation summary.
+- userActions: kill-switch.test.ts now asserts the exact ['pause','play','autoPlay','stopAll','resume'] list.
+- Dead/equivalent code removed: liveTreeTasks no longer checks status on inspect's live-only tasks; heldIds and previews use insertion order (ids are allocated in ascending order); holdAll no longer skips duplicate ids; resumeConversation no longer guards the unreachable absent paused document; conversationIdOf uses optional property access; pause/web maps paused ids only when the paused Set has the id; conversations stopTree aborts the already-terminal waiting tasks again through tasks.map(abort). No dynamic survivors remain.
+- Final mutation run on changed lines (pnpm test:mutation:ranges 0adb5c8b2..a8fa1284d, 267 mutants): 242 killed, 3 timeout, 1 ignored, 0 no coverage, 21 survived. All 21 are static:true module-load mutants: pause/refs.ts:90,96,99,100; pause/server.ts:43,45,47,48,49,50,52,75,619,620,625. Covering tests: kill-switch.test.ts 'defines the paused conversations document as a root-scoped latest document' asserts the refs values, doc definition and checkpointWhen/initial; kill-switch.test.ts 'refuses malformed ids and resumes one of several paused conversations' and the stopAll tests assert readPaused and the action handlers; kill-switch.test.ts asserts the exact userActions list. Hand-applied checkpointWhen true and undefined both fail the first test. test/refs.test.ts checks ref/implementation consistency only, not literal ref values (previous note correction).
+- reports/mutation.json still lists older threads/web.tsx mutants outside the final changed lines; the final changed ranges have no NoCoverage mutants.
+- Devigations now recorded: pause/ui.tsx added for browser-safe imports; phone fallback PauseComposer added (README now documents it); ConversationsApi.ownedTree added; shared stopTree now ends reporters/retries before runs and stops watchdog tasks targeting the tree, with the kill-switch tests and the Conclude queued-input regression test.
+- Non-blocking review items left as-is: a concluded and paused row can show both Conclude Resume and pause Resume, and Stop all and pause for a concluded row (the action refuses it); the narrow report-between-last-check race remains unaddressed to avoid an extra stop pass; the full pnpm test run mentioned in the first note was exploratory, not used as the branch gate (final checks are the targeted suites and pnpm check).
 <!-- SECTION:NOTES:END -->
