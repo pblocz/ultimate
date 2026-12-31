@@ -231,7 +231,11 @@ async function fixture(options: TreeOptions = {}) {
     },
     abort: (task, runtime, ctx) => runtime.commit(() => aborted, ctx),
   })
-  const SpawnOnAbort = defineTask<{ parent: ConversationId }, { phase: 'wait' }, null>({
+  const SpawnOnAbort = defineTask<
+    { parent: ConversationId; spawn?: 'both' | 'watchdog' },
+    { phase: 'wait' },
+    null
+  >({
     name: 'kill-test.spawn-on-abort',
     version: 1,
     initial: () => ({ phase: 'wait' }),
@@ -241,11 +245,12 @@ async function fixture(options: TreeOptions = {}) {
     },
     abort: async (task, runtime, ctx) => {
       await runtime.commit(async (tx) => {
-        await tx.createTask(Anchor, null, {
-          conversationId: task.input.parent,
-          ownership: { kind: 'conversation' },
-          background: true,
-        })
+        if (task.input.spawn !== 'watchdog')
+          await tx.createTask(Anchor, null, {
+            conversationId: task.input.parent,
+            ownership: { kind: 'conversation' },
+            background: true,
+          })
         await tx.createTask(
           WatchdogRetry,
           { conversation: task.input.parent, childTask: 0 as TaskId },
@@ -373,12 +378,12 @@ async function fixture(options: TreeOptions = {}) {
         }),
       context,
     )
-  const startSpawnOnAbort = (parent: ConversationId) =>
+  const startSpawnOnAbort = (parent: ConversationId, spawn?: 'both' | 'watchdog') =>
     harness().commit(
       (tx) =>
         tx.createTask(
           SpawnOnAbort,
-          { parent },
+          { parent, ...(spawn ? { spawn } : {}) },
           { conversationId: parent, ownership: { kind: 'conversation' }, background: true },
         ),
       context,
@@ -516,6 +521,9 @@ it('stops the conversation and all its subagents at every depth, including one s
   // A child starts while the stop waits for a task to end.
   const stopping = f.action('stopAll', { id: parent })
   await f.slowEntered
+  expect((await f.pausedDoc()).paused?.[parent]?.tree).toEqual(
+    [parent, child, grandchild].toSorted((a, b) => a - b),
+  )
   f.prepared.faux!.appendResponses([inFlight()])
   const late = await f.conversation(parent, 'late child')
   await f.submit(late, 'late work')
@@ -783,7 +791,16 @@ it('starts nothing from the stopped tree after Resume: no report, retry or model
 
 it('refuses malformed ids and resumes one of several paused conversations, deleting the empty record', async () => {
   const f = await fixture()
-  for (const args of [null, 'x', [1], {}, { id: 0 }, { id: 1.5 }, { id: '1' }]) {
+  for (const args of [
+    null,
+    'x',
+    [1],
+    Object.assign([5], { id: 5 }),
+    {},
+    { id: 0 },
+    { id: 1.5 },
+    { id: '1' },
+  ]) {
     await expect(f.action('stopAll', args)).rejects.toThrow('Expected a conversation id')
     await expect(f.action('resume', args)).rejects.toThrow('Expected a conversation id')
   }
@@ -798,8 +815,9 @@ it('refuses malformed ids and resumes one of several paused conversations, delet
   expect(one?.[second]).toBeDefined()
   await f.action('resume', { id: second })
   expect('paused' in (await f.pausedDoc())).toBe(false)
-  // Resuming without a pause document changes nothing.
+  // Resuming without a pause document changes nothing, and id 1 is a valid top-level id.
   expect((await f.action('resume', { id: first })) as PausedConversationsState).toEqual({})
+  expect((await f.action('resume', { id: 1 })) as PausedConversationsState).toEqual({})
 })
 
 it('stops what an abort handler starts in the tree, including a watchdog retry targeting it', async () => {
@@ -854,6 +872,7 @@ it('stops through the conversations service: sorted tree, foreground stops, opti
   const service = f.services.get(ConversationsApi.name) as ConversationsService
   const tree = [parent, child].toSorted((a, b) => a - b)
   expect(await service.ownedTree([parent], context)).toEqual(tree)
+  expect(await service.ownedTree([child, parent], context)).toEqual(tree)
   await f.submit(parent, 'work')
   await until(async () => (await f.tasks()).some(({ record }) => record.kind === 'pi.tool'))
   await f.submit(parent, 'queued')
@@ -877,4 +896,19 @@ it('stops through the conversations service: sorted tree, foreground stops, opti
     concluded: [concluded],
     previews: [],
   })
+})
+
+it('stops a watchdog retry that targets the tree and is the only task an abort handler starts', async () => {
+  const f = await fixture()
+  const parent = await f.conversation(undefined, 'parent')
+  await f.startSpawnOnAbort(parent, 'watchdog')
+  await until(async () =>
+    (await f.tasks()).some(({ record }) => record.kind === 'kill-test.spawn-on-abort'),
+  )
+  await f.action('stopAll', { id: parent })
+  expect(
+    (await f.harness.inspect(context)).tasks.some(
+      ({ record }) => record.kind === 'watchdog.failure' && record.state.status !== 'terminal',
+    ),
+  ).toBe(false)
 })

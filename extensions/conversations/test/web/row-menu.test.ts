@@ -48,18 +48,21 @@ it('names the conversations.row-menu point and renders each top and item value i
       }),
     },
     { point: 'conversations.row-menu', use: () => ({}) },
+    { point: 'conversations.row-menu', use: () => undefined as never },
     { point: 'other.point', use: () => ({ top: h('span', null, 'not mine') }) },
   ]
   const top = renderToStaticMarkup(h(RowMenuTop, { id: 7 }))
   expect(top).toContain('data-top="7"')
   expect(top).not.toContain('data-items')
   expect(top).not.toContain('not mine')
+  expect(top).not.toContain('Stryker')
   const items = renderToStaticMarkup(h(RowMenuItems, { id: 7 }))
   expect(items).toContain('data-items="7"')
   expect(items).toContain('data-second="7"')
   expect(items.indexOf('data-items')).toBeLessThan(items.indexOf('data-second'))
   expect(items).not.toContain('data-top')
   expect(items).not.toContain('not mine')
+  expect(items).not.toContain('Stryker')
 })
 
 it('renders nothing when no provider fills the slots', () => {

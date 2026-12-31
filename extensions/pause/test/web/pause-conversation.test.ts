@@ -26,7 +26,7 @@ const state = vi.hoisted(() => ({
   now: 1_700_000_000_000,
   actions: [] as { ref: unknown; args: unknown }[],
   actionFail: false,
-  notifies: [] as string[],
+  notifies: [] as { level: string; message: string }[],
   menuItems: [] as { children?: ReactNode; onSelect?: () => void }[],
   buttons: [] as {
     children?: ReactNode
@@ -78,7 +78,7 @@ vi.mock('@/sdk', () => ({
   useUltimate: () => ({ switchConversation: () => {}, conversationId: state.conversationId }),
 }))
 vi.mock('@/sdk/client.ts', () => ({
-  store: { notify: (notice: { message: string }) => state.notifies.push(notice.message) },
+  store: { notify: (notice: { level: string; message: string }) => state.notifies.push(notice) },
 }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', () => ({
   ConversationRef: ({ id }: { id: number }) => createElement('span', null, `#${id}`),
@@ -135,17 +135,34 @@ const paused = (id: number, tree: number[]) => ({
 
 it('offers Stop all and pause in the row menu, and Resume while paused, each calling its action', async () => {
   const F = await facet()
+  expect(F.provides.map((item) => item.point)).toEqual([
+    'ultimate.parked',
+    'conversations.row-menu',
+  ])
+  expect(F.composer).toEqual(expect.any(Function))
+  expect(F.slots['composer.actions']).toMatchObject([{ id: 'pause.resume' }])
+  expect(F.commands.map((item) => [item.id, item.title, item.group])).toEqual([
+    ['pause.pause', 'Pause: stop starting new work', 'Ultimate'],
+    ['pause.play', 'Play: continue paused work', 'Ultimate'],
+    ['pause.stop-conversation', 'Stop all and pause conversation', 'Ultimate'],
+    ['pause.stop-thread', 'Stop all and pause thread', 'Ultimate'],
+  ])
   const rowMenu = F.provides.find((item) => item.point === 'conversations.row-menu')!
+  let captured: { top?: ReactNode; items?: ReactNode } = {}
   function Probe({ id }: { id: number }) {
     const item = rowMenu.use(id as never) as { top?: ReactNode; items?: ReactNode }
+    captured = item
     return createElement('div', null, item.top, item.items)
   }
   state.pausedDoc = undefined
   state.menuItems = []
   state.actions = []
+  state.notifies = []
+  state.actionFail = false
   const running = renderToStaticMarkup(createElement(Probe, { id: 5 }))
   expect(running).toContain('Stop all and pause')
   expect(running).not.toContain('>Resume<')
+  expect((captured.items as { key?: string }).key).toBe('pause-menu-5')
   state.menuItems.at(-1)!.onSelect!()
   expect(state.actions.at(-1)).toMatchObject({ ref: StopAllAction, args: { id: 5 } })
 
@@ -154,8 +171,18 @@ it('offers Stop all and pause in the row menu, and Resume while paused, each cal
   const pausedRow = renderToStaticMarkup(createElement(Probe, { id: 5 }))
   expect(pausedRow).toContain('Resume')
   expect(pausedRow).not.toContain('Stop all and pause')
+  expect((captured.top as { key?: string }).key).toBe('pause-menu-5')
   state.menuItems.at(-1)!.onSelect!()
   expect(state.actions.at(-1)).toMatchObject({ ref: ConversationResumeAction, args: { id: 5 } })
+
+  // A failed action notifies once; the palette hides a paused target.
+  const conversation = F.commands.find((item) => item.id === 'pause.stop-conversation')!
+  expect(conversation.when!({ conversationId: 5 })).toBe(false)
+  state.actionFail = true
+  state.menuItems.at(-1)!.onSelect!()
+  await Promise.resolve()
+  expect(state.notifies).toEqual([{ level: 'error', message: 'Error: action failed' }])
+  state.actionFail = false
 })
 
 it('parks paused conversations in the parked set, and says the paused tooltip', () => {
@@ -243,7 +270,7 @@ it('notifies when the row menu action fails and parks paused conversations in us
   renderToStaticMarkup(createElement(RowProbe, { id: 5 }))
   state.menuItems.at(-1)!.onSelect!()
   await Promise.resolve()
-  expect(state.notifies).toEqual(['Error: action failed'])
+  expect(state.notifies).toEqual([{ level: 'error', message: 'Error: action failed' }])
   state.actionFail = false
 
   const parked = F.provides.find((item) => item.point === 'ultimate.parked')!
@@ -287,7 +314,12 @@ it('shows the strip on desktop and below the composer on a phone, and the host h
   )
   state.pausedDoc = paused(9, [9])
   expect(renderToStaticMarkup(createElement(Wrapper, { core: 'core' }))).toBe('core')
+  state.pausedDoc = paused(5, [5])
+  state.viewport = 'phone'
+  state.conversationId = undefined
+  expect(renderToStaticMarkup(createElement(Wrapper, { core: 'core' }))).toBe('core')
   state.viewport = 'desktop'
+  state.conversationId = 5
   expect(renderToStaticMarkup(createElement(Wrapper, { core: 'core' }))).toBe('core')
   state.doc = { paused: true }
   state.pausedDoc = undefined
