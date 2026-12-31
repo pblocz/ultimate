@@ -149,8 +149,6 @@ async function stopAll(host: Host, args: unknown) {
       }
       if ((await liveTreeTasks(host, result.tree)).length === 0) break
     }
-    // A report delivered as the last task ended can still sit in an inbox; the tree is held, so withdraw it now.
-    await conversations.stopTree([id], { withdrawTopLevel: true }, context)
     await host.want(Previews)?.stop([...heldIds], context)
     return readPaused(host)
   })
