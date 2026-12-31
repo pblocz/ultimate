@@ -933,6 +933,21 @@ it('stops through the conversations service: sorted tree, foreground stops, opti
 
   const legacy = await service.conclude([parent], { from: parent }, context)
   expect(legacy).toMatchObject({ concluded: [parent], stopped: [], previews: [] })
+
+  // Conclude keeps a top-level queued input; only the kill switch withdraws it.
+  f.prepared.faux!.appendResponses([
+    () => fauxAssistantMessage([fauxToolCall('work', {})], { stopReason: 'toolUse' }),
+  ])
+  const queued = await f.conversation(undefined, 'queued')
+  await f.submit(queued, 'work')
+  await until(async () => (await f.tasks()).some(({ record }) => record.kind === 'pi.tool'))
+  await f.submit(queued, 'queued input')
+  const queuedInbox = async () => (await f.harness.snapshot(InboxDoc, queued, context))?.items ?? []
+  await until(async () => (await queuedInbox()).length === 1)
+  await f.action('pause')
+  await service.conclude([queued], {}, context)
+  expect(await queuedInbox()).toHaveLength(1)
+
   const concluded = await f.conversation(undefined, 'concluded')
   f.services.delete(Previews.name)
   expect(await service.conclude([concluded], {}, context)).toMatchObject({
