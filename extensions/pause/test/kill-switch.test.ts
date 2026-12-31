@@ -408,12 +408,12 @@ async function fixture(options: TreeOptions = {}) {
         ),
       context,
     )
-  const startOtherRoot = (conversation: ConversationId) =>
+  const startOtherRoot = (target: ConversationId) =>
     harness().commit(
       (tx) =>
         tx.createTask(
           OtherRoot,
-          { conversation },
+          { conversation: target },
           {
             conversationId: ROOT_CONVERSATION_ID,
             ownership: { kind: 'conversation' },
