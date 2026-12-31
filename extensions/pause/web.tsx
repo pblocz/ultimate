@@ -597,7 +597,7 @@ function useParked() {
   const pausedNow = usePaused()
   const pausedDoc = useDocOf(1, PausedConversationsDoc)
   const graph = useTasks()
-  return useMemo(() => parkedRuns(graph, pausedNow, pausedDoc), [graph, pausedNow, pausedDoc])
+  return parkedRuns(graph, pausedNow, pausedDoc)
 }
 
 export default defineWebExtension({

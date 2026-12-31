@@ -32,7 +32,9 @@ import { temp, removeTemps, until } from '@ultimate/test/helpers.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import type { SubagentsService } from '@ultimate/ext/subagents/api.ts'
 import conversationsExtension from '@ultimate/ext/conversations/server.ts'
-import { OnConclude, Previews, Release } from '@ultimate/ext/conversations/api.ts'
+import { ConversationsApi, OnConclude, Previews, Release } from '@ultimate/ext/conversations/api.ts'
+import type { ConversationsService } from '@ultimate/ext/conversations/api.ts'
+import { ConversationResumeAction, PausedConversationsDoc, StopAllAction } from '../refs.ts'
 import type { PausedConversationsState } from '../refs.ts'
 
 const model = { provider: 'faux', modelId: 'faux-1' }
@@ -381,6 +383,15 @@ async function fixture(options: TreeOptions = {}) {
         ),
       context,
     )
+  const startForeground = (conversationId: ConversationId) =>
+    harness().commit(
+      (tx) =>
+        tx.createTask(Anchor, null, {
+          conversationId,
+          ownership: { kind: 'conversation' },
+        }),
+      context,
+    )
   const startProcess = (conversationId: ConversationId) =>
     harness().commit(
       (tx) =>
@@ -446,6 +457,7 @@ async function fixture(options: TreeOptions = {}) {
     pausedDoc,
     startSlowAbort,
     startSpawnOnAbort,
+    startForeground,
     services,
     startProcess,
     deliver,
@@ -473,6 +485,9 @@ async function fixture(options: TreeOptions = {}) {
 }
 
 it('defines the paused conversations document as a root-scoped latest document', () => {
+  expect(PausedConversationsDoc.kind).toBe('pause.conversations')
+  expect(StopAllAction).toMatchObject({ extension: 'pause', name: 'stopAll' })
+  expect(ConversationResumeAction).toMatchObject({ extension: 'pause', name: 'resume' })
   expect(docs[1].definition).toMatchObject({
     kind: 'pause.conversations',
     version: 1,
@@ -817,9 +832,49 @@ it('does not require a Previews provider and stops when the tree keeps growing',
   const g = await fixture()
   const target = await g.conversation(undefined, 'growing')
   let next = 9_000
+  let calls = 0
   const service = g.services.get('conversations') as {
     stopTree: () => Promise<{ tree: number[]; stopped: number[] }>
   }
-  service.stopTree = async () => ({ tree: [++next], stopped: [] })
+  service.stopTree = async () => {
+    calls++
+    return { tree: [++next], stopped: [] }
+  }
   await expect(g.action('stopAll', { id: target })).rejects.toThrow(/Could not stop/)
+  expect(calls).toBe(65)
+})
+
+it('stops through the conversations service: sorted tree, foreground stops, optional inputs and preview default', async () => {
+  const f = await fixture()
+  f.prepared.faux!.setResponses([
+    () => fauxAssistantMessage([fauxToolCall('work', {})], { stopReason: 'toolUse' }),
+  ])
+  const parent = await f.conversation(undefined, 'parent')
+  const child = await f.conversation(parent, 'child')
+  const service = f.services.get(ConversationsApi.name) as ConversationsService
+  const tree = [parent, child].toSorted((a, b) => a - b)
+  expect(await service.ownedTree([parent], context)).toEqual(tree)
+  await f.submit(parent, 'work')
+  await until(async () => (await f.tasks()).some(({ record }) => record.kind === 'pi.tool'))
+  await f.submit(parent, 'queued')
+  const inbox = async () => (await f.harness.snapshot(InboxDoc, parent, context))?.items ?? []
+  await until(async () => (await inbox()).length === 1)
+  const foreground = await f.startForeground(parent)
+  const kept = await service.stopTree([parent], { withdrawTopLevel: false }, context)
+  expect(kept).toEqual({ tree, stopped: [parent] })
+  expect(await inbox()).toHaveLength(1)
+  expect((await f.taskRecord(foreground))?.state).toMatchObject({
+    status: 'terminal',
+    outcome: { status: 'aborted' },
+  })
+  const withdrawn = await service.stopTree([parent], { withdrawTopLevel: true }, context)
+  expect(withdrawn.tree).toEqual(tree)
+  expect(await inbox()).toEqual([])
+
+  const concluded = await f.conversation(undefined, 'concluded')
+  f.services.delete(Previews.name)
+  expect(await service.conclude([concluded], {}, context)).toMatchObject({
+    concluded: [concluded],
+    previews: [],
+  })
 })

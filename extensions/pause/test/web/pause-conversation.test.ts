@@ -22,6 +22,7 @@ const state = vi.hoisted(() => ({
   shared: undefined as Record<string, unknown> | undefined,
   viewport: 'desktop' as 'desktop' | 'phone',
   tasks: undefined as unknown,
+  docsOf: undefined as Record<string, unknown> | undefined,
   now: 1_700_000_000_000,
   actions: [] as { ref: unknown; args: unknown }[],
   actionFail: false,
@@ -55,7 +56,7 @@ vi.mock('@/sdk', () => ({
   errorMessage: (error: unknown) => String(error),
   formatDuration: (ms: number) => `${ms}ms`,
   getState: () => ({
-    docsOf: {
+    docsOf: state.docsOf ?? {
       1: {
         'pause.state': state.doc,
         'pause.conversations': state.pausedDoc,
@@ -328,6 +329,9 @@ it('names its palette commands, keeps Pause and Play as before, and hides the th
   expect(state.actions.at(-1)).toMatchObject({ ref: PlayAction })
   const conversation = byId('pause.stop-conversation')
   expect(conversation.when!({})).toBe(false)
+  state.docsOf = {}
+  expect(conversation.when!({ conversationId: 5 })).toBe(true)
+  state.docsOf = undefined
   expect(conversation.run({})).toBeUndefined()
   const thread = byId('pause.stop-thread')
   state.shared = { 'ext.threads.open': '9' }
