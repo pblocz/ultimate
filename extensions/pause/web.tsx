@@ -59,8 +59,7 @@ const notify = (error: unknown) => store.notify({ level: 'error', message: error
 
 /** The top-level conversations the kill switch paused, live from the root's document. */
 function usePausedConversations(): ReadonlySet<number> {
-  const doc = useDocOf(1, PausedConversationsDoc)
-  return useMemo(() => pausedConversationIds(doc), [doc])
+  return pausedConversationIds(useDocOf(1, PausedConversationsDoc))
 }
 
 /** The row menu's pause item: `Resume` at the top while paused, else `Stop all and pause` before Conclude. */

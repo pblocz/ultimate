@@ -16,7 +16,6 @@ const harness = vi.hoisted(() => ({
   effects: [] as EffectCallback[],
   fetch: vi.fn<typeof fetch>(),
   pass: ({ children }: { children?: ReactNode }) => children ?? null,
-  parked: new Set<number>(),
 }))
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
@@ -70,7 +69,8 @@ import { Composer } from '@/app/composer.tsx'
 import { MessageActions } from '@/app/message-actions.tsx'
 import { ConversationScope } from '@/sdk/conversation-scope.tsx'
 import { registry, store, uiState } from '@/sdk/client.ts'
-import { ComposerModes, MessageReference, ParkedRuns, provide } from '@/sdk/types.ts'
+import { PausedConversationsDoc } from '@ultimate/ext/pause/ui.tsx'
+import { ComposerModes, MessageReference, provide } from '@/sdk/types.ts'
 import type { ComposerMode } from '@/sdk/types.ts'
 import { InFlight } from '@ultimate/ext/lineage/root.tsx'
 import { OrdinaryConversations } from '@ultimate/ext/sidebar/ordinary.tsx'
@@ -128,14 +128,10 @@ beforeEach(async () => {
   uiState.set('ext.conversations.concluded', [])
   uiState.set('ext.conversations.pinned', [])
   uiState.set('ext.threads.open', null)
-  harness.parked.clear()
   // The other extension's contribution to the same message row, to show that threads adds beside it.
   await registry.setLoaders({
     '/extensions/test-reference/web.tsx': async () => ({
       default: { provides: [provide(MessageReference, () => '#44/40')] },
-    }),
-    '/extensions/test-parked/web.tsx': async () => ({
-      default: { provides: [provide(ParkedRuns, () => harness.parked)] },
     }),
     '/extensions/threads/web.tsx': async () => ({ default: threads }),
   })
@@ -266,15 +262,9 @@ function Capture({ of, at }: { of: () => ReactNode; at: string }) {
     if (Array.isArray(node)) return node.forEach(walk)
     if (!isValidElement<Record<string, unknown>>(node)) return
     if (node.props[at] !== undefined) captured = node
-    if (typeof node.type === 'function') {
-      if (
-        (node.type as { prototype?: { isReactComponent?: boolean } }).prototype?.isReactComponent
-      ) {
-        walk(node.props.children as ReactNode)
-        return
-      }
+    if (typeof node.type === 'function')
       walk((node.type as (props: unknown) => ReactNode)(node.props))
-    } else walk(node.props.children as ReactNode)
+    else walk(node.props.children as ReactNode)
   }
   walk(of())
   return null
@@ -556,13 +546,17 @@ it('leaves a conversation without threads exactly as it was', async () => {
   expect(html).not.toContain('Open the thread')
 })
 
-it('draws a paused thread row with paused and keeps thread rows without an actions menu', () => {
+it('draws a paused thread row with paused and keeps thread rows without an actions menu', async () => {
   state([chat(source), threadOf(thread, 40)])
   const idle = rowsOf(source)
   expect(idle).toContain(`data-thread-row="${thread}"`)
   expect(idle).not.toContain('Conversation actions')
-  harness.parked.add(thread)
-  const paused = rowsOf(source)
-  expect(paused).toContain('>paused<')
-  harness.parked.delete(thread)
+  await settle()
+  const rootSub = server.of(1)
+  expect(rootSub?.docs).toContain(PausedConversationsDoc.kind)
+  rootSub!.send('doc', {
+    kind: PausedConversationsDoc.kind,
+    value: { paused: { [thread]: { since: 1, tree: [thread] } } },
+  })
+  expect(rowsOf(source)).toContain('>paused<')
 })

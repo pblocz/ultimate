@@ -229,6 +229,34 @@ async function fixture(options: TreeOptions = {}) {
     },
     abort: (task, runtime, ctx) => runtime.commit(() => aborted, ctx),
   })
+  const SpawnOnAbort = defineTask<{ parent: ConversationId }, { phase: 'wait' }, null>({
+    name: 'kill-test.spawn-on-abort',
+    version: 1,
+    initial: () => ({ phase: 'wait' }),
+    phases: {
+      wait: (task, runtime, ctx) =>
+        runtime.sleepUntil(Date.now() + 3_600_000, { phase: 'wait' }, ctx),
+    },
+    abort: async (task, runtime, ctx) => {
+      await runtime.commit(async (tx) => {
+        await tx.createTask(Anchor, null, {
+          conversationId: task.input.parent,
+          ownership: { kind: 'conversation' },
+          background: true,
+        })
+        await tx.createTask(
+          WatchdogRetry,
+          { conversation: task.input.parent, childTask: 0 as TaskId },
+          {
+            conversationId: ROOT_CONVERSATION_ID,
+            ownership: { kind: 'conversation' },
+            background: true,
+          },
+        )
+        return aborted
+      }, ctx)
+    },
+  })
   const WatchdogRetry = defineTask<
     { conversation: ConversationId; childTask: TaskId },
     { phase: 'wait' | 'retry' },
@@ -239,6 +267,8 @@ async function fixture(options: TreeOptions = {}) {
     initial: () => ({ phase: 'wait' }),
     phases: {
       wait: async (task, runtime, ctx) => {
+        if (task.input.childTask === 0)
+          return runtime.sleepUntil(Date.now() + 3_600_000, { phase: 'retry' }, ctx)
         await runtime.waitForTask(task.input.childTask, ctx)
         await runtime.commit(() => ({ status: 'running', checkpoint: { phase: 'retry' } }), ctx)
       },
@@ -253,7 +283,7 @@ async function fixture(options: TreeOptions = {}) {
   prepared.registry.install(
     defineExtension({
       name: 'kill-test',
-      tasks: [Work, Anchor, SlowAbort, Process, Deliver, Reporter, WatchdogRetry],
+      tasks: [Work, Anchor, SlowAbort, Process, Deliver, Reporter, WatchdogRetry, SpawnOnAbort],
       tools: [
         defineTool({
           name: 'work',
@@ -341,6 +371,16 @@ async function fixture(options: TreeOptions = {}) {
         }),
       context,
     )
+  const startSpawnOnAbort = (parent: ConversationId) =>
+    harness().commit(
+      (tx) =>
+        tx.createTask(
+          SpawnOnAbort,
+          { parent },
+          { conversationId: parent, ownership: { kind: 'conversation' }, background: true },
+        ),
+      context,
+    )
   const startProcess = (conversationId: ConversationId) =>
     harness().commit(
       (tx) =>
@@ -405,6 +445,8 @@ async function fixture(options: TreeOptions = {}) {
     liveTasksIn,
     pausedDoc,
     startSlowAbort,
+    startSpawnOnAbort,
+    services,
     startProcess,
     deliver,
     startReporter,
@@ -430,6 +472,18 @@ async function fixture(options: TreeOptions = {}) {
   }
 }
 
+it('defines the paused conversations document as a root-scoped latest document', () => {
+  expect(docs[1].definition).toMatchObject({
+    kind: 'pause.conversations',
+    version: 1,
+    scope: 'conversation',
+    history: 'latest',
+    fork: 'initial',
+  })
+  expect((docs[1].definition.checkpointWhen as () => boolean)()).toBe(false)
+  expect((docs[1].definition.initial as () => unknown)()).toEqual({})
+})
+
 it('stops the conversation and all its subagents at every depth, including one started during the stop', async () => {
   const f = await fixture()
   f.prepared.faux!.setResponses([inFlight(), inFlight(), inFlight()])
@@ -454,7 +508,9 @@ it('stops the conversation and all its subagents at every depth, including one s
   f.releaseSlow()
 
   await stopping
-  expect((await f.pausedDoc()).paused?.[parent]).toBeDefined()
+  expect((await f.pausedDoc()).paused?.[parent]?.tree).toEqual(
+    [parent, child, grandchild, late].toSorted((a, b) => a - b),
+  )
   expect(await f.liveTasksIn([parent, child, grandchild, late])).toEqual([])
   const calls = f.prepared.faux!.state.callCount
   expect(calls).toBe(4)
@@ -708,4 +764,62 @@ it('starts nothing from the stopped tree after Resume: no report, retry or model
   expect((await (await f.conversationOf(parent)).context(context)).entries.length).toBe(before)
   expect(f.prepared.faux!.state.callCount).toBe(2)
   expect((await parentRun.status(context)).status).toBe('unanswered')
+})
+
+it('refuses malformed ids and resumes one of several paused conversations, deleting the empty record', async () => {
+  const f = await fixture()
+  for (const args of [null, 'x', [1], {}, { id: 0 }, { id: 1.5 }, { id: '1' }]) {
+    await expect(f.action('stopAll', args)).rejects.toThrow('Expected a conversation id')
+    await expect(f.action('resume', args)).rejects.toThrow('Expected a conversation id')
+  }
+  const first = await f.conversation(undefined, 'first')
+  const second = await f.conversation(undefined, 'second')
+  await f.action('stopAll', { id: first })
+  await f.action('stopAll', { id: second })
+  expect(Object.keys((await f.pausedDoc()).paused ?? {})).toHaveLength(2)
+  await f.action('resume', { id: first })
+  const one = (await f.pausedDoc()).paused
+  expect(one?.[first]).toBeUndefined()
+  expect(one?.[second]).toBeDefined()
+  await f.action('resume', { id: second })
+  expect('paused' in (await f.pausedDoc())).toBe(false)
+  // Resuming without a pause document changes nothing.
+  expect((await f.action('resume', { id: first })) as PausedConversationsState).toEqual({})
+})
+
+it('stops what an abort handler starts in the tree, including a watchdog retry targeting it', async () => {
+  const f = await fixture()
+  const parent = await f.conversation(undefined, 'parent')
+  await f.startSpawnOnAbort(parent)
+  await until(async () =>
+    (await f.tasks()).some(({ record }) => record.kind === 'kill-test.spawn-on-abort'),
+  )
+  await f.action('stopAll', { id: parent })
+  const watchdog = (await f.tasks()).filter(({ record }) => record.kind === 'watchdog.failure')
+  expect(watchdog).toEqual([])
+  const live = await f.liveTasksIn([parent, ROOT_CONVERSATION_ID])
+  expect(live).toEqual([])
+  // Nothing left in the root retry task: every task of the tree is terminal.
+  expect(
+    (await f.harness.inspect(context)).tasks.some(
+      ({ record }) => record.kind === 'watchdog.failure' && record.state.status !== 'terminal',
+    ),
+  ).toBe(false)
+})
+
+it('does not require a Previews provider and stops when the tree keeps growing', async () => {
+  const f = await fixture()
+  const parent = await f.conversation(undefined, 'parent')
+  f.services.delete('conversations.previews')
+  await f.action('stopAll', { id: parent })
+  expect((await f.pausedDoc()).paused?.[parent]).toBeDefined()
+
+  const g = await fixture()
+  const target = await g.conversation(undefined, 'growing')
+  let next = 9_000
+  const service = g.services.get('conversations') as {
+    stopTree: () => Promise<{ tree: number[]; stopped: number[] }>
+  }
+  service.stopTree = async () => ({ tree: [++next], stopped: [] })
+  await expect(g.action('stopAll', { id: target })).rejects.toThrow(/Could not stop/)
 })
