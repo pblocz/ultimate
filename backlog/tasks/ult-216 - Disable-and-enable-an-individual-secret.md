@@ -1,10 +1,10 @@
 ---
 id: ULT-216
 title: Disable and enable an individual secret
-status: In progress
+status: Done
 assignee: []
 created_date: '2027-01-01T12:25:44Z'
-updated_date: '2027-01-01T13:37:28Z'
+updated_date: '2027-01-01T13:43:17Z'
 labels:
   - secrets
   - security
@@ -23,23 +23,23 @@ The user wants to disable individual secrets. For example, the user grants acces
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `readSecret` returns `undefined` for a disabled secret (`disabled: true`, and an invalid value such as `"yes"`), and the value for a secret with no field or `disabled: false`; the store with the invalid value is not refused. Check: a fast test of `readSecret` with a hand-written store; it fails before the change.
-- [ ] #2 `secretMetadata` leaves out a disabled secret and lists the others. Check: a fast test with a hand-written store; it fails before the change.
-- [ ] #3 A `${NAME}` reference in an env file to a disabled secret does not resolve, and the entry is skipped with the existing "Cannot resolve" error. Check: a fast test of `loadEnvFiles` with a store that holds a disabled secret; it fails before the change.
-- [ ] #4 After the env layer applied a secret, disabling it in the store and reloading removes the key from `process.env`. Check: a fast test of the env controller's `reload()` as in `test/env-reload.test.ts`; it fails before the change.
-- [ ] #5 An automation command that names a disabled secret gets an empty value for it, and an enabled secret keeps its value. Check: a fast test in `extensions/automations/test/` through `startCommand` with a fake runner; it fails before the change.
-- [ ] #6 The matcher still replaces the value of a disabled secret. Check: a fast regression test of `secretMatcher` with a disabled secret; it passes before and after the change.
-- [ ] #7 The `disable` action writes `disabled: true` when off and removes the field when on, keeps the value and `updatedAt`, returns `Written`, and fails for a name that is not stored. Check: a fast test of the action that reads the store file after each call.
-- [ ] #8 `disable` is user-only. Check: a fast test asserts `userActions` holds `disable`.
-- [ ] #9 `set` keeps `disabled: true` when it replaces a value. Check: a fast test sets a value, disables it, sets a new value, and asserts the field is still there; it fails before the change.
-- [ ] #10 `SecretsApi.set` fails for a disabled name with an error that names the secret, and leaves the stored value unchanged. Check: a fast test of the service; it fails before the change.
-- [ ] #11 `list` still lists a disabled secret as set, with `disabled: true`, and returns `disabled: false` for a secret with no field. Check: a fast test of the `list` action; it fails before the change.
-- [ ] #12 A stored row shows the "Enabled" switch, on when enabled; off, it shows the `disabled` marker before `set ·`; a `missing` row, a `via` row and the "Add a secret" form show no Enabled switch. Check: a fast test in `extensions/secrets/test/web/`.
-- [ ] #13 A click on the Enabled switch calls `disable` with `{ name, disabled }` at once, and an action failure shows inline in the row. Check: a fast test in `extensions/secrets/test/web/`, as the Redact value click test in `section.test.ts`.
-- [ ] #14 The built rows match the approved mock at desktop width and at 390 px: the Enabled switch left of Redact value on the action line, the `disabled` marker in the warning color before `set · <time>`, the name and the dot in the muted color while off. Check: screenshots of the Secrets section with one disabled and one enabled secret, taken with the `verify-ui` skill, attached to the task notes and compared with the two mock images.
-- [ ] #15 The `secrets` README describes the field, its default and fail-safe, the `disable` action, that every consumer sees a disabled secret as missing while redaction still covers it, that running processes keep a value they already read, the `SecretsApi.set` refusal, Replace and Delete, and the switch and marker; and it no longer says that `readSecret` returns the value whatever the field says or lists the actions without `disable`. Check: read the README and find each point.
-- [ ] #16 The docs that name secret reads say that a disabled secret reads as missing: `docs/settings.md` (env file resolution), `docs/extensions/places.md` (`readSecret`), `docs/extensions/server.md` (`untilSecretSet`), `extensions/automations/README.md` (named secrets) and `extensions/push/README.md` (the VAPID key). Check: read each file and find the statement.
-- [ ] #17 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `readSecret` returns `undefined` for a disabled secret (`disabled: true`, and an invalid value such as `"yes"`), and the value for a secret with no field or `disabled: false`; the store with the invalid value is not refused. Check: a fast test of `readSecret` with a hand-written store; it fails before the change.
+- [x] #2 `secretMetadata` leaves out a disabled secret and lists the others. Check: a fast test with a hand-written store; it fails before the change.
+- [x] #3 A `${NAME}` reference in an env file to a disabled secret does not resolve, and the entry is skipped with the existing "Cannot resolve" error. Check: a fast test of `loadEnvFiles` with a store that holds a disabled secret; it fails before the change.
+- [x] #4 After the env layer applied a secret, disabling it in the store and reloading removes the key from `process.env`. Check: a fast test of the env controller's `reload()` as in `test/env-reload.test.ts`; it fails before the change.
+- [x] #5 An automation command that names a disabled secret gets an empty value for it, and an enabled secret keeps its value. Check: a fast test in `extensions/automations/test/` through `startCommand` with a fake runner; it fails before the change.
+- [x] #6 The matcher still replaces the value of a disabled secret. Check: a fast regression test of `secretMatcher` with a disabled secret; it passes before and after the change.
+- [x] #7 The `disable` action writes `disabled: true` when off and removes the field when on, keeps the value and `updatedAt`, returns `Written`, and fails for a name that is not stored. Check: a fast test of the action that reads the store file after each call.
+- [x] #8 `disable` is user-only. Check: a fast test asserts `userActions` holds `disable`.
+- [x] #9 `set` keeps `disabled: true` when it replaces a value. Check: a fast test sets a value, disables it, sets a new value, and asserts the field is still there; it fails before the change.
+- [x] #10 `SecretsApi.set` fails for a disabled name with an error that names the secret, and leaves the stored value unchanged. Check: a fast test of the service; it fails before the change.
+- [x] #11 `list` still lists a disabled secret as set, with `disabled: true`, and returns `disabled: false` for a secret with no field. Check: a fast test of the `list` action; it fails before the change.
+- [x] #12 A stored row shows the "Enabled" switch, on when enabled; off, it shows the `disabled` marker before `set ·`; a `missing` row, a `via` row and the "Add a secret" form show no Enabled switch. Check: a fast test in `extensions/secrets/test/web/`.
+- [x] #13 A click on the Enabled switch calls `disable` with `{ name, disabled }` at once, and an action failure shows inline in the row. Check: a fast test in `extensions/secrets/test/web/`, as the Redact value click test in `section.test.ts`.
+- [x] #14 The built rows match the approved mock at desktop width and at 390 px: the Enabled switch left of Redact value on the action line, the `disabled` marker in the warning color before `set · <time>`, the name and the dot in the muted color while off. Check: screenshots of the Secrets section with one disabled and one enabled secret, taken with the `verify-ui` skill, attached to the task notes and compared with the two mock images.
+- [x] #15 The `secrets` README describes the field, its default and fail-safe, the `disable` action, that every consumer sees a disabled secret as missing while redaction still covers it, that running processes keep a value they already read, the `SecretsApi.set` refusal, Replace and Delete, and the switch and marker; and it no longer says that `readSecret` returns the value whatever the field says or lists the actions without `disable`. Check: read the README and find each point.
+- [x] #16 The docs that name secret reads say that a disabled secret reads as missing: `docs/settings.md` (env file resolution), `docs/extensions/places.md` (`readSecret`), `docs/extensions/server.md` (`untilSecretSet`), `extensions/automations/README.md` (named secrets) and `extensions/push/README.md` (the VAPID key). Check: read each file and find the statement.
+- [x] #17 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -339,3 +339,11 @@ Landing audit #412780 checked 4c55b5c: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as f39377387d858b73c1fca344c6c5dfba9a226e22 on ulti-agent-main (#24069), 2 commits.
+
+ULT-216 adds an optional `disabled` field to stored secrets. While a secret is disabled, `readSecret` returns nothing, `secretMetadata` leaves it out, env files do not resolve it, and automation commands get an empty value. Redaction still covers the value. The secrets extension gets a user-only `disable` action, keeps the state on `set`, refuses extension writes to a disabled secret, and lists the `disabled` flag. The Secrets section shows an Enabled switch with a disabled marker, muted name and muted dot, as the approved mock shows. The commit records 53 passing tests at the tip and 14 failures before the change, plus a mutation run with 89 killed and no survivor. The screenshots show one disabled and one enabled secret at desktop width and at 390 px. The docs that name secret reads state that a disabled secret reads as missing. A recorded review approved the tip with three P3 findings and no blocking finding. The work has not landed yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
