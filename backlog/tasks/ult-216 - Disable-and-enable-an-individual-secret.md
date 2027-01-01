@@ -4,7 +4,7 @@ title: Disable and enable an individual secret
 status: In progress
 assignee: []
 created_date: '2027-01-01T12:25:44Z'
-updated_date: '2027-01-01T13:36:13Z'
+updated_date: '2027-01-01T13:37:28Z'
 labels:
   - secrets
   - security
@@ -309,3 +309,33 @@ Review, reviewer conversation, range a5bdfac87585aa3b09e1ad63015d07e39ee3f10c..4
 - [P3] A disabled secret still counts as set in the section summary: no change. The non-goals approve it ("Do not change the section summary").
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2027-01-01T13:37:28Z
+
+---
+
+Landing audit #412780 checked 4c55b5c: passed.
+- Criterion 1: met. test/secrets-disabled.test.ts asserts undefined for `disabled: true` and for `disabled: "yes"`, and the value for a missing field and for `disabled: false`, on a hand-written store. The commit message records this test fails before the change and passes at 4c55b5c06.
+- Criterion 2: met. test/secrets-disabled.test.ts "leaves a disabled secret out of the metadata" asserts only ON is listed. The commit message records it fails before the change and passes at 4c55b5c06.
+- Criterion 3: met. test/secrets-disabled.test.ts asserts `loadEnvFiles` leaves the key unset and reports the exact "Cannot resolve ${ULT216_OFF} ... skipping the entry" error. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 4: met. test/secrets-disabled.test.ts uses `createEnvController`, writes the disabled secret in the store, calls `reload()`, and asserts the key is gone from `process.env`. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 5: met. extensions/automations/test/runner.test.ts calls `startCommand` with a fake launcher and asserts OFF is '' and ON keeps its value. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 6: met. test/secrets-disabled.test.ts "still redacts the value of a disabled secret" checks `secretMatcher`. The commit message records this regression test passed before the change and passes at 4c55b5c06.
+- Criterion 7: met. extensions/secrets/test/actions.test.ts reads the store file after each call, checks the `Written` return value, the removed field when on, the kept value and `updatedAt`, and the error for a missing name. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 8: met. extensions/secrets/test/actions.test.ts "keeps redact and disable for the user only" asserts `userActions` equals `['set', 'delete', 'redact', 'disable']`. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 9: met. extensions/secrets/test/actions.test.ts "keeps disabled true when set replaces the value" sets, disables, sets again, and asserts `disabled: true` is still there. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 10: met. extensions/secrets/test/actions.test.ts "refuses a write of another extension to a disabled secret and keeps the stored value" calls the service from `implement` and asserts the rejection names TOKEN and the value stays. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 11: met. extensions/secrets/test/actions.test.ts "lists a disabled secret as set with disabled true, and disabled false when the field is missing" asserts both rows. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 12: met. extensions/secrets/test/web/section.test.ts "shows the Enabled switch on stored rows only, with a disabled marker while off" checks the switch state, the marker before `set ·`, the muted name and dot while off, and no Enabled switch on missing rows, via rows or the Add form. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 13: met. extensions/secrets/test/web/section.test.ts "calls disable at once from the Enabled switch and shows a failure inline in the row" checks the immediate `disable { name, disabled }` call, the pending state, the emitted change and the inline failure. Recorded as failing before and passing at 4c55b5c06.
+- Criterion 14: met. The task notes hold Markdown image links to `../assets/ULT-216/shot-desktop.png` and `shot-phone.png`, and both files exist. I viewed them: the Enabled switch is left of Redact value on the action line, the warning-colored `disabled` marker stands before `set ·`, and the disabled name and dot are muted. The commit message records the computed colors, a real click that wrote and removed `disabled`, and no console errors.
+- Criterion 15: met. extensions/secrets/README.md has the new "Disabling a secret" section with the field, the default and fail-safe, the consumers, the redaction, running processes, `disable`, Replace, Delete, the `SecretsApi.set` refusal and `list`. The Rows bullet holds the Enabled switch and marker, the action list includes `disable`, and the `readSecret` sentence now says "whatever the `redacted` field says".
+- Criterion 16: met. I read all five files: docs/settings.md says a disabled secret resolves nowhere and the reload removes the key, docs/extensions/places.md says `readSecret` returns nothing for a disabled secret, docs/extensions/server.md says `untilSecretSet` needs a saved secret that is not disabled, extensions/automations/README.md says a missing or disabled secret gets an empty value, and extensions/push/README.md says the store refuses the write and the key stays.
+- Criterion 17: met. The task notes hold a Review section with verdict APPROVED for the range a5bdfac87..4c55b5c06, which ends at the submitted tip 4c55b5c06. It lists only P3 findings, which need no result, and no P0 to P2 finding.
+
+---
+<!-- COMMENTS:END -->
