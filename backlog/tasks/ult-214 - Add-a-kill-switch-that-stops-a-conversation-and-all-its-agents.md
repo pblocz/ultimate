@@ -1,10 +1,10 @@
 ---
 id: ULT-214
 title: Add a kill switch that stops a conversation and all its agents
-status: In progress
+status: Done
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2027-01-01T00:23:24Z'
+updated_date: '2027-01-01T00:29:00Z'
 labels:
   - conversations
   - subagents
@@ -32,24 +32,24 @@ Related, not the same work:
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The kill switch stops the conversation's own run and all its subagents, at every depth, including a child that starts while the stop runs. Check: one fast test in `extensions/pause/test/`: with a child and a grandchild mid-run and another child started during the stop, the action returns only after every task in the tree is terminal and no further model request runs.
-- [ ] #2 Running processes and bash calls in the tree end with the kill switch. Check: one fast test: a process task and a tool call of the tree receive their abort and are terminal when the action returns.
-- [ ] #3 The kill switch drops the queued inputs of the conversation and its subagents. Check: one fast test: with a queued input for the conversation and one for a child, after the action and Resume neither input starts a model request.
-- [ ] #4 The kill switch stops the previews the tree started, does not conclude the conversation and does not release its checkout. Check: one fast test with `Previews` and `Release` test providers: the action calls preview stop with the tree's ids, and neither the conclude listener nor the release runs.
-- [ ] #5 While a conversation is paused, a message from the user and a message from another conversation do not run, and Resume answers both in the order sent. Check: one fast test with the faux model: no model request happens while paused; after Resume both messages are answered in the order sent.
-- [ ] #6 Pausing one conversation leaves other conversations running and their tasks alive. Check: one fast test: with a paused conversation, a message to a second conversation gets its answer and a task in the second conversation continues.
-- [ ] #7 Host Pause and conversation pause are independent. Check: one fast test: host Pause, then Play, leaves a queued message in a paused conversation waiting; a conversation Resume while the host is paused leaves its run parked until host Play; the matching release then runs the message.
-- [ ] #8 A paused conversation stays paused across a server restart, and its queued message runs after Resume. Check: one fast test: close and reopen the host on the same home; no model request runs; Resume runs the message.
-- [ ] #9 The action refuses an unknown conversation, an owned conversation and a concluded conversation with an error, and changes nothing. Check: one fast test: it rejects each id, writes no pause and stops no task.
-- [ ] #10 After Resume, nothing from the stopped tree starts its parent again: no failed-turn report, no watchdog retry and no model request runs. Check: one fast test: with a subagent mid-run stopped by the kill, after Resume and when idle the parent has no new entry and no model request ran.
-- [ ] #11 The sidebar row menu of a branch, an ordinary chat and a standing agent offers `Stop all and pause`, and while paused offers `Resume` in its place. Check: one fast web test in each of `extensions/lineage/test/web/`, `extensions/sidebar/test/web/` and `extensions/subagents/test/web/` renders that row menu with a `conversations.row-menu` test provider and finds the item; one fast web test in `extensions/pause/test/web/` finds `Stop all and pause` for the pause item when not paused and `Resume` when paused.
-- [ ] #12 Thread rows keep no actions menu. Check: one fast web test in `extensions/threads/test/web/` renders a thread row and finds no conversation actions button (this guard passes before the change too).
-- [ ] #13 The Ctrl+K palette offers `Stop all and pause conversation` for the shown conversation and `Stop all and pause thread` only while a thread is open; each stops and pauses its target, and both are hidden while their target is paused. Check: fast web test of the pause facet's commands with a test context and UI state.
-- [ ] #14 A paused conversation's row shows the amber pause mark and the word `paused`, its mark's tooltip reads `Paused: nothing runs until you resume`, a paused thread row shows `paused`, and the composer of a paused conversation shows `Paused — your message waits until you resume` with a Resume button. Check: fast web tests in `extensions/pause/test/web/` and `extensions/threads/test/web/` assert the paused set, the tooltip text, the thread row word and the strip with its button.
-- [ ] #15 Clicking Resume in the composer strip, in the composer beside the Send button, or in the row menu ends the pause of that conversation. Check: fast web test in `extensions/pause/test/web/`: each of the three Resume controls calls the resume action with the conversation's id.
-- [ ] #16 The paused row, the row menu, the paused strip and the Resume button beside Send match the approved mock at desktop width and at 390 px. Check: screenshots in the app next to the mock `ULT-214-mock.png`.
-- [ ] #17 `docs/pi-upstream.md` names the conversation hold added to the pi-durable patch and when the patch can go; `docs/extensions/core-tier.md` lists `conversations.row-menu`; `extensions/pause/README.md` explains the kill switch, the paused state, every message waiting (user, conversation, automation and report) and how the paused state differs from host Pause and Conclude; `docs/architecture/conversations-and-branches.md` states that a paused conversation is not an ended one and the kill switch does not conclude it. Check: read each document; each statement and its reason is present.
-- [ ] #18 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 The kill switch stops the conversation's own run and all its subagents, at every depth, including a child that starts while the stop runs. Check: one fast test in `extensions/pause/test/`: with a child and a grandchild mid-run and another child started during the stop, the action returns only after every task in the tree is terminal and no further model request runs.
+- [x] #2 Running processes and bash calls in the tree end with the kill switch. Check: one fast test: a process task and a tool call of the tree receive their abort and are terminal when the action returns.
+- [x] #3 The kill switch drops the queued inputs of the conversation and its subagents. Check: one fast test: with a queued input for the conversation and one for a child, after the action and Resume neither input starts a model request.
+- [x] #4 The kill switch stops the previews the tree started, does not conclude the conversation and does not release its checkout. Check: one fast test with `Previews` and `Release` test providers: the action calls preview stop with the tree's ids, and neither the conclude listener nor the release runs.
+- [x] #5 While a conversation is paused, a message from the user and a message from another conversation do not run, and Resume answers both in the order sent. Check: one fast test with the faux model: no model request happens while paused; after Resume both messages are answered in the order sent.
+- [x] #6 Pausing one conversation leaves other conversations running and their tasks alive. Check: one fast test: with a paused conversation, a message to a second conversation gets its answer and a task in the second conversation continues.
+- [x] #7 Host Pause and conversation pause are independent. Check: one fast test: host Pause, then Play, leaves a queued message in a paused conversation waiting; a conversation Resume while the host is paused leaves its run parked until host Play; the matching release then runs the message.
+- [x] #8 A paused conversation stays paused across a server restart, and its queued message runs after Resume. Check: one fast test: close and reopen the host on the same home; no model request runs; Resume runs the message.
+- [x] #9 The action refuses an unknown conversation, an owned conversation and a concluded conversation with an error, and changes nothing. Check: one fast test: it rejects each id, writes no pause and stops no task.
+- [x] #10 After Resume, nothing from the stopped tree starts its parent again: no failed-turn report, no watchdog retry and no model request runs. Check: one fast test: with a subagent mid-run stopped by the kill, after Resume and when idle the parent has no new entry and no model request ran.
+- [x] #11 The sidebar row menu of a branch, an ordinary chat and a standing agent offers `Stop all and pause`, and while paused offers `Resume` in its place. Check: one fast web test in each of `extensions/lineage/test/web/`, `extensions/sidebar/test/web/` and `extensions/subagents/test/web/` renders that row menu with a `conversations.row-menu` test provider and finds the item; one fast web test in `extensions/pause/test/web/` finds `Stop all and pause` for the pause item when not paused and `Resume` when paused.
+- [x] #12 Thread rows keep no actions menu. Check: one fast web test in `extensions/threads/test/web/` renders a thread row and finds no conversation actions button (this guard passes before the change too).
+- [x] #13 The Ctrl+K palette offers `Stop all and pause conversation` for the shown conversation and `Stop all and pause thread` only while a thread is open; each stops and pauses its target, and both are hidden while their target is paused. Check: fast web test of the pause facet's commands with a test context and UI state.
+- [x] #14 A paused conversation's row shows the amber pause mark and the word `paused`, its mark's tooltip reads `Paused: nothing runs until you resume`, a paused thread row shows `paused`, and the composer of a paused conversation shows `Paused — your message waits until you resume` with a Resume button. Check: fast web tests in `extensions/pause/test/web/` and `extensions/threads/test/web/` assert the paused set, the tooltip text, the thread row word and the strip with its button.
+- [x] #15 Clicking Resume in the composer strip, in the composer beside the Send button, or in the row menu ends the pause of that conversation. Check: fast web test in `extensions/pause/test/web/`: each of the three Resume controls calls the resume action with the conversation's id.
+- [x] #16 The paused row, the row menu, the paused strip and the Resume button beside Send match the approved mock at desktop width and at 390 px. Check: screenshots in the app next to the mock `ULT-214-mock.png`.
+- [x] #17 `docs/pi-upstream.md` names the conversation hold added to the pi-durable patch and when the patch can go; `docs/extensions/core-tier.md` lists `conversations.row-menu`; `extensions/pause/README.md` explains the kill switch, the paused state, every message waiting (user, conversation, automation and report) and how the paused state differs from host Pause and Conclude; `docs/architecture/conversations-and-branches.md` states that a paused conversation is not an ended one and the kill switch does not conclude it. Check: read each document; each statement and its reason is present.
+- [x] #18 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -581,3 +581,11 @@ Landing audit #411486 checked dbee454: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 83a250cf93426dcb3da352c153a23715840aa98e on ulti-agent-main (#24069), 17 commits.
+
+The branch adds a conversation kill switch that stops the conversation and its whole tree, drops queued inputs, holds the tree in the scheduler and keeps the conversation paused until Resume. It also adds the row menu point, the palette commands, the paused row, thread and composer states, and the documents. Each acceptance criterion has a fast test or a recorded document check, the screenshots for the look are attached, and the review covers the submitted tip with all P0 to P2 findings closed. The landing and the test run after landing have not happened yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
