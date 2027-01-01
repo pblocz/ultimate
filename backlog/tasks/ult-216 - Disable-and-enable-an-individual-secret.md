@@ -1,10 +1,10 @@
 ---
 id: ULT-216
 title: Disable and enable an individual secret
-status: To refine
+status: In progress
 assignee: []
 created_date: '2027-01-01T12:25:44Z'
-updated_date: '2027-01-01T13:26:55Z'
+updated_date: '2027-01-01T13:26:59Z'
 labels:
   - secrets
   - security
