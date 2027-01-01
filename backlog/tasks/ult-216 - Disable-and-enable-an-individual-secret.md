@@ -4,7 +4,7 @@ title: Disable and enable an individual secret
 status: In progress
 assignee: []
 created_date: '2027-01-01T12:25:44Z'
-updated_date: '2027-01-01T13:26:59Z'
+updated_date: '2027-01-01T13:35:11Z'
 labels:
   - secrets
   - security
@@ -263,4 +263,41 @@ Independent review by the `refinement-review` agent of Draft 1. Each finding and
 - Excess: the non-boolean rejection in the `disable` criterion. **Fixed:** removed. The `disabled: false` and `"yes"` cases in criterion 1 stay, because decision 5 makes them behavior.
 
 Final criteria check: criteria 1 to 13 are fast tests, each failing before the change except criterion 6, a regression test that passes before and after; criterion 14 is an observation of the approved look with screenshots taken before submission; criteria 15 and 16 are document checks. None needs a post-landing check. Documentation check: the lasting behavior lives in the `secrets` README and the docs of criterion 16, which only the implementation makes true; no design document in `docs/architecture/` becomes false.
+
+## Implementation
+
+Implemented on ultimate/2d418b-411903 in commit 4c55b5c06 (base a5bdfac87). Failing run: base tree plus the new tests, 14 failed / 39 passed (`pnpm test --run test/secrets-disabled.test.ts extensions/secrets/ extensions/automations/test/runner.test.ts`). Passing run at 4c55b5c06: the same subset 53 passed; with test/secrets.test.ts, test/refs.test.ts, test/env.test.ts, extensions/automations/, setup/, cloud/, push/: 27 files, 215 passed. `pnpm exec vp check` on the changed files: pass.
+
+## Criteria
+
+- 1: met. test/secrets-disabled.test.ts "reads no value for a disabled secret, also for an invalid field, and the value otherwise": `disabled: true` and `"yes"` give undefined, no field and `false` give the value, store not refused. Failed before, passes at 4c55b5c06.
+- 2: met. test/secrets-disabled.test.ts "leaves a disabled secret out of the metadata". Failed before, passes.
+- 3: met. test/secrets-disabled.test.ts "does not resolve a disabled secret in an env file": `loadEnvFiles` leaves ULT216_REF unset and reports the exact "Cannot resolve ${ULT216_OFF} ... skipping the entry" error. Failed before, passes.
+- 4: met. test/secrets-disabled.test.ts "drops the key from process.env when a reload finds the secret disabled": `createEnvController`, then disable in the store and `reload()`; the key is gone. Failed before, passes.
+- 5: met. extensions/automations/test/runner.test.ts "gives a command an empty value for a disabled secret it names and the value of an enabled one": `startCommand` with a fake runner; env OFF is '' and ON is the value. Failed before, passes.
+- 6: met. test/secrets-disabled.test.ts "still redacts the value of a disabled secret": a regression test that passed before the change and passes after.
+- 7: met. extensions/secrets/test/actions.test.ts "writes disabled true when off and removes the field when on, keeping the value and updatedAt": the store file after each call, `Written` return value, the error for an unknown name, and the argument checks. Failed before, passes.
+- 8: met. actions.test.ts "keeps redact and disable for the user only": userActions equals ['set','delete','redact','disable']. Failed before, passes.
+- 9: met. actions.test.ts "keeps disabled true when set replaces the value". Failed before, passes.
+- 10: met. actions.test.ts "refuses a write of another extension to a disabled secret and keeps the stored value": the service from the extension's `implement` call writes while the secret is enabled, then rejects with the name and keeps the value. Failed before, passes.
+- 11: met. actions.test.ts "lists a disabled secret as set with disabled true, and disabled false when the field is missing". Failed before, passes.
+- 12: met. extensions/secrets/test/web/section.test.ts "shows the Enabled switch on stored rows only, with a disabled marker while off": the switch state, the marker before `set ·`, the muted name and dot classes while off, the foreground name and success dot while on, and no Enabled switch on missing or via rows or in the Add form. Failed before, passes.
+- 13: met. section.test.ts "calls disable at once from the Enabled switch and shows a failure inline in the row": the pending state, `disable {name, disabled: true}` and `{disabled: false}`, `secrets:changed`, the inline error and the restored switch. Failed before, passes.
+- 14: met. A temporary e2e script (deleted before the commit) ran a faux server with one disabled and one enabled secret at 1280x900 and 390x844:
+
+  ![Desktop screenshot](../assets/ULT-216/shot-desktop.png)
+  ![Phone screenshot](../assets/ULT-216/shot-phone.png)
+
+  Compared with ../assets/ULT-216/mock-desktop.png and mock-phone.png: the Enabled switch is left of Redact value on the same line. The `disabled` marker is oklch(0.82 0.13 80), which is --warning, and it stands before `set · 2h ago`. The disabled name is oklch(0.64 0.01 270), which is --muted-foreground; the enabled name is --foreground. The disabled dot is muted-foreground/60; the enabled dot is --success. A real click wrote `disabled: true` to the store, and a second click removed it. Console: no errors. One unrelated failed request, /api/extensions/pause/actions/state, also appeared in the ULT-206.5 check. Differences from the mock: the preview header, and the Telegram row says "no enabled extension needs it" in the faux fixture.
+- 15: met. extensions/secrets/README.md: the new "Disabling a secret" section covers the field, the default and fail-safe, the consumers, the redaction, running processes, no timer, `disable`, Replace, the `SecretsApi.set` refusal, Delete and `list`. The Rows bullet has the Enabled switch and marker. The `readSecret` sentence now says "whatever the `redacted` field says", and the action list includes `disable`.
+- 16: met. docs/settings.md (env resolution: a disabled secret resolves nowhere, and the reload removes the key), docs/extensions/places.md (`readSecret` returns nothing for a disabled secret), docs/extensions/server.md (`untilSecretSet`: a saved secret that is not disabled), extensions/automations/README.md (a missing or disabled secret gets an empty value), extensions/push/README.md (a disabled VAPID key: the write is refused, and the key stays).
+- 17: pending review.
+
+## Mutation
+
+Ranges from `pnpm test:mutation:ranges a5bdfac87 HEAD`, with the test files named in the commit message. The first run had 8 survivors and 1 no coverage: the disable argument checks, the `validateName` call in `disableSecret`, and the muted name and dot classes. Assertions fixed each one. The final run: 89 killed, 0 survived, 0 no coverage. The ignored static mutants and their covering tests are in the commit message.
+
+## Drift
+
+None from the approved scope. `lib/secrets.ts` exports `isDisabled` and `storedSecrets`, and `RowSwitch` in web.tsx serves both switches. The switches carry `aria-label`, so the web tests can find each one.
 <!-- SECTION:NOTES:END -->
