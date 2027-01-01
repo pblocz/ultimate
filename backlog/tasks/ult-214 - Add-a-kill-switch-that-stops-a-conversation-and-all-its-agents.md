@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: In progress
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2026-12-31T19:36:29Z'
+updated_date: '2027-01-01T00:22:25Z'
 labels:
   - conversations
   - subagents
@@ -538,4 +538,15 @@ Review round 1 fixes and final evidence (tip dbee454e2)
 - reports/mutation.json still lists older threads/web.tsx mutants outside the final changed lines; the final changed ranges have no NoCoverage mutants.
 - Devigations now recorded: pause/ui.tsx added for browser-safe imports; phone fallback PauseComposer added (README now documents it); ConversationsApi.ownedTree added; shared stopTree now ends reporters/retries before runs and stops watchdog tasks targeting the tree, with the kill-switch tests and the Conclude queued-input regression test.
 - Non-blocking review items left as-is: a concluded and paused row can show both Conclude Resume and pause Resume, and Stop all and pause for a concluded row (the action refuses it); the narrow report-between-last-check race remains unaddressed to avoid an extra stop pass; the full pnpm test run mentioned in the first note was exploratory, not used as the branch gate (final checks are the targeted suites and pnpm check).
+
+Review, #411126, range 0adb5c8b240952ead5d3566d3269875765ff5ffc..b0d26c4c263320aec3c8c3c41ce7ffc1968cc759: NEEDS CHANGES
+- [P2] Commit messages lacked check and mutation evidence: fixed in dbee454e2 (final commit message records checks, mutation summary and static-mutant tests).
+- [P2] Equivalent survivors had no hand-applied proof: fixed by removing the dead/equivalent branches in d97b4c604 and a8fa1284d; final changed-line mutation run has 0 dynamic survivors, 21 static:true survivors, 0 no coverage.
+- [P2] userActions assertion was not exact and test/refs coverage was overstated: fixed in d97b4c604 (exact list assertion) and corrected in the task notes.
+
+Review follow-up, #411126, range b0d26c4c263320aec3c8c3c41ce7ffc1968cc759..dbee454e28f1bf85748466404f7d1b349e667bf5: APPROVED
+- All three P2 findings are closed. Non-blocking P3 notes recorded: non-null assertions in pause/web, heldIds relies on rising ids, and the noted residual P3 items.
+Decisions: user decision: after viewing the phone screenshots (c409224-ULT-214-phone.png and c409224-ULT-214-phone-menu.png, attached), the user approved all three reviewed choices in message 4048/Ok: (1) shared stopTree changes for Conclude, (2) phone PauseComposer fallback, (3) ConversationsApi.ownedTree.
+
+Acceptance criterion 18: the Review and Review follow-up above cover submitted tip dbee454e2; each P0-P2 finding is fixed, and the three unapproved choices have the user's approval recorded above.
 <!-- SECTION:NOTES:END -->
