@@ -106,7 +106,7 @@ The `script` action runs its command to completion, one copy per fire.
     pid                      the process group, read by the next start
 ```
 
-- The command starts through `/bin/sh -c` in the automation's folder, in its own process group, with `AUTOMATION_ID`, `AUTOMATION_STATE` and only the named secrets from Secrets. A record never holds a secret value.
+- The command starts through `/bin/sh -c` in the automation's folder, in its own process group, with `AUTOMATION_ID`, `AUTOMATION_STATE` and only the named secrets from Secrets; a missing or disabled secret gets an empty value. A record never holds a secret value.
 - The command's stdout and stderr go straight to `output.log`, not through a pipe to the server. Its output is therefore on disk while it runs and does not depend on the server that started it.
 - The command runs in a subshell, so its own `exit` still lets the wrapper write its code to `exit`; the wrapper writes the exit code on every end. The outcome survives a crash of this server.
 - A command continues when the server restarts, and the next server adopts it: while the `pid` file names the same live process (its start time in `pid.start` matches), the run stays `running` and settles with the command's real exit code and output when the command ends. Long-running work is not lost by a restart, and no second copy of the command starts.

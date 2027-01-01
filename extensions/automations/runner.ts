@@ -8,7 +8,7 @@ import { basename, join } from 'node:path'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { identify, realClock, spawnOutputGroup, stopTree } from '@ultimate/lib/process-group.ts'
 import type { Clock, StartedGroup } from '@ultimate/lib/process-group.ts'
-import { readStore, validateName } from '@ultimate/lib/secrets.ts'
+import { isDisabled, readStore, validateName } from '@ultimate/lib/secrets.ts'
 import type { RunPatch } from './types.ts'
 
 /** The reason a run records when its command ended without writing an exit code. */
@@ -193,7 +193,13 @@ async function environment(
     ...process.env,
     AUTOMATION_ID: automation.id,
     AUTOMATION_STATE: join(automationFolder(host, automation.id), 'state'),
-    ...Object.fromEntries(names.map((name) => [name, store.secrets[name]?.value ?? ''])),
+    ...Object.fromEntries(
+      names.map((name) => {
+        const item = store.secrets[name]
+        // A disabled secret reads as missing, as it does for every consumer.
+        return [name, item && !isDisabled(item) ? item.value : '']
+      }),
+    ),
   }
 }
 

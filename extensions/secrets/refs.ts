@@ -20,6 +20,8 @@ export type Secret = {
   updatedAt?: string
   /** Stored secret: whether its value is replaced by `[secret NAME]` in tool results. Defaults to true. */
   redacted?: boolean
+  /** Stored secret: whether it is disabled, so every consumer reads it as missing. Defaults to false. */
+  disabled?: boolean
 }
 /** What a change leaves: whether the secret is set now, and when it changed. */
 export type Written = { name: string; set: boolean; updatedAt?: string }
@@ -34,4 +36,9 @@ export const DeleteAction = actionRef<{ name: string }, Written>('secrets', 'del
 export const RedactAction = actionRef<{ name: string; redacted: boolean }, Written>(
   'secrets',
   'redact',
+)
+/** `{ name, disabled }` → the stored secret: disable it for every consumer, or enable it again. The value stays. */
+export const DisableAction = actionRef<{ name: string; disabled: boolean }, Written>(
+  'secrets',
+  'disable',
 )

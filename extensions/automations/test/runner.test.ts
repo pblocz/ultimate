@@ -610,3 +610,48 @@ it('keeps its state out of the old process map a reload left in the resources', 
   expect(old.size).toBe(0)
   expect(resources.has('automations.runtime')).toBe(true)
 })
+
+it('gives a command an empty value for a disabled secret it names and the value of an enabled one', async () => {
+  const root = await temp('ultimate-automations-runner-')
+  const host = {
+    userHome: join(root, 'user'),
+    home: join(root, 'home'),
+    resource: (_key: string, create: () => unknown) => create(),
+    onClose: () => {},
+  } as unknown as ExtensionHost
+  await mkdir(join(host.userHome, '.ultimate'), { recursive: true })
+  const at = '2026-01-01T00:00:00.000Z'
+  await writeFile(
+    join(host.userHome, '.ultimate/secrets.json'),
+    JSON.stringify({
+      secrets: {
+        OFF: { value: 'off-value', updatedAt: at, disabled: true },
+        ON: { value: 'on-value', updatedAt: at },
+      },
+    }),
+    { mode: 0o600 },
+  )
+  const child = Object.assign(new EventEmitter(), { pid: 1, stdout: new PassThrough() })
+  let env: NodeJS.ProcessEnv | undefined
+  const launcher: Runner = {
+    launch: (input) => {
+      env = input.env
+      return {
+        child: child as unknown as Group['child'],
+        ended: Promise.resolve(true),
+        closed: Promise.resolve(),
+      }
+    },
+    stop: async () => true,
+    identify: () => undefined,
+    clock: { sleep: () => Promise.resolve() },
+  }
+  await startCommand(
+    host,
+    { automation: { id: 'A1' }, run: { id: 'r1' }, command: 'true', secrets: ['OFF', 'ON'] },
+    () => Promise.resolve(),
+    launcher,
+  )
+  expect(env?.OFF).toBe('')
+  expect(env?.ON).toBe('on-value')
+})

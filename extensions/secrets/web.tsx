@@ -19,7 +19,7 @@ import {
 } from '@/sdk'
 import { openSettings, SettingsSection } from '@ultimate/ext/settings/ui.tsx'
 import type { Section } from '@ultimate/ext/settings/ui.tsx'
-import { DeleteAction, ListAction, RedactAction, SetAction } from './refs.ts'
+import { DeleteAction, DisableAction, ListAction, RedactAction, SetAction } from './refs.ts'
 import type { Secret } from './refs.ts'
 
 /** One row of the `list` action: a declared or stored secret, never its value. */
@@ -249,14 +249,18 @@ function ConfirmDelete({ name, onDone }: { name: string; onDone: () => void }) {
   )
 }
 
-/** The per-secret redaction switch: saves at once through `redact` and shows a failure inline in the row. */
-function RedactToggle({
+/** A per-secret switch (Enabled, Redact value): saves at once through `save` and shows a failure inline in the row. */
+function RowSwitch({
   name,
-  redacted,
+  label,
+  checked,
+  save,
   onChanged,
 }: {
   name: string
-  redacted: boolean
+  label: string
+  checked: boolean
+  save: (on: boolean) => Promise<unknown>
   onChanged: () => Promise<unknown>
 }) {
   const [pending, setPending] = useState<boolean>()
@@ -265,7 +269,7 @@ function RedactToggle({
     setPending(on)
     setError(undefined)
     try {
-      await api.action(RedactAction, { name, redacted: on })
+      await save(on)
       events.emit('secrets:changed', { name })
       // Refresh the list before the pending value clears, so the switch does not fall back to the old one.
       await onChanged()
@@ -277,12 +281,13 @@ function RedactToggle({
     setPending(undefined)
   }
   return (
-    <div className="ml-auto flex min-w-0 flex-col items-end gap-1">
+    <div className="flex min-w-0 flex-col items-end gap-1">
       <label className="flex shrink-0 cursor-pointer items-center gap-2 font-mono text-[11px] text-muted-foreground">
-        Redact value
+        {label}
         <Switch
+          aria-label={label}
           busy={pending !== undefined}
-          checked={pending ?? redacted}
+          checked={pending ?? checked}
           onCheckedChange={(on) => void toggle(on)}
         />
       </label>
@@ -307,6 +312,7 @@ function Row({
   onChanged: () => Promise<unknown>
 }) {
   const needed = secret.declaredBy.length > 0
+  const disabled = secret.set && secret.disabled === true
   // When the form or the confirmation closes, focus returns to the row instead of the page.
   const primary = useRef<HTMLButtonElement>(null)
   const was = useRef(mode)
@@ -318,9 +324,20 @@ function Row({
   return (
     <li aria-label={secret.name} className="px-3 py-2.5">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground">
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate font-mono text-[12.5px]',
+            disabled ? 'text-muted-foreground' : 'text-foreground',
+          )}
+        >
           {secret.name}
         </span>
+        {disabled && (
+          <>
+            <span className="shrink-0 font-mono text-[11px] text-warning">disabled</span>
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground/60">·</span>
+          </>
+        )}
         {secret.set && secret.redacted === false && (
           <>
             <span className="shrink-0 font-mono text-[11px] text-warning">not redacted</span>
@@ -332,7 +349,7 @@ function Row({
             className="flex shrink-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground"
             title={secret.updatedAt && new Date(secret.updatedAt).toLocaleString()}
           >
-            {dot('bg-success')}
+            {dot(disabled ? 'bg-muted-foreground/60' : 'bg-success')}
             {secret.updatedAt
               ? `set · ${formatAgo(Date.parse(secret.updatedAt), now, { ago: true })}`
               : 'set'}
@@ -398,11 +415,22 @@ function Row({
             </Button>
           )}
           {secret.set && (
-            <RedactToggle
-              name={secret.name}
-              onChanged={onChanged}
-              redacted={secret.redacted !== false}
-            />
+            <div className="ml-auto flex flex-wrap items-start justify-end gap-x-4 gap-y-1">
+              <RowSwitch
+                checked={!disabled}
+                label="Enabled"
+                name={secret.name}
+                onChanged={onChanged}
+                save={(on) => api.action(DisableAction, { name: secret.name, disabled: !on })}
+              />
+              <RowSwitch
+                checked={secret.redacted !== false}
+                label="Redact value"
+                name={secret.name}
+                onChanged={onChanged}
+                save={(on) => api.action(RedactAction, { name: secret.name, redacted: on })}
+              />
+            </div>
           )}
         </div>
       )}
