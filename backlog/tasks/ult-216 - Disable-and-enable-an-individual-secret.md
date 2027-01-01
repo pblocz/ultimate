@@ -4,7 +4,7 @@ title: Disable and enable an individual secret
 status: In progress
 assignee: []
 created_date: '2027-01-01T12:25:44Z'
-updated_date: '2027-01-01T13:35:11Z'
+updated_date: '2027-01-01T13:36:13Z'
 labels:
   - secrets
   - security
@@ -300,4 +300,12 @@ Ranges from `pnpm test:mutation:ranges a5bdfac87 HEAD`, with the test files name
 ## Drift
 
 None from the approved scope. `lib/secrets.ts` exports `isDisabled` and `storedSecrets`, and `RowSwitch` in web.tsx serves both switches. The switches carry `aria-label`, so the web tests can find each one.
+
+Criterion 17: met.
+
+Review, reviewer conversation, range a5bdfac87585aa3b09e1ad63015d07e39ee3f10c..4c55b5c06: APPROVED
+- [P3] Cloud join writes ULTIMATE_CLOUD_TOKEN, then ULTIMATE_CLOUD_SNAPSHOT_KEY. If only the snapshot key is disabled, the join is half applied. extensions/cloud/join.ts:84-85: no change. The cause is the approved refusal (decision 4), and consumer messages are a non-goal. A pre-check in cloud is outside the Files list. It is an unlikely case: the user disables one cloud key and then runs Join.
+- [P3] The `redactSecret(userHome, 'TOKEN', true)` call in the test "refuses a write of another extension..." has no effect, extensions/secrets/test/actions.test.ts: no change. It is harmless test noise, and a fix would move the reviewed tip for a non-blocking style point.
+- [P3] A disabled secret still counts as set in the section summary: no change. The non-goals approve it ("Do not change the section summary").
+Decisions: none
 <!-- SECTION:NOTES:END -->
