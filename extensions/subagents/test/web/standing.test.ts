@@ -51,6 +51,9 @@ vi.mock('@/sdk/client', () => ({ store: { notify: () => {} } }))
 vi.mock('@ultimate/ext/conversations/ui.tsx', async () => {
   const stateModule = await import('@ultimate/lib/message-state.ts')
   return {
+    ConversationRowMenu: { point: 'conversations.row-menu' },
+    RowMenuItems: () => null,
+    RowMenuTop: () => null,
     AgentMark: ({ name, presence }: { name: string; presence: string }) =>
       h('span', {
         'data-agent-mark': name,

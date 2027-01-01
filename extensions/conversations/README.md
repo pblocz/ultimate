@@ -40,8 +40,9 @@ and a definition with `summaries: false` turns off the conversations it configur
 The sidebar column and its rows live in the [sidebar](../sidebar/README.md) extension, which reads this extension's
 overview, titles and actions. `ui.tsx` declares the points this extension renders for optional extensions:
 `ConversationPhase` (a working conversation's phase), `conversations.under-row` (`UnderRow`, the rows another extension
-nests under a conversation row; `threads` fills it) and `conversations.listed` (the conversations each sidebar section
-claims for its rows; `lineage`'s fallback lists leave them out).
+nests under a conversation row; `threads` fills it), `conversations.row-menu` (`RowMenuItems`, the items another
+extension adds to a top-level conversation's `…` menu; `pause` fills it) and `conversations.listed` (the conversations
+each sidebar section claims for its rows; `lineage`'s fallback lists leave them out).
 `summaries.tsx` holds `SummaryHistory`, the popover a row opens on hover to read its summary history.
 
 The `conversations.summary` contribution to `sidebar.main` (`sidebar.tsx`) shows the shown top-level conversation's

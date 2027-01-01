@@ -9,7 +9,13 @@ import {
 import { api, cn, errorMessage, formatAgo, Provided } from '@/sdk'
 import type { ConversationSummary } from '@/sdk'
 import { store } from '@/sdk/client'
-import { ConversationPhase, RenameAction, SummaryHistory } from '@ultimate/ext/conversations/ui.tsx'
+import {
+  ConversationPhase,
+  RenameAction,
+  RowMenuItems,
+  RowMenuTop,
+  SummaryHistory,
+} from '@ultimate/ext/conversations/ui.tsx'
 import type { OverviewRow } from '@ultimate/ext/conversations/types.ts'
 import {
   conversationState,
@@ -199,6 +205,7 @@ export function ChatMenu({
           onRename()
         }}
       >
+        <RowMenuTop id={id} />
         <DropdownMenuItem
           className="text-[12.5px]"
           onSelect={() => (renameAfterMenu.current = true)}
@@ -214,6 +221,7 @@ export function ChatMenu({
           <FoldVerticalIcon />
           Compact context
         </DropdownMenuItem>
+        <RowMenuItems id={id} />
         <PinItem id={id} />
       </DropdownMenuContent>
     </DropdownMenu>

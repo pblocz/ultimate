@@ -15,6 +15,8 @@ import {
   ConversationPhase,
   FeatureTag,
   RenameAction,
+  RowMenuItems,
+  RowMenuTop,
   StateMark,
   SummaryHistory,
 } from '@ultimate/ext/conversations/ui.tsx'
@@ -236,12 +238,14 @@ export function RowMenu({
           next()
         }}
       >
+        <RowMenuTop id={conversation.id} />
         {menu}
         <DropdownMenuItem className="text-[12.5px]" onSelect={() => (afterMenu.current = onRename)}>
           <PencilIcon />
           Rename
         </DropdownMenuItem>
         <CompactItem conversation={conversation} />
+        <RowMenuItems id={conversation.id} />
         <DropdownMenuItem className="text-[12.5px]" onSelect={() => onConclude(!concluded)}>
           <CircleCheckIcon />
           {concluded ? 'Resume' : 'Conclude'}

@@ -13,6 +13,7 @@ import {
   formatAgo,
   provide,
   useConversations,
+  useDocOf,
   useNow,
   useStore,
   useTranscript,
@@ -35,6 +36,7 @@ import {
   unlistedIds,
 } from './logic.ts'
 import type { Thread } from './logic.ts'
+import { PausedConversationsDoc, pausedConversationIds } from '@ultimate/ext/pause/ui.tsx'
 import { StartAction } from './refs.ts'
 
 const panel = 'threads'
@@ -254,6 +256,7 @@ function useThreadRows(source: number): ReactNode {
   const openIn = useOpenIn()
   const now = useNow(60_000)
   const [expanded, setExpanded] = useState(false)
+  const paused = pausedConversationIds(useDocOf(1, PausedConversationsDoc))
   const live = threads.filter((thread) => !thread.closed)
   if (source === undefined || live.length === 0) return null
   const { shown, more } = expanded ? { shown: live, more: 0 } : rowWindow(live)
@@ -268,6 +271,7 @@ function useThreadRows(source: number): ReactNode {
       {shown.map((thread) => {
         const busy = conversations.find((candidate) => candidate.id === thread.id)?.busy
         const latest = thread.latest
+        const isPaused = paused.has(thread.id)
         return (
           <button
             aria-current={thread.id === open ? 'true' : undefined}
@@ -284,7 +288,9 @@ function useThreadRows(source: number): ReactNode {
             <span className="min-w-0 flex-1 truncate font-mono text-[10.5px] text-foreground/80">
               {thread.title}
             </span>
-            {busy ? (
+            {isPaused ? (
+              <span className="shrink-0 font-mono text-[9.5px] text-warning">paused</span>
+            ) : busy ? (
               <span className="shrink-0 font-mono text-[9.5px] text-brand">replying…</span>
             ) : (
               latest !== undefined && (

@@ -1,6 +1,8 @@
-import { HourglassIcon, PauseIcon, PlayIcon } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { CirclePauseIcon, HourglassIcon, PauseIcon, PlayIcon } from 'lucide-react'
+import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   api,
@@ -18,14 +20,25 @@ import {
   useNow,
   useTasks,
   useUltimate,
+  useViewport,
 } from '@/sdk'
 import type { EntryRecord } from '@/sdk'
 import { store } from '@/sdk/client'
-import { ConversationRef } from '@ultimate/ext/conversations/ui.tsx'
+import { ConversationRef, ConversationRowMenu } from '@ultimate/ext/conversations/ui.tsx'
+import type { RowMenuValue } from '@ultimate/ext/conversations/ui.tsx'
 import { autoPlayMinutes } from './autoplay.ts'
 import { lasted } from './lasted.ts'
-import { parkedConversations } from './parked.ts'
-import { AutoPlayAction, PauseAction, PauseDoc, PlayAction, StateAction } from './refs.ts'
+import { parkedRuns, pausedConversationIds } from './parked.ts'
+import {
+  AutoPlayAction,
+  ConversationResumeAction,
+  PauseAction,
+  PauseDoc,
+  PausedConversationsDoc,
+  PlayAction,
+  StateAction,
+  StopAllAction,
+} from './refs.ts'
 import type { AutoPlayed, HeldNote, PauseNote, PauseState, RateLimit } from './refs.ts'
 
 const statusButton =
@@ -41,6 +54,45 @@ const said = (error: string) =>
 
 /** Whether the host is paused, live from the root's pause document. */
 const usePaused = () => useDocOf(1, PauseDoc)?.paused === true
+
+const notify = (error: unknown) => store.notify({ level: 'error', message: errorMessage(error) })
+
+/** The top-level conversations the kill switch paused, live from the root's document. */
+function usePausedConversations(): ReadonlySet<number> {
+  return pausedConversationIds(useDocOf(1, PausedConversationsDoc))
+}
+
+/** The row menu's pause item: `Resume` at the top while paused, else `Stop all and pause` before Conclude. */
+function useRowMenuItem(id: number): RowMenuValue {
+  const paused = usePausedConversations().has(id)
+  return paused
+    ? {
+        top: (
+          <DropdownMenuItem
+            className="text-[12.5px]"
+            data-pause-resume="menu"
+            key={`pause-menu-${id}`}
+            onSelect={() => void api.action(ConversationResumeAction, { id }).catch(notify)}
+          >
+            <PlayIcon className="text-warning" />
+            Resume
+          </DropdownMenuItem>
+        ),
+      }
+    : {
+        items: (
+          <DropdownMenuItem
+            className="text-[12.5px]"
+            data-pause-stop="menu"
+            key={`pause-menu-${id}`}
+            onSelect={() => void api.action(StopAllAction, { id }).catch(notify)}
+          >
+            <CirclePauseIcon className="text-warning" />
+            Stop all and pause
+          </DropdownMenuItem>
+        ),
+      }
+}
 
 /** The pause and what still runs, refreshed when the doc changes and, while paused, with the task graph. */
 function usePauseState() {
@@ -298,14 +350,82 @@ function Play() {
   )
 }
 
-/** Under the composer while paused: what happens to a message sent now. */
+/** Under the composer of a paused conversation: what happens to a message sent now, and Resume. */
+function ConversationHint({ id }: { id: number }) {
+  return (
+    <span className="flex items-center gap-1.5 text-warning" data-pause-conversation={id}>
+      <PauseIcon className="size-3" />
+      Paused — your message waits until you resume
+      <Button
+        className="h-5 gap-1 px-1.5 font-sans text-[11px]"
+        data-pause-resume="strip"
+        onClick={() => void api.action(ConversationResumeAction, { id }).catch(notify)}
+        size="sm"
+        variant="outline"
+      >
+        <PlayIcon className="size-3" />
+        Resume
+      </Button>
+    </span>
+  )
+}
+
+/** Under the composer while paused: the conversation's pause, else the host's. */
 function Hint() {
-  if (!usePaused()) return null
+  const pausedNow = usePaused()
+  const { conversationId } = useUltimate()
+  const paused = usePausedConversations()
+  const phone = useViewport() === 'phone'
+  if (paused.has(conversationId!))
+    // On a phone the composer.status row folds into the status line, too short for this strip; PauseComposer shows it.
+    return phone ? null : <ConversationHint id={conversationId!} />
+  if (!pausedNow) return null
   return (
     <span className="flex items-center gap-1.5 text-warning" data-pause-hint>
       <PauseIcon className="size-3" />
       Paused — your message runs on Play
     </span>
+  )
+}
+
+/** On a phone, the paused strip sits under the composer instead of in the folded status line. */
+function PauseComposer({ core }: { core: ReactNode; dock?: boolean }) {
+  const phone = useViewport() === 'phone'
+  const { conversationId } = useUltimate()
+  const paused = usePausedConversations()
+  if (!phone || !paused.has(conversationId!)) return <>{core}</>
+  return (
+    <>
+      {core}
+      <div
+        className="flex min-w-0 items-center gap-3 overflow-hidden px-2 pt-1.5 font-mono text-[11px] whitespace-nowrap text-muted-foreground"
+        data-pause-strip
+      >
+        <ConversationHint id={conversationId!} />
+      </div>
+    </>
+  )
+}
+
+/** Beside Send on a paused conversation: Resume, one click away. */
+function ResumeBesideSend() {
+  const { conversationId } = useUltimate()
+  const paused = usePausedConversations()
+  if (!paused.has(conversationId!)) return null
+  return (
+    <Button
+      className="h-7 cursor-pointer gap-1 px-1.5 font-mono text-[11px] text-warning"
+      data-pause-resume="composer"
+      onClick={() =>
+        void api.action(ConversationResumeAction, { id: conversationId! }).catch(notify)
+      }
+      size="sm"
+      title="Resume this conversation"
+      variant="ghost"
+    >
+      <PlayIcon className="size-3" />
+      Resume
+    </Button>
   )
 }
 
@@ -462,21 +582,34 @@ function AutoPlayedNote({ entry }: { entry: EntryRecord }) {
 
 const paused = () => getState().docsOf[1]?.[PauseDoc.kind]?.paused === true
 
+/** Whether conversation `id` is paused by the kill switch, read outside React for the palette commands. */
+const isConversationPaused = (id: number) =>
+  pausedConversationIds(getState().docsOf[1]?.[PausedConversationsDoc.kind]).has(id)
+
+/** The thread open in the right panel, from the durable UI state. */
+const openThread = (): number | undefined => {
+  const value = getState().shared?.['ext.threads.open']
+  return typeof value === 'number' ? value : undefined
+}
+
 /** The conversations this pause parked, for the transcript and the lists of conversations. */
 function useParked() {
   const pausedNow = usePaused()
+  const pausedDoc = useDocOf(1, PausedConversationsDoc)
   const graph = useTasks()
-  return useMemo(() => parkedConversations(graph, pausedNow), [graph, pausedNow])
+  return parkedRuns(graph, pausedNow, pausedDoc)
 }
 
 export default defineWebExtension({
-  provides: [provide(ParkedRuns, useParked)],
+  provides: [provide(ParkedRuns, useParked), provide(ConversationRowMenu, useRowMenuItem)],
+  composer: PauseComposer,
   slots: {
     'statusline.right': [
       { id: 'pause.item', component: Item, phone: true },
       { id: 'pause.play', component: Play, phone: true },
     ],
     'composer.status': [Hint],
+    'composer.actions': [{ id: 'pause.resume', component: ResumeBesideSend }],
   },
   entries: {
     'pause.note': Note,
@@ -498,6 +631,30 @@ export default defineWebExtension({
       group: 'Ultimate',
       when: paused,
       run: () => api.action(PlayAction),
+    },
+    {
+      id: 'pause.stop-conversation',
+      title: 'Stop all and pause conversation',
+      group: 'Ultimate',
+      when: (context) =>
+        context.conversationId !== undefined && !isConversationPaused(context.conversationId),
+      run: (context) => {
+        const id = context.conversationId
+        return id === undefined ? undefined : api.action(StopAllAction, { id })
+      },
+    },
+    {
+      id: 'pause.stop-thread',
+      title: 'Stop all and pause thread',
+      group: 'Ultimate',
+      when: () => {
+        const id = openThread()
+        return id !== undefined && !isConversationPaused(id)
+      },
+      run: () => {
+        const id = openThread()
+        return id === undefined ? undefined : api.action(StopAllAction, { id })
+      },
     },
   ],
 })

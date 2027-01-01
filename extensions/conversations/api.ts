@@ -58,6 +58,24 @@ export type ConversationsService = {
     options: { keep?: TaskId; callerTool?: TaskId; through?: TaskId },
     ctx: Context,
   ): Promise<void>
+  /** `ids` and every conversation they own, transitively, sorted ascending. */
+  ownedTree(ids: ConversationId[], caller: Context): Promise<ConversationId[]>
+  /**
+   * Stop the work in `ids` and every conversation they own, without concluding, releasing or stopping previews: withdraw
+   * the queued inputs of the owned conversations and, with `withdrawTopLevel`, of `ids` too; abort every live task in
+   * the tree except `keep`, `callerTool`, summaries and tasks after `through` (and any watchdog retry targeting it),
+   * reporters and retries first, and wait for every task to end. Returns the tree and foreground conversations stopped.
+   */
+  stopTree(
+    ids: ConversationId[],
+    options: {
+      keep?: TaskId
+      callerTool?: TaskId
+      through?: TaskId
+      withdrawTopLevel?: boolean
+    },
+    ctx: Context,
+  ): Promise<{ tree: ConversationId[]; stopped: number[] }>
   /** The summary model to ask now, from settings; undefined while none is valid and available. */
   summaryModel(): Promise<SummaryModel | undefined>
   /** The summary model with why: the configured one, a fallback for a default without a login, or why none runs. */

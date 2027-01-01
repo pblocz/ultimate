@@ -917,3 +917,25 @@ it('shows no lander row and lists the lander conversation in Earlier without wor
   // The keeper conversation 1 is in no list.
   expect(html).not.toContain('data-conversation="1"')
 })
+
+it('renders a conversations.row-menu provider item in a row menu', () => {
+  state.facets = [
+    ...allFacets.map(([name, extension]) => ({ name, extension })),
+    {
+      name: 'row-menu-test',
+      extension: {
+        provides: [
+          {
+            point: 'conversations.row-menu',
+            use: (id: number) => ({
+              items: h('span', { key: 'menu', 'data-test-row-menu': id }, 'Stop all and pause'),
+            }),
+          },
+        ],
+      },
+    },
+  ]
+  const html = renderSidebar()
+  expect(html).toContain('data-test-row-menu="22"')
+  expect(html).toContain('Stop all and pause')
+})

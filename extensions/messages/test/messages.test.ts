@@ -2745,7 +2745,7 @@ function pauser(f: Awaited<ReturnType<typeof fixture>>) {
     conversations: () => [],
   } as unknown as ExtensionHost
   pauseExtension(host)
-  return (name: keyof typeof pauseActions) =>
+  return (name: 'pause' | 'play' | 'state') =>
     pauseActions[name](null, { host } as unknown as ActionContext)
 }
 it('reaches Paused · safe while a delivery waits for its held recipient to answer', async () => {

@@ -69,6 +69,7 @@ import { Composer } from '@/app/composer.tsx'
 import { MessageActions } from '@/app/message-actions.tsx'
 import { ConversationScope } from '@/sdk/conversation-scope.tsx'
 import { registry, store, uiState } from '@/sdk/client.ts'
+import { PausedConversationsDoc } from '@ultimate/ext/pause/ui.tsx'
 import { ComposerModes, MessageReference, provide } from '@/sdk/types.ts'
 import type { ComposerMode } from '@/sdk/types.ts'
 import { InFlight } from '@ultimate/ext/lineage/root.tsx'
@@ -543,4 +544,19 @@ it('leaves a conversation without threads exactly as it was', async () => {
   // The message offers to start a thread; nothing says one exists.
   expect(html).toContain('Start a thread')
   expect(html).not.toContain('Open the thread')
+})
+
+it('draws a paused thread row with paused and keeps thread rows without an actions menu', async () => {
+  state([chat(source), threadOf(thread, 40)])
+  const idle = rowsOf(source)
+  expect(idle).toContain(`data-thread-row="${thread}"`)
+  expect(idle).not.toContain('Conversation actions')
+  await settle()
+  const rootSub = server.of(1)
+  expect(rootSub?.docs).toContain(PausedConversationsDoc.kind)
+  rootSub!.send('doc', {
+    kind: PausedConversationsDoc.kind,
+    value: { paused: { [thread]: { since: 1, tree: [thread] } } },
+  })
+  expect(rowsOf(source)).toContain('>paused<')
 })

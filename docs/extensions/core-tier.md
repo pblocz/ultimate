@@ -52,7 +52,7 @@ Where a lower extension needs something a higher one knows, it declares the cont
 server extension points (`conversations.release`, `conversations.previews` and `conversations.compaction-brief` from
 conversations, `lineage.branch-work` from lineage, `messages.workflow` and `messages.posted` from messages,
 `subagents.workflow` and `subagents.child-operations` from subagents), web points (`conversations.phase`,
-`conversations.under-row`, `conversations.listed`, `messages.answers`, `memory.header`, `lineage.branch-row`,
+`conversations.under-row`, `conversations.row-menu`, `conversations.listed`, `messages.answers`, `memory.header`, `lineage.branch-row`,
 `workspaces.review`, `subagents.child-badge`, `subagents.child-result`, `subagents.child-isolated`,
 `messages.agent-name`, `extensions.extension-details`, `coding-tools.file-preview`, `sidebar.layout`,
 `status-line.layout`, `status-line.cwd`), or durable

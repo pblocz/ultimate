@@ -208,8 +208,8 @@ export interface Point<Input, Value> {
 }
 export const definePoint = <Input, Value>(point: string): Point<Input, Value> => ({ point })
 /**
- * The conversations whose run a pause of the host parked (the optional `pause` extension provides it): their work is
- * held, none of it executes, so the transcript and every list of conversations show them paused, not working.
+ * The conversations a pause parked (the optional `pause` extension provides it): those a host pause holds and those the
+ * kill switch paused, whose work is held and stops. The transcript and every list show them paused, not working.
  * Undefined, as none, while nothing provides it.
  */
 export const ParkedRuns = definePoint<null, ReadonlySet<number>>('ultimate.parked')

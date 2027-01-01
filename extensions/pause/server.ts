@@ -5,17 +5,28 @@ import type { ConversationId, Cursor, SubmissionId } from '@earendil-works/pi-du
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { rateLimited } from '@ultimate/lib/rate-limit.ts'
+import { ConversationsApi, Previews } from '@ultimate/ext/conversations/api.ts'
 import { SubagentsApi } from '@ultimate/ext/subagents/api.ts'
 import { PauseApi } from './api.ts'
 import { autoPlayMinutes } from './autoplay.ts'
 import { lasted } from './lasted.ts'
-import { AutoPlayAction, PauseAction, PauseDoc, PlayAction, StateAction } from './refs.ts'
+import {
+  AutoPlayAction,
+  ConversationResumeAction,
+  PauseAction,
+  PauseDoc,
+  PausedConversationsDoc,
+  PlayAction,
+  StateAction,
+  StopAllAction,
+} from './refs.ts'
 import type {
   AutoPlayed,
   HeldNote,
   PauseDocState,
   PauseNote,
   PauseState,
+  PausedConversationsState,
   RateLimit,
   RunningTask,
 } from './refs.ts'
@@ -29,7 +40,16 @@ const State = defineDoc<PauseDocState>({
   fork: 'initial',
   initial: () => ({ paused: false }),
 })
-export const docs = [State]
+const ConversationsState = defineDoc<PausedConversationsState>({
+  kind: PausedConversationsDoc.kind,
+  checkpointWhen: () => false,
+  version: 1,
+  scope: 'conversation',
+  history: 'latest',
+  fork: 'initial',
+  initial: () => ({}),
+})
+export const docs: [typeof State, typeof ConversationsState] = [State, ConversationsState]
 
 type Host = Pick<
   ExtensionHost,
@@ -41,6 +61,7 @@ type Host = Pick<
   | 'implement'
   | 'conversations'
   | 'need'
+  | 'want'
   | 'notice'
 >
 
@@ -50,6 +71,107 @@ const flag = (host: Pick<ExtensionHost, 'resource'>) =>
 
 const read = async (host: Host) =>
   (await host.harness().snapshot(State, ROOT_CONVERSATION_ID, context)) ?? { paused: false }
+
+const readPaused = async (host: Host): Promise<PausedConversationsState> =>
+  (await host.harness().snapshot(ConversationsState, ROOT_CONVERSATION_ID, context)) ?? {}
+
+/** The conversation id of a pause action's `{ id }` argument. */
+function conversationIdOf(args: unknown): ConversationId {
+  const id = (args as { id?: unknown } | null | undefined)?.id
+  if (!Number.isSafeInteger(id) || (id as number) < 1) throw new Error('Expected a conversation id')
+  return id as ConversationId
+}
+
+/** Top-level conversations only: unknown and owned ids are refused. */
+async function topLevel(host: Host, id: ConversationId) {
+  const found = await host.harness().commit((tx) => tx.conversation(id), context)
+  if (!found) throw new Error(`Unknown conversation ${id}`)
+  if (found.owner) throw new Error(`Conversation ${id} is owned, not a top-level conversation`)
+  return found
+}
+
+/** Live tasks of the tree that are not summaries, and watchdog retries that target it. */
+async function liveTreeTasks(host: Host, tree: readonly number[]) {
+  const scope = new Set(tree)
+  return (await host.harness().inspect(context)).tasks
+    .map(({ record }) => record)
+    .filter(
+      (task) =>
+        task.kind !== 'conversations.summary' &&
+        (scope.has(task.conversationId) ||
+          (task.kind === 'watchdog.failure' &&
+            scope.has(
+              (task.input as { conversation?: number } | undefined)?.conversation as ConversationId,
+            ))),
+    )
+}
+
+/**
+ * Stop every task, queued input and preview of `id`'s tree, holding its conversations so nothing in it starts, and record
+ * the pause. Repeats while a subagent joins the tree meanwhile, and returns only when no task of the tree is live.
+ */
+async function stopAll(host: Host, args: unknown) {
+  const id = conversationIdOf(args)
+  return serial(host, async () => {
+    const harness = host.harness()
+    const conversations = host.need(ConversationsApi)
+    await topLevel(host, id)
+    if ((await conversations.concluded(context)).has(id))
+      throw new Error(`Conversation ${id} is concluded; resume it first`)
+    const before = await readPaused(host)
+    if (before.paused?.[id]) return before
+    const heldIds = new Set<number>()
+    const holdAll = (tree: readonly number[]) => {
+      for (const at of tree) {
+        heldIds.add(at)
+        harness.hold(at as ConversationId)
+      }
+    }
+    const since = Date.now()
+    const record = () =>
+      harness.commit(async (tx) => {
+        const doc = await tx.doc(ConversationsState, ROOT_CONVERSATION_ID)
+        doc.paused = {
+          ...doc.paused,
+          [id]: { since, tree: [...heldIds] },
+        }
+      }, context)
+    holdAll(await conversations.ownedTree([id], context))
+    await record()
+    for (let pass = 0; ; pass++) {
+      if (pass > 64) throw new Error(`Could not stop the work of conversation ${id}`)
+      const result = await conversations.stopTree([id], { withdrawTopLevel: true }, context)
+      const fresh = result.tree.filter((at) => !heldIds.has(at))
+      holdAll(result.tree)
+      if (fresh.length > 0) {
+        await record()
+        continue
+      }
+      if ((await liveTreeTasks(host, result.tree)).length === 0) break
+    }
+    await host.want(Previews)?.stop([...heldIds], context)
+    return readPaused(host)
+  })
+}
+
+/** Resume a paused top-level conversation: its pause ends and its queued messages run in their order. */
+async function resumeConversation(host: Host, args: unknown) {
+  const id = conversationIdOf(args)
+  return serial(host, async () => {
+    const harness = host.harness()
+    await topLevel(host, id)
+    const doc = await readPaused(host)
+    const entry = doc.paused?.[id]
+    if (!entry) return doc
+    await harness.commit(async (tx) => {
+      const next = await tx.doc(ConversationsState, ROOT_CONVERSATION_ID)
+      delete next.paused![id]
+      if (Object.keys(next.paused!).length === 0) delete next.paused
+    }, context)
+    for (const at of new Set([id, ...entry.tree])) harness.release(at as ConversationId)
+    return readPaused(host)
+  })
+}
 
 /** Run pause, play and the reopen hold one at a time, across reloads: an interleaving could release a paused host. */
 function serial<T>(host: Pick<ExtensionHost, 'resource'>, work: () => Promise<T>): Promise<T> {
@@ -138,7 +260,7 @@ async function state(host: Host): Promise<PauseState> {
   }
 }
 
-// Pi upstream: @earendil-works/pi-durable@1.11.0 — patched Harness.hold()/release() keep the scheduler from starting tasks.
+// Pi upstream: @earendil-works/pi-durable@1.11.0 — patched Harness.hold()/release() keep the scheduler from starting tasks, for the host or one conversation.
 /**
  * Hold the scheduler, then record the pause and each run mid-turn now (its task and first input), which Play notes;
  * `limit` when a rate limit pauses it, also into a pause already recorded, so the limit shows.
@@ -433,6 +555,10 @@ export default function pauseExtension(host: Host) {
     await serial(host, async () => {
       const doc = await read(host)
       flag(host).paused = doc.paused
+      // Restore every paused conversation's hold before scheduling resumes, so a restart starts none of its work.
+      const paused = await readPaused(host)
+      for (const entry of Object.values(paused.paused ?? {}))
+        for (const at of entry.tree) host.harness().hold(at as ConversationId)
       if (!doc.paused) return
       host.harness().hold()
       arm(host, doc)
@@ -490,6 +616,10 @@ export const actions = {
   autoPlay: implementAction(AutoPlayAction, (args, { host }) =>
     serial(host, () => setAutoPlay(host, (args as { minutes?: unknown } | null)?.minutes)),
   ),
+  stopAll: implementAction(StopAllAction, (args, { host }) => stopAll(host, args)),
+  resume: implementAction(ConversationResumeAction, (args, { host }) =>
+    resumeConversation(host, args),
+  ),
 }
-/** Pause, Play and the setting that plays by itself are the user's: no agent unpauses into a rate limit. */
-export const userActions = ['pause', 'play', 'autoPlay']
+/** Pause, Play, the autoplay setting and the conversation kill switch are the user's: no agent pauses or resumes them. */
+export const userActions = ['pause', 'play', 'autoPlay', 'stopAll', 'resume']

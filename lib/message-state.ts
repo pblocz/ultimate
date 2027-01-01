@@ -97,7 +97,7 @@ export const settledState = {
   awaiting: { label: 'Awaiting @ultimate', word: 'Awaiting @ultimate' },
   done: { label: 'Done: its answer went to its parent', word: 'Done' },
   failed: { label: 'Its latest run failed', word: 'Failed' },
-  paused: { label: 'Paused: its run continues on Play', word: 'Paused' },
+  paused: { label: 'Paused: nothing runs until you resume', word: 'Paused' },
 } as const
 
 /** A state its row's mark shows an icon for. */
