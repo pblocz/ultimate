@@ -4,7 +4,7 @@ title: Add a kill switch that stops a conversation and all its agents
 status: In progress
 assignee: []
 created_date: '2026-12-30T14:02:24Z'
-updated_date: '2027-01-01T00:22:25Z'
+updated_date: '2027-01-01T00:23:24Z'
 labels:
   - conversations
   - subagents
@@ -550,3 +550,34 @@ Decisions: user decision: after viewing the phone screenshots (c409224-ULT-214-p
 
 Acceptance criterion 18: the Review and Review follow-up above cover submitted tip dbee454e2; each P0-P2 finding is fixed, and the three unapproved choices have the user's approval recorded above.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2027-01-01T00:23:24Z
+
+---
+
+Landing audit #411486 checked dbee454: passed.
+- Criterion 1: met. kill-switch.test.ts 'stops the conversation and all its subagents at every depth, including one started during the stop' starts a child and a grandchild mid-run and a late child, and asserts all tasks terminal and the model call count stays 4. The tip commit message records the pause tests passed.
+- Criterion 2: met. kill-switch.test.ts 'ends running processes and tool calls of the tree with the kill switch' asserts the work tool call and the process task receive abort and are terminal. The pause tests passed per the tip commit message.
+- Criterion 3: met. kill-switch.test.ts 'drops the queued inputs of the conversation and its subagents' asserts the queued inputs are empty after stopAll and no model request runs after Resume.
+- Criterion 4: met. kill-switch.test.ts 'stops the tree previews without concluding the conversation or releasing its checkout' uses Previews and Release test providers, asserts preview stop with the tree ids, conclude calls 0 and release calls 0.
+- Criterion 5: met. kill-switch.test.ts 'holds a user message and a message from another conversation until Resume, then answers both in order' asserts no model call while paused and the answers in sent order.
+- Criterion 6: met. kill-switch.test.ts 'leaves other conversations running while one is paused' asserts a deferred run and a second message in another conversation finish while the first stays paused.
+- Criterion 7: met. kill-switch.test.ts 'keeps host Pause and a conversation pause independent' asserts both directions and that the matching release runs the message.
+- Criterion 8: met. kill-switch.test.ts 'keeps a paused conversation paused across a restart and runs its queued message after Resume' closes and reopens the host on the same home, sees no run, and Resume runs both queued inputs.
+- Criterion 9: met. kill-switch.test.ts 'refuses unknown, owned and concluded conversations and changes nothing' asserts each id rejects, the paused document stays the same and no task aborts.
+- Criterion 10: met. kill-switch.test.ts 'starts nothing from the stopped tree after Resume: no report, retry or model request' and 'ends a reporter task before the child run tasks of the tree' assert no new parent entry and a stable model call count after Resume.
+- Criterion 11: met. The new tests in lineage tree.test.ts, sidebar composed.test.ts and subagents rows.test.ts render a conversations.row-menu provider item; pause-conversation.test.ts finds 'Stop all and pause' and 'Resume' in its row menu item. The web test files passed per the tip commit message.
+- Criterion 12: met. threads.test.ts 'draws a paused thread row with paused and keeps thread rows without an actions menu' asserts the row has no 'Conversation actions' button.
+- Criterion 13: met. pause-conversation.test.ts 'offers the kill switch in the palette for the shown conversation and the open thread' asserts both titles, the thread target only while a thread is open, and both hidden while paused.
+- Criterion 14: met. pause-conversation.test.ts asserts the paused set, the label 'Paused: nothing runs until you resume' and the word 'paused'; its strip test asserts the strip text and its Resume button; threads.test.ts asserts the paused thread row word; conversations state-mark.test.ts asserts the shared paused label.
+- Criterion 15: met. pause-conversation.test.ts asserts each of the three Resume controls (row menu, strip, beside Send) calls the resume action with conversation id 5.
+- Criterion 16: met. The task notes hold four Markdown image links, desktop and 390 px, with the paused row, the row menu, the strip and the Resume button beside Send; the files exist in backlog/assets/ULT-214/ next to ULT-214-mock.png.
+- Criterion 17: met. docs/pi-upstream.md names the conversation-scoped hold and when the patch can go; docs/extensions/core-tier.md lists conversations.row-menu; extensions/pause/README.md explains the kill switch, the paused state, every waiting sender and the difference from host Pause and Conclude; docs/architecture/conversations-and-branches.md states that a paused conversation is not an ended one.
+- Criterion 18: met. Review follow-up #411126, range b0d26c4c2..dbee454e2, ends at the submitted tip with APPROVED, and all three P2 findings of review #411126 are fixed, with the three choices approved by the user in the task notes.
+
+---
+<!-- COMMENTS:END -->
