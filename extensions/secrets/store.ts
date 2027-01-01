@@ -1,7 +1,7 @@
 import { chmod, mkdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeJson } from '@ultimate/lib/json-file.ts'
-import { readStore, validateName, validateValue } from '@ultimate/lib/secrets.ts'
+import { isDisabled, readStore, validateName, validateValue } from '@ultimate/lib/secrets.ts'
 import type { Store } from '@ultimate/lib/secrets.ts'
 import type { Written } from './refs.ts'
 // oxlint-disable-next-line no-restricted-imports -- secret writes use the shared cross-process file lock
@@ -24,11 +24,16 @@ async function withStore<T>(userHome: string, update: (store: Store) => T): Prom
   }
 }
 
-/** Set or (without `value`) remove a secret under the shared file lock, writing the store atomically with mode 600. */
+/**
+ * Set or (without `value`) remove a secret under the shared file lock, writing the store atomically with mode 600.
+ * With `refuseDisabled` a disabled secret is not replaced: another extension's write must not overwrite a value the
+ * user turned off, as push would replace its VAPID key when it reads the disabled key as missing.
+ */
 export async function writeSecret(
   userHome: string,
   name: string,
   value?: string,
+  options: { refuseDisabled?: boolean } = {},
 ): Promise<Written> {
   validateName(name)
   if (value !== undefined) validateValue(value)
@@ -38,13 +43,34 @@ export async function writeSecret(
       delete store.secrets[name]
       return { name, set: false }
     }
-    // A replaced value keeps the redaction choice; any other stored field counts as redacted.
+    const previous = store.secrets[name]
+    const disabled = previous !== undefined && isDisabled(previous)
+    if (disabled && options.refuseDisabled)
+      throw new Error(`Secret ${name} is disabled; enable it in the Secrets section first`)
+    // A replaced value keeps the redaction and disabled choices.
     store.secrets[name] = {
       value,
       updatedAt,
-      ...(store.secrets[name]?.redacted === false ? { redacted: false } : {}),
+      ...(previous?.redacted === false ? { redacted: false } : {}),
+      ...(disabled ? { disabled: true } : {}),
     }
     return { name, set: true, updatedAt }
+  })
+}
+
+/** Disable a stored secret (`disabled: true`) or enable it (field removed); an unknown name fails. */
+export async function disableSecret(
+  userHome: string,
+  name: string,
+  disabled: boolean,
+): Promise<Written> {
+  validateName(name)
+  return withStore<Written>(userHome, (store) => {
+    const item = store.secrets[name]
+    if (!item) throw new Error(`No stored secret named ${name}`)
+    if (disabled) item.disabled = true
+    else delete item.disabled
+    return { name, set: true, updatedAt: item.updatedAt }
   })
 }
 

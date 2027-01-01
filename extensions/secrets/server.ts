@@ -2,18 +2,13 @@ import { defineExtension, hook, section, ToolTask } from '@earendil-works/pi-dur
 import type { ToolExecutionResult } from '@earendil-works/pi-durable'
 import type { ExtensionAction } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
-import {
-  secretMatcher,
-  secretMetadata,
-  validateName,
-  validateValue,
-} from '@ultimate/lib/secrets.ts'
+import { secretMatcher, storedSecrets, validateName, validateValue } from '@ultimate/lib/secrets.ts'
 import { ToolGuards } from '@ultimate/ext/coding-tools/api.ts'
-import { redactSecret, writeSecret } from './store.ts'
+import { disableSecret, redactSecret, writeSecret } from './store.ts'
 import { implementAction } from '@ultimate/lib/actions.ts'
 import { SecretsApi } from './api.ts'
 import { storeCheck } from './guard.ts'
-import { DeleteAction, ListAction, RedactAction, SetAction } from './refs.ts'
+import { DeleteAction, DisableAction, ListAction, RedactAction, SetAction } from './refs.ts'
 
 async function redactResult(
   host: ExtensionHost,
@@ -52,7 +47,9 @@ async function redactResult(
 }
 
 export default function secrets(host: ExtensionHost) {
-  host.implement(SecretsApi, { set: (name, value) => writeSecret(host.userHome, name, value) })
+  host.implement(SecretsApi, {
+    set: (name, value) => writeSecret(host.userHome, name, value, { refuseDisabled: true }),
+  })
   const guards = host.need(ToolGuards)
   let remove: (() => void) | undefined
   host.onOpen(async () => {
@@ -78,7 +75,7 @@ export default function secrets(host: ExtensionHost) {
     ],
   })
 }
-export const userActions = ['set', 'delete', 'redact']
+export const userActions = ['set', 'delete', 'redact', 'disable']
 
 export const actions: Record<string, ExtensionAction> = {
   list: implementAction(ListAction, async (_args, { host }) => {
@@ -94,6 +91,7 @@ export const actions: Record<string, ExtensionAction> = {
         set: boolean
         updatedAt?: string
         redacted?: boolean
+        disabled?: boolean
       }
     >()
     for (const extension of host.extensions()) {
@@ -104,7 +102,7 @@ export const actions: Record<string, ExtensionAction> = {
         items.set(declaration.name, item)
       }
     }
-    for (const metadata of await secretMetadata(host.userHome)) {
+    for (const metadata of await storedSecrets(host.userHome)) {
       items.set(metadata.name, {
         ...items.get(metadata.name),
         ...metadata,
@@ -134,5 +132,11 @@ export const actions: Record<string, ExtensionAction> = {
     validateName(input.name)
     if (typeof input.redacted !== 'boolean') throw new Error('Redacted must be true or false')
     return redactSecret(host.userHome, input.name, input.redacted)
+  }),
+  disable: implementAction(DisableAction, async (args, { host }) => {
+    const input = (args ?? {}) as { name?: unknown; disabled?: unknown }
+    validateName(input.name)
+    if (typeof input.disabled !== 'boolean') throw new Error('Disabled must be true or false')
+    return disableSecret(host.userHome, input.name, input.disabled)
   }),
 }

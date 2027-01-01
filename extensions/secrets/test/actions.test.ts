@@ -9,8 +9,9 @@ import { secretMatcher } from '@ultimate/lib/secrets.ts'
 import type { ActionContext } from '@ultimate/server/actions.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
 import { temp } from '@ultimate/test/helpers.ts'
-import { actions, userActions } from '../server.ts'
-import { redactSecret, writeSecret } from '../store.ts'
+import secrets, { actions, userActions } from '../server.ts'
+import type { SecretsService } from '../api.ts'
+import { disableSecret, redactSecret, writeSecret } from '../store.ts'
 
 function hostFor(userHome: string) {
   const resources = new Map<string, unknown>()
@@ -61,8 +62,86 @@ it('writes redacted false when off and removes the field when on, keeping the va
   await expect(actions.redact({ name: 'MISSING', redacted: false }, ctx)).rejects.toThrow('MISSING')
 })
 
-it('keeps redact for the user only', () => {
-  expect(userActions).toEqual(['set', 'delete', 'redact'])
+it('keeps redact and disable for the user only', () => {
+  expect(userActions).toEqual(['set', 'delete', 'redact', 'disable'])
+})
+
+it('writes disabled true when off and removes the field when on, keeping the value and updatedAt', async () => {
+  const userHome = await temp()
+  await writeSecret(userHome, 'TOKEN', 'secret-value')
+  const before = (await stored(userHome)).secrets.TOKEN
+  const { ctx } = hostFor(userHome)
+  const written = { name: 'TOKEN', set: true, updatedAt: before.updatedAt }
+
+  expect(await actions.disable({ name: 'TOKEN', disabled: true }, ctx)).toEqual(written)
+  expect((await stored(userHome)).secrets.TOKEN).toEqual({
+    value: 'secret-value',
+    updatedAt: before.updatedAt,
+    disabled: true,
+  })
+
+  expect(await actions.disable({ name: 'TOKEN', disabled: false }, ctx)).toEqual(written)
+  const on = (await stored(userHome)).secrets.TOKEN
+  expect(on).toEqual({ value: 'secret-value', updatedAt: before.updatedAt })
+  expect('disabled' in on).toBe(false)
+
+  await expect(actions.disable({ name: 'MISSING', disabled: true }, ctx)).rejects.toThrow('MISSING')
+  await expect(actions.disable(null, ctx)).rejects.toThrow('Secret name must match')
+  await expect(actions.disable({ name: 'TOKEN', disabled: 'yes' }, ctx)).rejects.toThrow(
+    'Disabled must be true or false',
+  )
+  await expect(disableSecret(userHome, 'bad', true)).rejects.toThrow('Secret name must match')
+  expect((await stored(userHome)).secrets.TOKEN).toEqual({
+    value: 'secret-value',
+    updatedAt: before.updatedAt,
+  })
+})
+
+it('keeps disabled true when set replaces the value', async () => {
+  const userHome = await temp()
+  const { ctx } = hostFor(userHome)
+  await actions.set({ name: 'TOKEN', value: 'first-value' }, ctx)
+  await actions.disable({ name: 'TOKEN', disabled: true }, ctx)
+  await actions.set({ name: 'TOKEN', value: 'second-value' }, ctx)
+  expect((await stored(userHome)).secrets.TOKEN).toMatchObject({
+    value: 'second-value',
+    disabled: true,
+  })
+})
+
+it('refuses a write of another extension to a disabled secret and keeps the stored value', async () => {
+  const userHome = await temp()
+  let service: SecretsService | undefined
+  const host = {
+    ...hostFor(userHome).host,
+    implement: (_api: unknown, implementation: SecretsService) => {
+      service = implementation
+    },
+    need: () => ({ register: () => () => {} }),
+    onOpen: () => {},
+    onClose: () => {},
+  } as unknown as ExtensionHost
+  secrets(host)
+  await writeSecret(userHome, 'TOKEN', 'first-value')
+  await service!.set('TOKEN', 'second-value')
+  expect((await stored(userHome)).secrets.TOKEN.value).toBe('second-value')
+  await redactSecret(userHome, 'TOKEN', true)
+  const { ctx } = hostFor(userHome)
+  await actions.disable({ name: 'TOKEN', disabled: true }, ctx)
+  await expect(service!.set('TOKEN', 'third-value')).rejects.toThrow('TOKEN')
+  expect((await stored(userHome)).secrets.TOKEN.value).toBe('second-value')
+})
+
+it('lists a disabled secret as set with disabled true, and disabled false when the field is missing', async () => {
+  const userHome = await temp()
+  const { ctx } = hostFor(userHome)
+  await actions.set({ name: 'ON', value: 'on-value' }, ctx)
+  await actions.set({ name: 'OFF', value: 'off-value' }, ctx)
+  await actions.disable({ name: 'OFF', disabled: true }, ctx)
+  expect(await actions.list(null, ctx)).toEqual([
+    expect.objectContaining({ name: 'OFF', set: true, disabled: true }),
+    expect.objectContaining({ name: 'ON', set: true, disabled: false }),
+  ])
 })
 
 it('keeps redacted false when set replaces the value', async () => {

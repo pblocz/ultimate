@@ -144,11 +144,13 @@ vi.mock('@/sdk', () => ({
 }))
 vi.mock('@/components/ui/switch', () => ({
   Switch: (props: {
+    'aria-label'?: string
     busy?: boolean
     checked?: boolean
     onCheckedChange?: (checked: boolean) => void
   }) =>
     createElement('button', {
+      'aria-label': props['aria-label'],
       'aria-busy': props.busy,
       'aria-checked': props.checked,
       onClick: () => props.onCheckedChange?.(!props.checked),
@@ -195,10 +197,10 @@ const render = (component: ComponentType) => {
   state.records.length = 0
   return renderToStaticMarkup(createElement(component))
 }
-/** Every redaction switch the last render created, in order. */
-function switches() {
+/** Every switch with this label that the last render created, in order. */
+function switches(label: string) {
   return state.records
-    .filter((item) => item.type === Switch)
+    .filter((item) => item.type === Switch && item.props['aria-label'] === label)
     .map(
       (item) =>
         item.props as {
@@ -462,24 +464,24 @@ it('shows the redaction switch on stored rows only, with an off marker when not 
   ])
   const on = render(SecretsBody)
   expect(on).toContain('Redact value')
-  expect(switches()).toHaveLength(1)
-  expect(switches()[0].checked).toBe(true)
+  expect(switches('Redact value')).toHaveLength(1)
+  expect(switches('Redact value')[0].checked).toBe(true)
   expect(on).not.toContain('not redacted')
 
   // A stored secret whose row carries no field counts as redacted.
   reset()
   list([secret({ name: 'DEFAULT', set: true, updatedAt: '2026-01-01T00:00:00.000Z' })])
   const fallback = render(SecretsBody)
-  expect(switches()).toHaveLength(1)
-  expect(switches()[0].checked).toBe(true)
+  expect(switches('Redact value')).toHaveLength(1)
+  expect(switches('Redact value')[0].checked).toBe(true)
   expect(fallback).not.toContain('not redacted')
 
   // With the redaction off the switch is off and the marker precedes the status.
   reset()
   list([secret({ name: 'OFF', set: true, redacted: false, updatedAt: '2026-01-01T00:00:00.000Z' })])
   const off = render(SecretsBody)
-  expect(switches()).toHaveLength(1)
-  expect(switches()[0].checked).toBe(false)
+  expect(switches('Redact value')).toHaveLength(1)
+  expect(switches('Redact value')[0].checked).toBe(false)
   expect(off).toContain('not redacted')
   expect(off.indexOf('not redacted')).toBeLessThan(off.indexOf('set ·'))
 
@@ -488,13 +490,13 @@ it('shows the redaction switch on stored rows only, with an off marker when not 
   list([secret({ name: 'MISSING', declaredBy: ['mcp'] })])
   const missing = render(SecretsBody)
   expect(missing).not.toContain('Redact value')
-  expect(switches()).toHaveLength(0)
+  expect(switches('Redact value')).toHaveLength(0)
 
   reset()
   list([secret({ name: 'VIA', via: 'anthropic', declaredBy: ['models'] })])
   const via = render(SecretsBody)
   expect(via).not.toContain('Redact value')
-  expect(switches()).toHaveLength(0)
+  expect(switches('Redact value')).toHaveLength(0)
 
   // The Add a secret form show no switch.
   reset()
@@ -504,7 +506,7 @@ it('shows the redaction switch on stored rows only, with an off marker when not 
   const add = render(SecretsBody)
   expect(add).toContain('Name of the new secret')
   expect(add).not.toContain('Redact value')
-  expect(switches()).toHaveLength(0)
+  expect(switches('Redact value')).toHaveLength(0)
 })
 
 it('calls redact at once from the redaction switch and shows a failure inline in the row', async () => {
@@ -526,52 +528,130 @@ it('calls redact at once from the redaction switch and shows a failure inline in
   // Turning the redaction off shows the pending state at once, calls redact with false and announces the change.
   list(stored(true))
   const initial = render(SecretsBody)
-  expect(switches()[0].checked).toBe(true)
-  expect(switches()[0].busy).toBeFalsy()
+  expect(switches('Redact value')[0].checked).toBe(true)
+  expect(switches('Redact value')[0].busy).toBeFalsy()
   expect(initial).not.toContain('text-right font-mono')
-  switches()[0].onCheckedChange!(false)
+  switches('Redact value')[0].onCheckedChange!(false)
   render(SecretsBody)
-  expect(switches()[0].checked).toBe(false)
-  expect(switches()[0].busy).toBe(true)
+  expect(switches('Redact value')[0].checked).toBe(false)
+  expect(switches('Redact value')[0].busy).toBe(true)
   await settle()
   expect(state.actions).toEqual([['redact', { name: 'ANTHROPIC_API_KEY', redacted: false }]])
   expect(state.emitted).toEqual([['secrets:changed', { name: 'ANTHROPIC_API_KEY' }]])
   render(SecretsBody)
-  expect(switches()[0].busy).toBeFalsy()
+  expect(switches('Redact value')[0].busy).toBeFalsy()
 
   // Turning it back on calls redact with true.
   reset()
   list(stored(false))
   render(SecretsBody)
-  expect(switches()[0].checked).toBe(false)
-  switches()[0].onCheckedChange!(true)
+  expect(switches('Redact value')[0].checked).toBe(false)
+  switches('Redact value')[0].onCheckedChange!(true)
   render(SecretsBody)
-  expect(switches()[0].checked).toBe(true)
-  expect(switches()[0].busy).toBe(true)
+  expect(switches('Redact value')[0].checked).toBe(true)
+  expect(switches('Redact value')[0].busy).toBe(true)
   await settle()
   expect(state.actions).toEqual([['redact', { name: 'ANTHROPIC_API_KEY', redacted: true }]])
   expect(state.emitted).toEqual([['secrets:changed', { name: 'ANTHROPIC_API_KEY' }]])
   render(SecretsBody)
-  expect(switches()[0].busy).toBeFalsy()
+  expect(switches('Redact value')[0].busy).toBeFalsy()
 
   // A failed redact shows its message inline in the row and restores the switch.
   reset()
   state.failure = { name: 'redact', message: 'No stored secret named ANTHROPIC_API_KEY' }
   list(stored(true))
   render(SecretsBody)
-  switches()[0].onCheckedChange!(false)
+  switches('Redact value')[0].onCheckedChange!(false)
   await settle()
   const failed = render(SecretsBody)
   expect(failed).toContain('No stored secret named ANTHROPIC_API_KEY')
-  expect(switches()[0].checked).toBe(true)
-  expect(switches()[0].busy).toBeFalsy()
+  expect(switches('Redact value')[0].checked).toBe(true)
+  expect(switches('Redact value')[0].busy).toBeFalsy()
 
   // A retry clears the error and saves again.
   state.failure = undefined
-  switches()[0].onCheckedChange!(false)
+  switches('Redact value')[0].onCheckedChange!(false)
   await settle()
   const retried = render(SecretsBody)
   expect(retried).not.toContain('No stored secret named ANTHROPIC_API_KEY')
   expect(state.actions.at(-1)).toEqual(['redact', { name: 'ANTHROPIC_API_KEY', redacted: false }])
-  expect(switches()[0].busy).toBeFalsy()
+  expect(switches('Redact value')[0].busy).toBeFalsy()
+})
+
+it('shows the Enabled switch on stored rows only, with a disabled marker while off', () => {
+  list([secret({ name: 'ON', set: true, updatedAt: '2026-01-01T00:00:00.000Z' })])
+  const on = render(SecretsBody)
+  expect(switches('Enabled')).toHaveLength(1)
+  expect(switches('Enabled')[0].checked).toBe(true)
+  expect(on).not.toContain('>disabled<')
+  expect(on).toContain(
+    '<span class="min-w-0 flex-1 truncate font-mono text-[12.5px] text-foreground">ON</span>',
+  )
+  expect(on).toContain('rounded-full bg-success')
+
+  reset()
+  list([secret({ name: 'OFF', set: true, disabled: true, updatedAt: '2026-01-01T00:00:00.000Z' })])
+  const off = render(SecretsBody)
+  expect(switches('Enabled')).toHaveLength(1)
+  expect(switches('Enabled')[0].checked).toBe(false)
+  expect(off).toContain('>disabled<')
+  expect(off.indexOf('>disabled<')).toBeLessThan(off.indexOf('set ·'))
+  // While off, the name and the status dot are muted.
+  expect(off).toContain(
+    '<span class="min-w-0 flex-1 truncate font-mono text-[12.5px] text-muted-foreground">OFF</span>',
+  )
+  expect(off).toContain('rounded-full bg-muted-foreground/60')
+  expect(off).not.toContain('bg-success')
+  // The Redact value switch stays beside it.
+  expect(switches('Redact value')).toHaveLength(1)
+
+  reset()
+  list([
+    secret({ name: 'MISSING', declaredBy: ['mcp'] }),
+    secret({ name: 'VIA', via: 'anthropic', declaredBy: ['models'] }),
+  ])
+  render(SecretsBody)
+  expect(switches('Enabled')).toHaveLength(0)
+  button('Add a secret').onClick()
+  const add = render(SecretsBody)
+  expect(add).toContain('Name of the new secret')
+  expect(switches('Enabled')).toHaveLength(0)
+})
+
+it('calls disable at once from the Enabled switch and shows a failure inline in the row', async () => {
+  const settle = async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+  }
+  const stored = (disabled: boolean) => [
+    secret({ name: 'TOKEN', set: true, disabled, updatedAt: '2026-01-01T00:00:00.000Z' }),
+  ]
+  list(stored(false))
+  render(SecretsBody)
+  switches('Enabled')[0].onCheckedChange!(false)
+  render(SecretsBody)
+  expect(switches('Enabled')[0].checked).toBe(false)
+  expect(switches('Enabled')[0].busy).toBe(true)
+  await settle()
+  expect(state.actions).toEqual([['disable', { name: 'TOKEN', disabled: true }]])
+  expect(state.emitted).toEqual([['secrets:changed', { name: 'TOKEN' }]])
+
+  reset()
+  list(stored(true))
+  render(SecretsBody)
+  switches('Enabled')[0].onCheckedChange!(true)
+  await settle()
+  expect(state.actions).toEqual([['disable', { name: 'TOKEN', disabled: false }]])
+
+  reset()
+  state.failure = { name: 'disable', message: 'No stored secret named TOKEN' }
+  list(stored(false))
+  render(SecretsBody)
+  switches('Enabled')[0].onCheckedChange!(false)
+  await settle()
+  const failed = render(SecretsBody)
+  expect(failed).toContain('No stored secret named TOKEN')
+  expect(switches('Enabled')[0].checked).toBe(true)
+  expect(switches('Enabled')[0].busy).toBeFalsy()
 })

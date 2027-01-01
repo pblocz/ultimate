@@ -5,8 +5,19 @@ import { constants } from 'node:fs'
 import { join } from 'node:path'
 
 export type Store = {
-  secrets: Record<string, { value: string; updatedAt: string; redacted?: boolean }>
+  secrets: Record<
+    string,
+    // `disabled` is written only as `true`, but a hand edit can leave any value; `isDisabled` reads it.
+    { value: string; updatedAt: string; redacted?: boolean; disabled?: unknown }
+  >
 }
+
+/**
+ * Whether a stored secret is disabled: every consumer reads it as missing. A missing field or `false` means enabled;
+ * any other value disables it, so a bad hand edit fails safe.
+ */
+export const isDisabled = (item: Store['secrets'][string]) =>
+  item.disabled !== undefined && item.disabled !== false
 /** Host parts a secret matcher helper uses: the user home, host resource state and notices. */
 export type SecretHost = {
   userHome: string
@@ -70,7 +81,8 @@ export async function readStore(userHome: string): Promise<Store> {
 }
 export async function readSecret(userHome: string, name: string): Promise<string | undefined> {
   validateName(name)
-  return (await readStore(userHome)).secrets[name]?.value
+  const item = (await readStore(userHome)).secrets[name]
+  return item && !isDisabled(item) ? item.value : undefined
 }
 type MatcherCache = { source?: string; matcher?: SecretMatcher }
 
@@ -172,11 +184,18 @@ export async function secretMatcher(host: SecretHost): Promise<SecretMatcher | u
   return matcher
 }
 
-export async function secretMetadata(userHome: string) {
+/** Every stored secret without its value, disabled ones included, for the Secrets section. */
+export async function storedSecrets(userHome: string) {
   return Object.entries((await readStore(userHome)).secrets).map(([name, item]) => ({
     name,
     set: true,
     updatedAt: item.updatedAt,
     redacted: item.redacted !== false,
+    disabled: isDisabled(item),
   }))
+}
+
+/** The stored secrets that consumers can read, without values: a disabled secret is left out. */
+export async function secretMetadata(userHome: string) {
+  return (await storedSecrets(userHome)).filter((item) => !item.disabled)
 }
