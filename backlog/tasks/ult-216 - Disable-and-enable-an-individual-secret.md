@@ -4,7 +4,7 @@ title: Disable and enable an individual secret
 status: To refine
 assignee: []
 created_date: '2027-01-01T12:25:44Z'
-updated_date: '2027-01-01T12:38:46Z'
+updated_date: '2027-01-01T12:40:24Z'
 labels:
   - secrets
   - security
@@ -37,4 +37,6 @@ Refinement in progress, #411903. Finding: every read of `~/.ultimate/secrets.jso
 Decision [user]: a disabled secret is missing for every consumer: extensions (`readSecret`: MCP, Telegram, push, cloud, setup), `${NAME}` in env files (and so `process.env`), and automation commands. Rejected: hiding it only from shell and automation commands while extensions keep the value.
 
 Refinement in progress, #411903. Decision [user] (answered "Yes" to the proposal): optional `disabled` field in the store entry, only `disabled: true` disables; value stays. `readSecret` returns nothing, automation commands get no value, `${NAME}` in env files does not resolve (process.env drops the key on the next reload), `secretMetadata` leaves it out so the setup check reports it missing. Redaction still covers the value. A new user-only action `disable { name, disabled }`, as `redact`; Replace keeps the state, Delete removes it. Each stored row gets a switch and a `disabled` marker (mock to follow). Timing: the next read sees the change; running processes and connections (Telegram bot, MCP, running bash) keep a value they already read until they restart. No automatic timer.
+
+Refinement in progress, #411903. Decision [user]: the user approved the mock "as shown" (files in /home/node/refine/ULT-216/: mock-desktop.png, mock-phone.png, mock.js). Each stored row gets an "Enabled" switch (the app's `Switch`) left of "Redact value" at the right of the action line, on by default. While off: the name in the muted color, a `disabled` marker in the warning color before `set · <time>`, and a muted status dot. No switch on `missing` or `via <provider>` rows or in the Add form. The section summary does not change.
 <!-- SECTION:NOTES:END -->
