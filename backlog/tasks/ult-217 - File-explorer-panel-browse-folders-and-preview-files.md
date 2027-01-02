@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: To refine
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-01T23:53:20Z'
+updated_date: '2027-01-02T00:02:45Z'
 labels:
   - extension
   - ui
@@ -44,4 +44,6 @@ Refinement in progress, #413135. Independent refinement-review of the working dr
 - `list` takes absolute paths only; check added. Files tab after the Git tab; check added. Look check names the visible parts. Regression check names the existing test files.
 - No change: the "MOCK, not approved" label is required before approval by the refine-task ledger-write rule; the standard review criterion is required word for word by the refine-task skill; the component diagram stays because the placement is a module-boundary question (visuals.md).
 Open for the user: the placement of the explorer in `file-preview` (review says it may add a second concern, patterns.md "One concern per extension"), and whether to document in `extensions/files/README.md` that the deny list covers file bytes and not names in a folder list.
+
+Refinement in progress, #413135. User decision: the explorer lives in `file-preview` (option A), not in a new `file-explorer` extension. The `file-preview` README records why the Files panel and the preview share one owner (criterion on the README). Source: user answer to message 4085.
 <!-- SECTION:NOTES:END -->
