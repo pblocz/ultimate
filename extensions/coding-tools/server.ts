@@ -254,9 +254,12 @@ export default function codingTools(
           try {
             return await bash.execute({ ...args, timeout }, api, context)
           } catch (error) {
+            // Pi upstream: @earendil-works/pi-durable@1.12.0 src/tools/bash.ts — the timeout message adds the shell's exit code and run time when the shell exited before the deadline; match it so the default-limit tripwire still replaces the error. Drop when Pi Durable exports structured timeout details.
             if (
               error instanceof Error &&
-              /^Command timed out after [\d.e+-]+ seconds$/.test(error.message)
+              /^Command timed out after [\d.e+-]+ seconds(?:\. The shell exited with code \d+ after [\d.e+-]+ seconds, but background processes it started kept writing output until the timeout\.)?$/.test(
+                error.message,
+              )
             )
               throw new Error(bashTripwireMessage(timeout), { cause: error })
             throw error

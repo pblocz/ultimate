@@ -18,7 +18,7 @@ index b93f63e..982b5ae 100644
      watch(targets: readonly WatchTarget[], onChange: (change: FileChange) => void, context: Context): Promise<Result<FileWatcher, FileError>>;
      absolutePath(path: string, _context: Context): Promise<Result<string, FileError>>;
 diff --git a/dist/env/node.js b/dist/env/node.js
-index 118ab7a..39e5f85 100644
+index cedba41..5bdc347 100644
 --- a/dist/env/node.js
 +++ b/dist/env/node.js
 @@ -599,8 +599,10 @@ export class NodeExecutionEnv {
@@ -32,7 +32,7 @@ index 118ab7a..39e5f85 100644
          this.shellPath = options.shellPath;
          this.shellEnv = options.shellEnv;
          this.watchOptions = options.watch ?? {};
-@@ -682,6 +684,9 @@ export class NodeExecutionEnv {
+@@ -685,6 +687,9 @@ export class NodeExecutionEnv {
              const onAbort = () => {
                  if (child?.pid)
                      killProcessTree(child.pid);
@@ -42,17 +42,17 @@ index 118ab7a..39e5f85 100644
              };
              const failCallback = (error) => {
                  if (callbackError !== undefined)
-@@ -784,7 +789,7 @@ export class NodeExecutionEnv {
-                 });
+@@ -788,7 +793,7 @@ export class NodeExecutionEnv {
              };
+             let startedAt;
              try {
 -                child = spawn(program, args, {
 +                child = this.spawn(program, args, {
                      cwd,
                      detached: process.platform !== "win32",
                      env: getShellEnv(this.shellEnv, envCommand === undefined ? options?.env : { ...options?.env, [SHELL_COMMAND_ENV_VAR]: envCommand }, options?.inheritEnv),
-@@ -793,6 +798,8 @@ export class NodeExecutionEnv {
-                 });
+@@ -800,6 +805,8 @@ export class NodeExecutionEnv {
+                 startedAt = performance.now();
                  if (child.pid)
                      this.activeChildPids.add(child.pid);
 +                else
@@ -60,20 +60,6 @@ index 118ab7a..39e5f85 100644
                  if (stdinCommand !== undefined) {
                      child.stdin?.on("error", () => { });
                      child.stdin?.end(stdinCommand);
-diff --git a/dist/harness/compaction.js b/dist/harness/compaction.js
-index a3b43df..467e15f 100644
---- a/dist/harness/compaction.js
-+++ b/dist/harness/compaction.js
-@@ -94,7 +94,8 @@ export const CompactionTask = defineTask({
-                 model: ref,
-                 thinkingLevel: agent.thinkingLevel,
-                 streamOptions: settings.stream,
--                maxTokens: Math.min(Math.floor(0.8 * policy.reserveTokens), model.maxTokens > 0 ? model.maxTokens : Number.POSITIVE_INFINITY),
-+                // The model's output limit, as Pi's coding agent since #9512: reasoning shares the cap, which 0.8 × reserveTokens left too small.
-+                maxTokens: model.maxTokens > 0 ? model.maxTokens : Math.floor(0.8 * policy.reserveTokens),
-                 tail: view.entries.reduce((tail, entry) => (entry.id > tail ? entry.id : tail), firstKept),
-                 firstKept,
-             };
 diff --git a/dist/harness/generation.js b/dist/harness/generation.js
 index e00cad4..7c68381 100644
 --- a/dist/harness/generation.js
@@ -365,10 +351,10 @@ index b9de656..d91c55f 100644
      const input = { ...fields, type: "input", status: "placed", entry: entry.id };
      const { id } = await tx.createSubmission(input);
 diff --git a/dist/harness/types.d.ts b/dist/harness/types.d.ts
-index 7bc6eb0..ab96da4 100644
+index 519cdbc..6e018f0 100644
 --- a/dist/harness/types.d.ts
 +++ b/dist/harness/types.d.ts
-@@ -989,6 +989,12 @@ export interface Harness extends Session {
+@@ -995,6 +995,12 @@ export interface Harness extends Session {
       * never do.
       */
      resume(): void;
@@ -381,7 +367,7 @@ index 7bc6eb0..ab96da4 100644
      /**
       * When this Session next needs a running process, from the scheduler's memory: `active` while some task can run now
       * or is running, `at` for the earliest sleep. Answers also while scheduling is paused. A host that wakes the
-@@ -1072,6 +1078,8 @@ export interface HookApi extends DocumentReader {
+@@ -1078,6 +1084,8 @@ export interface HookApi extends DocumentReader {
  export type HookResult<T> = T | undefined | Promise<T | undefined>;
  /** Hooks of the built-in generation task. */
  export interface GenerationHooks {
