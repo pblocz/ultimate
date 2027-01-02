@@ -1,10 +1,10 @@
 ---
 id: ULT-217
 title: 'File explorer panel: browse folders and preview files'
-status: In progress
+status: Done
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T10:22:13Z'
+updated_date: '2027-01-02T10:27:50Z'
 labels:
   - extension
   - ui
@@ -20,24 +20,24 @@ The user wants an extension to explore the files. Answers on the scope card: it 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `roots` answers the roots in order, each with its label and path: the conversation's folder, the project root, each existing `folders` entry in setting order, the home folder, then `/`. Check: a fast test over the action with temporary folders: a conversation folder apart from the project root, and a `folders` setting that names a second folder and a missing folder, answers `This conversation`, `Project`, the second folder's name, `Home` and `File system`, in that order, with their paths and no missing folder.
-- [ ] #2 A folder that two roots share shows once, with the label of the first root in the order. Check: a fast test over the action: a conversation folder that is the project root, and a `folders` entry that names the home folder, answer `This conversation`, then the `folders` entry with its last path segment, then `File system`, with no `Project` and no second home folder.
-- [ ] #3 `roots` still answers the conversation folder, the project root, the home folder and `/` when the `folders` setting does not parse. Check: a fast test over the action with an invalid `folders` value.
-- [ ] #4 `list` answers folders first, then files, each in case-insensitive name order, with dotfiles; a link to a folder is a folder, and a broken link is a file. Check: a fast test over the action with a temporary folder that holds the folders `a/` and `B/`, a link `c-link` to a folder, and the files `.hidden`, `a.txt`, `B.txt` and a broken link `d-link`; the answer lists `a`, `B`, `c-link` as folders, then `.hidden`, `a.txt`, `B.txt`, `d-link` as files.
-- [ ] #5 `list` answers the first 1000 entries in the sort order and the total. Check: a fast test over the action with a folder of the files `f0001` to `f1001`; the answer holds `f0001` to `f1000` and the total 1001.
-- [ ] #6 `list` answers the unreadable state for a folder without read permission and for a path that is gone, and refuses a relative path. Check: a fast test over the action with a `chmod 000` folder, a missing path and a relative path.
-- [ ] #7 `roots` and `list` are user-only, as `read` is, and `list` is a poll action. Check: a fast test that `userActions` of `file-preview` holds `read`, `roots` and `list`, and `pollActions` holds `list`.
-- [ ] #8 The panel shows the root's label and path in its header, and the listed entries as rows, folders first, with an expanded folder's entries indented below it. Check: a fast render test of the panel with mocked `roots` and `list` answers and one expanded folder.
-- [ ] #9 The panel shows `Cannot read this folder` under an unreadable folder and `Showing 1000 of 1001 entries` under a capped folder. Check: a fast render test with those two `list` answers.
-- [ ] #10 A click on a folder row expands it, and a second click collapses it; the expanded folders are kept in the extension's UI state. Check: a fast replay test of the panel: press a folder row, the UI state holds its path and the list is asked for it; press it again, the path is gone.
-- [ ] #11 A click on a file row opens the preview dialog for the file's absolute path, with the path relative to the root in its header. Check: a fast replay test: press a file row; the `read` action is asked for the absolute path, and the dialog header shows the relative path.
-- [ ] #12 A choice in the root picker shows that root's tree; the stored choice is the root's kind, so `This conversation` follows the shown conversation, and a stored root that the answer lacks falls back to the first root. Check: a fast replay test: pick the second root, the list is asked for its path; with `This conversation` picked, a `roots` answer with another conversation folder makes the list ask for that folder; with `Project` picked, an answer without `Project` makes the list ask for the first root.
-- [ ] #13 Each expanded folder's list reads again every 10 seconds while the tab shows, reads nothing while the panel is closed, and reads again at once on a press of the refresh control. Check: a fast test of the rendered panel, as the Git panel's test "reads nothing while the panel is closed": the list reads ask for a 10-second repeat only while the panel is open, and after a press on `Refresh the files` each expanded folder's read is asked again.
-- [ ] #14 The right panel has a "Files" tab with a folder icon, after the Git tab, and the palette command "Show files" opens it. Check: a fast test over the web extension: its panels hold the `files` panel titled `Files` with an order after the Git panel's, and its command calls `openPanel('files')`.
-- [ ] #15 The panel and the opened preview match the approved mock at desktop width. Check: a screenshot of the panel and of the dialog opened from a file row on a preview, next to `files-panel.png` and `files-preview.png`: the Files tab in the tab row; the header with the root label, the shortened path, the chevron and the refresh control; 28px rows with chevrons, folder and file icons and 14px of indent per level; the dialog as today.
-- [ ] #16 The existing preview of a path in a message and on a tool card does not change. Check: `files.test.ts`, `candidates.test.ts`, `test/web/path.test.ts` and `test/web/preview-control.test.ts` in `extensions/file-preview/test/` pass without edits after the change; `rename.test.ts` changes only its action-list assertion to `roots`, `list`, `read` and adds the agent refusal of `roots` and `list`, and passes.
-- [ ] #17 The `file-preview` README explains the Files panel and why it lives in `file-preview`: the roots and their order, the `list` action with its limit and its unreadable state, and that the list reads names only while every file byte goes through `Files.open`. Check: read the README; each point is there, with its reason.
-- [ ] #18 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+- [x] #1 `roots` answers the roots in order, each with its label and path: the conversation's folder, the project root, each existing `folders` entry in setting order, the home folder, then `/`. Check: a fast test over the action with temporary folders: a conversation folder apart from the project root, and a `folders` setting that names a second folder and a missing folder, answers `This conversation`, `Project`, the second folder's name, `Home` and `File system`, in that order, with their paths and no missing folder.
+- [x] #2 A folder that two roots share shows once, with the label of the first root in the order. Check: a fast test over the action: a conversation folder that is the project root, and a `folders` entry that names the home folder, answer `This conversation`, then the `folders` entry with its last path segment, then `File system`, with no `Project` and no second home folder.
+- [x] #3 `roots` still answers the conversation folder, the project root, the home folder and `/` when the `folders` setting does not parse. Check: a fast test over the action with an invalid `folders` value.
+- [x] #4 `list` answers folders first, then files, each in case-insensitive name order, with dotfiles; a link to a folder is a folder, and a broken link is a file. Check: a fast test over the action with a temporary folder that holds the folders `a/` and `B/`, a link `c-link` to a folder, and the files `.hidden`, `a.txt`, `B.txt` and a broken link `d-link`; the answer lists `a`, `B`, `c-link` as folders, then `.hidden`, `a.txt`, `B.txt`, `d-link` as files.
+- [x] #5 `list` answers the first 1000 entries in the sort order and the total. Check: a fast test over the action with a folder of the files `f0001` to `f1001`; the answer holds `f0001` to `f1000` and the total 1001.
+- [x] #6 `list` answers the unreadable state for a folder without read permission and for a path that is gone, and refuses a relative path. Check: a fast test over the action with a `chmod 000` folder, a missing path and a relative path.
+- [x] #7 `roots` and `list` are user-only, as `read` is, and `list` is a poll action. Check: a fast test that `userActions` of `file-preview` holds `read`, `roots` and `list`, and `pollActions` holds `list`.
+- [x] #8 The panel shows the root's label and path in its header, and the listed entries as rows, folders first, with an expanded folder's entries indented below it. Check: a fast render test of the panel with mocked `roots` and `list` answers and one expanded folder.
+- [x] #9 The panel shows `Cannot read this folder` under an unreadable folder and `Showing 1000 of 1001 entries` under a capped folder. Check: a fast render test with those two `list` answers.
+- [x] #10 A click on a folder row expands it, and a second click collapses it; the expanded folders are kept in the extension's UI state. Check: a fast replay test of the panel: press a folder row, the UI state holds its path and the list is asked for it; press it again, the path is gone.
+- [x] #11 A click on a file row opens the preview dialog for the file's absolute path, with the path relative to the root in its header. Check: a fast replay test: press a file row; the `read` action is asked for the absolute path, and the dialog header shows the relative path.
+- [x] #12 A choice in the root picker shows that root's tree; the stored choice is the root's kind, so `This conversation` follows the shown conversation, and a stored root that the answer lacks falls back to the first root. Check: a fast replay test: pick the second root, the list is asked for its path; with `This conversation` picked, a `roots` answer with another conversation folder makes the list ask for that folder; with `Project` picked, an answer without `Project` makes the list ask for the first root.
+- [x] #13 Each expanded folder's list reads again every 10 seconds while the tab shows, reads nothing while the panel is closed, and reads again at once on a press of the refresh control. Check: a fast test of the rendered panel, as the Git panel's test "reads nothing while the panel is closed": the list reads ask for a 10-second repeat only while the panel is open, and after a press on `Refresh the files` each expanded folder's read is asked again.
+- [x] #14 The right panel has a "Files" tab with a folder icon, after the Git tab, and the palette command "Show files" opens it. Check: a fast test over the web extension: its panels hold the `files` panel titled `Files` with an order after the Git panel's, and its command calls `openPanel('files')`.
+- [x] #15 The panel and the opened preview match the approved mock at desktop width. Check: a screenshot of the panel and of the dialog opened from a file row on a preview, next to `files-panel.png` and `files-preview.png`: the Files tab in the tab row; the header with the root label, the shortened path, the chevron and the refresh control; 28px rows with chevrons, folder and file icons and 14px of indent per level; the dialog as today.
+- [x] #16 The existing preview of a path in a message and on a tool card does not change. Check: `files.test.ts`, `candidates.test.ts`, `test/web/path.test.ts` and `test/web/preview-control.test.ts` in `extensions/file-preview/test/` pass without edits after the change; `rename.test.ts` changes only its action-list assertion to `roots`, `list`, `read` and adds the agent refusal of `roots` and `list`, and passes.
+- [x] #17 The `file-preview` README explains the Files panel and why it lives in `file-preview`: the roots and their order, the `list` action with its limit and its unreadable state, and that the list reads names only while every file byte goes through `Files.open`. Check: read the README; each point is there, with its reason.
+- [x] #18 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -369,3 +369,11 @@ Landing audit #415096 checked 1e9adda: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 6ad2d29c2e0f050bb0d35e5c3f314be062f3764e on ulti-agent-main (#24069), 4 commits.
+
+The branch adds the Files panel to file-preview: the user-only actions `roots` and `list` (with `list` in `pollActions`), the Files tab after Git with the `Show files` command, the tree with root picker, refresh control and 10-second re-reads, and the reused preview dialog. The fast tests in test/explorer.test.ts and test/web/explorer.test.ts prove criteria 1 to 14, the unchanged regression tests and the edited rename.test.ts prove criterion 16, the README proves criterion 17, and the screenshots in the task notes prove criterion 15. Review #414492 covers the tip 1e9addabe and its only P2 finding has the user decision. Durable UI state across a reload was not seen in the browser; the fast test covers it.
+<!-- SECTION:FINAL_SUMMARY:END -->
