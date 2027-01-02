@@ -4,6 +4,7 @@ title: Add and remove CLI permission rules from the Settings page
 status: To refine
 assignee: []
 created_date: '2027-01-01T23:48:32Z'
+updated_date: '2027-01-02T17:04:42Z'
 labels:
   - ui
   - security
@@ -40,3 +41,17 @@ Open questions for refinement:
 - [ ] #3 Final summary written
 - [ ] #4 Scope map clean, or each scope change approved
 <!-- DOD:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Refinement in progress, #413724. The user accepted the normal path and the mocks (message 4103, "Seems fine"). The normal path copies the Environment variables section (extensions/env/web.tsx):
+- Only the User and Project groups get controls. Extension rules and built-in rules come from code, so those groups stay read-only, with the label `read-only`.
+- The User group always shows. The Project group shows while the project is trusted, also when it is empty. While the project is not trusted, the section shows the env-style line with Open Extensions.
+- Each editable group has Add in its header. The Add form has a pattern, an allow/soft/hard switch and an optional message, then Save and Cancel. Errors show inline. The form refuses an empty pattern and a pattern that the file already holds.
+- Each editable row has Remove, with a confirm step "Remove this rule?" and focus on Cancel. One form or confirm step can be open at a time.
+- The new add and remove actions are user-only (userActions), so an agent cannot add an allow rule through them.
+- Invalid entries stay hidden, and the page gives no control for them.
+- The bottom text drops "Edit the rules in the settings files."
+Mocks (MOCK, not approved, attached with the draft): A normal state, B Add form (desktop and phone), C project not trusted with the Remove confirm step.
+<!-- SECTION:NOTES:END -->
