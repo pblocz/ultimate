@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: In progress
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T00:46:39Z'
+updated_date: '2027-01-02T00:46:47Z'
 labels:
   - extension
   - ui
@@ -319,4 +319,6 @@ Evidence so far:
 - Criteria 8-14: test/web/explorer.test.ts (rows and indent 10/24 px, notes `Cannot read this folder` and `Showing 1 of 1001 entries`, folder toggle in UI state, file row opens read for `/w/src/b.ts` with header `src/b.ts`, picker pick/follow/fallback, enabled false while closed and every 10000 while open with `on` changed after `Refresh the files`, Files tab with FolderIcon and order 2.7 > 2.6 and `Show files` calls openPanel('files')).
 - Criterion 15 (look): scratch preview server from this worktree (`ULTIMATE_PORT=4799 node server/main.ts`, own ULTIMATE_HOME), driven with playwright-cli, detached page. Observed: Files tab in the tab row after Git; header with `This conversation`, shortened path, chevron, refresh control; 28 px rows with chevrons, folder and file icons, 14 px indent per level, accent hover on `preview.tsx`; a click on the row opened the unchanged preview dialog titled `extensions/file-preview/preview.tsx` (290 lines), and Escape returned focus to the row; picker listed This conversation, Home, File system; `/root` under File system showed `Cannot read this folder`; phone width 390 px and the light theme render the same; no console errors. Durable UI state across a reload cannot be seen on a detached page (its UI state stays local); the fast test covers the state writes.
 - Criterion 17: README section "The Files panel" (placement reason, roots and order, picked root as key, `list` with 1000 cap and unreadable state, names not bytes, poll and refresh); docs/settings.md one sentence on the roots.
+
+Criterion 15 screenshots from the preview: [verify-files-panel.png](../assets/ULT-217/verify-files-panel.png) and [verify-files-preview.png](../assets/ULT-217/verify-files-preview.png), next to the approved files-panel.png and files-preview.png.
 <!-- SECTION:NOTES:END -->
