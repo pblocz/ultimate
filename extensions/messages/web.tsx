@@ -240,6 +240,7 @@ export default defineWebExtension({
     agent_message: AgentMessageCall,
     ask_user: MessageCall,
     report_user: MessageCall,
+    request_permission: MessageCall,
     branch: BranchCall,
   },
   answerLabels: [MessageAnswerLabel],

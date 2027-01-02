@@ -431,7 +431,7 @@ export function MessageCall({ call, core }: { call: ToolCallView; core: ReactNod
         from={sender}
         message={message}
         running={call.status !== 'done'}
-        text={text ?? ''}
+        text={message?.text ?? text ?? ''}
       >
         {message && <Answers message={message} />}
       </Bubble>

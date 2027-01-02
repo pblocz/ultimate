@@ -255,7 +255,7 @@ There is no Messages surface: everything renders in transcripts. Every sender ha
 A row elsewhere shows the conversation state with `conversations/ui.tsx`'s `StateMark` and `lib/message-state.ts`'s
 `settledState`: one icon or dot per state, and the words a row's state line uses.
 
-- **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, or `report_user` call renders as an outgoing card with its live state; an `agent_message {wake: false}` call renders as the yellow `Note → #N` card without `expects reply`; a `branch` call as a
+- **Cards:** typed messages and replies render as compact cards with Source / Return navigation, showing whether a reply is expected and the delivery mode. An `agent_message`, `ask_user`, `report_user`, or `request_permission` call renders as an outgoing card with its live state; an `agent_message {wake: false}` call renders as the yellow `Note → #N` card without `expects reply`; a `branch` call as a
   branch-start card. Old `lineage.note` (plain, lander, finished and main) and `lineage.finished` entries keep their cards here, and old `note` tool calls show the generic tool card.
 - **Points:** `questions` provides the open card on `messages.answers` and the answered card on `messages.answered`;
   messages renders either in place of its own text. A message that asked no question gets messages' own plain reply:
