@@ -126,6 +126,19 @@ it('offers the project root as this conversation for a conversation it does not 
   ])
 })
 
+it('names a listed folder that is the file system root by its path', async () => {
+  const root = await base()
+  for (const folder of ['conv', 'project', 'home']) await mkdir(join(root, folder))
+  const ctx = context({
+    cwd: join(root, 'conv'),
+    projectRoot: join(root, 'project'),
+    userHome: join(root, 'home'),
+    settings: { folders: { '/': {} } },
+  })
+  const { roots } = await actions.roots(null, ctx)
+  expect(roots.at(2)).toMatchObject({ kind: 'folder', label: '/', path: '/' })
+})
+
 it('still answers the other roots when the folders setting does not parse', async () => {
   const root = await base()
   for (const folder of ['conv', 'project', 'home']) await mkdir(join(root, folder))

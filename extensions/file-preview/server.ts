@@ -200,7 +200,8 @@ export const actions = {
       ...(await listedFolders(host)).map((path): Root => ({
         kind: 'folder',
         key: `folder:${path}`,
-        label: basename(path),
+        // The file system root has no last segment, so it is named by its path.
+        label: basename(path) || path,
         path,
       })),
       { kind: 'home', key: 'home', label: 'Home', path: host.userHome },
