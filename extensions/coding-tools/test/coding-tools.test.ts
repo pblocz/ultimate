@@ -50,6 +50,41 @@ it('uses a 600-second default tripwire and leaves explicit timeouts unchanged', 
   expect(execute.mock.calls[2][0]).toEqual({ command: 'sleep', timeout: 42 })
 })
 
+it('turns an extended timeout error into the default tripwire message', async () => {
+  vi.stubEnv('ULTIMATE_BASH_TIMEOUT', undefined)
+  const execute = vi
+    .fn<ReturnType<typeof createBashTool>['execute']>()
+    .mockRejectedValue(
+      new Error(
+        'Command timed out after 600 seconds. The shell exited with code 3 after 0.2 seconds, but background processes it started kept writing output until the timeout.',
+      ),
+    )
+  const wrapper = codingTools(codingHost()).wraps!.find(
+    (wrap) => 'tool' in wrap && wrap.tool === 'bash',
+  )!
+  if (!('tool' in wrapper)) throw new Error('Missing bash wrapper')
+  const bash = wrapper.wrap({ ...createBashTool(), execute })
+  const api = {} as ToolExecutionApi
+  await expect(bash.execute({ command: 'sleep' }, api, context)).rejects.toThrow(
+    'Tripwire: bash ran past the 600 s default limit',
+  )
+  execute.mockRejectedValueOnce(
+    new Error(
+      'Command timed out after 600 seconds. The shell exited with code 137 after 1.4 seconds, but background processes it started kept writing output until the timeout.',
+    ),
+  )
+  await expect(bash.execute({ command: 'sleep' }, api, context)).rejects.toThrow(
+    'Tripwire: bash ran past the 600 s default limit',
+  )
+  for (const message of [
+    'other Command timed out after 600 seconds',
+    'Command timed out after 600 seconds. extra',
+  ]) {
+    execute.mockRejectedValueOnce(new Error(message))
+    await expect(bash.execute({ command: 'sleep' }, api, context)).rejects.toThrow(message)
+  }
+})
+
 /** A grey 8-bit grayscale PNG of `width`x`height`. */
 function png(width: number, height: number) {
   const chunk = (type: string, data: Buffer) => {

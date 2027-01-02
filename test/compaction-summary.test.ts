@@ -3,8 +3,8 @@ import { expect, it } from 'vitest'
 import { context, prepareHarness } from '../server/harness.ts'
 import { removeTemp, temp } from './helpers.ts'
 
-// The pi-durable patch: Pi capped summaries at 0.8 × reserveTokens (13,107 by default), which reasoning used up.
-it('a compaction summary may use the model output limit', async () => {
+// Pi Durable leaves the summary's output budget to the provider; the summary request carries no maxTokens.
+it('a compaction summary leaves maxTokens unset', async () => {
   const home = await temp()
   const faux = fauxProvider()
   const opened = await (
@@ -30,15 +30,18 @@ it('a compaction summary may use the model output limit', async () => {
           model: [{ role: 'user', content: `Part ${n} ${'word '.repeat(4000)}`, timestamp: n }],
         })
     }, context)
-    let maxTokens: number | undefined
+    let maxTokens: number | undefined = 1
+    let summarized = false
     faux.setResponses([
       (_context, options) => {
+        summarized = true
         maxTokens = options?.maxTokens
         return fauxAssistantMessage('Summary')
       },
     ])
     await harness.waitForTask(await conversation.compact(undefined, context), context)
-    expect(maxTokens).toBe(model.maxTokens)
+    expect(summarized).toBe(true)
+    expect(maxTokens).toBeUndefined()
   } finally {
     await opened.close()
     await removeTemp(home)
