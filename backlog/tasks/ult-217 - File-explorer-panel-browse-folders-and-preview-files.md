@@ -1,10 +1,10 @@
 ---
 id: ULT-217
 title: 'File explorer panel: browse folders and preview files'
-status: To refine
+status: In progress
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T00:34:02Z'
+updated_date: '2027-01-02T00:34:03Z'
 labels:
   - extension
   - ui
