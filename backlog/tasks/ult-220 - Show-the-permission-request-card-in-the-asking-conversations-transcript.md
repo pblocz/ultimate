@@ -4,7 +4,7 @@ title: Show the permission request card in the asking conversation's transcript
 status: In progress
 assignee: []
 created_date: '2027-01-02T11:44:23Z'
-updated_date: '2027-01-02T11:47:48Z'
+updated_date: '2027-01-02T11:48:14Z'
 labels:
   - ui
 milestone: m-9
@@ -96,4 +96,8 @@ Evidence (commit cade31a19):
 - Criterion 7: extensions/messages/README.md names request_permission among the calls that render as an outgoing card in the UI Cards bullet; extensions/cli-permissions/README.md "Permission request" says the card shows in the asking conversation's transcript, as the ask_user card does, and in the Inbox.
 Commands: pnpm exec vp check --no-fmt extensions/messages/web.tsx extensions/messages/cards.tsx extensions/messages/test/web/permission-call.test.ts passed. Mutation: pnpm test:mutation --mutate extensions/messages/cards.tsx:434-434,extensions/messages/web.tsx:243-243 with the five web test files: 4 mutants in cards.tsx, all Killed; web.tsx line 243 produced no mutants.
 Files: within the Files list. Divergence: None.
+
+Review, #415746, range d94c53e06a7fd6d7d6e060b83355dcf914b2faaa..cade31a190d633bbadf2bf42db044c77a1a83cc7: APPROVED
+- No blocking or non-blocking findings. Reviewer noted the criterion 6 result comes from the recorded run and did not rerun it; no test covers a case where the `text` argument and the log message differ, and the four mutants on the changed line were killed.
+Decisions: none
 <!-- SECTION:NOTES:END -->
