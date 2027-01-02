@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: In progress
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T00:46:47Z'
+updated_date: '2027-01-02T10:20:42Z'
 labels:
   - extension
   - ui
@@ -21,7 +21,7 @@ The user wants an extension to explore the files. Answers on the scope card: it 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [ ] #1 `roots` answers the roots in order, each with its label and path: the conversation's folder, the project root, each existing `folders` entry in setting order, the home folder, then `/`. Check: a fast test over the action with temporary folders: a conversation folder apart from the project root, and a `folders` setting that names a second folder and a missing folder, answers `This conversation`, `Project`, the second folder's name, `Home` and `File system`, in that order, with their paths and no missing folder.
-- [ ] #2 A folder that two roots share shows once, with the first label. Check: a fast test over the action: a conversation folder that is the project root, and a `folders` entry that names the home folder, answer `This conversation`, then `Home` and `File system`, with no `Project` and one home folder.
+- [ ] #2 A folder that two roots share shows once, with the label of the first root in the order. Check: a fast test over the action: a conversation folder that is the project root, and a `folders` entry that names the home folder, answer `This conversation`, then the `folders` entry with its last path segment, then `File system`, with no `Project` and no second home folder.
 - [ ] #3 `roots` still answers the conversation folder, the project root, the home folder and `/` when the `folders` setting does not parse. Check: a fast test over the action with an invalid `folders` value.
 - [ ] #4 `list` answers folders first, then files, each in case-insensitive name order, with dotfiles; a link to a folder is a folder, and a broken link is a file. Check: a fast test over the action with a temporary folder that holds the folders `a/` and `B/`, a link `c-link` to a folder, and the files `.hidden`, `a.txt`, `B.txt` and a broken link `d-link`; the answer lists `a`, `B`, `c-link` as folders, then `.hidden`, `a.txt`, `B.txt`, `d-link` as files.
 - [ ] #5 `list` answers the first 1000 entries in the sort order and the total. Check: a fast test over the action with a folder of the files `f0001` to `f1001`; the answer holds `f0001` to `f1000` and the total 1001.
@@ -35,7 +35,7 @@ The user wants an extension to explore the files. Answers on the scope card: it 
 - [ ] #13 Each expanded folder's list reads again every 10 seconds while the tab shows, reads nothing while the panel is closed, and reads again at once on a press of the refresh control. Check: a fast test of the rendered panel, as the Git panel's test "reads nothing while the panel is closed": the list reads ask for a 10-second repeat only while the panel is open, and after a press on `Refresh the files` each expanded folder's read is asked again.
 - [ ] #14 The right panel has a "Files" tab with a folder icon, after the Git tab, and the palette command "Show files" opens it. Check: a fast test over the web extension: its panels hold the `files` panel titled `Files` with an order after the Git panel's, and its command calls `openPanel('files')`.
 - [ ] #15 The panel and the opened preview match the approved mock at desktop width. Check: a screenshot of the panel and of the dialog opened from a file row on a preview, next to `files-panel.png` and `files-preview.png`: the Files tab in the tab row; the header with the root label, the shortened path, the chevron and the refresh control; 28px rows with chevrons, folder and file icons and 14px of indent per level; the dialog as today.
-- [ ] #16 The existing preview of a path in a message and on a tool card does not change. Check: `files.test.ts`, `candidates.test.ts`, `rename.test.ts`, `test/web/path.test.ts` and `test/web/preview-control.test.ts` in `extensions/file-preview/test/` pass without edits after the change.
+- [ ] #16 The existing preview of a path in a message and on a tool card does not change. Check: `files.test.ts`, `candidates.test.ts`, `test/web/path.test.ts` and `test/web/preview-control.test.ts` in `extensions/file-preview/test/` pass without edits after the change; `rename.test.ts` changes only its action-list assertion to `roots`, `list`, `read` and adds the agent refusal of `roots` and `list`, and passes.
 - [ ] #17 The `file-preview` README explains the Files panel and why it lives in `file-preview`: the roots and their order, the `list` action with its limit and its unreadable state, and that the list reads names only while every file byte goes through `Files.open`. Check: read the README; each point is there, with its reason.
 - [ ] #18 The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
 <!-- AC:END -->
