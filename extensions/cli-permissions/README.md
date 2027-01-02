@@ -98,7 +98,8 @@ entry for each hard command of the call and the pattern to remember for it. The 
 entry's command is not hard under the current rules, when its pattern does not cover its command, or when the call runs
 in a Codemode script. A hard command of the call without an entry stays refused.
 
-The tool posts one card through the shared park helper (`MessagesApi.park` in `messages`). Its Markdown text holds the
+The tool posts one card through the shared park helper (`MessagesApi.park` in `messages`). The card shows in the asking
+conversation's transcript, as the `ask_user` card does, and in the Inbox. Its Markdown text holds the
 command, the reason, each proposed pattern and the rule that made the command hard. It has one choice question for each
 entry:
 
