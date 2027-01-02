@@ -1,10 +1,10 @@
 ---
 id: ULT-220
 title: Show the permission request card in the asking conversation's transcript
-status: In progress
+status: Done
 assignee: []
 created_date: '2027-01-02T11:44:23Z'
-updated_date: '2027-01-02T11:48:36Z'
+updated_date: '2027-01-02T11:54:56Z'
 labels:
   - ui
 milestone: m-9
@@ -30,13 +30,13 @@ The user approved the fix on the card at message 4092: "Capture this fix as a le
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 `tools.request_permission` in `extensions/messages/web.tsx` is registered with the same `MessageCall` renderer as `ask_user`. Check: a fast test reads the default export of `extensions/messages/web.tsx` and asserts that `tools.request_permission === tools.ask_user`.
-- [ ] #2 A `request_permission` call of the shown conversation renders the message card of its message, not the generic tool card: the card text from the message on the log, the message id, and `awaiting your reply` while the message waits. Check: a fast render test of `tools.request_permission` with args `{ command, patterns, reason }` and a delivered message on the board that matches the call id and holds the card text: the markup holds the message text, the message id and `awaiting your reply`, and it holds not the core content.
-- [ ] #3 The bubble text comes from the message on the log when the call has no `text` argument; a running call whose message is not on the log yet shows the pending line. Check: the render test of criterion 2 holds the text of the message record with no `text` in the args; a second render with `status: 'running'` and no message on the log holds `Writing you a message…`.
-- [ ] #4 After the user answers, the card stays with the answer under it, as an `ask_user` card does. Check: a fast render test of `tools.request_permission` with the message `answered` and the user's reply on the log: the markup holds the reply text under the message card.
-- [ ] #5 A failed call that posted no message still shows the generic tool card with its error. Check: a fast render test of `tools.request_permission` with `status: 'error'` and no message on the log: the markup holds the core content.
-- [ ] #6 The existing message cards do not change. Check: the existing tests in `extensions/messages/test/web/` pass without edits.
-- [ ] #7 The documentation gives the new behavior. Check: `extensions/messages/README.md` names `request_permission` among the calls that render as an outgoing message card in the UI section, and `extensions/cli-permissions/README.md` says in "Permission request" that the card shows in the asking conversation's transcript and in the Inbox.
+- [x] #1 `tools.request_permission` in `extensions/messages/web.tsx` is registered with the same `MessageCall` renderer as `ask_user`. Check: a fast test reads the default export of `extensions/messages/web.tsx` and asserts that `tools.request_permission === tools.ask_user`.
+- [x] #2 A `request_permission` call of the shown conversation renders the message card of its message, not the generic tool card: the card text from the message on the log, the message id, and `awaiting your reply` while the message waits. Check: a fast render test of `tools.request_permission` with args `{ command, patterns, reason }` and a delivered message on the board that matches the call id and holds the card text: the markup holds the message text, the message id and `awaiting your reply`, and it holds not the core content.
+- [x] #3 The bubble text comes from the message on the log when the call has no `text` argument; a running call whose message is not on the log yet shows the pending line. Check: the render test of criterion 2 holds the text of the message record with no `text` in the args; a second render with `status: 'running'` and no message on the log holds `Writing you a message…`.
+- [x] #4 After the user answers, the card stays with the answer under it, as an `ask_user` card does. Check: a fast render test of `tools.request_permission` with the message `answered` and the user's reply on the log: the markup holds the reply text under the message card.
+- [x] #5 A failed call that posted no message still shows the generic tool card with its error. Check: a fast render test of `tools.request_permission` with `status: 'error'` and no message on the log: the markup holds the core content.
+- [x] #6 The existing message cards do not change. Check: the existing tests in `extensions/messages/test/web/` pass without edits.
+- [x] #7 The documentation gives the new behavior. Check: `extensions/messages/README.md` names `request_permission` among the calls that render as an outgoing message card in the UI section, and `extensions/cli-permissions/README.md` says in "Permission request" that the card shows in the asking conversation's transcript and in the Inbox.
 <!-- AC:END -->
 
 ## Definition of Done
@@ -122,3 +122,11 @@ Landing audit #415818 checked cade31a: passed.
 
 ---
 <!-- COMMENTS:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Landed as 59b8fb6e6303aaad664b35ec505dcb93feb4c1e9 on ulti-agent-main (#24069), 2 commits.
+
+The branch registers request_permission with the same MessageCall renderer as ask_user and takes the card text from the message on the log when the call has no text argument. A new fast test file extensions/messages/test/web/permission-call.test.ts proves criteria 1 to 5. The existing messages web tests passed without edits, and both README files document the new behavior. The code review #415746 approved the submitted tip with no findings. The landing and its full checks have not run yet.
+<!-- SECTION:FINAL_SUMMARY:END -->
