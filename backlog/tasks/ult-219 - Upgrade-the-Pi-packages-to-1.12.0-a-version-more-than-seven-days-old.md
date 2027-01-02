@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.12.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2027-01-02T09:00:04Z'
-updated_date: '2027-01-02T11:45:15Z'
+updated_date: '2027-01-02T12:28:31Z'
 labels:
   - dependencies
   - pi
@@ -294,4 +294,73 @@ Rejected: add a `Pi Durable 1.12.0 storage check` section or a permanent storage
 Refinement review outcome (independent refinement-review agent, #414664): 1. Removed the codemode `caller: 'tools'` change and its criterion because it has no user-visible effect and the task does not adopt unused features. 2. Reworded the patch criteria to fail on a scratch 1.12.0 install without the chord or pi-durable patch, and to record the commands and output in the notes. 3. Changed the compaction test criterion to assert `options?.maxTokens === undefined` and to require a new test name and comment. 4. Made the document criterion fail-able with `rg` checks for `compaction`, `0.8` and `1.11.0`. 5. Moved the storage diff before the 1.12.0 install or against the 1.11.0 package. 6. Kept the post-landing checks in the plan only, as refine-task requires. 7. Added the missing `Pi upstream:` marker and "Borrowed from Pi" entry for the bash timeout-message coupling in `extensions/coding-tools/server.ts`. 8. Kept the `pnpm check` and fast-suite criteria with their reasons, and added the mutation check to the plan. 9. Removed duplicate and excess detail from the Files list and criteria.
 
 Documentation: no lasting design decision needs a new document. `docs/pi-upstream.md` is in the Files list, and criteria 9 to 11 check its patch names, prose, timeout-message coupling entry and unchanged storage check. No document was landed from this refinement branch. The continuation is to start an implementation branch for ULT-219 in `/repo/src` with `settings: { task: 'ULT-219' }`.
+
+### Implementation evidence for 1.12.0 (upstream comparison, storage check, verification)
+
+#### Upstream comparison (criterion 10)
+
+Compared github.com/earendil-works/pi tags v1.11.0 (968e93846) and v1.12.0 (145f6b3a1), and the published 1.11.0 and 1.12.0 packages.
+
+Every file in patches/:
+- patches/@earendil-works__chord@1.12.0.patch: renamed from @1.11.0. Chord 1.12.0 leaves src/output.ts and dist/output.js unchanged; sanitizeOutput still strips numeric SGR. Chord removes its app kit and workers components and moves flushDir; Ultimate imports none of them. The patch applies unchanged (patch --dry-run exit 0). Result: kept under the 1.12.0 name.
+- patches/@earendil-works__pi-durable@1.12.0.patch: renamed from @1.11.0 and regenerated against 1.12.0.
+  - Dropped: the dist/harness/compaction.js hunk. Upstream v1.12.0 commit 77309607 removes the fixed output limit from compaction summary requests and removes SummaryRequest.maxTokens. 1.12.0 ships this behavior.
+  - Regenerated: the dist/env/node.js and dist/env/node.d.ts spawn-option hunks. Upstream v1.12.0 commits 12bc72fe and 8e9c39d9 change the timeout code around spawn (startedAt, deadline adjustment, ExecutionError.exited). The spawn option and pid handling stay, now against the new code.
+  - Kept: input-placement beforeInput hook, input provenance marker (input: true), Harness.hold()/release(), prepareBoundary signature updates in generation and submissions, session and transaction beforeInput wiring, harness/types.d.ts hold/release and GenerationHooks.beforeInput. Upstream files for these hunks are unchanged in 1.12.0. No new patch was added.
+
+Every Borrowed from Pi entry in docs/pi-upstream.md:
+- server/http.ts: upstream coding-agent src/core/http-dispatcher.ts unchanged. Kept, marker 1.12.0.
+- pnpm-workspace.yaml: the two patch entries above. Kept, markers 1.12.0, compaction marker removed.
+- extensions/messages/server.ts: upstream durable src/harness/inbox.ts and types.ts unchanged, beforeInput hook still not shipped. Kept.
+- extensions/prompt/server.ts (hook entry): upstream durable inbox.ts and types.ts unchanged. Kept.
+- extensions/prompt/server.ts (tool guidance entry): upstream coding-agent src/core/system-prompt.ts and src/core/tools/*.ts unchanged for the copied guidance; coding-agent's only tools change is src/core/tools/bash.ts timeout start and deadline timing. Kept.
+- extensions/conversations/server.ts: upstream durable inbox.ts and types.ts unchanged. Kept.
+- extensions/setup/server.ts: upstream durable inbox.ts and types.ts unchanged. Kept.
+- extensions/models/server.ts: upstream durable src/harness/generation.ts unchanged, the patched continue boundary remains. Kept.
+- extensions/pause/server.ts: upstream durable src/harness/scheduler.ts and harness.ts unchanged, hold/release still not shipped. Kept.
+- extensions/coding-tools/diff.tsx: upstream durable src/tools/edit.ts and edit-diff.ts unchanged. Kept.
+- web/src/app/model.ts: upstream durable src/harness/tool.ts only adds ToolExecutionApi.caller to tool attempts; the trailing <harness> block remains. Kept.
+- web/src/sdk/format.ts: upstream coding-agent src/modes/interactive/components/footer.ts unchanged, formatTokens still not exported. Kept.
+- web/src/sdk/events.ts: upstream coding-agent src/core/event-bus.ts unchanged. Kept.
+- extensions/coding-tools/web.tsx: upstream durable src/tools/bash.ts changes output and timeout behavior, but still emits the internal exit_code diagnostic message (dist/tools/bash.js line 103); edit.ts unchanged. Kept.
+- extensions/coding-tools/server.ts (new entry): upstream durable src/tools/bash.ts timeoutMessage adds the shell exit code and run time when the shell exited before the deadline (dist/tools/bash.js lines 170-176). Added the extended timeout matcher, the Pi upstream marker and this Borrowed entry. No new patch.
+- server/tool-arguments.ts: upstream pi-ai src/utils/retry.ts unchanged. Kept.
+- .ultimate/skills/measure-switch/copy-paused.ts: upstream durable src/storage/sqlite/migrations.ts and the chord delta operation format are unchanged; dist/storage is identical. Kept.
+- extensions/subagents/server.ts: upstream durable src/harness/tool.ts adds ToolExecutionApi.caller, but ToolTaskInput.assistant is still internal and no public calling assistant entry ID exists. Kept.
+- extensions/automations/providers/codemode.ts: upstream durable src/harness/tool.ts still takes a ToolTask with a code-written assistant entry. Kept.
+- lib/skills.ts: upstream coding-agent src/core/agent-session.ts unchanged. Kept.
+
+Other upstream changes: pi-codemode and pi-schema source unchanged; pi-mcp changes are OAuth sign-in retry and client fixes; pi-ai changes are Google AI Ultra sign-in, provider ordering and Bedrock fixes. None touches our couplings.
+
+#### Storage comparison (criterion 11)
+
+- Command: diff -r --exclude='*.map' /tmp/pd-1.11.0/dist/storage /tmp/pd-1.12.0/dist/storage. Output: none; exit 0. Raw 1.11.0 and 1.12.0 pi-durable tarballs. The diff between the installed 1.11.0 package and the 1.12.0 tarball before upgrade also printed nothing.
+- Stored versions unchanged: tasks pi.tool 5, pi.generation 3, pi.compaction 1, pi.codemode.deadline 1; documents pi.live 4, pi.agent 1, pi.usage 1, pi.inbox 1, pi.provider 1, pi.tool.nested-call 1, pi.codemode.run 1, pi.codemode.journal 1, pi.codemode.store 1; telemetry schema 1; signals version 1. Entries have no version field in EntryRecord; the entries table and record wrapper stay version 1; the tasks and submissions tables stay version 2.
+- SQLite schema version stays 3 (CURRENT_SQLITE_SCHEMA_VERSION; migrations 1, 2 and 3 identical).
+- docs/pi-upstream.md keeps the Pi Durable 1.10.0 storage check section and has no 1.12.0 storage check section.
+
+#### Acceptance evidence (criteria 1 to 14)
+
+1. package.json pins: grep prints 1.12.0 on all seven lines; grep 1.11.0 in package.json and pnpm-workspace.yaml prints nothing.
+2. CI=true pnpm install --frozen-lockfile exits 0; CI=true pnpm list --depth 0 prints the seven packages at 1.12.0; ls patches prints only @earendil-works__chord@1.12.0.patch and @earendil-works__pi-durable@1.12.0.patch; grep @earendil-works/.*@1.11.0 in pnpm-lock.yaml prints nothing.
+3. Chord patch: pnpm test test/ansi-output.test.ts passes 13 tests on the patched 1.12.0 install. Scratch unpatched 1.12.0 install at /tmp/ult-219-unpatched (copy of the branch worktree without patchedDependencies, pnpm install --no-frozen-lockfile --prefer-offline exit 0): pnpm test test/ansi-output.test.ts exits 1, 7 failed and 6 passed of 13; example failure keeps bounded output and accepts an SGR split across stream chunks expected escapes in text and received Heading newline last newline.
+4. Pi-durable input patch: pnpm test test/pi-durable-input.test.ts passes 4 tests and the conversations tests for projects arbitrary typed inputs, ignores user-role writes, and preserves activity across heads and reopen passes 1 test on patched 1.12.0. Scratch unpatched 1.12.0: test/pi-durable-input.test.ts exits 1, 2 failed and 2 passed of 4, including expected [first, next] to equal [before, first, before, next] at line 195 and expect(calls).toBe(1) at line 90; the conversations test exits 1, 1 failed at line 522, expected ' Typed request ' and received undefined.
+5. Pause patch: pnpm test extensions/pause/test/pause.test.ts passes 23 tests on patched 1.12.0. Scratch unpatched 1.12.0: exits 1, 16 failed and 7 passed of 23, many tests time out at 30 s; the focused command pnpm test extensions/pause/test/pause.test.ts -t 'lets a running tool finish' exits 1 with TypeError: harness.hold is not a function at extensions/pause/server.ts:270.
+6. Spawn option: pnpm test test/node-execution-env-spawn.test.ts passes 1 test on patched 1.12.0. Scratch unpatched 1.12.0: exits 1, expected [] to have a length of 1 but got +0 at line 37.
+7. Compaction summary: pnpm test test/compaction-summary.test.ts on the 1.11.0 install failed with AssertionError: expected 16384 to be undefined. On the 1.12.0 branch install it passes 1 test and asserts options?.maxTokens === undefined after proving the response callback ran. The test name and comment no longer describe a patch, and no compaction hunk remains in the pi-durable patch.
+8. Markers: node scripts/pi-upstream.ts prints the checkmark line: 19 Pi couplings listed in docs/pi-upstream.md, each present and marked. It exits 0. rg for Pi upstream markers at 1.11.0 prints nothing.
+9. Docs and patch names: rg compaction or 0.8 in docs/pi-upstream.md prints nothing; rg 1.11.0 in docs/pi-upstream.md prints nothing; rg old patch paths prints nothing; extensions/pause/README.md names patches/@earendil-works__pi-durable@1.12.0.patch; docs/pi-upstream.md has the extensions/coding-tools/server.ts entry.
+10. Recorded above as Upstream comparison.
+11. Recorded above as Storage comparison.
+12. Extended timeout message: before changing the matcher, pnpm test extensions/coding-tools/test/coding-tools.test.ts exited 1 with 1 failed and 5 passed of 6. The new test turns an extended timeout error into the default tripwire message received the extended timeout message instead of the tripwire message. After the matcher change the same command passes 6 tests. The new test mocks the exact required message (exit code 3, 0.2 seconds), and also detects a multi-digit exit code and rejects prefixed or suffixed look-alike messages. Mutation survivors from the regex anchors and digit class were fixed in this test; the rerun killed all 11 mutants.
+13. pnpm check exits 0: 1301 files correctly formatted; no warnings, lint errors or type errors in 1181 files; 58 extensions, 122 edges, no cycles; 19 Pi couplings present and marked.
+14. pnpm test --maxWorkers 2 --hookTimeout 15000 exits 0: 432 test files, 3124 tests passed in 444.19 s.
+
+Mutation check (block: changed source lines, --force because the dependency changed):
+- Range source: git diff -U0 against c152684b9f350281e46022b1c341efbcb1f69cb0 filtered by scripts/mutation-ranges changedRanges. Changed source ranges were marker comments in 17 files and extensions/coding-tools/server.ts:257-257,260-262.
+- Command: pnpm test:mutation --mutate <ranges> --testFiles extensions/coding-tools/test/coding-tools.test.ts --force.
+- First run: 11 mutants, 8 killed, 3 survived on the regex (anchor start, anchor end, one-digit exit code). Added the multi-digit and look-alike assertions to the same test.
+- Final run: 11 mutants, 11 killed, 0 survived, 0 timeout, 0 no coverage, 0 errors; 100% score.
+
+15. Code review: pending.
 <!-- SECTION:NOTES:END -->
