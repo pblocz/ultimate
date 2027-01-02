@@ -1,6 +1,6 @@
 /**
  * File previews: the read the dialog shows, by path, through the core files registry, and the decision whether the
- * opened file's bytes are text.
+ * opened file's bytes are text; and the Files panel's reads, its roots and the entries of one folder.
  */
 import type { ConversationId } from '@earendil-works/pi-durable'
 import { defineExtension, ROOT_CONVERSATION_ID } from '@earendil-works/pi-durable'
@@ -9,11 +9,13 @@ import { readFolders } from '@ultimate/lib/folders-settings.ts'
 import { Files } from '@ultimate/ext/files/api.ts'
 import type { FileError, FilesService, OpenedFile } from '@ultimate/ext/files/api.ts'
 import type { ExtensionHost } from '@ultimate/server/extensions.ts'
+import { readdir, realpath, stat } from 'node:fs/promises'
 import type { FileHandle } from 'node:fs/promises'
-import { isAbsolute, join, resolve } from 'node:path'
-import { MAX_BYTES } from './limits.ts'
-import { ReadAction } from './refs.ts'
-import type { FileRead } from './refs.ts'
+import type { Dirent } from 'node:fs'
+import { basename, isAbsolute, join, resolve } from 'node:path'
+import { MAX_BYTES, MAX_ENTRIES } from './limits.ts'
+import { ListAction, ReadAction, RootsAction } from './refs.ts'
+import type { Entry, FileRead, FolderList, Root } from './refs.ts'
 
 export default function filePreview(host: ExtensionHost) {
   // The registry is core and always on; the handle resolves the current provider at each read.
@@ -21,8 +23,14 @@ export default function filePreview(host: ExtensionHost) {
   return defineExtension({ name: 'file-preview' })
 }
 
-/** The actions an agent may not call: the preview reads a file for the person who clicks its path. */
-export const userActions = ['read']
+/**
+ * The actions an agent may not call: the preview reads a file for the person who clicks its path, and the Files panel
+ * lists folders for the person who opens it.
+ */
+export const userActions = ['read', 'roots', 'list']
+
+/** The read the Files panel repeats for each folder it shows, with a path of its own each. */
+export const pollActions = ['list']
 
 /** `path` as the file it names: `~/` against `home`, an absolute path as written, any other against `cwd`. */
 export function absolutePath(path: string, cwd: string, home: string) {
@@ -144,7 +152,86 @@ async function readFirst(
   return undefined
 }
 
+/** The folder two roots compare by: its real path, or the path itself when it does not resolve, such as a gone folder. */
+async function sameFolder(path: string) {
+  return realpath(path).catch(() => resolve(path))
+}
+
+/** The folders of the project's `folders` setting that exist, in setting order. */
+async function listedFolders(host: ExtensionHost) {
+  try {
+    return [...(await readFolders(await host.projectSettings(), host.projectRoot)).keys()]
+  } catch {
+    // A setting that does not parse offers no folder, and the other roots still show, as the preview reads the
+    // conversation folder and the project root before the setting.
+    return []
+  }
+}
+
+/** Folders before files, then the names without case, then the names as written, so the order is always the same. */
+export function compareEntries(a: Entry, b: Entry) {
+  if (a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1
+  const left = a.name.toLowerCase()
+  const right = b.name.toLowerCase()
+  if (left !== right) return left < right ? -1 : 1
+  return a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+}
+
+/** One entry of `folder`: a link counts as the kind of its target. */
+async function entryOf(folder: string, dirent: Dirent): Promise<Entry> {
+  if (dirent.isDirectory()) return { name: dirent.name, kind: 'folder' }
+  if (!dirent.isSymbolicLink()) return { name: dirent.name, kind: 'file' }
+  const target = await stat(join(folder, dirent.name)).catch(
+    // A broken link, or one the server cannot follow, lists as a file; its preview then says there is no file.
+    () => undefined,
+  )
+  return { name: dirent.name, kind: target?.isDirectory() ? 'folder' : 'file' }
+}
+
 export const actions = {
+  /** The roots of the Files panel for the shown conversation, each folder once with the first label. */
+  roots: implementAction(RootsAction, async (_args, { host, conversationId }) => {
+    const cwd =
+      host.conversations().find((conversation) => conversation.id === conversationId)?.cwd ??
+      host.projectRoot
+    const offered: Root[] = [
+      { kind: 'conversation', key: 'conversation', label: 'This conversation', path: cwd },
+      { kind: 'project', key: 'project', label: 'Project', path: host.projectRoot },
+      ...(await listedFolders(host)).map((path): Root => ({
+        kind: 'folder',
+        key: `folder:${path}`,
+        label: basename(path),
+        path,
+      })),
+      { kind: 'home', key: 'home', label: 'Home', path: host.userHome },
+      { kind: 'system', key: 'system', label: 'File system', path: '/' },
+    ]
+    const seen = new Set<string>()
+    const roots: Root[] = []
+    for (const root of offered) {
+      const folder = await sameFolder(root.path)
+      if (seen.has(folder)) continue
+      seen.add(folder)
+      roots.push(root)
+    }
+    return { roots }
+  }),
+  /** `{ path }`: the entries of the folder at the absolute path, or why it cannot be listed. */
+  list: implementAction(ListAction, async (args): Promise<FolderList> => {
+    const path = args && typeof args === 'object' && !Array.isArray(args) ? args.path : undefined
+    if (typeof path !== 'string' || !isAbsolute(path))
+      throw new Error('Expected { path } with an absolute path')
+    let dirents: Dirent[]
+    try {
+      dirents = await readdir(path, { withFileTypes: true })
+    } catch {
+      // Any folder the server cannot read, or one that is gone, shows one line in the panel; the rest keeps working.
+      return { state: 'unreadable', path }
+    }
+    const entries = await Promise.all(dirents.map((dirent) => entryOf(path, dirent)))
+    entries.sort(compareEntries)
+    return { state: 'listed', path, entries: entries.slice(0, MAX_ENTRIES), total: entries.length }
+  }),
   /** `{ path }`: the text the preview shows, or why it shows no text. */
   read: implementAction(ReadAction, async (args, { host, conversationId }) => {
     const path = args && typeof args === 'object' && !Array.isArray(args) ? args.path : undefined
