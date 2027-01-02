@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: To refine
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T00:02:45Z'
+updated_date: '2027-01-02T00:08:01Z'
 labels:
   - extension
   - ui
@@ -46,4 +46,130 @@ Refinement in progress, #413135. Independent refinement-review of the working dr
 Open for the user: the placement of the explorer in `file-preview` (review says it may add a second concern, patterns.md "One concern per extension"), and whether to document in `extensions/files/README.md` that the deny list covers file bytes and not names in a folder list.
 
 Refinement in progress, #413135. User decision: the explorer lives in `file-preview` (option A), not in a new `file-explorer` extension. The `file-preview` README records why the Files panel and the preview share one owner (criterion on the README). Source: user answer to message 4085.
+
+Draft 1 (unapproved), #413135
+
+### Problem
+
+Ultimate shows a file only when its path appears in a message or on a tool card: a click on that path opens the preview dialog of the `file-preview` extension. No view lists the contents of a folder, so the user cannot look through a worktree, the project or any other folder without asking an agent.
+
+**Why:** "I want to create an extension or something similar to explore the files." On the scope card, the user chose "Browse folders and preview files" in the right panel. Success: the user opens a Files tab, walks the tree of a folder, and opens any file in the preview.
+
+### Outcome
+
+A "Files" tab in the right panel shows a tree of one root folder, chosen from a picker, and a click on a file opens the existing preview dialog.
+
+### Approach
+
+The work stays in `file-preview`, which already owns "read a file for the person who clicks it" and its folder rules. A new extension would have to import the preview code of an optional extension.
+
+- **Server (Action pattern):** two new user-only actions in `file-preview`.
+  - `roots` answers the roots for the shown conversation, in this order: the conversation's folder, the project root, each folder of the project's `folders` setting that exists (setting order), the home folder, then `/`. A folder that two roots share shows once, with the first label.
+  - `list { path }` takes an absolute path and answers the entries of one folder: each entry's name and whether it is a folder or a file, folders first, then files, each in name order, at most 1000 entries and the total. A folder that cannot be read answers that state instead.
+  - The list reads names only. Every byte of a file still goes through `Files.open` in the existing `read` action, so the deny list applies when a file opens.
+- **Browser (panel contribution):** a "Files" tab, with a folder icon, in the right panel, and a palette command "Show files" that opens it, as the Git panel has "Show Git history".
+  - The header holds the root picker, in the look of the Git panel's repository picker (the label, the shortened path, a chevron), and a refresh control.
+  - The tree loads a folder when the user expands it. A click on a file opens the existing preview dialog for its absolute path, with the path relative to the root in its header. The dialog's look and behavior do not change.
+  - The chosen root and the expanded folders stay in the extension's durable UI state.
+
+```mermaid
+---
+title: Component view, the Files panel
+---
+flowchart LR
+  panel["file-preview (browser): Files tab, tree, root picker, preview dialog (changed)"]
+  server["file-preview (server): roots, list, read actions (changed)"]
+  files["files: handle registry, deny list, Files.open (unchanged)"]
+  shell["web shell: right panel, durable UI state (unchanged)"]
+  panel -->|roots, list, read actions| server
+  server -->|Files.register, Files.open, only for read| files
+  panel -->|panels contribution, useExtensionUiState| shell
+```
+
+Legend: **changed** marks a part this task changes; **unchanged** marks a part it uses as is. Each arrow points from the user of a contract to its provider.
+
+The approved look: [files-panel.png](../assets/ULT-217/files-panel.png) (MOCK, not approved) and [files-preview.png](../assets/ULT-217/files-preview.png) (MOCK, not approved).
+
+- Header row: the root label (12px, `text-foreground/90`), the shortened path (10px mono, muted), a chevron; the refresh control at the right (a 24px icon button).
+- Rows: 28px high, 12px mono text, a chevron and a folder or file icon, 14px of indent per level, the accent background on hover.
+
+### Scope
+
+**Size:** one branch, one module (`file-preview`).
+
+**Non-goals:**
+- Do not create, rename, move, delete or edit files from the panel.
+- Do not add search or a filter to the tree.
+- Do not hide entries: no `.gitignore` rules and no hidden dotfiles. Do not show Git status on rows.
+- Do not mark protected files in the tree. The dialog says "This file is protected" when one opens, as today.
+- Do not preview inside the panel, and do not change the preview dialog.
+- Do not watch the file system. The tree reads again on a timer and on the refresh control.
+- Do not add arrow-key navigation of the tree. Each row is a button that Tab and Enter reach.
+
+**Files:**
+- `extensions/file-preview/`: the two actions, the panel, the command, the README.
+- `docs/settings.md`: one sentence that the Files panel offers the `folders` entries as roots.
+
+### Decisions
+
+1. The explorer browses folders and previews files, in the right panel. [user, scope card]
+2. The mock is correct: a Files tab with a root picker, a refresh control and a tree that loads each folder on expand; a click on a file opens the existing preview dialog unchanged. [user]
+3. The roots: this conversation's folder (the default), the project root, the `folders` setting entries, the home folder `~`, and the file system root `/`; a folder that two roots share shows once. [user]
+4. The explorer lives in `file-preview`, whose concern becomes "show the user the files on disk". Rejected: a new `file-explorer` extension, because `file-preview` would need a new contract for its dialog and the work would span two modules. [user]
+5. The deny list protects file bytes, not names in a folder list: the tree shows a protected file's name, and its preview says "This file is protected". The rule is in `extensions/files/README.md`, landed from the refinement branch. [user]
+
+### Choices I made
+
+- Every entry shows, with dotfiles, `.git` and `node_modules`: the preview already reads any path that the agent can read.
+- A folder that cannot be read, or that is gone, shows one line `Cannot read this folder` under its row; the rest of the tree keeps working. This is likely under `/`.
+- A folder shows at most its first 1000 entries in the sort order, then the line `Showing 1000 of <total> entries`, so folders such as `/proc` or `node_modules` stay fast.
+- The sort is case-insensitive by name, folders before files. A link shows as the kind of its target; a broken link shows as a file, and its preview says there is no file.
+- Each expanded folder reads again every 10 seconds while the tab shows, and the refresh control reads them at once, so the files an agent writes appear.
+- The "This conversation" root follows the shown conversation: a switch to another conversation shows that conversation's folder.
+- A `folders` setting that does not parse leaves its entries out; the other roots still show, as the preview reads the first folders before the setting.
+- The root labels are `This conversation`, `Project`, the last path segment of each `folders` entry, `Home` and `File system`; each shows with its shortened path, as the Git panel shows a repository.
+- `list` refuses a path that is not absolute. Any folder is allowed, as `read` allows any file.
+- `list` is in `pollActions`, as the Git panel's history read is, so the 10-second reads stay out of the call trace.
+- The picker stores the chosen root as its kind (this conversation, project, a `folders` entry, home, file system), not as a path. When the stored root is not in the current answer, for example `Project` while the conversation folder is the project root, the tree shows the first root.
+- The Files tab comes after the Git tab.
+
+### Acceptance criteria
+
+1. `roots` answers the roots in order, each with its label and path: the conversation's folder, the project root, each existing `folders` entry in setting order, the home folder, then `/`. Check: a fast test over the action with temporary folders: a conversation folder apart from the project root, and a `folders` setting that names a second folder and a missing folder, answers `This conversation`, `Project`, the second folder's name, `Home` and `File system`, in that order, with their paths and no missing folder.
+2. A folder that two roots share shows once, with the first label. Check: a fast test over the action: a conversation folder that is the project root, and a `folders` entry that names the home folder, answer `This conversation`, then `Home` and `File system`, with no `Project` and one home folder.
+3. `roots` still answers the conversation folder, the project root, the home folder and `/` when the `folders` setting does not parse. Check: a fast test over the action with an invalid `folders` value.
+4. `list` answers folders first, then files, each in case-insensitive name order, with dotfiles; a link to a folder is a folder, and a broken link is a file. Check: a fast test over the action with a temporary folder that holds the folders `a/` and `B/`, a link `c-link` to a folder, and the files `.hidden`, `a.txt`, `B.txt` and a broken link `d-link`; the answer lists `a`, `B`, `c-link` as folders, then `.hidden`, `a.txt`, `B.txt`, `d-link` as files.
+5. `list` answers the first 1000 entries in the sort order and the total. Check: a fast test over the action with a folder of the files `f0001` to `f1001`; the answer holds `f0001` to `f1000` and the total 1001.
+6. `list` answers the unreadable state for a folder without read permission and for a path that is gone, and refuses a relative path. Check: a fast test over the action with a `chmod 000` folder, a missing path and a relative path.
+7. `roots` and `list` are user-only, as `read` is, and `list` is a poll action. Check: a fast test that `userActions` of `file-preview` holds `read`, `roots` and `list`, and `pollActions` holds `list`.
+8. The panel shows the root's label and path in its header, and the listed entries as rows, folders first, with an expanded folder's entries indented below it. Check: a fast render test of the panel with mocked `roots` and `list` answers and one expanded folder.
+9. The panel shows `Cannot read this folder` under an unreadable folder and `Showing 1000 of 1001 entries` under a capped folder. Check: a fast render test with those two `list` answers.
+10. A click on a folder row expands it, and a second click collapses it; the expanded folders are kept in the extension's UI state. Check: a fast replay test of the panel: press a folder row, the UI state holds its path and the list is asked for it; press it again, the path is gone.
+11. A click on a file row opens the preview dialog for the file's absolute path, with the path relative to the root in its header. Check: a fast replay test: press a file row; the `read` action is asked for the absolute path, and the dialog header shows the relative path.
+12. A choice in the root picker shows that root's tree; the stored choice is the root's kind, so `This conversation` follows the shown conversation, and a stored root that the answer lacks falls back to the first root. Check: a fast replay test: pick the second root, the list is asked for its path; with `This conversation` picked, a `roots` answer with another conversation folder makes the list ask for that folder; with `Project` picked, an answer without `Project` makes the list ask for the first root.
+13. Each expanded folder's list reads again every 10 seconds while the tab shows, reads nothing while the panel is closed, and reads again at once on a press of the refresh control. Check: a fast test of the rendered panel, as the Git panel's test "reads nothing while the panel is closed": the list reads ask for a 10-second repeat only while the panel is open, and after a press on `Refresh the files` each expanded folder's read is asked again.
+14. The right panel has a "Files" tab with a folder icon, after the Git tab, and the palette command "Show files" opens it. Check: a fast test over the web extension: its panels hold the `files` panel titled `Files` with an order after the Git panel's, and its command calls `openPanel('files')`.
+15. The panel and the opened preview match the approved mock at desktop width. Check: a screenshot of the panel and of the dialog opened from a file row on a preview, next to `files-panel.png` and `files-preview.png`: the Files tab in the tab row; the header with the root label, the shortened path, the chevron and the refresh control; 28px rows with chevrons, folder and file icons and 14px of indent per level; the dialog as today.
+16. The existing preview of a path in a message and on a tool card does not change. Check: `files.test.ts`, `candidates.test.ts`, `rename.test.ts`, `test/web/path.test.ts` and `test/web/preview-control.test.ts` in `extensions/file-preview/test/` pass without edits after the change.
+17. The `file-preview` README explains the Files panel and why it lives in `file-preview`: the roots and their order, the `list` action with its limit and its unreadable state, and that the list reads names only while every file byte goes through `Files.open`. Check: read the README; each point is there, with its reason.
+18. The change passed a recorded code review. Check: the Review section in the task notes covers the submitted tip, and each P0 to P2 finding is fixed or has the user's decision.
+
+### Refinement review
+
+Independent review by the `refinement-review` agent of the first draft. Each finding and its result:
+
+1. Sort check could not tell case-insensitive order from plain order; broken links had no check. **Fixed:** criterion 4 fixture `a/`, `B/`, `c-link`, `.hidden`, `a.txt`, `B.txt`, `d-link`.
+2. Cap check could not tell "first 1000 in sort order" from "first 1000 from the file system". **Fixed:** criterion 5 asserts `f1001` is left out.
+3. Roots check mixed the order case with the shared-folder case and named no labels. **Fixed:** criteria 1 and 2; labels in Choices.
+4. Poll check did not cover "while the tab shows", and the refresh check prescribed a refetch mechanism. **Fixed:** criterion 13 copies the Git panel's "reads nothing while the panel is closed" check and asserts each expanded read is asked again.
+5. "This conversation follows the shown conversation" needs the choice stored as a kind, and a deduplicated stored root needs a fallback. **Fixed:** Choices and criterion 12; the fallback is the first root (a minor point, no change to what the user gets in the normal path). `useAction` keys reads by the shown conversation (`web/src/sdk/hooks.ts`), so `roots` reads again on a switch.
+6. The look check had no pass condition, and the mock label conflicts with "approved look". **Fixed:** criterion 15 names the visible parts. **No change** to the label: the refine-task ledger rule requires "MOCK, not approved" before approval.
+7. The review criterion is a process rule. **No change:** the refine-task skill requires it word for word for a task that changes source.
+8. Tab order and regression file names. **Fixed:** criteria 14 and 16.
+9. Placement in `file-preview` against "One concern per extension". **User decision:** `file-preview` (Decision 4); criterion 17 records the reason in its README.
+10. Deny list scope for names is undocumented. **User decision:** one sentence in `extensions/files/README.md`, landed from this branch (Decision 5).
+11. Labels, absolute paths for `list`, `pollActions`, the internal dialog. **Fixed:** Choices and criteria 6 and 7; the dialog is reused unchanged in look and behavior.
+12. Too much: the phone-drawer choice. **Fixed:** removed. The component diagram: **No change**, it shows the module boundary that Decision 4 settles.
+
+Final criteria check: every criterion is a fast test, an observation on a preview, or a read of the README; none needs a landing. No e2e check. Documentation check: `extensions/files/README.md` (landed from this branch), the `file-preview` README (criterion 17), `docs/settings.md` (Files list). No new design pattern: Action, panel contribution and durable UI state are existing patterns.
 <!-- SECTION:NOTES:END -->
