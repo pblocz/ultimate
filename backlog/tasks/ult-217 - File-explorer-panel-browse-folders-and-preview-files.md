@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: In progress
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T10:20:42Z'
+updated_date: '2027-01-02T10:21:16Z'
 labels:
   - extension
   - ui
@@ -321,4 +321,20 @@ Evidence so far:
 - Criterion 17: README section "The Files panel" (placement reason, roots and order, picked root as key, `list` with 1000 cap and unreadable state, names not bytes, poll and refresh); docs/settings.md one sentence on the roots.
 
 Criterion 15 screenshots from the preview: [verify-files-panel.png](../assets/ULT-217/verify-files-panel.png) and [verify-files-preview.png](../assets/ULT-217/verify-files-preview.png), next to the approved files-panel.png and files-preview.png.
+
+Review, #414492, range 7d1a95313..8a2799623: NEEDS CHANGES
+- [P2] Criteria 2 and 16 deviate from the build without a user decision, extensions/file-preview/test/explorer.test.ts:92 and test/rename.test.ts:58: user decision: the user approved correcting both criteria to match the build (answer to message 4093); criteria replaced in ledger commit 06a017985.
+- [P3] Blank picker label for a `folders` entry of `/`, extensions/file-preview/server.ts:203: fixed in 1e9addabe.
+- [P3] Header not sticky, extensions/file-preview/explorer.tsx:271: no change: not in the approved mock; the Git panel's header is not sticky either.
+- [P3] Criterion 15 screenshot lacked the header: fixed: verify-files-header.png attached ([verify-files-header.png](../assets/ULT-217/verify-files-header.png)).
+- [P3] An empty folder shows no line, extensions/file-preview/explorer.tsx:166: no change: not in the approved scope.
+- [P3] Unbounded stat calls for links, extensions/file-preview/server.ts:231: no change: correctness is unaffected; limit only if it shows in use.
+- [P3] Mutation survivors applied together, not one by one: no change: the suite passed with all four applied, which covers each alone; reviewer accepted.
+Decisions: the user approved correcting criteria 2 and 16 to match the build.
+
+Review follow-up, #414492, range 8a2799623..1e9addabe: APPROVED
+- P2 criteria deviation: fixed (user decision recorded, criteria replaced). P3 blank label: fixed. P3 header evidence: fixed. Other P3 findings unchanged and non-blocking.
+Whole range reviewed: 7d1a95313..1e9addabe.
+
+Evidence update for the tip 1e9addabe: `pnpm test extensions/file-preview/` 75 passed; `pnpm exec vp check --no-fmt extensions/file-preview` pass; `pnpm exec vp fmt --check extensions/file-preview` pass. Mutation on the changed ranges: 216 killed, 0 no coverage, 4 equivalent survivors (explorer.tsx:284 tick - 1; server.ts:176 `<=` under `!==`; server.ts:183 stat gives the same kind; server.ts:222 typeof check redundant), each applied by hand with the suite still passing.
 <!-- SECTION:NOTES:END -->
