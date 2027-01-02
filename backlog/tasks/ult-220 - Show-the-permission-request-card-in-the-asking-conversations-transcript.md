@@ -1,10 +1,10 @@
 ---
 id: ULT-220
 title: Show the permission request card in the asking conversation's transcript
-status: To implement
+status: In progress
 assignee: []
 created_date: '2027-01-02T11:44:23Z'
-updated_date: '2027-01-02T11:44:55Z'
+updated_date: '2027-01-02T11:45:01Z'
 labels:
   - ui
 milestone: m-9
