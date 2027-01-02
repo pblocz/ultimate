@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: In progress
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T00:34:03Z'
+updated_date: '2027-01-02T00:46:39Z'
 labels:
   - extension
   - ui
@@ -305,4 +305,18 @@ Independent review by the `refinement-review` agent of the first draft. Each fin
 12. Too much: the phone-drawer choice. **Fixed:** removed. The component diagram: **No change**, it shows the module boundary that Decision 4 settles.
 
 Final criteria check: every criterion is a fast test, an observation on a preview, or a read of the README; none needs a landing. No e2e check. Documentation check: `extensions/files/README.md` (landed from this branch), the `file-preview` README (criterion 17), `docs/settings.md` (Files list). No new design pattern: Action, panel contribution and durable UI state are existing patterns.
+
+Implementation, #413135. Commits: 9117a7784 (files README deny-list sentence, approved in refinement), 9313f600b (Files panel).
+Drift from the approved plan:
+- Criterion 2 (shared folder): the approved rule is "first label wins", and a `folders` entry comes before `Home`, so a `folders` entry that names the home folder shows with its last path segment (`home` in the fixture), not `Home`. The test asserts `This conversation`, `home`, `File system`. This follows Decision 3 and the order in criterion 1; the criterion text named the later label by mistake.
+- Criterion 16 (regression files unchanged): `test/rename.test.ts` asserted the extension's action list as exactly `['read']`. The approved plan adds two actions, so the assertion changes to `['roots', 'list', 'read']`, and the test's probe extension now also proves through the real harness that an agent call to `roots` and `list` is refused as user-only (extra proof for criterion 7). The other four regression files are unchanged.
+- `PreviewDialog` is exported from `preview.tsx` so the file rows open it; its look and behaviour are unchanged.
+- The root picker trigger got `outline-none focus-visible:ring-1 focus-visible:ring-ring` after the preview showed the browser default outline when the menu closed (the Git panel's picker, which the look copies, has no focus style).
+Evidence so far:
+- Failing runs on 9117a7784 (before the code): `pnpm test extensions/file-preview/test/explorer.test.ts` 7 of 7 failed; `pnpm test extensions/file-preview/test/web/explorer.test.ts` failed to load (`explorer.tsx` missing).
+- Passing run on 9313f600b: `pnpm test extensions/file-preview/` 69 passed (7 files). `pnpm exec vp check --no-fmt extensions/file-preview` pass; `pnpm exec vp fmt --check extensions/file-preview` pass; `node scripts/deps.ts` no cycles.
+- Criteria 1-7: test/explorer.test.ts (one case each: order, shared folder, bad setting, sort with links, 1000 cap `f1001` left out, unreadable/gone/relative, userActions and pollActions) plus rename.test.ts agent refusal.
+- Criteria 8-14: test/web/explorer.test.ts (rows and indent 10/24 px, notes `Cannot read this folder` and `Showing 1 of 1001 entries`, folder toggle in UI state, file row opens read for `/w/src/b.ts` with header `src/b.ts`, picker pick/follow/fallback, enabled false while closed and every 10000 while open with `on` changed after `Refresh the files`, Files tab with FolderIcon and order 2.7 > 2.6 and `Show files` calls openPanel('files')).
+- Criterion 15 (look): scratch preview server from this worktree (`ULTIMATE_PORT=4799 node server/main.ts`, own ULTIMATE_HOME), driven with playwright-cli, detached page. Observed: Files tab in the tab row after Git; header with `This conversation`, shortened path, chevron, refresh control; 28 px rows with chevrons, folder and file icons, 14 px indent per level, accent hover on `preview.tsx`; a click on the row opened the unchanged preview dialog titled `extensions/file-preview/preview.tsx` (290 lines), and Escape returned focus to the row; picker listed This conversation, Home, File system; `/root` under File system showed `Cannot read this folder`; phone width 390 px and the light theme render the same; no console errors. Durable UI state across a reload cannot be seen on a detached page (its UI state stays local); the fast test covers the state writes.
+- Criterion 17: README section "The Files panel" (placement reason, roots and order, picked root as key, `list` with 1000 cap and unreadable state, names not bytes, poll and refresh); docs/settings.md one sentence on the roots.
 <!-- SECTION:NOTES:END -->
