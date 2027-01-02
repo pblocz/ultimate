@@ -4,7 +4,7 @@ title: Add and remove CLI permission rules from the Settings page
 status: To refine
 assignee: []
 created_date: '2027-01-01T23:48:32Z'
-updated_date: '2027-01-02T17:04:42Z'
+updated_date: '2027-01-02T17:28:31Z'
 labels:
   - ui
   - security
@@ -54,4 +54,6 @@ Refinement in progress, #413724. The user accepted the normal path and the mocks
 - Invalid entries stay hidden, and the page gives no control for them.
 - The bottom text drops "Edit the rules in the settings files."
 Mocks (MOCK, not approved, attached with the draft): A normal state, B Add form (desktop and phone), C project not trusted with the Remove confirm step.
+
+Refinement in progress, #413724. The user's decision (message 4106, option a): Add refuses a banned pattern, or a pattern that is broader than a banned one (isBannedPattern), at the allow and soft levels, and accepts it at the hard level. The form shows an inline error. The hand edit of the settings file stays the one way to allow a banned pattern. Reason: a rule from the page is a permanent rule, so the ban keeps its meaning ("a permanent rule cannot save"), and a hard rule only makes a command stricter.
 <!-- SECTION:NOTES:END -->
