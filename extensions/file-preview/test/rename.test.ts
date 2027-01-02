@@ -17,6 +17,13 @@ export const actions = {
       return { error: error instanceof Error ? error.message : String(error) }
     }
   },
+  agentCall: async ({ name, args }, { host, signal }) => {
+    try {
+      return { result: await host.invoke('file-preview', name, args, signal) }
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+  },
 }
 export default { name: 'read-probe' }
 `
@@ -48,7 +55,7 @@ it('lists file-preview and the core files extension, and keeps file-preview.read
   const info = server.extensions.info()
   const preview = info.find((entry) => entry.name === 'file-preview')
   const files = info.find((entry) => entry.name === 'files')
-  expect(preview?.actions).toEqual(['read'])
+  expect(preview?.actions).toEqual(['roots', 'list', 'read'])
   expect(ReadAction).toEqual({ extension: 'file-preview', name: 'read' })
   expect(files?.core).toBe(true)
   expect(files?.actions).toEqual(['check'])
@@ -59,6 +66,19 @@ it('lists file-preview and the core files extension, and keeps file-preview.read
     new AbortController().signal,
   )
   expect(result).toEqual({ error: 'file-preview/read is a user-only action' })
+  // The Files panel's reads are for the person in the panel too.
+  for (const [name, args] of [
+    ['roots', null],
+    ['list', { path: home }],
+  ] as const)
+    expect(
+      await server.extensions.invoke(
+        'read-probe',
+        'agentCall',
+        { name, args },
+        new AbortController().signal,
+      ),
+    ).toEqual({ error: `file-preview/${name} is a user-only action` })
 })
 
 it('reads a temporary text file through the real files registry and records its handle in files.handles', async () => {

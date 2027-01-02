@@ -192,9 +192,9 @@ export function PreviewPanel({
 
 /**
  * The preview of `path` over the conversation: Escape, a click outside it and its close control leave it, and focus
- * goes back to the control that opened it.
+ * goes back to the control that opened it. The Files panel opens it from a file row too.
  */
-function PreviewDialog({
+export function PreviewDialog({
   path,
   shown,
   opener,

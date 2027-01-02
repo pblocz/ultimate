@@ -55,3 +55,5 @@ A registration refuses, and `open` refuses later for a handle of any kind, these
 `<userHome>/.ultimate/secrets.json`, `<userHome>/.ultimate/env`, `<project>/.ultimate/env`, and any file whose real
 name is `.env` or starts with `.env.`. The three fixed files match by real path and by device and inode; the names
 match by the real path's base name. A refusal is a `protected` error whose message is `This file is protected: <path>`.
+The deny list protects the bytes of a file, not its name: a list of the entries in a folder registers nothing, so it
+can show the name of a protected file, and a registration or an open of that file still refuses.
