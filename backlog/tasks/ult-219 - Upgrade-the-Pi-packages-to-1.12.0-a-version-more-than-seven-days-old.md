@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.12.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2027-01-02T09:00:04Z'
-updated_date: '2027-01-02T12:28:31Z'
+updated_date: '2027-01-02T12:30:13Z'
 labels:
   - dependencies
   - pi
@@ -363,4 +363,10 @@ Mutation check (block: changed source lines, --force because the dependency chan
 - Final run: 11 mutants, 11 killed, 0 survived, 0 timeout, 0 no coverage, 0 errors; 100% score.
 
 15. Code review: pending.
+
+Review, #416441, range c152684b9f350281e46022b1c341efbcb1f69cb0..652e07569043e718832f7ac8b592f03133e07afc: APPROVED
+- [P3] Criterion 15 note still said pending, task notes: no change: this Review section records the approved review of the submitted tip, so criterion 15 is now met.
+- [P3] semver@7.8.6 lock entry not in minimumReleaseAgeExclude, pnpm-lock.yaml: no change: coding-agent 1.12.0 requires this transitive package; the frozen install passed, and it is not one of the Pi package entries the task moves.
+Decisions: none
+Acceptance criterion 15 is met.
 <!-- SECTION:NOTES:END -->
