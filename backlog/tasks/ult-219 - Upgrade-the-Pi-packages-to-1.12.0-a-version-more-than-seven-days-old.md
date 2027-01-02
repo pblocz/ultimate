@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.12.0, a version more than seven days old
 status: In progress
 assignee: []
 created_date: '2027-01-02T09:00:04Z'
-updated_date: '2027-01-02T12:30:13Z'
+updated_date: '2027-01-02T12:31:00Z'
 labels:
   - dependencies
   - pi
@@ -370,3 +370,31 @@ Review, #416441, range c152684b9f350281e46022b1c341efbcb1f69cb0..652e07569043e71
 Decisions: none
 Acceptance criterion 15 is met.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2027-01-02T12:30:59Z
+
+---
+
+Landing audit #416542 checked 652e075: passed.
+- Criterion 1: met. package.json lines 27 to 33 name 1.12.0 on all seven @earendil-works pins; a grep for 1.11.0 in package.json and pnpm-workspace.yaml at the tip prints nothing.
+- Criterion 2: met. The task notes record `CI=true pnpm install --frozen-lockfile` exit 0 and `CI=true pnpm list --depth 0` showing 1.12.0. patches/ holds only @earendil-works__chord@1.12.0.patch and @earendil-works__pi-durable@1.12.0.patch. pnpm-lock.yaml resolves the packages at 1.12.0 and has no @earendil-works/.*@1.11.0 entry.
+- Criterion 3: met. The task notes record test/ansi-output.test.ts passing 13 tests on the patched 1.12.0 install and failing 7 of 13 on the unpatched 1.12.0 scratch install, with the commands and output.
+- Criterion 4: met. The task notes record test/pi-durable-input.test.ts passing 4 tests and the named conversations test passing on the patched 1.12.0 install. On the unpatched 1.12.0 scratch install they fail (2 of 4, and the conversations test), with the commands and output.
+- Criterion 5: met. The task notes record extensions/pause/test/pause.test.ts passing 23 tests on the patched 1.12.0 install and failing 16 of 23 on the unpatched 1.12.0 scratch install, with the commands and output.
+- Criterion 6: met. The task notes record test/node-execution-env-spawn.test.ts passing on the patched 1.12.0 install and failing on the unpatched 1.12.0 scratch install, with the commands and output.
+- Criterion 7: met. test/compaction-summary.test.ts now asserts options?.maxTokens is undefined and is named 'a compaction summary leaves maxTokens unset'. The commit message records a 1.11.0 failure (expected 16384 to be undefined). The pi-durable patch has no compaction hunk.
+- Criterion 8: met. The task notes record `node scripts/pi-upstream.ts` printing 19 marked Pi couplings and exiting 0. A git grep at the tip finds no Pi upstream marker naming 1.11.0.
+- Criterion 9: met. docs/pi-upstream.md at the tip contains no compaction, 0.8 or 1.11.0 text, names both 1.12.0 patches, and has the extensions/coding-tools/server.ts entry. extensions/pause/README.md names the 1.12.0 pi-durable patch. No old 1.11.0 patch path remains in the repository.
+- Criterion 10: met. The task notes hold an Upstream comparison section that covers both patch files and every Borrowed from Pi entry (including the new coding-tools/server.ts entry), names the v1.11.0 to v1.12.0 change, and gives each result: kept, regenerated, or dropped because 1.12.0 ships it.
+- Criterion 11: met. The task notes record the `diff -r --exclude='*.map'` of the 1.11.0 and 1.12.0 dist/storage directories with no output, the unchanged stored versions and SQLite schema version 3. docs/pi-upstream.md still ends at the Pi Durable 1.10.0 storage check and adds no 1.12.0 section.
+- Criterion 12: met. The new test 'turns an extended timeout error into the default tripwire message' in extensions/coding-tools/test/coding-tools.test.ts mocks the exact extended message and asserts the 'Tripwire: bash ran past the 600 s default limit' error. The commit message records the failure before the matcher change and the pass after it.
+- Criterion 13: met. The task notes and commit message record `pnpm check` exit 0: 1301 files formatted, 1181 files clean, 58 extensions with 122 edges, 19 Pi couplings.
+- Criterion 14: met. The task notes and commit message record `pnpm test --maxWorkers 2 --hookTimeout 15000` exit 0: 432 test files and 3124 tests passed.
+- Criterion 15: met. The Review section from #416441 covers range c152684..652e075, which ends at the submitted tip, reports APPROVED, and has only P3 findings, which need no result.
+
+---
+<!-- COMMENTS:END -->
