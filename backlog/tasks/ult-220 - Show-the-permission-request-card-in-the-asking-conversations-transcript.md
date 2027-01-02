@@ -4,7 +4,7 @@ title: Show the permission request card in the asking conversation's transcript
 status: In progress
 assignee: []
 created_date: '2027-01-02T11:44:23Z'
-updated_date: '2027-01-02T11:48:14Z'
+updated_date: '2027-01-02T11:48:36Z'
 labels:
   - ui
 milestone: m-9
@@ -101,3 +101,24 @@ Review, #415746, range d94c53e06a7fd6d7d6e060b83355dcf914b2faaa..cade31a190d633b
 - No blocking or non-blocking findings. Reviewer noted the criterion 6 result comes from the recorded run and did not rerun it; no test covers a case where the `text` argument and the log message differ, and the four mutants on the changed line were killed.
 Decisions: none
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2027-01-02T11:48:36Z
+
+---
+
+Landing audit #415818 checked cade31a: passed.
+- Criterion 1: met. Commit cade31a19 adds request_permission: MessageCall to the tools map of extensions/messages/web.tsx. The test 'registers request_permission with the same MessageCall renderer as ask_user' asserts tools.request_permission === tools.ask_user, and the commit message records 5 failed before the change and 5 passed after it.
+- Criterion 2: met. The test 'renders a request_permission call as the message card of its message, with the text from the log' renders the call with { command, patterns, reason } and a delivered message that holds the card text. It asserts the card text, data-message-outgoing="12", 'awaiting your reply', and no data-unknown-call. The commit message records that it passed.
+- Criterion 3: met. The test of criterion 2 holds the text of the message record and the call args have no text field. The test 'shows the pending line while a running request_permission call has no message on the log yet' asserts 'Writing you a message…' for status running with an empty log. The commit message records that it passed.
+- Criterion 4: met. The test 'keeps the card with the user answer under it after the user answers' renders an answered message and a user reply with id 13. It asserts the card text, the reply text after the card text, and data-compact-answer="13". The commit message records that it passed.
+- Criterion 5: met. The test 'keeps the generic tool card with its error for a failed call that posted no message' renders status error with an empty log and asserts data-unknown-call="call-perm" and the core content. The commit message records that it passed.
+- Criterion 6: met. The commit message records pnpm test extensions/messages/test/web with 9 files and 54 tests passed. The diff ulti-agent-main...cade31a19 changes no existing test file.
+- Criterion 7: met. extensions/messages/README.md names request_permission among the calls that render as an outgoing card in the Cards bullet, and extensions/cli-permissions/README.md says in Permission request that the card shows in the asking conversation's transcript, as the ask_user card does, and in the Inbox.
+- Criterion 8 (not in the task): met. Review #415746 covers range d94c53e06..cade31a19, which ends at the submitted tip, and it records APPROVED with no P0 to P2 findings. The task lists no review criterion, so this criterion is added.
+
+---
+<!-- COMMENTS:END -->
