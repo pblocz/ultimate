@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: To refine
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T00:33:55Z'
+updated_date: '2027-01-02T00:34:02Z'
 labels:
   - extension
   - ui
@@ -90,7 +90,7 @@ flowchart LR
 
 Legend: **changed** marks a part this task changes; **unchanged** marks a part it uses as is. Each arrow points from the user of a contract to its provider.
 
-The approved look: [files-panel.png](../assets/ULT-217/files-panel.png) (MOCK, not approved) and [files-preview.png](../assets/ULT-217/files-preview.png) (MOCK, not approved).
+The approved look: [files-panel.png](../assets/ULT-217/files-panel.png) and [files-preview.png](../assets/ULT-217/files-preview.png).
 
 - Header row: the root label (12px, `text-foreground/90`), the shortened path (10px mono, muted), a chevron; the refresh control at the right (a 24px icon button).
 - Rows: 28px high, 12px mono text, a chevron and a folder or file icon, 14px of indent per level, the accent background on hover.
