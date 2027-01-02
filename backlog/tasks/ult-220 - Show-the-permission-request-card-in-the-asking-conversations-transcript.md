@@ -4,7 +4,7 @@ title: Show the permission request card in the asking conversation's transcript
 status: In progress
 assignee: []
 created_date: '2027-01-02T11:44:23Z'
-updated_date: '2027-01-02T11:45:01Z'
+updated_date: '2027-01-02T11:47:48Z'
 labels:
   - ui
 milestone: m-9
@@ -85,4 +85,15 @@ A `request_permission` call renders in the asking conversation's transcript as t
 
 <!-- SECTION:NOTES:BEGIN -->
 Approved by the user in conversation #413002, on the card at message 4092: "Capture this fix as a ledger task and implement it?: Yes". The card named the fix: register `request_permission` with the same `MessageCall` renderer, and let the card use the message text from the log because the call has no `text` argument. No separate refinement branch ran, at the user's instruction to capture the task and implement it.
+
+Evidence (commit cade31a19):
+- Criterion 1: extensions/messages/test/web/permission-call.test.ts "registers request_permission with the same MessageCall renderer as ask_user" reads the default export of extensions/messages/web.tsx and asserts tools.request_permission === tools.ask_user. Failed on d94c53e06 (5 failed, tools.request_permission is undefined); passed after the change.
+- Criterion 2: same test file "renders a request_permission call as the message card of its message, with the text from the log" renders tools.request_permission with args { command, patterns, reason } and a delivered message with call call-perm on the board: markup holds the card text from the message, data-message-outgoing="12", "awaiting your reply", and not the core content. Passed.
+- Criterion 3: the criterion 2 test holds the message text with no text in args; "shows the pending line while a running request_permission call has no message on the log yet" renders status running with an empty log and holds "Writing you a message…". Passed.
+- Criterion 4: "keeps the card with the user answer under it after the user answers" renders an answered message and the user reply (id 13, text "Allow once"): markup holds the card text, data-compact-answer="13", and the reply text after the card text. Passed.
+- Criterion 5: "keeps the generic tool card with its error for a failed call that posted no message" renders status error with an empty log and holds the core content (data-unknown-call="call-perm"). Passed.
+- Criterion 6: pnpm test extensions/messages/test/web passed: 9 files, 54 tests, with no edit to existing test files.
+- Criterion 7: extensions/messages/README.md names request_permission among the calls that render as an outgoing card in the UI Cards bullet; extensions/cli-permissions/README.md "Permission request" says the card shows in the asking conversation's transcript, as the ask_user card does, and in the Inbox.
+Commands: pnpm exec vp check --no-fmt extensions/messages/web.tsx extensions/messages/cards.tsx extensions/messages/test/web/permission-call.test.ts passed. Mutation: pnpm test:mutation --mutate extensions/messages/cards.tsx:434-434,extensions/messages/web.tsx:243-243 with the five web test files: 4 mutants in cards.tsx, all Killed; web.tsx line 243 produced no mutants.
+Files: within the Files list. Divergence: None.
 <!-- SECTION:NOTES:END -->
