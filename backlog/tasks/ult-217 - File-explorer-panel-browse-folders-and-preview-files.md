@@ -4,7 +4,7 @@ title: 'File explorer panel: browse folders and preview files'
 status: In progress
 assignee: []
 created_date: '2027-01-01T22:37:03Z'
-updated_date: '2027-01-02T10:21:16Z'
+updated_date: '2027-01-02T10:22:13Z'
 labels:
   - extension
   - ui
@@ -338,3 +338,34 @@ Whole range reviewed: 7d1a95313..1e9addabe.
 
 Evidence update for the tip 1e9addabe: `pnpm test extensions/file-preview/` 75 passed; `pnpm exec vp check --no-fmt extensions/file-preview` pass; `pnpm exec vp fmt --check extensions/file-preview` pass. Mutation on the changed ranges: 216 killed, 0 no coverage, 4 equivalent survivors (explorer.tsx:284 tick - 1; server.ts:176 `<=` under `!==`; server.ts:183 stat gives the same kind; server.ts:222 typeof check redundant), each applied by hand with the suite still passing.
 <!-- SECTION:NOTES:END -->
+
+## Comments
+
+<!-- COMMENTS:BEGIN -->
+author: landing-audit
+created: 2027-01-02T10:22:13Z
+
+---
+
+Landing audit #415096 checked 1e9adda: passed.
+- Criterion 1: met. test/explorer.test.ts 'answers the roots in order' uses temporary folders with a conversation folder apart from the project root and a `folders` setting with one existing and one missing folder, and asserts This conversation, Project, the second folder, Home and File system with their paths and no missing folder.
+- Criterion 2: met. test/explorer.test.ts 'shows a folder that two roots share once' asserts This conversation, then `home` (the folders entry's last path segment), then File system, with no Project and no second home folder. The corrected criterion 2 was approved by the user in the notes (answer to message 4093) and replaced in ledger commit 06a017985.
+- Criterion 3: met. test/explorer.test.ts 'still answers the other roots when the folders setting does not parse' asserts This conversation, Project, Home and File system.
+- Criterion 4: met. test/explorer.test.ts 'lists folders first, then files...' uses folders `a/` and `B/`, link `c-link` to a folder, files `.hidden`, `a.txt`, `B.txt` and broken link `d-link`, and asserts that order with the kinds.
+- Criterion 5: met. test/explorer.test.ts 'lists the first 1000 entries' writes `f0001` to `f1001` in reverse order and asserts total 1001 and the entries equal to `f0001` to `f1000`.
+- Criterion 6: met. test/explorer.test.ts 'answers unreadable...' uses a `chmod 000` folder, a missing path and a relative path, and asserts the unreadable state for the first two and a throw for the relative path.
+- Criterion 7: met. test/explorer.test.ts asserts `userActions` holds read, roots and list and `pollActions` equals ['list']; test/rename.test.ts proves the real harness refuses an agent call to `roots` and `list`. server.ts sets both lists.
+- Criterion 8: met. test/web/explorer.test.ts 'shows the root in its header and the entries as rows' asserts the header path, the row order with the expanded folder's entry indented below it, and the picker names.
+- Criterion 9: met. test/web/explorer.test.ts 'says why a folder shows no entries, and how many a capped folder holds' asserts `Cannot read this folder` and `Showing 1 of 1001 entries` from a capped list answer; explorer.tsx renders the entries count and the total.
+- Criterion 10: met. test/web/explorer.test.ts 'expands a folder on a click and collapses it on a second' checks the UI state holds the path, that the list is asked for it, and that the path is gone after the second click.
+- Criterion 11: met. test/web/explorer.test.ts 'opens the preview of a file' asserts the `read` action receives `{ path: '/w/src/b.ts' }` and the dialog header shows `src/b.ts`.
+- Criterion 12: met. test/web/explorer.test.ts 'shows the picked root, follows the shown conversation, and falls back to the first root' checks the stored kind, the list path after the pick, the follow of another conversation folder, and the fallback to the first root.
+- Criterion 13: met. test/web/explorer.test.ts 'reads each shown folder every 10 seconds only while the panel is open' asserts `enabled: false` while closed, `enabled: true, every: 10_000` while open, and that a press on `Refresh the files` changes `on` for each expanded read.
+- Criterion 14: met. test/web/explorer.test.ts 'adds a Files tab after the Git tab' asserts the `files` panel titled `Files` with the FolderIcon, order above 2.6, and the `Show files` command calling `openPanel('files')`.
+- Criterion 15: met. The task notes hold the image links verify-files-panel.png, verify-files-preview.png and verify-files-header.png in the ledger assets. The images show the Files tab, the header with root label, shortened path, chevron and refresh control, the 28px rows with chevrons, icons and indent, and the preview dialog.
+- Criterion 16: met. The diff touches none of files.test.ts, candidates.test.ts, test/web/path.test.ts and test/web/preview-control.test.ts. The rename.test.ts diff changes only the action-list assertion to ['roots', 'list', 'read'] and adds the agent refusal of `roots` and `list`; the notes record the suite passing.
+- Criterion 17: met. extensions/file-preview/README.md section 'The Files panel' states why the panel lives in file-preview, the roots and their order, `list` with the 1000 cap and the unreadable state, and that `list` reads names only while every file byte goes through `Files.open`.
+- Criterion 18: met. Review, #414492, range 7d1a95313..8a2799623 plus the follow-up range 8a2799623..1e9addabe covers the tip 1e9addabe. The P2 finding has `user decision: the user approved correcting both criteria to match the build`; P3 findings are not blocking.
+
+---
+<!-- COMMENTS:END -->
