@@ -4,7 +4,7 @@ title: Upgrade the Pi packages to 1.12.0, a version more than seven days old
 status: To refine
 assignee: []
 created_date: '2027-01-02T09:00:04Z'
-updated_date: '2027-01-02T09:08:44Z'
+updated_date: '2027-01-02T09:08:49Z'
 labels:
   - dependencies
   - pi
@@ -172,4 +172,6 @@ Independent review by the refinement-review agent, #414664. Findings and results
 Too much: Fixed. Removed "its tests and fixtures" from the Files list; merged the patch-name check into criterion 2; changed "peers" to "languages" no: changed "peers" to "dependencies"; kept the post-landing checks in the plan.
 
 Documentation: No lasting design decision needs a new document. `docs/pi-upstream.md` is in Files and criteria 8 to 11 check its patch names, prose, new coupling entry and unchanged storage check.
+
+Correction to the Draft 1 Refinement review, #414664: the "Too much" item reads that the draft changed "peers" to "dependencies" in the pi-durable wording. The phrase about "languages" in that line is a writing error and has no meaning. The draft itself says "exact 1.12.0 dependencies".
 <!-- SECTION:NOTES:END -->
